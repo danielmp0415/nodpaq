@@ -1,0 +1,5 @@
+# Normaliza finales de línea (equipo con distintos sistemas operativos)
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

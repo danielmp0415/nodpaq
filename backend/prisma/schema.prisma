@@ -1,0 +1,9 @@
+// Los modelos (Empresa, Pedido, Ruta, etc.) se agregan aquí.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

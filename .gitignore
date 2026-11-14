@@ -1,0 +1,36 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno (nunca subir secretos; usar .env.example)
+.env
+.env.*
+!.env.example
+
+# Variables locales de Vite (ej. .env.local, vite.config.ts.local)
+*.local
+
+# Builds y cachés de herramientas
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+.eslintcache
+.cache/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Claves y certificados
+*.pem
+*.key
