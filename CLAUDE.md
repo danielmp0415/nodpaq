@@ -6,16 +6,19 @@ Claude puede hacer commit y push del progreso sin pedir permiso cada vez, siguie
 - Nunca trabajar directo en `main`. Cada tarea va en su propia rama desde `main` actualizado:
   `feat/<tema>`, `fix/<tema>`, `docs/<tema>`, `chore/<tema>` (ej. `feat/login-frontend`).
 
-## Pasar a main (solo si funciona)
-1. `git fetch && git rebase origin/main` en la rama de la tarea.
+## Pasar a main (automático, solo si funciona)
+`main` está protegida en GitHub: solo acepta cambios con la CI (`verificar`) en verde.
+Al terminar una tarea, sin preguntar al usuario:
+1. `git fetch && git rebase origin/main` en la rama (si cambió, `git push --force-with-lease`).
 2. `./scripts/verificar.sh` (compila backend y frontend, levanta Docker, revisa `/health`
    con base de datos y que el frontend responda). Requiere Docker Desktop abierto.
-   Si falla, se arregla en la rama; nunca se fusiona algo que no pasa.
-3. Tras el push, la CI de GitHub (`.github/workflows/ci.yml`) ejecuta el mismo script.
-   Revisarla con `gh run list --branch <rama>` / `gh run watch`; tiene que salir `success`.
-4. Con la verificación local y la CI en verde, Claude pregunta al usuario y luego:
-   `git checkout main && git merge --ff-only <rama> && git push origin main`.
-5. Borrar la rama: `git branch -d <rama> && git push origin --delete <rama>`.
+   Si falla, se arregla en la rama.
+3. Abrir PR con auto-merge:
+   `gh pr create --fill --base main && gh pr merge --auto --rebase`
+   GitHub fusiona solo cuando la CI pasa y borra la rama remota.
+4. Confirmar con `gh pr checks --watch`. Si la CI falla, arreglar en la misma rama y
+   hacer push (el PR se reintenta solo). Después: `git checkout main && git pull`
+   y `git branch -d <rama>`.
 - Si se agregan tests o lint al proyecto, se añaden a `scripts/verificar.sh`.
 
 ## Cuándo hacer commit
