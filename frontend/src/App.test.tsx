@@ -12,7 +12,9 @@ describe("App", () => {
   it("muestra el estado del backend", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ json: async () => ({ status: "ok", database: "connected" }) }),
+      vi.fn().mockResolvedValue({
+        json: () => Promise.resolve({ status: "ok", database: "connected" }),
+      }),
     );
     render(<App />);
     expect(await screen.findByText("Backend: ok · Base de datos: connected")).toBeTruthy();

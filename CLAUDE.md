@@ -23,6 +23,15 @@ Al terminar una tarea, sin preguntar al usuario:
 - La CI corre en cada PR y en cada push a `main`. Todo cambio a `main` entra por PR.
 - No se actualizan dependencias salvo que haga falta (proyecto corto y privado; sin Dependabot).
 
+## Calidad del código
+- ESLint (`eslint.config.js` en backend y frontend) impone: funciones ≤ 30 líneas,
+  complejidad ≤ 10, anidación ≤ 3, ≤ 3 parámetros (agrupar en un objeto si hay más),
+  sin `any`, sin promesas sin manejar. Cero warnings.
+- Cobertura mínima de tests: 80 % (`vitest run --coverage`). Código nuevo va con sus tests.
+- Si una regla falla, se arregla el código. Desactivar una regla solo con
+  `// eslint-disable-next-line <regla> -- <motivo>` y un motivo real.
+- Mientras se programa, `npm run lint` y `npm test` en el paquete tocado dan feedback rápido.
+
 ## Cuándo hacer commit
 - Un commit por cada paso lógico terminado y verificado (compila / corre / tests pasan).
   Nada de commits con código roto a medias.
