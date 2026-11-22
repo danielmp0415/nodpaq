@@ -12,6 +12,7 @@ export default defineConfig({
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/main.tsx", "src/**/*.test.tsx", "src/**/*.d.ts"],
+      reporter: ["text", "lcov"], // lcov lo lee SonarQube
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
   },
