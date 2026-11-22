@@ -19,7 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      # Solo un booleano: el token va únicamente al paso de Sonar, no a npm ci ni a Docker.
+      HAS_SONAR: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,8 +55,10 @@ jobs:
 
       # Se salta hasta que exista el secreto SONAR_TOKEN, para no bloquear la CI.
       - name: SonarQube Cloud
-        if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v8.5.0
+        if: env.HAS_SONAR == 'true'
+        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
       - name: Logs de Docker si falla
         if: failure()
