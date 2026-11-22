@@ -34,3 +34,6 @@ Thumbs.db
 # Claves y certificados
 *.pem
 *.key
+
+# Config local de Claude Code
+.claude/settings.local.json
