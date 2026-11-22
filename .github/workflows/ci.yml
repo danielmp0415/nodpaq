@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: |
+          (cd backend && npm ci && npx prisma generate)
+          (cd frontend && npm ci)
+
+      # La BD de la CI es temporal, los valores de ejemplo bastan.
+      - name: Crear .env de prueba
+        run: cp .env.example .env
+
+      - name: Verificar
+        run: ./scripts/verificar.sh
+
+      - name: Logs de Docker si falla
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Apagar contenedores
+        if: always()
+        run: docker compose down -v
