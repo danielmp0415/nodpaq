@@ -5,8 +5,16 @@ Claude puede hacer commit y push del progreso sin pedir permiso cada vez, siguie
 ## Ramas
 - Nunca trabajar directo en `main`. Cada tarea va en su propia rama desde `main` actualizado:
   `feat/<tema>`, `fix/<tema>`, `docs/<tema>`, `chore/<tema>` (ej. `feat/login-frontend`).
-- Al terminar la tarea, Claude pregunta antes de fusionar a `main`. La fusión se hace con
-  `git merge --ff-only` (o rebase sobre `main` si no es posible) y luego `git push origin main`.
+
+## Pasar a main (solo si funciona)
+1. `git fetch && git rebase origin/main` en la rama de la tarea.
+2. `./scripts/verificar.sh` (compila backend y frontend, levanta Docker, revisa `/health`
+   con base de datos y que el frontend responda). Requiere Docker Desktop abierto.
+   Si falla, se arregla en la rama; nunca se fusiona algo que no pasa.
+3. Con la verificación en verde, Claude pregunta al usuario y luego:
+   `git checkout main && git merge --ff-only <rama> && git push origin main`.
+4. Borrar la rama: `git branch -d <rama> && git push origin --delete <rama>`.
+- Si se agregan tests o lint al proyecto, se añaden a `scripts/verificar.sh`.
 
 ## Cuándo hacer commit
 - Un commit por cada paso lógico terminado y verificado (compila / corre / tests pasan).
