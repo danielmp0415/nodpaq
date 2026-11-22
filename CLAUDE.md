@@ -20,6 +20,10 @@ Al terminar una tarea, sin preguntar al usuario:
    hacer push (el PR se reintenta solo). Después: `git checkout main && git pull`
    y `git branch -d <rama>`.
 - Si se agregan tests o lint al proyecto, se añaden a `scripts/verificar.sh`.
+- La CI corre en cada PR y en cada push a `main`. Todo cambio a `main` entra por PR.
+- PRs de Dependabot (`chore(deps)`/`chore(ci)`): Claude los fusiona con
+  `gh pr merge <n> --auto --rebase` solo si el usuario lo pide; las versiones mayores se
+  revisan antes (pueden romper cosas aunque la CI pase).
 
 ## Cuándo hacer commit
 - Un commit por cada paso lógico terminado y verificado (compila / corre / tests pasan).
