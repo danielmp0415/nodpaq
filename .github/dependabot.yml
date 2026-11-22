@@ -4,10 +4,24 @@ updates:
     directories: ["/backend", "/frontend"]
     schedule:
       interval: weekly
-    # Un solo PR semanal con las actualizaciones menores; las mayores van por separado.
     groups:
+      # Paquetes que deben actualizarse juntos (incluye versiones mayores).
+      prisma:
+        patterns: ["prisma", "@prisma/*"]
+      vite:
+        patterns: ["vite", "@vitejs/*", "vitest"]
+      eslint:
+        patterns: ["eslint", "@eslint/*", "typescript-eslint", "eslint-plugin-*"]
+      # Todo lo demás menor/parche en un solo PR semanal.
       menores:
         update-types: [minor, patch]
+    ignore:
+      # Debe coincidir con Node 22 de los Dockerfiles; se sube junto con Node.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # typescript-eslint aún no soporta TypeScript 7; quitar cuando lo soporte.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: chore(deps)
 

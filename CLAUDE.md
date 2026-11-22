@@ -21,9 +21,10 @@ Al terminar una tarea, sin preguntar al usuario:
    y `git branch -d <rama>`.
 - Si se agregan tests o lint al proyecto, se añaden a `scripts/verificar.sh`.
 - La CI corre en cada PR y en cada push a `main`. Todo cambio a `main` entra por PR.
-- PRs de Dependabot (`chore(deps)`/`chore(ci)`): Claude los fusiona con
-  `gh pr merge <n> --auto --rebase` solo si el usuario lo pide; las versiones mayores se
-  revisan antes (pueden romper cosas aunque la CI pase).
+- PRs de Dependabot (`chore(deps)`/`chore(ci)`): los menores y parches se fusionan solos
+  si la CI pasa (`.github/workflows/dependabot-auto-merge.yml`). Los mayores se revisan
+  a mano: pueden romper cosas aunque la CI pase. Si requieren cambios de código, se hacen
+  como tarea propia en su rama (ej. `chore/prisma-7`).
 
 ## Cuándo hacer commit
 - Un commit por cada paso lógico terminado y verificado (compila / corre / tests pasan).
