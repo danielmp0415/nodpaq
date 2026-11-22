@@ -29,14 +29,15 @@ jobs:
             backend/package-lock.json
             frontend/package-lock.json
 
+      # La BD de la CI es temporal, los valores de ejemplo bastan.
+      # Va primero para que los pasos de limpieza funcionen aunque falle la instalación.
+      - name: Crear .env de prueba
+        run: cp .env.example .env
+
       - name: Instalar dependencias
         run: |
           (cd backend && npm ci && npx prisma generate)
           (cd frontend && npm ci)
-
-      # La BD de la CI es temporal, los valores de ejemplo bastan.
-      - name: Crear .env de prueba
-        run: cp .env.example .env
 
       - name: Verificar
         run: ./scripts/verificar.sh
