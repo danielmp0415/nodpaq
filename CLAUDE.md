@@ -11,9 +11,11 @@ Claude puede hacer commit y push del progreso sin pedir permiso cada vez, siguie
 2. `./scripts/verificar.sh` (compila backend y frontend, levanta Docker, revisa `/health`
    con base de datos y que el frontend responda). Requiere Docker Desktop abierto.
    Si falla, se arregla en la rama; nunca se fusiona algo que no pasa.
-3. Con la verificación en verde, Claude pregunta al usuario y luego:
+3. Tras el push, la CI de GitHub (`.github/workflows/ci.yml`) ejecuta el mismo script.
+   Revisarla con `gh run list --branch <rama>` / `gh run watch`; tiene que salir `success`.
+4. Con la verificación local y la CI en verde, Claude pregunta al usuario y luego:
    `git checkout main && git merge --ff-only <rama> && git push origin main`.
-4. Borrar la rama: `git branch -d <rama> && git push origin --delete <rama>`.
+5. Borrar la rama: `git branch -d <rama> && git push origin --delete <rama>`.
 - Si se agregan tests o lint al proyecto, se añaden a `scripts/verificar.sh`.
 
 ## Cuándo hacer commit
