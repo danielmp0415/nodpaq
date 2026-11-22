@@ -3,6 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "==> Lint y tests"
+(cd backend && npm run lint && npm test)
+(cd frontend && npm run lint && npm test)
+
 echo "==> Compilando backend"
 (cd backend && npm run build)
 
