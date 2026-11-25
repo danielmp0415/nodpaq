@@ -1,4 +1,4 @@
-// Los modelos (Empresa, Pedido, Ruta, etc.) se agregan aquí.
+// Generado con `prisma db pull` desde db/init y renombrado con @map/@@map (los renombres se conservan en cada db pull).
 generator client {
   provider = "prisma-client-js"
 }
@@ -6,4 +6,366 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+model Empresa {
+  id              Int              @id @default(autoincrement()) @map("id_cliente")
+  nombre          String           @map("razon_social_cliente") @db.VarChar(150)
+  nombreComercial String?          @map("nombre_comercial_cliente") @db.VarChar(150)
+  rnc             String           @unique @map("rnc_cliente") @db.VarChar(11)
+  contacto        String?          @map("nombre_contacto_cliente") @db.VarChar(100)
+  correo          String?          @map("correo_cliente") @db.VarChar(120)
+  metodoPago      String?          @map("metodo_pago_cliente") @db.VarChar(30)
+  estado          String           @default("ACTIVO") @map("estado_cliente") @db.VarChar(20)
+  creadoEn        DateTime         @default(now()) @map("fecha_registro_cliente") @db.Timestamp(6)
+  sucursales      Sucursal[]
+  usuarios        UsuarioCliente[]
+
+  @@map("cliente")
+}
+
+model Sucursal {
+  id          Int              @id @default(autoincrement()) @map("id_sucursal")
+  empresaId   Int              @map("id_cliente_sucursal")
+  nombre      String           @map("nombre_sucursal") @db.VarChar(100)
+  provincia   String           @map("provincia_sucursal") @db.VarChar(80)
+  municipio   String?          @map("municipio_sucursal") @db.VarChar(80)
+  direccion   String           @map("direccion_recogida_sucursal") @db.VarChar(200)
+  lat         Decimal?         @map("latitud_sucursal") @db.Decimal(9, 6)
+  lng         Decimal?         @map("longitud_sucursal") @db.Decimal(9, 6)
+  esPrincipal Boolean          @default(false) @map("es_principal_sucursal")
+  estado      String           @map("estado_sucursal") @db.VarChar(20)
+  creadoEn    DateTime         @default(now()) @map("fecha_creacion_sucursal") @db.Timestamp(6)
+  empresa     Empresa          @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_sucursal_cliente")
+  usuarios    UsuarioCliente[]
+
+  @@map("sucursal")
+}
+
+model TipoUsuario {
+  id                    Int                    @id @default(autoincrement()) @map("id_tipo_usuario")
+  nombre                String                 @unique @map("nombre_tipo_usuario") @db.VarChar(50)
+  descripcion           String?                @map("descripcion_tipo_usuario") @db.VarChar(150)
+  usuariosCliente       UsuarioCliente[]
+  usuariosTransportista UsuarioTransportista[]
+  usuariosAdmin         UsuarioAdmin[]
+
+  @@map("tipo_usuario")
+}
+
+model TipoIncidencia {
+  id          Int          @id @default(autoincrement()) @map("id_tipo_incidencia")
+  nombre      String       @unique @map("nombre_tipo_incidencia") @db.VarChar(60)
+  descripcion String?      @map("descripcion_tipo_incidencia") @db.VarChar(150)
+  incidencias Incidencia[]
+
+  @@map("tipo_incidencia")
+}
+
+model Transportista {
+  id             Int                    @id @default(autoincrement()) @map("id_transportista")
+  nombre         String                 @map("razon_social_transportista") @db.VarChar(150)
+  rnc            String                 @unique @map("rnc_transportista") @db.VarChar(11)
+  contacto       String?                @map("nombre_contacto_transportista") @db.VarChar(100)
+  correo         String?                @map("correo_transportista") @db.VarChar(120)
+  provincia      String?                @map("provincia_transportista") @db.VarChar(80)
+  direccion      String?                @map("direccion_transportista") @db.VarChar(200)
+  calificacion   Decimal?               @map("calificacion_transportista") @db.Decimal(3, 2)
+  cuentaBancaria String?                @map("cuenta_bancaria_transportista") @db.VarChar(30)
+  estado         String                 @map("estado_transportista") @db.VarChar(20)
+  creadoEn       DateTime               @default(now()) @map("fecha_registro_transportista") @db.Timestamp(6)
+  conductores    Conductor[]
+  camiones       Camion[]
+  usuarios       UsuarioTransportista[]
+  liquidaciones  Liquidacion[]
+
+  @@map("transportista")
+}
+
+model Conductor {
+  id              Int                   @id @default(autoincrement()) @map("id_conductor")
+  transportistaId Int                   @map("id_transportista_conductor")
+  nombre          String                @map("nombre_conductor") @db.VarChar(100)
+  cedula          String                @unique @map("cedula_conductor") @db.VarChar(13)
+  fechaNacimiento DateTime?             @map("fecha_nacimiento_conductor") @db.Date
+  licencia        String                @map("licencia_conducir_conductor") @db.VarChar(20)
+  transportista   Transportista         @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_conductor_transportista")
+  rutas           Ruta[]
+  usuario         UsuarioTransportista?
+
+  @@map("conductor")
+}
+
+model Camion {
+  placa              String        @id @map("placa_vehiculo") @db.VarChar(10)
+  transportistaId    Int           @map("id_transportista_vehiculo")
+  alto               Decimal?      @map("alto_vehiculo") @db.Decimal(6, 2)
+  ancho              Decimal?      @map("ancho_vehiculo") @db.Decimal(6, 2)
+  profundidad        Decimal?      @map("profundidad_vehiculo") @db.Decimal(6, 2)
+  capacidadPesoKg    Decimal       @map("capacidad_peso_kg_vehiculo") @db.Decimal(10, 2)
+  capacidadVolumenM3 Decimal       @map("capacidad_volumen_m3_vehiculo") @db.Decimal(10, 2)
+  polizaSeguro       String?       @map("poliza_seguro_vehiculo") @db.VarChar(30)
+  vencimientoPoliza  DateTime?     @map("vencimiento_poliza_vehiculo") @db.Date
+  costoPorKm         Decimal       @map("costo_km_vehiculo") @db.Decimal(10, 2)
+  transportista      Transportista @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehiculo_transportista")
+  rutas              Ruta[]
+
+  @@map("vehiculo")
+}
+
+model UsuarioCliente {
+  id            Int         @id @default(autoincrement()) @map("id_usuario_cliente")
+  empresaId     Int         @map("id_cliente_usuario")
+  tipoUsuarioId Int         @map("id_tipo_usuario_cliente")
+  sucursalId    Int?        @map("id_sucursal_usuario")
+  nombre        String      @map("nombre_usuario_cliente") @db.VarChar(100)
+  correo        String      @unique @map("correo_usuario_cliente") @db.VarChar(120)
+  telefono      String?     @map("telefono_cliente") @db.VarChar(15)
+  usuario       String      @unique @map("usuario_cliente") @db.VarChar(50)
+  clave         String      @map("clave_cliente") @db.VarChar(255)
+  estado        String      @map("estado_usuario_cliente") @db.VarChar(20)
+  dosPasos      Boolean     @default(false) @map("dos_pasos_activo_usuario_cliente")
+  empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_cliente")
+  sucursal      Sucursal?   @relation(fields: [sucursalId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_sucursal")
+  tipoUsuario   TipoUsuario @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_tipo")
+  pedidos       Pedido[]
+  codigos       Codigo[]
+
+  @@map("usuario_cliente")
+}
+
+model UsuarioTransportista {
+  id              Int           @id @default(autoincrement()) @map("id_usuario_transportista")
+  transportistaId Int           @map("id_transportista_usuario")
+  tipoUsuarioId   Int           @map("id_tipo_usuario_transportista")
+  nombre          String        @map("nombre_usuario_transportista") @db.VarChar(100)
+  correo          String        @unique @map("correo_usuario_transportista") @db.VarChar(120)
+  telefono        String?       @map("telefono_transportista") @db.VarChar(15)
+  usuario         String        @unique @map("usuario_transportista") @db.VarChar(50)
+  clave           String        @map("clave_transportista") @db.VarChar(255)
+  estado          String        @map("estado_usuario_transportista") @db.VarChar(20)
+  dosPasos        Boolean       @default(false) @map("dos_pasos_activo_usuario_transportista")
+  conductorId     Int?          @unique @map("id_conductor_transportista")
+  conductor       Conductor?    @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_conductor")
+  tipoUsuario     TipoUsuario   @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_tipo")
+  transportista   Transportista @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_transportista")
+  codigos         Codigo[]
+
+  @@map("usuario_conductor")
+}
+
+model UsuarioAdmin {
+  id            Int          @id @default(autoincrement()) @map("id_admin_sistema")
+  tipoUsuarioId Int          @map("id_tipo_usuario_admin_sistema")
+  nombre        String       @map("nombre_admin_sistema") @db.VarChar(100)
+  correo        String       @unique @map("correo_admin_sistema") @db.VarChar(120)
+  telefono      String?      @map("telefono_admin_sistema") @db.VarChar(15)
+  usuario       String       @unique @map("usuario_admin_sistema") @db.VarChar(50)
+  clave         String       @map("clave_admin_sistema") @db.VarChar(255)
+  estado        String       @map("estado_admin_sistema") @db.VarChar(20)
+  creadoEn      DateTime     @default(now()) @map("fecha_registro_admin_sistema") @db.Timestamp(6)
+  dosPasos      Boolean      @default(false) @map("dos_pasos_activo_admin_sistema")
+  tipoUsuario   TipoUsuario  @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_admin_tipo")
+  codigos       Codigo[]
+  incidencias   Incidencia[]
+
+  @@map("usuario_admin")
+}
+
+model Ruta {
+  id               Int          @id @default(autoincrement()) @map("id_ruta")
+  camionPlaca      String       @map("placa_vehiculo_ruta") @db.VarChar(10)
+  conductorId      Int          @map("id_conductor_ruta")
+  origenProvincia  String       @map("origen_provincia_ruta") @db.VarChar(80)
+  destinoProvincia String       @map("destino_provincia_ruta") @db.VarChar(80)
+  fechaSalida      DateTime     @map("fecha_salida_ruta") @db.Timestamp(6)
+  llegadaEstimada  DateTime     @map("fecha_llegada_estimada_ruta") @db.Timestamp(6)
+  llegadaReal      DateTime?    @map("fecha_llegada_real_ruta") @db.Timestamp(6)
+  pesoOcupadoKg    Decimal      @default(0) @map("peso_ocupado_kg_ruta") @db.Decimal(10, 2)
+  volumenOcupadoM3 Decimal      @default(0) @map("volumen_ocupado_m3_ruta") @db.Decimal(10, 2)
+  tarifaKg         Decimal      @map("tarifa_kg_ruta") @db.Decimal(10, 2)
+  tarifaM3         Decimal      @map("tarifa_m3_ruta") @db.Decimal(10, 2)
+  distanciaTotalKm Decimal?     @map("distancia_km_ruta") @db.Decimal(10, 2)
+  costoTotal       Decimal      @default(0) @map("costo_total_ruta") @db.Decimal(12, 2)
+  estado           String       @map("estado_ruta") @db.VarChar(20)
+  camion           Camion       @relation(fields: [camionPlaca], references: [placa], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_vehiculo")
+  conductor        Conductor    @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_conductor")
+  pedidos          Pedido[]
+  liquidacion      Liquidacion?
+
+  @@index([conductorId], map: "ix_ruta_conductor")
+  @@index([estado, fechaSalida], map: "ix_ruta_estado_salida")
+  @@map("ruta")
+}
+
+model Pedido {
+  id                    Int            @id @default(autoincrement()) @map("id_solicitud")
+  origenProvincia       String         @map("origen_provincia_solicitud") @db.VarChar(80)
+  creadoPorId           Int            @map("id_usuario_cliente_solicitud")
+  origenDireccion       String         @map("origen_direccion_solicitud") @db.VarChar(200)
+  rutaId                Int?           @map("id_ruta_solicitud")
+  creadoEn              DateTime       @default(now()) @map("fecha_creacion_solicitud") @db.Timestamp(6)
+  origenLat             Decimal?       @map("origen_latitud_solicitud") @db.Decimal(9, 6)
+  origenLng             Decimal?       @map("origen_longitud_solicitud") @db.Decimal(9, 6)
+  destinoProvincia      String         @map("destino_provincia_solicitud") @db.VarChar(80)
+  destinoDireccion      String         @map("destino_direccion_solicitud") @db.VarChar(200)
+  destinoLat            Decimal?       @map("destino_latitud_solicitud") @db.Decimal(9, 6)
+  destinoLng            Decimal?       @map("destino_longitud_solicitud") @db.Decimal(9, 6)
+  fechaRecogida         DateTime       @map("fecha_recogida_solicitud") @db.Date
+  fechaEntregaRequerida DateTime       @map("fecha_entrega_requerida_solicitud") @db.Date
+  descripcionCarga      String?        @map("descripcion_carga_solicitud") @db.VarChar(255)
+  tipoMercancia         String?        @map("tipo_mercancia_solicitud") @db.VarChar(50)
+  pesoKg                Decimal        @map("peso_kg_solicitud") @db.Decimal(10, 2)
+  volumenM3             Decimal        @map("volumen_m3_solicitud") @db.Decimal(10, 2)
+  bultos                Int            @map("cantidad_bultos_solicitud")
+  valorDeclarado        Decimal?       @map("valor_declarado_solicitud") @db.Decimal(12, 2)
+  requiereRefrigeracion Boolean        @default(false) @map("requiere_refrigeracion_solicitud")
+  instrucciones         String?        @map("instrucciones_especiales_solicitud") @db.VarChar(255)
+  distanciaCompartidaKm Decimal?       @map("distancia_compartida_km_solicitud") @db.Decimal(10, 2)
+  precioCotizado        Decimal?       @map("precio_cotizado_solicitud") @db.Decimal(12, 2)
+  precioIndividual      Decimal?       @map("precio_individual_solicitud") @db.Decimal(12, 2)
+  estado                String         @map("estado_solicitud") @db.VarChar(20)
+  creadoPor             UsuarioCliente @relation(fields: [creadoPorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_usuario_cliente")
+  ruta                  Ruta?          @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_ruta")
+  paradas               ParadaRuta[]
+  entrega               Entrega?
+  notificaciones        Notificacion[]
+  factura               Factura?
+  incidencias           Incidencia[]
+
+  @@index([rutaId], map: "ix_solicitud_ruta")
+  @@index([creadoPorId, creadoEn], map: "ix_solicitud_usuario_fecha")
+  @@map("solicitud")
+}
+
+model ParadaRuta {
+  pedidoId     Int       @map("id_solicitud_parada")
+  tipo         String    @map("tipo_parada") @db.VarChar(10)
+  orden        Int       @map("orden_parada") @db.SmallInt
+  horaEstimada DateTime? @map("hora_estimada_parada") @db.Timestamp(6)
+  horaReal     DateTime? @map("hora_real_parada") @db.Timestamp(6)
+  pedido       Pedido    @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_parada_solicitud")
+
+  @@id([pedidoId, tipo], map: "pk_parada")
+  @@map("parada")
+}
+
+model Entrega {
+  id              Int           @id @default(autoincrement()) @map("id_confirmacion_entrega")
+  pedidoId        Int           @unique @map("id_solicitud_confirmacion")
+  recibidoPor     String        @map("recibido_por_confirmacion") @db.VarChar(100)
+  bultosCompletos Boolean       @map("bultos_completos_confirmacion")
+  nota            String?       @map("nota_confirmacion") @db.VarChar(255)
+  confirmadaEn    DateTime      @default(now()) @map("fecha_confirmacion") @db.Timestamp(6)
+  pedido          Pedido        @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_confirmacion_solicitud")
+  fotos           FotoEntrega[]
+
+  @@map("confirmacion_entrega")
+}
+
+model FotoEntrega {
+  id          Int      @id @default(autoincrement()) @map("id_foto_entrega")
+  entregaId   Int      @map("id_confirmacion_foto")
+  rutaArchivo String   @map("ruta_archivo_foto") @db.VarChar(255)
+  tipo        String?  @map("tipo_foto") @db.VarChar(30)
+  tamanoBytes Int?     @map("tamano_bytes_foto")
+  subidaEn    DateTime @default(now()) @map("fecha_subida_foto") @db.Timestamp(6)
+  entrega     Entrega  @relation(fields: [entregaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_foto_confirmacion")
+
+  @@map("foto_entrega")
+}
+
+model Notificacion {
+  id        Int      @id @default(autoincrement()) @map("id_notificacion")
+  pedidoId  Int      @map("id_solicitud_notificacion")
+  tipo      String   @map("tipo_notificacion") @db.VarChar(30)
+  mensaje   String   @map("mensaje_notificacion") @db.VarChar(255)
+  enviadaEn DateTime @default(now()) @map("fecha_envio_notificacion") @db.Timestamp(6)
+  leida     Boolean  @default(false) @map("leida_notificacion")
+  pedido    Pedido   @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notificacion_solicitud")
+
+  @@map("notificacion")
+}
+
+model Factura {
+  id        Int      @id @default(autoincrement()) @map("num_factura")
+  emitidaEn DateTime @default(now()) @map("fecha_emision_factura") @db.Timestamp(6)
+  subtotal  Decimal  @map("subtotal_factura") @db.Decimal(12, 2)
+  itbis     Decimal  @map("itbis_factura") @db.Decimal(12, 2)
+  total     Decimal  @map("total_factura") @db.Decimal(12, 2)
+  estado    String   @map("estado_factura") @db.VarChar(20)
+  pedidoId  Int      @unique @map("id_solicitud_factura")
+  pedido    Pedido   @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_factura_solicitud")
+  pago      Pago?
+
+  @@map("factura")
+}
+
+model Pago {
+  id         Int      @id @default(autoincrement()) @map("id_pago")
+  facturaId  Int      @unique @map("num_factura_pago")
+  fecha      DateTime @default(now()) @map("fecha_pago") @db.Timestamp(6)
+  monto      Decimal  @map("monto_pago") @db.Decimal(12, 2)
+  metodo     String   @map("metodo_pago") @db.VarChar(30)
+  referencia String?  @map("referencia_pago") @db.VarChar(50)
+  estado     String   @map("estado_pago") @db.VarChar(20)
+  factura    Factura  @relation(fields: [facturaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_pago_factura")
+
+  @@map("pago")
+}
+
+model Liquidacion {
+  id              Int           @id @default(autoincrement()) @map("id_liquidacion")
+  rutaId          Int           @unique @map("id_ruta_liquidacion")
+  montoBruto      Decimal       @map("monto_bruto_liquidacion") @db.Decimal(12, 2)
+  comision        Decimal       @map("comision_liquidacion") @db.Decimal(12, 2)
+  montoNeto       Decimal       @map("monto_neto_liquidacion") @db.Decimal(12, 2)
+  fecha           DateTime?     @map("fecha_liquidacion") @db.Timestamp(6)
+  estado          String        @map("estado_liquidacion") @db.VarChar(20)
+  transportistaId Int           @map("id_transportista_liquidacion")
+  ruta            Ruta          @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_liquidacion_ruta")
+  transportista   Transportista @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_liquidacion_transportista")
+
+  @@map("liquidacion")
+}
+
+model Incidencia {
+  id                   Int            @id @default(autoincrement()) @map("id_incidencia")
+  tipoId               Int            @map("id_tipo_incidencia")
+  pedidoId             Int?           @map("id_solicitud_incidencia")
+  adminId              Int?           @map("id_admin_incidencia")
+  detalle              String         @map("detalle_incidencia") @db.VarChar(500)
+  requiereReasignacion Boolean        @default(false) @map("requiere_reasignacion_incidencia")
+  lat                  Decimal?       @map("latitud_incidencia") @db.Decimal(9, 6)
+  lng                  Decimal?       @map("longitud_incidencia") @db.Decimal(9, 6)
+  reportadaEn          DateTime       @default(now()) @map("fecha_reporte_incidencia") @db.Timestamp(6)
+  estado               String         @map("estado_incidencia") @db.VarChar(20)
+  resueltaEn           DateTime?      @map("fecha_resolucion_incidencia") @db.Timestamp(6)
+  notaResolucion       String?        @map("nota_resolucion_incidencia") @db.VarChar(255)
+  admin                UsuarioAdmin?  @relation(fields: [adminId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incidencia_admin")
+  pedido               Pedido?        @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incidencia_solicitud")
+  tipo                 TipoIncidencia @relation(fields: [tipoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incidencia_tipo")
+
+  @@map("incidencia")
+}
+
+/// Tiene el CHECK ck_codigo_un_solo_usuario (exactamente un usuario), que Prisma no modela.
+model Codigo {
+  id                     Int                   @id @default(autoincrement()) @map("id_codigo")
+  usuarioClienteId       Int?                  @map("id_usuario_cliente_codigo")
+  usuarioTransportistaId Int?                  @map("id_usuario_transportista_codigo")
+  adminId                Int?                  @map("id_admin_codigo")
+  proposito              String                @map("proposito_codigo") @db.VarChar(20)
+  codigoHash             String                @map("codigo_hash_codigo") @db.VarChar(255)
+  correoDestino          String                @map("correo_destino_codigo") @db.VarChar(120)
+  creadoEn               DateTime              @default(now()) @map("fecha_creacion_codigo") @db.Timestamp(6)
+  fechaExpiracion        DateTime              @map("fecha_expiracion_codigo") @db.Timestamp(6)
+  fechaUso               DateTime?             @map("fecha_uso_codigo") @db.Timestamp(6)
+  intentos               Int                   @default(0) @map("intentos_codigo") @db.SmallInt
+  admin                  UsuarioAdmin?         @relation(fields: [adminId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_codigo_usuario_admin")
+  usuarioCliente         UsuarioCliente?       @relation(fields: [usuarioClienteId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_codigo_usuario_cliente")
+  usuarioTransportista   UsuarioTransportista? @relation(fields: [usuarioTransportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_codigo_usuario_conductor")
+
+  @@index([proposito, fechaExpiracion], map: "ix_codigo_vigente")
+  @@map("codigo_verificacion")
 }

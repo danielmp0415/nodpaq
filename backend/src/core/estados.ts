@@ -1,0 +1,30 @@
+export const EstadoPedido = {
+  PENDIENTE: "PENDIENTE",
+  ASIGNADO: "ASIGNADO",
+  PROGRAMADO: "PROGRAMADO",
+  EN_TRANSITO: "EN_TRANSITO",
+  ENTREGADO: "ENTREGADO",
+} as const;
+export type EstadoPedido = (typeof EstadoPedido)[keyof typeof EstadoPedido];
+
+export const EstadoRuta = {
+  ABIERTA: "ABIERTA",
+  PROGRAMADA: "PROGRAMADA",
+  EN_CURSO: "EN_CURSO",
+  COMPLETADA: "COMPLETADA",
+} as const;
+export type EstadoRuta = (typeof EstadoRuta)[keyof typeof EstadoRuta];
+
+export const EstadoTransportista = {
+  PENDIENTE: "PENDIENTE",
+  APROBADO: "APROBADO",
+  RECHAZADO: "RECHAZADO",
+} as const;
+export type EstadoTransportista = (typeof EstadoTransportista)[keyof typeof EstadoTransportista];
+
+export const EstadoIncidencia = {
+  ABIERTA: "ABIERTA",
+  EN_PROCESO: "EN_PROCESO",
+  RESUELTA: "RESUELTA",
+} as const;
+export type EstadoIncidencia = (typeof EstadoIncidencia)[keyof typeof EstadoIncidencia];

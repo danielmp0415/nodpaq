@@ -22,10 +22,12 @@ services:
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      DB_INIT_DIR: /db/init
     ports:
       - "3000:3000"
     volumes:
       - ./backend:/app
+      - ./db:/db:ro # esquema para las pruebas (tests/global-setup.ts)
       - /app/node_modules
       - uploads:/app/uploads # fotos de entrega
     depends_on:

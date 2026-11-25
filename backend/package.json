@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
-    "prisma:migrate": "prisma migrate dev",
+    "db:pull": "prisma db pull && prisma generate",
     "prisma:studio": "prisma studio",
     "lint": "eslint . --max-warnings 0",
     "test": "TZ=America/Santo_Domingo vitest run --coverage"
