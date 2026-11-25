@@ -3,6 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Las pruebas del backend usan la BD de Postgres (crean <POSTGRES_DB>_test), así que va antes.
+echo "==> Levantando base de datos"
+docker compose up -d --wait db
+
 echo "==> Lint y tests"
 (cd backend && npm run lint && npm test)
 (cd frontend && npm run lint && npm test)
