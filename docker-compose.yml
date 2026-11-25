@@ -8,9 +8,11 @@ services:
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data # los datos sobreviven a stop/restart; se borran solo con `down -v`
+      - ./db/init:/docker-entrypoint-initdb.d:ro # esquema y datos de git: se cargan solo si el volumen está vacío
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      # -h 127.0.0.1: mientras carga db/init Postgres solo escucha por socket, así no se marca sano antes de tiempo
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10

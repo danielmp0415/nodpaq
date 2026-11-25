@@ -1,0 +1,38 @@
+# Base de datos
+
+`init/` tiene el esquema y los datos que comparte el equipo por git:
+
+- `01_plataforma_logistica_3FN.sql` — tablas (diagrama Lucid, hoja "3FN").
+- `02_plataforma_logistica_seed.sql` — datos. Las cuentas usan la clave `demo1234`.
+
+Docker ejecuta los dos archivos, en orden, **solo la primera vez**, cuando el volumen
+`pgdata` está vacío.
+
+## ¿Se pierden los datos al detener Docker?
+
+No. `docker compose stop`, `down` o reiniciar la computadora los conservan.
+Solo se borran con `docker compose down -v` o con `./scripts/db-reiniciar.sh`.
+
+## Compartir mis datos
+
+```bash
+./scripts/db-exportar.sh          # vuelca la BD actual en init/02_plataforma_logistica_seed.sql
+git diff db/                      # revisar qué cambió
+git add db/init/02_plataforma_logistica_seed.sql && git commit -m "chore(db): datos actualizados"
+git push
+```
+
+## Recibir los datos de otro (después de `git pull`)
+
+```bash
+./scripts/db-reiniciar.sh         # borra tu BD local y la recrea desde db/init
+```
+
+Ojo: reemplaza tus datos locales. Si tienes datos propios, expórtalos antes y
+pónganse de acuerdo sobre cuál versión subir, porque el archivo de datos es uno solo.
+
+## Cambiar el esquema
+
+Edita `01_plataforma_logistica_3FN.sql` (y el diagrama), luego `./scripts/db-reiniciar.sh`.
+Si la BD ya tenía datos que importan, expórtalos antes y ajusta el archivo de datos
+a las columnas nuevas.
