@@ -49,10 +49,6 @@ export function buscarVigentePorHash({ proposito, valor, ahora, ref }: Busqueda)
   });
 }
 
-export function contarRecientes(ref: UsuarioRef, proposito: Proposito, desde: Date): Promise<number> {
-  return prisma.codigo.count({ where: { ...columna(ref), proposito, creadoEn: { gte: desde } } });
-}
-
 export function buscarVigente(ref: UsuarioRef, proposito: Proposito, ahora: Date): Promise<Codigo | null> {
   return prisma.codigo.findFirst({
     where: { ...columna(ref), proposito, fechaUso: null, fechaExpiracion: { gt: ahora } },

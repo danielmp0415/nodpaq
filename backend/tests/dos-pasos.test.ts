@@ -100,6 +100,15 @@ describe("verificación en dos pasos", () => {
     expect((await reenviar()).status).toBe(204);
   });
 
+  it("reenviar en paralelo respeta el tope y deja un solo código activo", async () => {
+    await conDosPasos("a@ozama.do");
+    const d = await desafio("a@ozama.do");
+    const rs = await Promise.all(Array.from({ length: 6 }, () => request(app).post("/auth/reenviar-codigo").send({ desafio: d })));
+    expect(rs.filter((r) => r.status === 204).length).toBeLessThanOrEqual(2); // el login ya emitió 1 de 3
+    expect(await prisma.codigo.count({ where: { proposito: "LOGIN_2FA" } })).toBeLessThanOrEqual(3);
+    expect(await prisma.codigo.count({ where: { proposito: "LOGIN_2FA", fechaUso: null } })).toBe(1);
+  });
+
   it("restablecer la clave invalida los códigos de login pendientes", async () => {
     await conDosPasos("a@ozama.do");
     const d = await desafio("a@ozama.do");

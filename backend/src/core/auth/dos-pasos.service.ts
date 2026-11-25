@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
 import { prisma } from "../../db.js";
-import { buscarVigente, buscarVigentePorHash, consumir, contarRecientes, guardarCodigo, iguales, invalidar, sha256 } from "./codigos.js";
+import { buscarVigente, buscarVigentePorHash, columna, consumir, guardarCodigo, iguales, invalidar, sha256 } from "./codigos.js";
 import { actualizarUsuario, datosUsuario, type UsuarioRef } from "./usuarios.js";
 
 const MAX_INTENTOS = 5;
@@ -12,18 +12,32 @@ const MIN = 60_000;
 const VIGENCIA_CODIGO_MS = 10 * MIN;
 const VIGENCIA_DISPOSITIVO_MS = 30 * 24 * 60 * MIN;
 
+// Cuenta + invalida + crea bajo un candado por usuario: peticiones en paralelo no saltan el tope ni dejan varios códigos activos.
+type Emision = { ref: UsuarioRef; codigo: string; correo: string; ahora: Date };
+
+async function emitirCodigo({ ref, codigo, correo, ahora }: Emision): Promise<number> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ref.tabla}::text), ${ref.id}::int)`;
+    const desde = new Date(ahora.getTime() - VIGENCIA_CODIGO_MS);
+    const recientes = await tx.codigo.count({ where: { ...columna(ref), proposito: "LOGIN_2FA", creadoEn: { gte: desde } } });
+    if (recientes >= MAX_CODIGOS_POR_VENTANA) throw new AppError(429, "Espera unos minutos antes de pedir otro código");
+    await tx.codigo.updateMany({ where: { ...columna(ref), proposito: "LOGIN_2FA", fechaUso: null }, data: { fechaUso: ahora } });
+    const fila = await tx.codigo.create({
+      data: { ...columna(ref), proposito: "LOGIN_2FA", codigoHash: sha256(codigo), correoDestino: correo, fechaExpiracion: new Date(ahora.getTime() + VIGENCIA_CODIGO_MS) },
+    });
+    return fila.id;
+  });
+}
+
 export async function enviarCodigo(ref: UsuarioRef, ahora = new Date()): Promise<void> {
-  const recientes = await contarRecientes(ref, "LOGIN_2FA", new Date(ahora.getTime() - VIGENCIA_CODIGO_MS));
-  if (recientes >= MAX_CODIGOS_POR_VENTANA) throw new AppError(429, "Espera unos minutos antes de pedir otro código");
   const { correo } = await datosUsuario(ref);
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  await invalidar(ref, "LOGIN_2FA", ahora);
-  const fila = await guardarCodigo({ ref, proposito: "LOGIN_2FA", valor: codigo, correo, vigenciaMs: VIGENCIA_CODIGO_MS, ahora });
+  const filaId = await emitirCodigo({ ref, codigo, correo, ahora });
   try {
     await enviarCorreo({ para: correo, asunto: "Tu código de verificación", texto: `Tu código de verificación: ${codigo}\nVence en 10 minutos.` });
   } catch (e) {
     console.error("No se pudo enviar el código de verificación", e);
-    await consumir(fila.id, ahora); // que no quede un código usable que el usuario nunca recibió
+    await consumir(filaId, ahora); // que no quede un código usable que el usuario nunca recibió
     throw new AppError(502, "No pudimos enviar el código, intenta de nuevo");
   }
 }
