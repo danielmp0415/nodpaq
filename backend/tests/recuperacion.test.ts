@@ -1,0 +1,82 @@
+import request from "supertest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import { prisma } from "../src/db.js";
+import { enviarCorreo } from "../src/lib/correo.js";
+import { crearEmpresa, crearTransportista } from "./helpers.js";
+
+vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
+
+const app = createApp();
+const recuperar = (email: string) => request(app).post("/auth/recuperar").send({ email });
+const restablecer = (token: string, password: string) => request(app).post("/auth/restablecer").send({ token, password });
+const login = (email: string, password: string) => request(app).post("/auth/login").send({ email, password });
+const tokenEnviado = () => {
+  const texto = vi.mocked(enviarCorreo).mock.lastCall![0].texto;
+  return new URL(texto.match(/https?:\S+/)![0]).searchParams.get("token")!;
+};
+
+beforeEach(() => {
+  vi.mocked(enviarCorreo).mockReset();
+  vi.mocked(enviarCorreo).mockResolvedValue(undefined);
+});
+
+describe("recuperación de contraseña", () => {
+  it("recuperar envía enlace y restablecer cambia la clave una sola vez", async () => {
+    await crearEmpresa(app, { email: "a@ozama.do" });
+    expect((await recuperar("a@ozama.do")).status).toBe(204);
+    expect(vi.mocked(enviarCorreo).mock.calls[0][0].para).toBe("a@ozama.do");
+    const token = tokenEnviado();
+    expect((await restablecer(token, "nueva12345")).status).toBe(204);
+    expect((await login("a@ozama.do", "nueva12345")).status).toBe(200);
+    expect((await login("a@ozama.do", "secreta123")).status).toBe(401);
+    expect((await restablecer(token, "otra12345")).status).toBe(400);
+  });
+
+  it("guarda solo el hash del token y funciona con usuarios de transportista", async () => {
+    await crearTransportista(app);
+    const u = await prisma.usuarioTransportista.findFirstOrThrow();
+    await recuperar(u.correo);
+    const token = tokenEnviado();
+    const fila = await prisma.codigo.findFirstOrThrow();
+    expect(fila.codigoHash).not.toBe(token);
+    expect(fila).toMatchObject({ proposito: "RECUPERAR_CLAVE", usuarioTransportistaId: u.id, correoDestino: u.correo });
+    expect((await restablecer(token, "nueva12345")).status).toBe(204);
+    expect((await login(u.correo, "nueva12345")).status).toBe(200);
+  });
+
+  it("email inexistente → 204 y no envía correo", async () => {
+    expect((await recuperar("nadie@ozama.do")).status).toBe(204);
+    expect(enviarCorreo).not.toHaveBeenCalled();
+  });
+
+  it("si el correo falla igual responde 204", async () => {
+    await crearEmpresa(app, { email: "a@ozama.do" });
+    vi.mocked(enviarCorreo).mockRejectedValue(new Error("smtp caído"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect((await recuperar("a@ozama.do")).status).toBe(204);
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it("token vencido, inventado o clave corta → 400", async () => {
+    await crearEmpresa(app, { email: "a@ozama.do" });
+    await recuperar("a@ozama.do");
+    const token = tokenEnviado();
+    await prisma.codigo.updateMany({ data: { fechaExpiracion: new Date(Date.now() - 1000) } });
+    const r = await restablecer(token, "nueva12345");
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: "Token inválido o vencido" });
+    expect((await restablecer("inventado", "nueva12345")).status).toBe(400);
+    expect((await restablecer(token, "corta")).status).toBe(400);
+  });
+
+  it("pedir otro enlace invalida el anterior", async () => {
+    await crearEmpresa(app, { email: "a@ozama.do" });
+    await recuperar("a@ozama.do");
+    const viejo = tokenEnviado();
+    await recuperar("a@ozama.do");
+    expect((await restablecer(viejo, "nueva12345")).status).toBe(400);
+    expect((await restablecer(tokenEnviado(), "nueva12345")).status).toBe(204);
+  });
+});

@@ -4,7 +4,9 @@ import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { EstadoTransportista } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
-import { firmarToken, type UsuarioSesion } from "./sesion.js";
+import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
+import { datosUsuario, type UsuarioRef } from "./usuarios.js";
+import { firmarDesafio, firmarToken, type UsuarioSesion } from "./sesion.js";
 
 export type DatosUsuario = { nombreUsuario: string; telefono?: string | undefined; email: string; password: string };
 export type DatosEmpresa = DatosUsuario & {
@@ -24,14 +26,14 @@ export type DatosTransportista = DatosUsuario & {
   direccion: string;
 };
 type Resultado = { token: string; rol: Rol };
-type Encontrado = { clave: string; estado: string; sesion: UsuarioSesion };
+type Encontrado = { clave: string; estado: string; dosPasos: boolean; sesion: UsuarioSesion };
 
-const COSTO_BCRYPT = 10;
+export const COSTO_BCRYPT = 10;
 // Hash real (60 chars) para que un correo desconocido cueste lo mismo que uno conocido.
 export const HASH_FALSO = bcrypt.hashSync("no-es-una-clave", COSTO_BCRYPT);
 const credencialesInvalidas = () => new AppError(401, "Credenciales inválidas");
 
-async function buscarPorEmail(email: string): Promise<Encontrado | null> {
+export async function buscarPorEmail(email: string): Promise<Encontrado | null> {
   const where = { correo: email };
   const include = { tipoUsuario: true };
   const [c, t, a] = await Promise.all([
@@ -42,22 +44,37 @@ async function buscarPorEmail(email: string): Promise<Encontrado | null> {
   const nulos = { clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
   if (c) {
     const sesion = { ...nulos, id: c.id, tabla: "cliente" as const, rol: rolDeTipo(c.tipoUsuario.nombre), clienteId: c.empresaId, sucursalId: c.sucursalId };
-    return { clave: c.clave, estado: c.estado, sesion };
+    return { clave: c.clave, estado: c.estado, dosPasos: c.dosPasos, sesion };
   }
   if (t) {
     const sesion = { ...nulos, id: t.id, tabla: "transportista" as const, rol: rolDeTipo(t.tipoUsuario.nombre), transportistaId: t.transportistaId, conductorId: t.conductorId };
-    return { clave: t.clave, estado: t.estado, sesion };
+    return { clave: t.clave, estado: t.estado, dosPasos: t.dosPasos, sesion };
   }
-  if (a) return { clave: a.clave, estado: a.estado, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre) } };
+  if (a) return { clave: a.clave, estado: a.estado, dosPasos: a.dosPasos, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre) } };
   return null;
 }
 
-export async function iniciarSesion(email: string, password: string): Promise<Resultado> {
+export type ResultadoLogin = Resultado | { requiereCodigo: true; desafio: string };
+
+export async function iniciarSesion(email: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
   const u = await buscarPorEmail(email);
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si el correo existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
   if (!u || !ok || u.estado === "INACTIVO") throw credencialesInvalidas();
+  if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
+    await enviarCodigo(u.sesion);
+    return { requiereCodigo: true, desafio: firmarDesafio(u.sesion) };
+  }
   return { token: firmarToken(u.sesion), rol: u.sesion.rol };
+}
+
+// Tras acertar el código: sesión completa del usuario (y dispositivo recordado si lo pidió).
+export async function completarLogin(ref: UsuarioRef, recordar: boolean): Promise<Resultado & { dispositivo?: string }> {
+  const { correo } = await datosUsuario(ref);
+  const u = await buscarPorEmail(correo);
+  if (!u || u.estado === "INACTIVO") throw credencialesInvalidas();
+  const dispositivo = recordar ? await recordarDispositivo(ref) : undefined;
+  return { token: firmarToken(u.sesion), rol: u.sesion.rol, ...(dispositivo ? { dispositivo } : {}) };
 }
 
 async function verificarEmailLibre(email: string): Promise<void> {
