@@ -27,6 +27,8 @@ type Resultado = { token: string; rol: Rol };
 type Encontrado = { clave: string; estado: string; sesion: UsuarioSesion };
 
 const COSTO_BCRYPT = 10;
+// Hash real (60 chars) para que un correo desconocido cueste lo mismo que uno conocido.
+export const HASH_FALSO = bcrypt.hashSync("no-es-una-clave", COSTO_BCRYPT);
 const credencialesInvalidas = () => new AppError(401, "Credenciales inválidas");
 
 async function buscarPorEmail(email: string): Promise<Encontrado | null> {
@@ -53,7 +55,7 @@ async function buscarPorEmail(email: string): Promise<Encontrado | null> {
 export async function iniciarSesion(email: string, password: string): Promise<Resultado> {
   const u = await buscarPorEmail(email);
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si el correo existe por el tiempo de respuesta.
-  const ok = await bcrypt.compare(password, u?.clave ?? "$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvali");
+  const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
   if (!u || !ok || u.estado === "INACTIVO") throw credencialesInvalidas();
   return { token: firmarToken(u.sesion), rol: u.sesion.rol };
 }

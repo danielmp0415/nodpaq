@@ -43,17 +43,25 @@ export const datosTransportista = (extra: Record<string, unknown> = {}) => {
   };
 };
 
+async function registrar(app: Express, ruta: string, datos: { email: string }): Promise<string> {
+  const res = await request(app).post(`/auth/registro/${ruta}`).send(datos);
+  if (res.status !== 201) throw new Error(`Registro falló (${res.status}): ${JSON.stringify(res.body)}`);
+  return (res.body as { token: string }).token;
+}
+
 export async function crearEmpresa(app: Express, datos: Record<string, unknown> = {}) {
-  const res = await request(app).post("/auth/registro/empresa").send(datosEmpresa(datos));
-  const u = await prisma.usuarioCliente.findFirstOrThrow({ orderBy: { id: "desc" } });
-  return { token: (res.body as { token: string }).token, clienteId: u.empresaId, sucursalId: u.sucursalId! };
+  const d = datosEmpresa(datos);
+  const token = await registrar(app, "empresa", d);
+  const u = await prisma.usuarioCliente.findUniqueOrThrow({ where: { correo: d.email } });
+  return { token, clienteId: u.empresaId, sucursalId: u.sucursalId! };
 }
 
 export async function crearTransportista(app: Express, { aprobado = true } = {}) {
-  const res = await request(app).post("/auth/registro/transportista").send(datosTransportista());
-  const u = await prisma.usuarioTransportista.findFirstOrThrow({ orderBy: { id: "desc" } });
+  const d = datosTransportista();
+  const token = await registrar(app, "transportista", d);
+  const u = await prisma.usuarioTransportista.findUniqueOrThrow({ where: { correo: d.email } });
   if (aprobado) await prisma.transportista.update({ where: { id: u.transportistaId }, data: { estado: EstadoTransportista.APROBADO } });
-  return { token: (res.body as { token: string }).token, transportistaId: u.transportistaId };
+  return { token, transportistaId: u.transportistaId };
 }
 
 type Org = { clienteId?: number; sucursalId?: number; transportistaId?: number };
@@ -63,25 +71,36 @@ const base = async (tipo: string) => {
   return { nombre: "Usuario", correo: `u${k}@x.do`, usuario: `u${k}@x.do`, clave: await bcrypt.hash("secreta123", 4), estado: "ACTIVO", tipoUsuarioId: id };
 };
 
-// Crea el usuario con prisma en la tabla del rol (como un alta directa) y devuelve un token firmado.
+const crearConductor = (transportistaId: number) =>
+  prisma.conductor.create({ data: { transportistaId, nombre: "Cond", cedula: `00${unico()}`.padEnd(11, "0"), licencia: "L-1" } });
+
+async function sesionTransportista(rol: "CONDUCTOR" | "ADMIN_TRANSPORTISTA", transportistaId: number): Promise<UsuarioSesion> {
+  const conductor = rol === "CONDUCTOR" ? await crearConductor(transportistaId) : null;
+  const tipo = rol === "CONDUCTOR" ? "Conductor" : "Transportista Admin";
+  const u = await prisma.usuarioTransportista.create({
+    data: { ...(await base(tipo)), transportistaId, conductorId: conductor?.id ?? null },
+  });
+  return { ...nulos, id: u.id, tabla: "transportista", rol, transportistaId, conductorId: u.conductorId };
+}
+
+async function sesionCliente(rol: "ADMIN_CLIENTE" | "CLIENTE", org: Org): Promise<UsuarioSesion> {
+  const tipo = rol === "ADMIN_CLIENTE" ? "Cliente Administrador" : "Cliente Operador";
+  const u = await prisma.usuarioCliente.create({
+    data: { ...(await base(tipo)), empresaId: org.clienteId!, sucursalId: org.sucursalId ?? null },
+  });
+  return { ...nulos, id: u.id, tabla: "cliente", rol, clienteId: u.empresaId, sucursalId: u.sucursalId };
+}
+
+// Crea el usuario con prisma en la tabla y con el tipo que corresponden al rol, y devuelve un token firmado.
 export async function crearUsuario(rol: Rol, org: Org = {}): Promise<{ token: string; id: number }> {
   let sesion: UsuarioSesion;
   if (rol === "ADMIN_PLATAFORMA") {
     const u = await prisma.usuarioAdmin.create({ data: await base("Administrador") });
     sesion = { ...nulos, id: u.id, tabla: "admin", rol };
-  } else if (rol === "CONDUCTOR") {
-    const c = await prisma.conductor.create({
-      data: { transportistaId: org.transportistaId!, nombre: "Cond", cedula: `00${unico()}`.padEnd(11, "0"), licencia: "L-1" },
-    });
-    const u = await prisma.usuarioTransportista.create({
-      data: { ...(await base("Conductor")), transportistaId: org.transportistaId!, conductorId: c.id },
-    });
-    sesion = { ...nulos, id: u.id, tabla: "transportista", rol, transportistaId: u.transportistaId, conductorId: c.id };
+  } else if (rol === "CONDUCTOR" || rol === "ADMIN_TRANSPORTISTA") {
+    sesion = await sesionTransportista(rol, org.transportistaId!);
   } else {
-    const u = await prisma.usuarioCliente.create({
-      data: { ...(await base("Cliente Operador")), empresaId: org.clienteId!, sucursalId: org.sucursalId ?? null },
-    });
-    sesion = { ...nulos, id: u.id, tabla: "cliente", rol, clienteId: u.empresaId, sucursalId: u.sucursalId };
+    sesion = await sesionCliente(rol, org);
   }
   return { token: firmarToken(sesion), id: sesion.id };
 }

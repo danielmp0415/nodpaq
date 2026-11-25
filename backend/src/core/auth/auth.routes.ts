@@ -3,10 +3,10 @@ import { z } from "zod";
 import { iniciarSesion, registrarEmpresa, registrarTransportista } from "./auth.service.js";
 
 const usuario = {
-  nombreUsuario: z.string().min(1),
+  nombreUsuario: z.string().min(1).max(100),
   telefono: z.string().max(15).optional(),
-  email: z.email().max(120).transform((e) => e.toLowerCase()),
-  password: z.string().min(8),
+  email: z.email().max(50).transform((e) => e.toLowerCase()), // columna usuario_* es VarChar(50)
+  password: z.string().min(8).max(72), // bcrypt ignora lo que pase de 72 bytes
 };
 const organizacion = {
   razonSocial: z.string().min(1).max(150),
@@ -23,8 +23,8 @@ const empresa = z.object({
     provincia: z.string().min(1).max(80),
     municipio: z.string().max(80).optional(),
     direccion: z.string().min(1).max(200),
-    lat: z.number().optional(),
-    lng: z.number().optional(),
+    lat: z.number().min(-90).max(90).optional(),
+    lng: z.number().min(-180).max(180).optional(),
   }),
 });
 const transportista = z.object({
@@ -33,7 +33,7 @@ const transportista = z.object({
   provincia: z.string().min(1).max(80),
   direccion: z.string().min(1).max(200),
 });
-const login = z.object({ email: z.string().min(1).transform((e) => e.toLowerCase()), password: z.string().min(1) });
+const login = z.object({ email: z.string().min(1).transform((e) => e.toLowerCase()), password: z.string().min(1).max(72) });
 
 export const authRouter = Router();
 

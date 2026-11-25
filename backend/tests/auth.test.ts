@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
+import { HASH_FALSO } from "../src/core/auth/auth.service.js";
 import { prisma } from "../src/db.js";
 import { config } from "../src/config.js";
 import { manejadorErrores } from "../src/http/errores.js";
@@ -141,5 +142,49 @@ describe("requireAuth", () => {
     const r = await request(prot).get("/cualquiera").set(auth(desafio));
     expect(r.status).toBe(401);
     expect(r.body).toEqual({ error: "No autenticado" });
+  });
+});
+
+const correoDe = async (rol: string, id: number) => {
+  const where = { id };
+  const select = { correo: true };
+  if (rol === "ADMIN_PLATAFORMA") return prisma.usuarioAdmin.findUniqueOrThrow({ where, select });
+  if (rol === "CLIENTE" || rol === "ADMIN_CLIENTE") return prisma.usuarioCliente.findUniqueOrThrow({ where, select });
+  return prisma.usuarioTransportista.findUniqueOrThrow({ where, select });
+};
+
+describe("validación de límites y helpers", () => {
+  it("campos más largos que su columna o password > 72 → 400, no 500", async () => {
+    const largo = "a".repeat(51);
+    const casos = [
+      datosEmpresa({ email: `${"a".repeat(42)}@ozama.do` }),
+      datosEmpresa({ nombreUsuario: "n".repeat(101) }),
+      datosEmpresa({ password: "p".repeat(73) }),
+      datosEmpresa({ rnc: "1".repeat(12) }),
+      datosEmpresa({ razonSocial: largo.repeat(4) }),
+      datosEmpresa({ sucursal: { nombre: "P", provincia: largo.repeat(2), direccion: "d" } }),
+    ];
+    for (const c of casos) expect((await registrar("empresa", c)).status).toBe(400);
+    expect((await registrar("transportista", datosTransportista({ direccion: "d".repeat(201) }))).status).toBe(400);
+  });
+
+  it("el hash falso es un bcrypt válido de 60 caracteres (login de correo desconocido hace compare completo)", () => {
+    expect(HASH_FALSO).toHaveLength(60);
+    expect(bcrypt.getRounds(HASH_FALSO)).toBe(10);
+  });
+
+  it("crearUsuario deja cada rol con su tabla y tipo (el login devuelve ese rol)", async () => {
+    const { clienteId, sucursalId } = await crearEmpresa(app);
+    const { transportistaId } = await crearTransportista(app);
+    const roles = ["ADMIN_PLATAFORMA", "ADMIN_CLIENTE", "CLIENTE", "ADMIN_TRANSPORTISTA", "CONDUCTOR"] as const;
+    for (const rol of roles) {
+      const { id } = await crearUsuario(rol, { clienteId, sucursalId, transportistaId });
+      const u = await correoDe(rol, id);
+      expect((await login(u.correo, "secreta123")).body).toMatchObject({ rol });
+    }
+  });
+
+  it("crearEmpresa lanza si el registro falla", async () => {
+    await expect(crearEmpresa(app, { password: "x" })).rejects.toThrow("Registro falló (400)");
   });
 });
