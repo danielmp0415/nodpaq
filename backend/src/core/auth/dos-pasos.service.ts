@@ -3,15 +3,18 @@ import bcrypt from "bcryptjs";
 import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
 import { prisma } from "../../db.js";
-import { buscarVigente, buscarVigentePorHash, consumir, guardarCodigo, iguales, invalidar, sha256 } from "./codigos.js";
+import { buscarVigente, buscarVigentePorHash, consumir, contarRecientes, guardarCodigo, iguales, invalidar, sha256 } from "./codigos.js";
 import { actualizarUsuario, datosUsuario, type UsuarioRef } from "./usuarios.js";
 
 const MAX_INTENTOS = 5;
+const MAX_CODIGOS_POR_VENTANA = 3; // cada código nuevo da 5 intentos nuevos: se limita cuántos se emiten
 const MIN = 60_000;
 const VIGENCIA_CODIGO_MS = 10 * MIN;
 const VIGENCIA_DISPOSITIVO_MS = 30 * 24 * 60 * MIN;
 
 export async function enviarCodigo(ref: UsuarioRef, ahora = new Date()): Promise<void> {
+  const recientes = await contarRecientes(ref, "LOGIN_2FA", new Date(ahora.getTime() - VIGENCIA_CODIGO_MS));
+  if (recientes >= MAX_CODIGOS_POR_VENTANA) throw new AppError(429, "Espera unos minutos antes de pedir otro código");
   const { correo } = await datosUsuario(ref);
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await invalidar(ref, "LOGIN_2FA", ahora);
@@ -27,10 +30,16 @@ export async function enviarCodigo(ref: UsuarioRef, ahora = new Date()): Promise
 
 export async function verificarCodigo(ref: UsuarioRef, codigo: string, ahora = new Date()): Promise<boolean> {
   const fila = await buscarVigente(ref, "LOGIN_2FA", ahora);
-  if (!fila || fila.intentos >= MAX_INTENTOS) return false;
+  if (!fila) return false;
+  // El intento se reserva antes de comparar: así las peticiones en paralelo no se saltan el límite.
+  const { count } = await prisma.codigo.updateMany({
+    where: { id: fila.id, fechaUso: null, intentos: { lt: MAX_INTENTOS } },
+    data: { intentos: { increment: 1 } },
+  });
+  if (count === 0) return false;
   if (iguales(sha256(codigo), fila.codigoHash)) return consumir(fila.id, ahora);
-  const { intentos } = await prisma.codigo.update({ where: { id: fila.id }, data: { intentos: { increment: 1 } } });
-  if (intentos >= MAX_INTENTOS) await consumir(fila.id, ahora);
+  const actual = await prisma.codigo.findUnique({ where: { id: fila.id }, select: { intentos: true } });
+  if ((actual?.intentos ?? MAX_INTENTOS) >= MAX_INTENTOS) await consumir(fila.id, ahora);
   return false;
 }
 

@@ -55,7 +55,7 @@ describe("recuperación de contraseña", () => {
     vi.mocked(enviarCorreo).mockRejectedValue(new Error("smtp caído"));
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect((await recuperar("a@ozama.do")).status).toBe(204);
-    expect(err).toHaveBeenCalled();
+    await vi.waitFor(() => expect(err).toHaveBeenCalled());
     err.mockRestore();
   });
 
@@ -69,6 +69,10 @@ describe("recuperación de contraseña", () => {
     expect(r.body).toEqual({ error: "Token inválido o vencido" });
     expect((await restablecer("inventado", "nueva12345")).status).toBe(400);
     expect((await restablecer(token, "corta")).status).toBe(400);
+  });
+
+  it("email con formato inválido → 400", async () => {
+    expect((await recuperar("no-es-correo")).status).toBe(400);
   });
 
   it("pedir otro enlace invalida el anterior", async () => {

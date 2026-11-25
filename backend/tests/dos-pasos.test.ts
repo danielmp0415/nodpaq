@@ -20,6 +20,8 @@ const dosPasos = (token: string, activo: boolean, password = PASS) =>
 const vencer = (proposito: string) =>
   prisma.codigo.updateMany({ where: { proposito }, data: { fechaExpiracion: new Date(Date.now() - 1000) } });
 
+const envejecer = () => prisma.codigo.updateMany({ data: { creadoEn: new Date(Date.now() - 11 * 60_000) } });
+
 async function conDosPasos(email: string) {
   const { token } = await crearEmpresa(app, { email });
   await dosPasos(token, true);
@@ -71,6 +73,41 @@ describe("verificación en dos pasos", () => {
     const malo = bueno === "000000" ? "111111" : "000000";
     for (let i = 0; i < 5; i++) expect((await verificar(d, malo)).status).toBe(401);
     expect((await verificar(d, bueno)).status).toBe(401);
+  });
+
+  it("intentos en paralelo no se saltan el límite de 5", async () => {
+    await conDosPasos("a@ozama.do");
+    const d = await desafio("a@ozama.do");
+    const bueno = codigoEnviado();
+    const malo = bueno === "000000" ? "111111" : "000000";
+    await Promise.all(Array.from({ length: 10 }, () => verificar(d, malo)));
+    expect((await prisma.codigo.findFirstOrThrow()).intentos).toBe(5);
+    expect((await verificar(d, bueno)).status).toBe(401);
+  });
+
+  it("máximo 3 códigos por 10 minutos: login y reenviar responden 429 sin enviar correo", async () => {
+    await conDosPasos("a@ozama.do");
+    const d = await desafio("a@ozama.do");
+    const reenviar = () => request(app).post("/auth/reenviar-codigo").send({ desafio: d });
+    expect((await reenviar()).status).toBe(204);
+    expect((await reenviar()).status).toBe(204);
+    const r = await reenviar();
+    expect(r.status).toBe(429);
+    expect(r.body).toEqual({ error: "Espera unos minutos antes de pedir otro código" });
+    expect((await login("a@ozama.do")).status).toBe(429);
+    expect(enviarCorreo).toHaveBeenCalledTimes(3);
+    await envejecer();
+    expect((await reenviar()).status).toBe(204);
+  });
+
+  it("restablecer la clave invalida los códigos de login pendientes", async () => {
+    await conDosPasos("a@ozama.do");
+    const d = await desafio("a@ozama.do");
+    const codigo = codigoEnviado();
+    await request(app).post("/auth/recuperar").send({ email: "a@ozama.do" });
+    const link = vi.mocked(enviarCorreo).mock.lastCall![0].texto.match(/https?:\S+/)![0];
+    await request(app).post("/auth/restablecer").send({ token: new URL(link).searchParams.get("token"), password: "nueva12345" });
+    expect((await verificar(d, codigo)).status).toBe(401);
   });
 
   it("código vencido → 401", async () => {
@@ -140,6 +177,7 @@ describe("verificación en dos pasos", () => {
     await dosPasos(token, true);
     expect(cuerpo(await login("a@ozama.do", d1)).requiereCodigo).toBe(true);
 
+    await envejecer(); // la ventana de 3 códigos por 10 min
     const d2 = await dispositivoDe("a@ozama.do");
     await request(app).post("/auth/recuperar").send({ email: "a@ozama.do" });
     const link = vi.mocked(enviarCorreo).mock.lastCall![0].texto.match(/https?:\S+/)![0];

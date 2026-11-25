@@ -10,7 +10,7 @@ export const sha256 = (valor: string): string => createHash("sha256").update(val
 export const iguales = (a: string, b: string): boolean => timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // Exactamente una columna de usuario por fila (CHECK ck_codigo_un_solo_usuario).
-function columna({ tabla, id }: UsuarioRef) {
+export function columna({ tabla, id }: UsuarioRef) {
   if (tabla === "cliente") return { usuarioClienteId: id };
   if (tabla === "transportista") return { usuarioTransportistaId: id };
   return { adminId: id };
@@ -47,6 +47,10 @@ export function buscarVigentePorHash({ proposito, valor, ahora, ref }: Busqueda)
   return prisma.codigo.findFirst({
     where: { ...(ref ? columna(ref) : {}), proposito, codigoHash: sha256(valor), fechaUso: null, fechaExpiracion: { gt: ahora } },
   });
+}
+
+export function contarRecientes(ref: UsuarioRef, proposito: Proposito, desde: Date): Promise<number> {
+  return prisma.codigo.count({ where: { ...columna(ref), proposito, creadoEn: { gte: desde } } });
 }
 
 export function buscarVigente(ref: UsuarioRef, proposito: Proposito, ahora: Date): Promise<Codigo | null> {

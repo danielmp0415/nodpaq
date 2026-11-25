@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import type { UsuarioSesion } from "./sesion.js";
 
@@ -11,9 +12,11 @@ export async function datosUsuario({ tabla, id }: UsuarioRef): Promise<{ correo:
   return prisma.usuarioAdmin.findUniqueOrThrow(args);
 }
 
-export async function actualizarUsuario({ tabla, id }: UsuarioRef, data: { clave: string } | { dosPasos: boolean }): Promise<void> {
+type Cliente = Prisma.TransactionClient | typeof prisma;
+
+export async function actualizarUsuario({ tabla, id }: UsuarioRef, data: { clave: string } | { dosPasos: boolean }, db: Cliente = prisma): Promise<void> {
   const args = { where: { id }, data };
-  if (tabla === "cliente") await prisma.usuarioCliente.update(args);
-  else if (tabla === "transportista") await prisma.usuarioTransportista.update(args);
-  else await prisma.usuarioAdmin.update(args);
+  if (tabla === "cliente") await db.usuarioCliente.update(args);
+  else if (tabla === "transportista") await db.usuarioTransportista.update(args);
+  else await db.usuarioAdmin.update(args);
 }

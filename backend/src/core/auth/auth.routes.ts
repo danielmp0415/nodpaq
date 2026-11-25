@@ -69,7 +69,7 @@ authRouter.post("/reenviar-codigo", async (req, res) => {
   res.status(204).end();
 });
 authRouter.post("/recuperar", async (req, res) => {
-  await recuperarClave(z.object({ email: z.string().min(1).transform((e) => e.toLowerCase()) }).parse(req.body).email);
+  await recuperarClave(z.object({ email: usuario.email }).parse(req.body).email);
   res.status(204).end();
 });
 authRouter.post("/restablecer", async (req, res) => {
