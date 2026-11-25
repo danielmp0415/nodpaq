@@ -1,0 +1,123 @@
+import bcrypt from "bcryptjs";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../db.js";
+import { AppError } from "../../http/errores.js";
+import { EstadoTransportista } from "../estados.js";
+import { rolDeTipo, type Rol } from "./roles.js";
+import { firmarToken, type UsuarioSesion } from "./sesion.js";
+
+export type DatosUsuario = { nombreUsuario: string; telefono?: string | undefined; email: string; password: string };
+export type DatosEmpresa = DatosUsuario & {
+  razonSocial: string;
+  nombreComercial?: string | undefined;
+  rnc: string;
+  contacto: string;
+  correoEmpresa: string;
+  sucursal: { nombre: string; provincia: string; municipio?: string | undefined; direccion: string; lat?: number | undefined; lng?: number | undefined };
+};
+export type DatosTransportista = DatosUsuario & {
+  razonSocial: string;
+  rnc: string;
+  contacto: string;
+  correoEmpresa: string;
+  provincia: string;
+  direccion: string;
+};
+type Resultado = { token: string; rol: Rol };
+type Encontrado = { clave: string; estado: string; sesion: UsuarioSesion };
+
+const COSTO_BCRYPT = 10;
+const credencialesInvalidas = () => new AppError(401, "Credenciales inválidas");
+
+async function buscarPorEmail(email: string): Promise<Encontrado | null> {
+  const where = { correo: email };
+  const include = { tipoUsuario: true };
+  const [c, t, a] = await Promise.all([
+    prisma.usuarioCliente.findUnique({ where, include }),
+    prisma.usuarioTransportista.findUnique({ where, include }),
+    prisma.usuarioAdmin.findUnique({ where, include }),
+  ]);
+  const nulos = { clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
+  if (c) {
+    const sesion = { ...nulos, id: c.id, tabla: "cliente" as const, rol: rolDeTipo(c.tipoUsuario.nombre), clienteId: c.empresaId, sucursalId: c.sucursalId };
+    return { clave: c.clave, estado: c.estado, sesion };
+  }
+  if (t) {
+    const sesion = { ...nulos, id: t.id, tabla: "transportista" as const, rol: rolDeTipo(t.tipoUsuario.nombre), transportistaId: t.transportistaId, conductorId: t.conductorId };
+    return { clave: t.clave, estado: t.estado, sesion };
+  }
+  if (a) return { clave: a.clave, estado: a.estado, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre) } };
+  return null;
+}
+
+export async function iniciarSesion(email: string, password: string): Promise<Resultado> {
+  const u = await buscarPorEmail(email);
+  // Siempre se compara el hash (aunque no exista el usuario) para no revelar si el correo existe por el tiempo de respuesta.
+  const ok = await bcrypt.compare(password, u?.clave ?? "$2b$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvali");
+  if (!u || !ok || u.estado === "INACTIVO") throw credencialesInvalidas();
+  return { token: firmarToken(u.sesion), rol: u.sesion.rol };
+}
+
+async function verificarEmailLibre(email: string): Promise<void> {
+  if (await buscarPorEmail(email)) throw new AppError(409, "El email ya está registrado");
+}
+
+// Convierte las violaciones de unicidad (carreras entre el chequeo y el insert) en 409.
+function mapearUnico(e: unknown): never {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+    const rnc = JSON.stringify(e.meta?.target ?? "").includes("rnc");
+    throw new AppError(409, rnc ? "El RNC ya está registrado" : "El email ya está registrado");
+  }
+  throw e;
+}
+
+const baseUsuario = async (d: DatosUsuario) => ({
+  nombre: d.nombreUsuario,
+  correo: d.email,
+  usuario: d.email,
+  telefono: d.telefono ?? null,
+  clave: await bcrypt.hash(d.password, COSTO_BCRYPT),
+  estado: "ACTIVO",
+});
+
+export async function registrarEmpresa(d: DatosEmpresa): Promise<Resultado> {
+  await verificarEmailLibre(d.email);
+  const usuario = await baseUsuario(d);
+  try {
+    const u = await prisma.$transaction(async (tx) => {
+      const empresa = await tx.empresa.create({
+        data: { nombre: d.razonSocial, nombreComercial: d.nombreComercial ?? null, rnc: d.rnc, contacto: d.contacto, correo: d.correoEmpresa },
+      });
+      const { nombre, provincia, municipio, direccion, lat, lng } = d.sucursal;
+      const sucursal = await tx.sucursal.create({
+        data: { empresaId: empresa.id, nombre, provincia, municipio: municipio ?? null, direccion, lat: lat ?? null, lng: lng ?? null, esPrincipal: true, estado: "ACTIVO" },
+      });
+      const tipo = await tx.tipoUsuario.findUniqueOrThrow({ where: { nombre: "Cliente Administrador" } });
+      return tx.usuarioCliente.create({ data: { ...usuario, empresaId: empresa.id, sucursalId: sucursal.id, tipoUsuarioId: tipo.id } });
+    });
+    const sesion = { id: u.id, tabla: "cliente" as const, rol: "ADMIN_CLIENTE" as const, clienteId: u.empresaId, sucursalId: u.sucursalId, transportistaId: null, conductorId: null };
+    return { token: firmarToken(sesion), rol: sesion.rol };
+  } catch (e) {
+    return mapearUnico(e);
+  }
+}
+
+export async function registrarTransportista(d: DatosTransportista): Promise<Resultado> {
+  await verificarEmailLibre(d.email);
+  const usuario = await baseUsuario(d);
+  try {
+    const u = await prisma.usuarioTransportista.create({
+      data: {
+        ...usuario,
+        tipoUsuario: { connect: { nombre: "Transportista Admin" } },
+        transportista: {
+          create: { nombre: d.razonSocial, rnc: d.rnc, contacto: d.contacto, correo: d.correoEmpresa, provincia: d.provincia, direccion: d.direccion, estado: EstadoTransportista.PENDIENTE },
+        },
+      },
+    });
+    const sesion = { id: u.id, tabla: "transportista" as const, rol: "ADMIN_TRANSPORTISTA" as const, clienteId: null, sucursalId: null, transportistaId: u.transportistaId, conductorId: null };
+    return { token: firmarToken(sesion), rol: sesion.rol };
+  } catch (e) {
+    return mapearUnico(e);
+  }
+}
