@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { cargarConfig } from "../src/config.js";
+
+describe("cargarConfig", () => {
+  it("usa los valores por defecto de ruteo", () => {
+    const c = cargarConfig({ JWT_SECRET: "x" });
+    expect(c.port).toBe(3000);
+    expect(c.ruteo).toEqual({
+      maxDesvioKm: 30,
+      umbralCierreCapacidad: 0.9,
+      horaCorte: 18,
+      horaSalida: 7,
+      minutosPorParada: 20,
+      minutosTrasbordo: 60,
+    });
+  });
+
+  it("falla si falta JWT_SECRET", () => {
+    expect(() => cargarConfig({})).toThrow();
+  });
+});

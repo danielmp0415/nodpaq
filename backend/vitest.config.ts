@@ -1,12 +1,34 @@
-import { defineConfig } from "vitest/config";
+import { defineConfig, loadEnv } from "vite";
 
-export default defineConfig({
-  test: {
+// BD de pruebas: la de desarrollo con sufijo _test (en el contenedor viene DATABASE_URL; en el host se arma desde ../.env).
+function urlPruebas(mode: string): string {
+  const e = loadEnv(mode, "..", "");
+  const nombre = `${e.POSTGRES_DB}_test`;
+  if (process.env.DATABASE_URL) {
+    const url = new URL(process.env.DATABASE_URL);
+    url.pathname = `/${nombre}`;
+    return url.toString();
+  }
+  const cred = `${encodeURIComponent(e.POSTGRES_USER ?? "")}:${encodeURIComponent(e.POSTGRES_PASSWORD ?? "")}`;
+  return `postgresql://${cred}@localhost:5432/${nombre}`;
+}
+
+export default defineConfig(({ mode }) => {
+  process.env.DATABASE_URL = urlPruebas(mode); // lo lee también globalSetup, que corre fuera de test.env
+  return { test: {
+    fileParallelism: false, // BD compartida
+    globalSetup: "tests/global-setup.ts",
+    setupFiles: ["tests/setup.ts"],
+    env: {
+      JWT_SECRET: "test-secret",
+      GOOGLE_MAPS_API_KEY: "",
+      NODE_ENV: "test",
+    },
     coverage: {
       include: ["src/**/*.ts"],
-      exclude: ["src/index.ts", "src/**/*.test.ts"],
+      exclude: ["src/index.ts"],
       reporter: ["text", "lcov"], // lcov lo lee SonarQube
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
-  },
+  } };
 });

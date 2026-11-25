@@ -1,7 +1,6 @@
-import { app } from "./app.js";
+import { createApp } from "./app.js";
+import { config } from "./config.js";
 
-const port = Number(process.env.PORT ?? 3000);
-
-app.listen(port, () => {
-  console.log(`Backend escuchando en http://localhost:${port}`);
+createApp().listen(config.port, () => {
+  console.log(`Backend escuchando en http://localhost:${config.port}`);
 });

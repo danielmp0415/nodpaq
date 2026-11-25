@@ -27,6 +27,7 @@ services:
     volumes:
       - ./backend:/app
       - /app/node_modules
+      - uploads:/app/uploads # fotos de entrega
     depends_on:
       db:
         condition: service_healthy
@@ -46,3 +47,4 @@ services:
 
 volumes:
   pgdata:
+  uploads:
