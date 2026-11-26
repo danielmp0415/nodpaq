@@ -1044,7 +1044,7 @@ Los datos ya están en `db/init/02_plataforma_logistica_seed.sql` (corregidos y 
 
 - [ ] **Step 1: Prueba que falla** — `tests/seed.test.ts` aplica `db/init/02_…sql` a la BD de pruebas (con `prisma db execute`) y verifica: login 200 con cada cuenta demo y `demo1234`; `Transportes del Cibao` en `PENDIENTE` y sus camiones nunca elegidos al consolidar; un pedido nuevo Santo Domingo → Santiago para el 2 de diciembre (con `vi.setSystemTime` antes del corte) se consolida en la ruta 6.
 - [ ] **Step 2: Ejecutar** → FAIL.
-- [ ] **Step 3: Implementar** lo que falte para que pase y la plantilla (probarla a mano con `docker compose exec db psql`).
+- [ ] **Step 3: Implementar** lo que falte para que pase y la plantilla (la plantilla se prueba en la misma `tests/seed.test.ts`: se aplica a la BD de pruebas y se entra con cada cuenta que crea; nunca se corre contra la BD de desarrollo).
 - [ ] **Step 4: Ejecutar** `npm test` → PASS.
 - [ ] **Step 5: Commit** — `git commit -m "chore(db): plantilla de alta de usuarios y prueba del seed"`
 

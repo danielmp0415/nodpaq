@@ -145,8 +145,8 @@ INSERT INTO parada (id_solicitud_parada, tipo_parada, orden_parada, hora_estimad
 (5, 'ENTREGA',  1, '2026-10-20 08:30', '2026-10-20 08:20'),
 (6, 'RECOGIDA', 0, NULL, NULL),
 (7, 'RECOGIDA', 1, NULL, NULL),
-(6, 'ENTREGA',  2, NULL, NULL),
-(7, 'ENTREGA',  3, NULL, NULL),
+(7, 'ENTREGA',  2, NULL, NULL),
+(6, 'ENTREGA',  3, NULL, NULL),
 (8, 'RECOGIDA', 0, NULL, NULL),
 (8, 'ENTREGA',  1, NULL, NULL);
 

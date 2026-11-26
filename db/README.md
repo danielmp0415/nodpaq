@@ -36,3 +36,12 @@ pónganse de acuerdo sobre cuál versión subir, porque el archivo de datos es u
 Edita `01_plataforma_logistica_3FN.sql` (y el diagrama), luego `./scripts/db-reiniciar.sh`.
 Si la BD ya tenía datos que importan, expórtalos antes y ajusta el archivo de datos
 a las columnas nuevas.
+
+## Crear usuarios (Cliente Operador, conductor, admin de plataforma)
+
+No hay pantalla para esto todavía: `db/crear-usuario.sql` es una plantilla comentada.
+Copia el archivo, cambia los valores marcados y ejecútalo:
+
+```bash
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/crear-usuario.sql
+```
