@@ -57,6 +57,8 @@ describe("camiones", () => {
     const data = { origenProvincia: "A", destinoProvincia: "B", fechaSalida: new Date(), llegadaEstimada: new Date(), tarifaKg: 1, tarifaM3: 1, camionPlaca: f.c1.placa, conductorId: f.conductor.id };
     const ruta = await prisma.ruta.create({ data: { ...data, estado: "ABIERTA", pesoOcupadoKg: 3000, volumenOcupadoM3: 10 } });
     const patch = (body: object) => request(app).patch(`/camiones/${f.c1.placa}`).set(auth(f.token)).send(body);
+    const otro = await crearTransportista(app);
+    expect((await request(app).patch(`/camiones/${f.c1.placa}`).set(auth(otro.token)).send({ capacidadPesoKg: 1 })).status).toBe(404);
     expect((await patch({ capacidadPesoKg: 2000 })).status).toBe(409);
     expect((await patch({ capacidadVolumenM3: 5 })).status).toBe(409);
     expect((await patch({ capacidadPesoKg: 3000, capacidadVolumenM3: 10 })).status).toBe(200);

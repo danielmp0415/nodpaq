@@ -38,22 +38,22 @@ camionesRouter.get("/", async (req, res) => {
   res.json(filas.map(dto));
 });
 
-/** 409 si la nueva capacidad queda por debajo de la carga de una ruta no completada del camión. */
-async function exigirCapacidadSuficiente(clave: string, datos: z.infer<typeof cambios>): Promise<void> {
-  const excedidas = [
-    ...(datos.capacidadPesoKg === undefined ? [] : [{ pesoOcupadoKg: { gt: datos.capacidadPesoKg } }]),
-    ...(datos.capacidadVolumenM3 === undefined ? [] : [{ volumenOcupadoM3: { gt: datos.capacidadVolumenM3 } }]),
-  ];
-  if (excedidas.length === 0) return;
-  const ruta = await prisma.ruta.findFirst({ where: { camionPlaca: clave, estado: { not: EstadoRuta.COMPLETADA }, OR: excedidas } });
-  if (ruta) throw new AppError(409, "La capacidad es menor que la carga de una ruta pendiente de este camión");
+/** 404 si el camión no es del transportista; 409 si la nueva capacidad queda por debajo de la carga de una ruta no completada. Todo en una transacción. */
+async function actualizarCamion(clave: string, transportistaId: number, datos: z.infer<typeof cambios>): Promise<Camion> {
+  return prisma.$transaction(async (tx) => {
+    if (!(await tx.camion.findFirst({ where: { placa: clave, transportistaId }, select: { placa: true } }))) throw new AppError(404, "Camión no encontrado");
+    const excedidas = [
+      ...(datos.capacidadPesoKg === undefined ? [] : [{ pesoOcupadoKg: { gt: datos.capacidadPesoKg } }]),
+      ...(datos.capacidadVolumenM3 === undefined ? [] : [{ volumenOcupadoM3: { gt: datos.capacidadVolumenM3 } }]),
+    ];
+    const ruta = excedidas.length === 0 ? null : await tx.ruta.findFirst({ where: { camionPlaca: clave, estado: { not: EstadoRuta.COMPLETADA }, OR: excedidas } });
+    if (ruta) throw new AppError(409, "La capacidad es menor que la carga de una ruta pendiente de este camión");
+    return tx.camion.update({ where: { placa: clave }, data: datos });
+  });
 }
 
 camionesRouter.patch("/:placa", async (req, res) => {
   const datos = cambios.parse(req.body);
   const clave = placa.parse(req.params.placa);
-  await exigirCapacidadSuficiente(clave, datos);
-  const { count } = await prisma.camion.updateMany({ where: { placa: clave, transportistaId: req.usuario.transportistaId ?? -1 }, data: datos });
-  if (count === 0) throw new AppError(404, "Camión no encontrado");
-  res.json(dto(await prisma.camion.findUniqueOrThrow({ where: { placa: clave } })));
+  res.json(dto(await actualizarCamion(clave, req.usuario.transportistaId ?? -1, datos)));
 });
