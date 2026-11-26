@@ -120,9 +120,12 @@ export async function listarIncidencias(u: UsuarioSesion, soloAbiertas: boolean)
 
 /** El AP la marca resuelta. Idempotente: si ya lo estaba, la devuelve sin cambios. */
 export async function resolverIncidencia(u: UsuarioSesion, { id, nota }: { id: number; nota?: string }, ahora = new Date()): Promise<IncidenciaDTO> {
+  // Se conserva la nota previa (p. ej. la de la reasignación, único registro del camión anterior).
+  const previa = await prisma.incidencia.findUnique({ where: { id }, select: { notaResolucion: true } });
+  const notaResolucion = [previa?.notaResolucion, nota].filter(Boolean).join(" · ").slice(0, 255) || null;
   await prisma.incidencia.updateMany({
     where: { id, estado: { not: EstadoIncidencia.RESUELTA } },
-    data: { estado: EstadoIncidencia.RESUELTA, resueltaEn: ahora, notaResolucion: nota || null, adminId: u.id },
+    data: { estado: EstadoIncidencia.RESUELTA, resueltaEn: ahora, notaResolucion, adminId: u.id },
   });
   return obtenerIncidencia(id);
 }

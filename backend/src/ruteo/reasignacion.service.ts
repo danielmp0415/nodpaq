@@ -106,8 +106,10 @@ async function avisarCambio({ caso, camion, horario }: Omit<Cambio, "adminId">, 
     const correos = await correosDeCreadores(caso.sinEntregar.map((p) => p.id));
     const para = new Map([...correos].flatMap(([correo, ids]) => ids.map((id): [number, string] => [id, correo])));
     for (const pedido of caso.sinEntregar) {
+      const correo = para.get(pedido.id);
+      if (!correo) continue;
       const tipo = pedido.estado === EstadoPedido.EN_TRANSITO ? "ENTREGA" : "RECOGIDA";
-      await avisarPedido({ pedido, para: para.get(pedido.id) ?? "", placa: camion.camion.placa, hora: hora.get(`${pedido.id}:${tipo}`), ahora });
+      await avisarPedido({ pedido, para: correo, placa: camion.camion.placa, hora: hora.get(`${pedido.id}:${tipo}`), ahora });
     }
   } catch (e) {
     console.error(`No se pudo avisar el cambio de camión de la ruta ${caso.ruta.id}:`, mensajeDe(e));

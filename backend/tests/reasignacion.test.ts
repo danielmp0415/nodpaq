@@ -4,6 +4,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
+import { horaLocal } from "../src/notificaciones/notificaciones.service.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
 
@@ -161,6 +162,30 @@ describe("POST /incidencias/:id/reasignar", () => {
     await prisma.ruta.update({ where: { id: rutaId }, data: { estado: "PROGRAMADA", fechaSalida: salida } });
     expect((await reasignar(f.grande.placa)).status).toBe(200);
     for (const p of (await paradas()).filter((x) => x.pedidoId !== a.id)) expect(p.horaEstimada!.getTime()).toBeGreaterThanOrEqual(salida.getTime());
+  });
+
+  it("un pedido EN_TRANSITO recibe la nueva hora de su entrega y su recogida hecha no cambia", async () => {
+    const f = await flota();
+    expect((await request(app).post(`/pedidos/${b.id}/recogida`).set(auth(conductorViejo.token))).status).toBe(204);
+    const recogida = () => prisma.paradaRuta.findUniqueOrThrow({ where: { pedidoId_tipo: { pedidoId: b.id, tipo: "RECOGIDA" } } });
+    const antes = await recogida();
+    expect((await reasignar(f.grande.placa)).status).toBe(200);
+    expect(await recogida()).toEqual(antes);
+    const entrega = await prisma.paradaRuta.findUniqueOrThrow({ where: { pedidoId_tipo: { pedidoId: b.id, tipo: "ENTREGA" } } });
+    const correo = vi.mocked(enviarCorreo).mock.calls.map((x) => x[0]).find((x) => x.asunto === `Cambio de camión en tu pedido PED-${String(b.id).padStart(4, "0")}`);
+    expect(correo?.texto).toContain(`Nueva hora estimada de entrega: ${horaLocal(entrega.horaEstimada!)}`);
+  });
+
+  it("resolver después de reasignar conserva la nota de la reasignación (con y sin nota nueva)", async () => {
+    const f = await flota();
+    const nota = `Reasignada: camión ${placaVieja} → ${f.grande.placa}`;
+    expect((await reasignar(f.grande.placa)).status).toBe(200);
+    const resolver = (id: number, cuerpo: object) => request(app).patch(`/incidencias/${id}`).set(auth(ap.token)).send(cuerpo);
+    expect((await resolver(incId, { resuelta: true, nota: "Llegó todo" })).body).toMatchObject({ estado: "RESUELTA", notaResolucion: `${nota} · Llegó todo` });
+    const otra = await prisma.incidencia.create({ data: { tipoId: 1, pedidoId: c.id, detalle: "x", estado: "EN_PROCESO", notaResolucion: nota } });
+    expect((await resolver(otra.id, { resuelta: true })).body).toMatchObject({ estado: "RESUELTA", notaResolucion: nota });
+    const larga = await prisma.incidencia.create({ data: { tipoId: 1, pedidoId: c.id, detalle: "x", estado: "EN_PROCESO", notaResolucion: nota } });
+    expect(((await resolver(larga.id, { resuelta: true, nota: "y".repeat(255) })).body as { notaResolucion: string }).notaResolucion).toHaveLength(255);
   });
 
   it("si el correo falla la reasignación queda y el log no lleva correos", async () => {
