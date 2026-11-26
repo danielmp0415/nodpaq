@@ -7,9 +7,12 @@ import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { corteDe, formatearFecha, parsearFecha } from "../../lib/fechas.js";
 import { serializar } from "../../lib/serializar.js";
 import { aplicarPlan, planificar, type Evaluacion } from "../../ruteo/consolidacion.service.js";
-import { round2, type Cotizacion } from "../../ruteo/pricing.js";
+import { round2 } from "../../ruteo/pricing.js";
+import { horasDeRecogida } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
+import { filtroPedidos } from "../alcance.js";
 import { EstadoPedido } from "../estados.js";
+import { resumenesDePedidos, type ResumenPedido } from "./pedidos.consultas.js";
 
 const texto = (max: number) => z.string().trim().min(1).max(max);
 const punto = z.object({
@@ -31,8 +34,7 @@ const incluir = { creadoPor: { include: { sucursal: true } } } satisfies Prisma.
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
 
-// Precios, ton-km y participación salen de la cotización recién hecha (al consultar se leerán de BD).
-function aDTO(p: Fila, c: Cotizacion) {
+function aDTO(p: Fila, r: ResumenPedido, horaRecogida: Date | null) {
   const s = p.creadoPor.sucursal;
   return {
     id: p.id, estado: p.estado,
@@ -42,8 +44,8 @@ function aDTO(p: Fila, c: Cotizacion) {
     destino: { direccion: p.destinoDireccion, provincia: p.destinoProvincia, lat: num(p.destinoLat), lng: num(p.destinoLng) },
     volumenM3: p.volumenM3.toNumber(), pesoKg: p.pesoKg.toNumber(), bultos: p.bultos,
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId,
-    precioCotizado: c.precio, precioIndividual: c.precioIndividual, ahorro: round2(c.precioIndividual - c.precio),
-    tonKm: c.tonKm, participacion: c.participacion, horaRecogidaEstimada: null,
+    precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
+    tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: horaRecogida?.toISOString() ?? null,
     codigoEntrega: codigoEntrega(p.id), recogidoEn: null, entrega: null, creadoEn: p.creadoEn,
   };
 }
@@ -82,6 +84,28 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
       const data = { rutaId, precioCotizado, precioIndividual, distanciaCompartidaKm: round2(distanciaPedidoKm) };
       return tx.pedido.update({ where: { id }, data, include: incluir });
     });
-    return { pedido: aDTO(fila, plan.cotizacion), evaluacion: plan.evaluacion };
+    const { precio, precioIndividual: individual, tonKm, participacion } = plan.cotizacion;
+    return { pedido: aDTO(fila, { precioCotizado: precio, precioIndividual: individual, tonKm, participacion }, null), evaluacion: plan.evaluacion };
   });
+}
+
+async function aDTOs(filas: Fila[]): Promise<PedidoDTO[]> {
+  const ids = filas.map((f) => f.id);
+  const [resumenes, horas] = await Promise.all([resumenesDePedidos(ids), horasDeRecogida(ids)]);
+  return filas.map((f) => aDTO(f, resumenes.get(f.id)!, horas.get(f.id) ?? null));
+}
+
+export async function listarPedidos(u: UsuarioSesion, sucursalId?: number): Promise<PedidoDTO[]> {
+  const deSucursal: Prisma.PedidoWhereInput = sucursalId === undefined ? {} : { creadoPor: { sucursalId } };
+  const filas = await prisma.pedido.findMany({
+    where: { AND: [filtroPedidos(u), deSucursal] }, include: incluir, orderBy: [{ creadoEn: "desc" }, { id: "desc" }],
+  });
+  return aDTOs(filas);
+}
+
+/** 404 tanto si no existe como si está fuera del alcance del usuario. */
+export async function obtenerPedidoVisible(u: UsuarioSesion, pedidoId: number): Promise<PedidoDTO> {
+  const fila = await prisma.pedido.findFirst({ where: { AND: [{ id: pedidoId }, filtroPedidos(u)] }, include: incluir });
+  if (!fila) throw new AppError(404, "Pedido no encontrado");
+  return (await aDTOs([fila]))[0];
 }
