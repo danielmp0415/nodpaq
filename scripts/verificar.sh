@@ -28,6 +28,11 @@ done
 [[ "${ok:-}" = 1 ]] || { echo "FALLO: /health no respondió ok"; docker compose logs --tail=30 backend; exit 1; }
 
 echo "==> Comprobando frontend"
-curl -fs -o /dev/null http://localhost:5173 || { echo "FALLO: frontend no responde"; exit 1; }
+# el contenedor corre npm install antes de vite: se espera como al backend
+for i in $(seq 1 30); do
+  if curl -fs -o /dev/null http://localhost:5173; then front=1; break; fi
+  sleep 2
+done
+[[ "${front:-}" = 1 ]] || { echo "FALLO: frontend no responde"; docker compose logs --tail=30 frontend; exit 1; }
 
 echo "OK: todo funciona"
