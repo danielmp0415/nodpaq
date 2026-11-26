@@ -1,0 +1,2 @@
+.precio { display: inline-flex; gap: var(--space-8); align-items: center; font: 700 14px/1.4 var(--font-mono); color: var(--color-neutral-900); white-space: nowrap; }
+.info { display: inline-flex; color: var(--color-neutral-600); cursor: help; }

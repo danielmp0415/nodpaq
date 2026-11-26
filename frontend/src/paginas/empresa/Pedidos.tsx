@@ -1,30 +1,20 @@
-import { useState } from "react";
-import { EllipsisVertical, Info, Package, Printer, Route } from "lucide-react";
+import { useEffect, useState } from "react";
+import { EllipsisVertical, Package, Printer, Route } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { listarPedidos } from "../../api/pedidos";
 import { listarSucursales } from "../../api/sucursales";
 import type { EstadoPedido, PedidoDTO, Sucursal } from "../../api/tipos";
 import campo from "../../componentes/Campo.module.css";
 import { Campo } from "../../componentes/Campo";
+import { Encabezado, type PropsEncabezado } from "../../componentes/Encabezado";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
-import { codigoPedido, fechaCorta, kg, m3, moneda } from "../../lib/formato";
+import { PrecioFijo } from "../../componentes/PrecioFijo";
+import { codigoPedido, fechaCorta, kg, m3 } from "../../lib/formato";
 import { trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
 import estilos from "./Pedidos.module.css";
-
-const FIJO = "Precio fijo: se calculó al asignar tu pedido a la ruta y no cambia aunque se sumen más pedidos.";
-
-export function PrecioFijo({ precio }: { precio: number }) {
-  return (
-    <span className={estilos.precio}>
-      {moneda(precio)}
-      <Insignia tono="secundario" texto="FIJO" />
-      <span className={estilos.info} title={FIJO}><Info size={16} strokeWidth={1.5} aria-label={FIJO} role="img" /></span>
-    </span>
-  );
-}
 
 const ESTADOS: { valor: EstadoPedido; texto: string }[] = [
   { valor: "ASIGNADO", texto: "Asignado a ruta" },
@@ -40,21 +30,46 @@ function coincide(p: PedidoDTO, { estados, texto }: Filtros) {
   return estados.includes(p.estado) && [codigoPedido(p.id), p.origen.direccion, p.destino.direccion].some((s) => s.toLowerCase().includes(t));
 }
 
-function Acciones({ id }: { id: number }) {
+type Menu = { abierto: boolean; alternar: () => void };
+
+// Un solo menú abierto a la vez; se cierra con Escape o con un clic fuera de él.
+function useMenuAbierto() {
+  const [abierto, setAbierto] = useState<number | null>(null);
+  useEffect(() => {
+    if (abierto === null) return;
+    const fuera = (e: MouseEvent) => !(e.target instanceof Element && e.target.closest(`[data-menu="${abierto}"]`)) && setAbierto(null);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setAbierto(null);
+    document.addEventListener("mousedown", fuera);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fuera);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [abierto]);
+  return (id: number): Menu => ({ abierto: abierto === id, alternar: () => setAbierto((a) => (a === id ? null : id)) });
+}
+
+function Acciones({ id, menu }: { id: number; menu: Menu }) {
   const base = `/empresa/pedidos/${id}`;
   return (
-    <details className={estilos.menu}>
-      <summary aria-label={`Acciones de ${codigoPedido(id)}`}><EllipsisVertical size={18} aria-hidden="true" /></summary>
-      <ul>
-        <li><Link to={base}><Package size={16} aria-hidden="true" />Ver resumen</Link></li>
-        <li><Link to={`${base}/ruta`}><Route size={16} aria-hidden="true" />Ver plan de ruta</Link></li>
-        <li><Link to={`${base}/recibo`}><Printer size={16} aria-hidden="true" />Ver recibo</Link></li>
-      </ul>
-    </details>
+    <div className={estilos.menu} data-menu={id}>
+      <button type="button" aria-label={`Acciones de ${codigoPedido(id)}`} aria-expanded={menu.abierto} onClick={menu.alternar}>
+        <EllipsisVertical size={18} aria-hidden="true" />
+      </button>
+      {menu.abierto && (
+        <ul>
+          <li><Link to={base}><Package size={16} aria-hidden="true" />Ver resumen</Link></li>
+          <li><Link to={`${base}/ruta`}><Route size={16} aria-hidden="true" />Ver plan de ruta</Link></li>
+          <li><Link to={`${base}/recibo`}><Printer size={16} aria-hidden="true" />Ver recibo</Link></li>
+        </ul>
+      )}
+    </div>
   );
 }
 
-function Fila({ p, conSucursal }: { p: PedidoDTO; conSucursal: boolean }) {
+type PropsFila = { p: PedidoDTO; conSucursal: boolean; menu: Menu };
+
+function Fila({ p, conSucursal, menu }: PropsFila) {
   const estado = estadoPedido(p.estado);
   return (
     <tr>
@@ -65,19 +80,20 @@ function Fila({ p, conSucursal }: { p: PedidoDTO; conSucursal: boolean }) {
       <td className={estilos.mono}>{fechaCorta(p.fechaRecogida)}</td>
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
       <td className={estilos.derecha}><PrecioFijo precio={p.precioCotizado} /></td>
-      <td><Acciones id={p.id} /></td>
+      <td><Acciones id={p.id} menu={menu} /></td>
     </tr>
   );
 }
 
 function Tabla({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal: boolean }) {
+  const menu = useMenuAbierto();
   const columnas = ["Pedido", ...(conSucursal ? ["Sucursal"] : []), "Trayecto", "Carga", "Recogida", "Estado"];
   return (
     <div className={estilos.tarjeta}>
       <table className={estilos.tabla}>
         <thead><tr>{columnas.map((c) => <th key={c}>{c}</th>)}<th className={estilos.derecha}>Precio</th><th><span hidden>Acciones</span></th></tr></thead>
         <tbody>
-          {pedidos.map((p) => <Fila key={p.id} p={p} conSucursal={conSucursal} />)}
+          {pedidos.map((p) => <Fila key={p.id} p={p} conSucursal={conSucursal} menu={menu(p.id)} />)}
           {pedidos.length === 0 && <tr><td colSpan={columnas.length + 2} className={estilos.vacioFiltros}>Ningún pedido coincide con los filtros.</td></tr>}
         </tbody>
       </table>
@@ -122,26 +138,27 @@ const Vacio = () => (
     <Package size={32} strokeWidth={1.5} aria-hidden="true" />
     <h2>Aún no tienes pedidos</h2>
     <p>Crea tu primer pedido y lo juntamos con otros que van en la misma dirección.</p>
-    <Link to="/empresa/pedidos/nuevo" className={estilos.primario}>Crear pedido</Link>
+    <Link to="/empresa/pedidos/nuevo" className={estilos.crear}>Crear pedido</Link>
   </div>
 );
 
-type PropsEncabezado = { titulo: string; texto: string };
-export const Encabezado = ({ titulo, texto }: PropsEncabezado) => (
-  <header className={estilos.encabezado}>
-    <div><h1>{titulo}</h1><p>{texto}</p></div>
-    <Link to="/empresa/pedidos/nuevo" className={estilos.primario}>+ Nuevo pedido</Link>
-  </header>
-);
+// Al recargar se sigue mostrando la lista anterior (no se desmonta el filtro ni pierde el foco).
+function useConservar<T>(datos: T | null) {
+  const [previo, setPrevio] = useState(datos);
+  if (datos !== null && datos !== previo) setPrevio(datos);
+  return datos ?? previo;
+}
 
 // AC: la sucursal se filtra en el backend (?sucursal= en la URL → ?sucursalId=); estado y texto, aquí.
 function useListado(esAdmin: boolean) {
   const [params, setParams] = useSearchParams();
   const sucursal = esAdmin ? (params.get("sucursal") ?? "") : "";
-  const cargar = () => Promise.all([listarPedidos(Number(sucursal) || undefined), esAdmin ? listarSucursales() : Promise.resolve([])]);
-  const datos = useDatos(cargar, [sucursal, esAdmin]);
+  const pedidos = useDatos(() => listarPedidos(Number(sucursal) || undefined), [sucursal]);
+  const sucursales = useDatos(() => (esAdmin ? listarSucursales() : Promise.resolve([])), [esAdmin]);
+  const lista = useConservar(pedidos.datos);
+  const recargar = () => { pedidos.recargar(); sucursales.recargar(); };
   const elegir = (id: string) => setParams(id ? { sucursal: id } : {});
-  return { ...datos, sucursal, elegir };
+  return { pedidos: lista, sucursales: sucursales.datos ?? [], error: pedidos.error ?? sucursales.error, recargar, sucursal, elegir };
 }
 
 function textos(esAdmin: boolean, vacio: boolean, sucursal: string | null | undefined): PropsEncabezado {
@@ -153,11 +170,10 @@ function textos(esAdmin: boolean, vacio: boolean, sucursal: string | null | unde
 export function Pedidos() {
   const { usuario } = useSesion();
   const esAdmin = usuario?.rol === "ADMIN_CLIENTE";
-  const { datos, error, recargar, sucursal, elegir } = useListado(esAdmin);
+  const { pedidos, sucursales, error, recargar, sucursal, elegir } = useListado(esAdmin);
   const [filtros, setFiltros] = useState<Filtros>({ estados: ESTADOS.map((e) => e.valor), texto: "" });
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
-  const [pedidos, sucursales] = datos;
+  if (!pedidos) return <p>Cargando…</p>;
   const vacio = pedidos.length === 0 && !sucursal;
   return (
     <div className={estilos.pagina}>

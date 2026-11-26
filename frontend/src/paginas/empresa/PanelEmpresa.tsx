@@ -3,18 +3,20 @@ import { Link } from "react-router";
 import { obtenerPanelEmpresa } from "../../api/panel";
 import { listarPedidos } from "../../api/pedidos";
 import type { PanelEmpresaDTO, PedidoDTO, SucursalPanel } from "../../api/tipos";
+import { Encabezado } from "../../componentes/Encabezado";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
+import { PrecioFijo } from "../../componentes/PrecioFijo";
 import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { nombreCorto, trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
-import { Encabezado, PrecioFijo } from "./Pedidos";
-import estilos from "./Pedidos.module.css";
+import comun from "./Pedidos.module.css";
+import estilos from "./PanelEmpresa.module.css";
 
 type PropsMetrica = { rotulo: string; children: ReactNode };
 const Metrica = ({ rotulo, children }: PropsMetrica) => (
-  <div className={`${estilos.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
+  <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
 );
 
 const plural = (n: number, palabra: string) => `${n} ${palabra}${n === 1 ? "" : palabra.endsWith("l") ? "es" : "s"}`;
@@ -25,13 +27,13 @@ function ProximaRecogida({ p }: { p: PedidoDTO | null }) {
   return (
     <Metrica rotulo="PRÓXIMA RECOGIDA">
       <p className={estilos.dato}>{cuando}</p>
-      <p className={estilos.nota}><span className={estilos.mono}>{codigoPedido(p.id)}</span> {nombreCorto(p.origen.direccion)}</p>
-      <Link to={`/empresa/pedidos/${p.id}/ruta`} className={estilos.enlace}>Ver plan de ruta</Link>
+      <p className={estilos.nota}><span className={comun.mono}>{codigoPedido(p.id)}</span> {nombreCorto(p.origen.direccion)}</p>
+      <Link to={`/empresa/pedidos/${p.id}/ruta`} className={comun.enlace}>Ver plan de ruta</Link>
     </Metrica>
   );
 }
 
-function MetricasSucursal({ panel, total }: { panel: PanelEmpresaDTO; total: number }) {
+function MetricasSucursal({ panel, total }: { panel: PanelEmpresaDTO; total: number | null }) {
   return (
     <div className={estilos.metricas}>
       <Metrica rotulo="PEDIDOS ACTIVOS">
@@ -41,7 +43,7 @@ function MetricasSucursal({ panel, total }: { panel: PanelEmpresaDTO; total: num
       <ProximaRecogida p={panel.proximaRecogida} />
       <Metrica rotulo="AHORRO ACUMULADO">
         <p className={estilos.ahorro}>{moneda(panel.ahorroTotal)}</p>
-        <p className={estilos.nota}>{`vs. envío individual · ${plural(total, "pedido")}`}</p>
+        <p className={estilos.nota}>{["vs. envío individual", ...(total === null ? [] : [plural(total, "pedido")])].join(" · ")}</p>
       </Metrica>
     </div>
   );
@@ -70,7 +72,7 @@ function MetricasEmpresa({ panel }: { panel: PanelEmpresaDTO }) {
 
 type PropsSeccion = { titulo: string; texto?: string; accion: ReactNode; children: ReactNode };
 const Seccion = ({ titulo, texto, accion, children }: PropsSeccion) => (
-  <section className={`${estilos.tarjeta} ${estilos.seccion}`}>
+  <section className={`${comun.tarjeta} ${estilos.seccion}`}>
     <div className={estilos.tituloSeccion}><div><h2>{titulo}</h2>{texto && <p className={estilos.nota}>{texto}</p>}</div>{accion}</div>
     {children}
   </section>
@@ -78,19 +80,19 @@ const Seccion = ({ titulo, texto, accion, children }: PropsSeccion) => (
 
 const FilaSucursal = ({ s }: { s: SucursalPanel }) => (
   <tr>
-    <td><strong>{s.nombre}</strong><span className={estilos.tenue}>{s.direccion}</span></td>
-    <td className={estilos.mono}>{s.usuarios}</td>
-    <td className={estilos.mono}>{s.pedidosActivos}</td>
-    <td className={`${estilos.mono} ${estilos.derecha}`}>{moneda(s.gastoMes)}</td>
-    <td className={`${estilos.mono} ${estilos.derecha}`}>{moneda(s.ahorroMes)}</td>
-    <td className={estilos.derecha}><Link to={`/empresa/pedidos?sucursal=${s.id}`} className={estilos.enlace}>Ver pedidos</Link></td>
+    <td><strong>{s.nombre}</strong><span className={comun.tenue}>{s.direccion}</span></td>
+    <td className={comun.mono}>{s.usuarios}</td>
+    <td className={comun.mono}>{s.pedidosActivos}</td>
+    <td className={`${comun.mono} ${comun.derecha}`}>{moneda(s.gastoMes)}</td>
+    <td className={`${comun.mono} ${comun.derecha}`}>{moneda(s.ahorroMes)}</td>
+    <td className={comun.derecha}><Link to={`/empresa/pedidos?sucursal=${s.id}`} className={comun.enlace}>Ver pedidos</Link></td>
   </tr>
 );
 
 const PorSucursal = ({ filas }: { filas: SucursalPanel[] }) => (
-  <Seccion titulo="Por sucursal" texto="Gasto y pedidos de este mes." accion={<Link to="/empresa/sucursales" className={estilos.enlace}>Administrar sucursales</Link>}>
-    <table className={estilos.tabla} aria-label="Por sucursal">
-      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={estilos.derecha}>Gasto del mes</th><th className={estilos.derecha}>Ahorro</th><th><span hidden>Acciones</span></th></tr></thead>
+  <Seccion titulo="Por sucursal" texto="Gasto y pedidos de este mes." accion={<Link to="/empresa/sucursales" className={comun.enlace}>Administrar sucursales</Link>}>
+    <table className={comun.tabla} aria-label="Por sucursal">
+      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={comun.derecha}>Gasto del mes</th><th className={comun.derecha}>Ahorro</th><th><span hidden>Acciones</span></th></tr></thead>
       <tbody>{filas.map((s) => <FilaSucursal key={s.id} s={s} />)}</tbody>
     </table>
   </Seccion>
@@ -100,33 +102,34 @@ function FilaReciente({ p, conSucursal }: { p: PedidoDTO; conSucursal: boolean }
   const estado = estadoPedido(p.estado);
   return (
     <tr>
-      <td><Link to={`/empresa/pedidos/${p.id}`} className={estilos.mono}>{codigoPedido(p.id)}</Link></td>
+      <td><Link to={`/empresa/pedidos/${p.id}`} className={comun.mono}>{codigoPedido(p.id)}</Link></td>
       {conSucursal && <td>{p.sucursal?.nombre ?? "—"}</td>}
       <td>{trayecto(p)}</td>
-      <td className={estilos.mono}>{fechaCorta(p.fechaRecogida)}</td>
+      <td className={comun.mono}>{fechaCorta(p.fechaRecogida)}</td>
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
-      <td className={estilos.derecha}><PrecioFijo precio={p.precioCotizado} /></td>
+      <td className={comun.derecha}><PrecioFijo precio={p.precioCotizado} /></td>
     </tr>
   );
 }
 
 const Recientes = ({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal: boolean }) => (
-  <Seccion titulo="Pedidos recientes" texto={conSucursal ? "De todas las sucursales." : undefined} accion={<Link to="/empresa/pedidos" className={estilos.enlace}>Ver todos</Link>}>
-    <table className={estilos.tabla} aria-label="Pedidos recientes">
-      <thead><tr><th>Pedido</th>{conSucursal && <th>Sucursal</th>}<th>Trayecto</th><th>Recogida</th><th>Estado</th><th className={estilos.derecha}>Precio</th></tr></thead>
+  <Seccion titulo="Pedidos recientes" texto={conSucursal ? "De todas las sucursales." : undefined} accion={<Link to="/empresa/pedidos" className={comun.enlace}>Ver todos</Link>}>
+    <table className={comun.tabla} aria-label="Pedidos recientes">
+      <thead><tr><th>Pedido</th>{conSucursal && <th>Sucursal</th>}<th>Trayecto</th><th>Recogida</th><th>Estado</th><th className={comun.derecha}>Precio</th></tr></thead>
       <tbody>{pedidos.map((p) => <FilaReciente key={p.id} p={p} conSucursal={conSucursal} />)}</tbody>
     </table>
   </Seccion>
 );
 
 // El panel no trae cuántos pedidos suma el ahorro acumulado: CLIENTE lo cuenta con GET /pedidos.
-async function cargar(esAdmin: boolean): Promise<{ panel: PanelEmpresaDTO; total: number }> {
-  if (esAdmin) return { panel: await obtenerPanelEmpresa(), total: 0 };
-  const [panel, pedidos] = await Promise.all([obtenerPanelEmpresa(), listarPedidos()]);
-  return { panel, total: pedidos.length };
+// Ese conteo es opcional: si falla, el panel se muestra igual, sin "· n pedidos".
+async function cargar(esAdmin: boolean): Promise<{ panel: PanelEmpresaDTO; total: number | null }> {
+  const total = esAdmin ? Promise.resolve(null) : listarPedidos().then((p) => p.length, () => null);
+  const [panel, n] = await Promise.all([obtenerPanelEmpresa(), total]);
+  return { panel, total: n };
 }
 
-type Vista = { panel: PanelEmpresaDTO; total: number; nombre: string };
+type Vista = { panel: PanelEmpresaDTO; total: number | null; nombre: string };
 
 const VistaEmpresa = ({ panel, nombre }: Vista) => (
   <>
@@ -153,7 +156,7 @@ export function PanelEmpresa() {
   if (!datos) return <p>Cargando…</p>;
   const nombre = (esAdmin ? usuario?.organizacion : usuario?.sucursal) ?? "";
   return (
-    <div className={estilos.pagina}>
+    <div className={comun.pagina}>
       {esAdmin ? <VistaEmpresa {...datos} nombre={nombre} /> : <VistaSucursal {...datos} nombre={nombre} />}
     </div>
   );

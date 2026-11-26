@@ -5,9 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { Boton } from "./Boton";
 import { Campo } from "./Campo";
+import { Encabezado } from "./Encabezado";
 import { Insignia } from "./Insignia";
 import { Modal } from "./Modal";
 import { Pestanas } from "./Pestanas";
+import { PrecioFijo, TEXTO_FIJO } from "./PrecioFijo";
 import { Tarjeta } from "./Tarjeta";
 import { ToastProvider, useToast } from "./Toast";
 
@@ -122,5 +124,21 @@ describe("Boton, Campo, Insignia, Tarjeta, Pestanas", () => {
     expect(screen.getByText("contenido")).toBeTruthy();
     expect(screen.getByText("B").getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("A").getAttribute("aria-current")).toBeNull();
+  });
+});
+
+describe("PrecioFijo y Encabezado", () => {
+  it("PrecioFijo muestra el monto, la insignia FIJO y explica el precio fijo", () => {
+    render(<PrecioFijo precio={1612.8} />);
+    expect(screen.getByText("RD$ 1,612.80")).toBeTruthy();
+    expect(screen.getByText("FIJO")).toBeTruthy();
+    expect(screen.getByRole("img", { name: TEXTO_FIJO })).toBeTruthy();
+  });
+
+  it("Encabezado muestra título, texto y '+ Nuevo pedido'", () => {
+    render(<MemoryRouter><Encabezado titulo="Panel" texto="Resumen" /></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: "Panel" })).toBeTruthy();
+    expect(screen.getByText("Resumen")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "+ Nuevo pedido" }).getAttribute("href")).toBe("/empresa/pedidos/nuevo");
   });
 });

@@ -54,6 +54,13 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(screen.queryByText("Usuarios")).toBeNull();
   });
 
+  it("si falla el conteo de pedidos, el panel se muestra igual sin '· n pedidos'", async () => {
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa", api: { "GET /panel/empresa": { cuerpo: panel() }, "GET /pedidos": { status: 500, cuerpo: { error: "Falló" } } } });
+    expect(await screen.findByText("vs. envío individual")).toBeTruthy();
+    expect(screen.getByText("RD$ 2,052.87")).toBeTruthy();
+    expect(screen.queryByText("Falló")).toBeNull();
+  });
+
   it("sin próxima recogida lo dice", async () => {
     montarConApi({ rol: "CLIENTE", ruta: "/empresa", api: { "GET /panel/empresa": { cuerpo: panel({ proximaRecogida: null }) }, "GET /pedidos": { cuerpo: [] } } });
     expect(await screen.findByText("Sin recogidas programadas")).toBeTruthy();
