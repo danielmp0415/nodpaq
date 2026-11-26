@@ -129,7 +129,7 @@ Abreviaturas de rol: `AP` = ADMIN_PLATAFORMA, `AT` = ADMIN_TRANSPORTISTA, `CO` =
 | POST | `/auth/recuperar` | — | `{email}` → 204 |
 | POST | `/auth/restablecer` | — | `{token, password}` → 204 |
 | GET / PATCH | `/perfil` | todos | `PerfilDTO`; PATCH: `{nombre?, telefono?}` del usuario y, solo AC/AT, `organizacion: {contacto?, correo?}` (AT también `provincia?`, `direccion?`) |
-| PATCH | `/perfil/password` | todos | `{actual, nueva}` → 204 (401 si `actual` no coincide) |
+| PATCH | `/perfil/password` | todos | `{actual, nueva}` → 200 `{token}` (sesión nueva; las demás sesiones y los dispositivos recordados mueren; 401 si `actual` no coincide) |
 | PATCH | `/perfil/dos-pasos` | todos | `{activo, password}` → 204 (401 si la clave no coincide) |
 | GET | `/sucursales` | AC, CL | `{id, nombre, provincia, municipio, direccion, lat, lng, esPrincipal, estado, usuarios, pedidosMes}[]` — AC: todas las de su empresa; CL: solo la suya |
 | POST / PATCH | `/sucursales`, `/sucursales/:id` | AC | `{nombre, provincia, municipio?, direccion, lat?, lng?}` (409 nombre repetido en la empresa) |

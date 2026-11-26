@@ -17,7 +17,7 @@ export async function recuperarClave(email: string, ahora = new Date()): Promise
   if (!u || u.estado !== EstadoUsuario.ACTIVO) return;
   const ref = { tabla: u.sesion.tabla, id: u.sesion.id };
   const token = randomBytes(32).toString("hex");
-  await invalidar(ref, "RECUPERAR_CLAVE", ahora);
+  await invalidar(ref, "RECUPERAR_CLAVE", { ahora });
   await guardarCodigo({ ref, proposito: "RECUPERAR_CLAVE", valor: token, correo: email, vigenciaMs: VIGENCIA_MS, ahora });
   const enlace = `${config.frontendUrl}/restablecer?token=${token}`;
   // Sin await: el tiempo de respuesta no debe delatar si el correo existe (el envío por SMTP es lento).

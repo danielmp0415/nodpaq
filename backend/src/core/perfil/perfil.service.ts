@@ -1,0 +1,85 @@
+import bcrypt from "bcryptjs";
+import type { Empresa, Sucursal, Transportista } from "@prisma/client";
+import { prisma } from "../../db.js";
+import { AppError } from "../../http/errores.js";
+import { COSTO_BCRYPT } from "../auth/auth.service.js";
+import { olvidarDispositivos } from "../auth/dos-pasos.service.js";
+import { firmarToken, type UsuarioSesion } from "../auth/sesion.js";
+import { actualizarUsuario, datosUsuario, revocarSesiones } from "../auth/usuarios.js";
+
+type Organizacion = {
+  tipo: "EMPRESA" | "TRANSPORTISTA";
+  id: number;
+  nombre: string;
+  rnc: string;
+  contacto: string | null;
+  correo: string | null;
+  provincia?: string | null;
+  direccion?: string | null;
+  estado: string;
+};
+export type PerfilDTO = {
+  id: number;
+  nombre: string;
+  email: string;
+  telefono: string | null;
+  rol: string;
+  dosPasosActivo: boolean;
+  organizacion: Organizacion | null;
+  sucursal: { id: number; nombre: string } | null;
+  conductor: { cedula: string; licencia: string } | null;
+};
+export type CambiosPerfil = {
+  nombre?: string | undefined;
+  telefono?: string | undefined;
+  organizacion?: { contacto?: string | undefined; correo?: string | undefined; provincia?: string | undefined; direccion?: string | undefined } | undefined;
+};
+
+type FilaUsuario = { id: number; nombre: string; correo: string; telefono: string | null; dosPasos: boolean };
+const base = (u: UsuarioSesion, f: FilaUsuario) => ({
+  id: f.id, nombre: f.nombre, email: f.correo, telefono: f.telefono, rol: u.rol, dosPasosActivo: f.dosPasos,
+});
+const orgEmpresa = (e: Empresa): Organizacion => ({ tipo: "EMPRESA", id: e.id, nombre: e.nombre, rnc: e.rnc, contacto: e.contacto, correo: e.correo, estado: e.estado });
+const orgTransportista = (t: Transportista): Organizacion => ({
+  tipo: "TRANSPORTISTA", id: t.id, nombre: t.nombre, rnc: t.rnc, contacto: t.contacto, correo: t.correo, provincia: t.provincia, direccion: t.direccion, estado: t.estado,
+});
+const resumen = (s: Sucursal | null) => (s ? { id: s.id, nombre: s.nombre } : null);
+
+export async function obtenerPerfil(u: UsuarioSesion): Promise<PerfilDTO> {
+  const where = { id: u.id };
+  if (u.tabla === "cliente") {
+    const f = await prisma.usuarioCliente.findUniqueOrThrow({ where, include: { empresa: true, sucursal: true } });
+    return { ...base(u, f), organizacion: orgEmpresa(f.empresa), sucursal: resumen(f.sucursal), conductor: null };
+  }
+  if (u.tabla === "transportista") {
+    const f = await prisma.usuarioTransportista.findUniqueOrThrow({ where, include: { transportista: true, conductor: true } });
+    const conductor = f.conductor ? { cedula: f.conductor.cedula, licencia: f.conductor.licencia } : null;
+    return { ...base(u, f), organizacion: orgTransportista(f.transportista), sucursal: null, conductor };
+  }
+  return { ...base(u, await prisma.usuarioAdmin.findUniqueOrThrow({ where })), organizacion: null, sucursal: null, conductor: null };
+}
+
+export async function actualizarPerfil(u: UsuarioSesion, { organizacion, ...usuario }: CambiosPerfil): Promise<PerfilDTO> {
+  await prisma.$transaction(async (tx) => {
+    await actualizarUsuario(u, usuario, tx);
+    if (!organizacion) return;
+    if (u.rol === "ADMIN_CLIENTE") await tx.empresa.update({ where: { id: u.clienteId ?? -1 }, data: organizacion });
+    else if (u.rol === "ADMIN_TRANSPORTISTA") await tx.transportista.update({ where: { id: u.transportistaId ?? -1 }, data: organizacion });
+    else throw new AppError(403, "No autorizado");
+  });
+  return obtenerPerfil(u);
+}
+
+// Cambia la clave y mata todas las demás sesiones y dispositivos; devuelve el token de la sesión actual, ya renovado.
+export async function cambiarPassword(u: UsuarioSesion, d: { actual: string; nueva: string }): Promise<string> {
+  const { clave } = await datosUsuario(u);
+  if (!(await bcrypt.compare(d.actual, clave))) throw new AppError(401, "La contraseña actual no es correcta");
+  const hash = await bcrypt.hash(d.nueva, COSTO_BCRYPT);
+  const version = await prisma.$transaction(async (tx) => {
+    await actualizarUsuario(u, { clave: hash }, tx);
+    await olvidarDispositivos(u, tx);
+    return revocarSesiones(u, tx);
+  });
+  const { id, tabla, rol, clienteId, sucursalId, transportistaId, conductorId } = u; // sin iat/exp del token viejo
+  return firmarToken({ id, tabla, rol, version, clienteId, sucursalId, transportistaId, conductorId });
+}

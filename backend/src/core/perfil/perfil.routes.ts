@@ -2,12 +2,39 @@ import { Router } from "express";
 import { z } from "zod";
 import { cambiarDosPasos } from "../auth/dos-pasos.service.js";
 import { requireAuth } from "../../http/autenticacion.js";
+import { AppError } from "../../http/errores.js";
+import { actualizarPerfil, cambiarPassword, obtenerPerfil } from "./perfil.service.js";
 
-// Task 5 agrega aquí GET/PATCH /perfil y PATCH /perfil/password.
 export const perfilRouter = Router();
 perfilRouter.use(requireAuth());
 
 const dosPasos = z.object({ activo: z.boolean(), password: z.string().min(1).max(72) });
+const password = z.object({ actual: z.string().min(1).max(72), nueva: z.string().min(8).max(72) }).strict();
+const texto = (max: number) => z.string().trim().min(1).max(max);
+const usuario = { nombre: texto(100).optional(), telefono: texto(15).optional() };
+const orgCliente = z.object({ contacto: texto(100), correo: z.email().max(120) }).partial().strict();
+const orgTransportista = z.object({ contacto: texto(100), correo: z.email().max(120), provincia: texto(80), direccion: texto(200) }).partial().strict();
+
+const cuerpoPerfil = (rol: string) => {
+  const organizacion = rol === "ADMIN_CLIENTE" ? orgCliente : orgTransportista;
+  return z.object({ ...usuario, organizacion: organizacion.optional() }).strict();
+};
+
+perfilRouter.get("/", async (req, res) => {
+  res.json(await obtenerPerfil(req.usuario));
+});
+
+perfilRouter.patch("/", async (req, res) => {
+  const { rol } = req.usuario;
+  const admin = rol === "ADMIN_CLIENTE" || rol === "ADMIN_TRANSPORTISTA";
+  const enviaOrg = typeof req.body === "object" && req.body !== null && "organizacion" in req.body;
+  if (!admin && enviaOrg) throw new AppError(403, "No autorizado");
+  res.json(await actualizarPerfil(req.usuario, cuerpoPerfil(rol).parse(req.body)));
+});
+
+perfilRouter.patch("/password", async (req, res) => {
+  res.json({ token: await cambiarPassword(req.usuario, password.parse(req.body)) });
+});
 
 perfilRouter.patch("/dos-pasos", async (req, res) => {
   await cambiarDosPasos(req.usuario, dosPasos.parse(req.body));

@@ -4,7 +4,7 @@ import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
 import { prisma } from "../../db.js";
 import { buscarVigente, buscarVigentePorHash, columna, consumir, guardarCodigo, iguales, invalidar, sha256 } from "./codigos.js";
-import { actualizarUsuario, datosUsuario, type UsuarioRef } from "./usuarios.js";
+import { actualizarUsuario, datosUsuario, type Cliente, type UsuarioRef } from "./usuarios.js";
 
 const MAX_INTENTOS = 5;
 const MAX_CODIGOS_POR_VENTANA = 3; // cada código nuevo da 5 intentos nuevos: se limita cuántos se emiten
@@ -68,7 +68,7 @@ export async function dispositivoValido(ref: UsuarioRef, token: string, ahora = 
   return (await buscarVigentePorHash({ proposito: "DISPOSITIVO", valor: token, ahora, ref })) !== null;
 }
 
-export const olvidarDispositivos = (ref: UsuarioRef): Promise<void> => invalidar(ref, "DISPOSITIVO");
+export const olvidarDispositivos = (ref: UsuarioRef, db?: Cliente): Promise<void> => invalidar(ref, "DISPOSITIVO", db ? { db } : {});
 
 export async function cambiarDosPasos(ref: UsuarioRef, d: { activo: boolean; password: string }): Promise<void> {
   const { clave } = await datosUsuario(ref);

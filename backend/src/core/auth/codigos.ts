@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { Codigo } from "@prisma/client";
 import { prisma } from "../../db.js";
-import type { UsuarioRef } from "./usuarios.js";
+import type { Cliente, UsuarioRef } from "./usuarios.js";
 
 export type Proposito = "LOGIN_2FA" | "RECUPERAR_CLAVE" | "DISPOSITIVO";
 
@@ -31,8 +31,8 @@ export async function guardarCodigo({ ref, proposito, valor, correo, vigenciaMs,
 }
 
 // "Revocar" = marcar como usado; las filas quedan como historial.
-export async function invalidar(ref: UsuarioRef, proposito: Proposito, ahora = new Date()): Promise<void> {
-  await prisma.codigo.updateMany({ where: { ...columna(ref), proposito, fechaUso: null }, data: { fechaUso: ahora } });
+export async function invalidar(ref: UsuarioRef, proposito: Proposito, { ahora = new Date(), db = prisma }: { ahora?: Date; db?: Cliente } = {}): Promise<void> {
+  await db.codigo.updateMany({ where: { ...columna(ref), proposito, fechaUso: null }, data: { fechaUso: ahora } });
 }
 
 // Consume una fila vigente una sola vez; false si ya se usó (también ante dos peticiones simultáneas).
