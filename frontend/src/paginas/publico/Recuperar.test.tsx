@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { simularApi } from "../../test/fetch";
@@ -19,12 +19,13 @@ describe("Recuperar y restablecer", () => {
     expect(await screen.findByText("Solicitud recibida")).toBeTruthy();
   });
 
-  it("recuperar muestra la confirmación aunque el servidor falle", async () => {
-    simularApi({});
+  it("si no hay conexión muestra el error en vez de 'Solicitud recibida'", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("fallo de red"))));
     montarSinSesion("/recuperar");
     await userEvent.type(screen.getByLabelText("Correo"), "a@b.com");
     await userEvent.click(screen.getByRole("button", { name: "Enviar enlace" }));
-    expect(await screen.findByText("Solicitud recibida")).toBeTruthy();
+    expect(await screen.findByText("No se pudo conectar con el servidor")).toBeTruthy();
+    expect(screen.queryByText("Solicitud recibida")).toBeNull();
   });
 
   it("restablecer con token inválido muestra el error del backend", async () => {
@@ -47,6 +48,14 @@ describe("Recuperar y restablecer", () => {
     montarSinSesion("/restablecer?token=abc");
     await restablecer("corta", "corta");
     expect(await screen.findByText("La contraseña debe tener al menos 8 caracteres")).toBeTruthy();
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("contraseña de más de 72 caracteres se rechaza antes de enviar", async () => {
+    const mock = simularApi({});
+    montarSinSesion("/restablecer?token=abc");
+    await restablecer("a".repeat(73), "a".repeat(73));
+    expect(await screen.findByText("La contraseña no puede superar los 72 caracteres")).toBeTruthy();
     expect(mock).not.toHaveBeenCalled();
   });
 

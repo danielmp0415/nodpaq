@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from "react";
+import { Plus } from "lucide-react";
 import { useNavigate } from "react-router";
 import { registrarEmpresa, registrarTransportista } from "../../api/auth";
 import { crearCamion } from "../../api/camiones";
@@ -6,12 +7,12 @@ import { mensajeDeError } from "../../api/cliente";
 import type { NuevoCamion } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
+import { validarPassword } from "../../lib/password";
 import { useToast } from "../../componentes/Toast";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { MarcoTarjeta } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import registro from "./Registro.module.css";
-import { validarPassword } from "./Restablecer";
 import { useEnvio } from "./useEnvio";
 
 type Valores = Record<string, string>;
@@ -73,6 +74,8 @@ function Organizacion({ enlazar, esEmpresa }: { enlazar: Enlazar; esEmpresa: boo
   );
 }
 
+const ORDINALES = ["Primer camión", "Segundo camión", "Tercer camión"];
+
 type PropsCamiones = { camiones: Valores[]; cambiar: (i: number, campo: string, valor: string) => void; agregar: () => void };
 
 function Camiones({ camiones, cambiar, agregar }: PropsCamiones) {
@@ -83,16 +86,20 @@ function Camiones({ camiones, cambiar, agregar }: PropsCamiones) {
     <>
       {camiones.map((_, i) => (
         <fieldset key={i} className={registro.camion}>
-          <legend>Camión {i + 1}</legend>
+          <legend>{ORDINALES[i] ?? `Camión ${i + 1}`}</legend>
           <div className={estilos.fila}>
             {campo(i, "placa", "Placa")}
             {campo(i, "costo", "Costo por km (RD$)")}
             {campo(i, "peso", "Capacidad de peso (kg)")}
             {campo(i, "volumen", "Capacidad de volumen (m³)")}
           </div>
+          {i === camiones.length - 1 && (
+            <Boton type="button" variante="secundario" className={registro.agregar} onClick={agregar}>
+              <Plus size={16} strokeWidth={1.5} aria-hidden="true" />Agregar otro camión
+            </Boton>
+          )}
         </fieldset>
       ))}
-      <Boton type="button" variante="secundario" onClick={agregar}>Agregar otro camión</Boton>
     </>
   );
 }
@@ -111,6 +118,13 @@ function Acceso({ enlazar }: { enlazar: Enlazar }) {
       </div>
     </>
   );
+}
+
+function validarCamiones(camiones: NuevoCamion[]) {
+  for (const c of camiones) {
+    if (!c.placa.trim()) throw new Error("Cada camión necesita su placa");
+    if (![c.capacidadPesoKg, c.capacidadVolumenM3, c.costoPorKm].every((n) => n > 0)) throw new Error(`Revisa las capacidades y el costo del camión ${c.placa}`);
+  }
 }
 
 // Crea los camiones uno a uno; devuelve el primer fallo (la cuenta ya existe, así que no se aborta).
@@ -132,10 +146,12 @@ function useRegistrar({ valores, esEmpresa, camiones }: DatosRegistro) {
   const toast = useToast();
   return async () => {
     validarPassword(valores.password ?? "", valores.confirmar ?? "");
+    const nuevos = camiones.map(aCamion);
+    if (!esEmpresa) validarCamiones(nuevos);
     const r = esEmpresa ? await registrarEmpresa(aEmpresa(valores)) : await registrarTransportista(aTransportista(valores));
     await iniciar(r.token);
     if (esEmpresa) return void navegar(panelDeRol(r.rol));
-    const fallo = await crearCamiones(camiones.map(aCamion));
+    const fallo = await crearCamiones(nuevos);
     toast(fallo ?? "Tu cuenta quedó pendiente de aprobación");
     void navegar(fallo ? "/transportista/flota" : panelDeRol(r.rol));
   };

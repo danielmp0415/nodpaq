@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { cuerpos, jwtFalso, perfilFalso, simularApi } from "../../test/fetch";
 import { montarConSesion, montarSinSesion } from "../../test/montar";
@@ -133,10 +133,13 @@ describe("Verificación en dos pasos", () => {
   });
 
   it("Reenviar código llama a /auth/reenviar-codigo y se desactiva 30 s", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true }); // antes de montar: el temporizador de 30 s es el falso
     const mock = simularApi(rutas());
     montarSinSesion("/login");
-    const u = await iniciar();
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await u.type(screen.getByLabelText("Correo"), "a@b.com");
+    await u.type(screen.getByLabelText("Contraseña"), "secreta123");
+    await u.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     const boton = await screen.findByRole<HTMLButtonElement>("button", { name: "Reenviar código" });
     expect(boton.disabled).toBe(true); // recién enviado
     await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
@@ -147,7 +150,33 @@ describe("Verificación en dos pasos", () => {
     vi.useRealTimers();
   });
 
-  it("/login/codigo sin state redirige a /login", () => {
+  it("si el reenvío falla se muestra el error y el botón se libera", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    simularApi(rutas({ "POST /auth/reenviar-codigo": { status: 429, cuerpo: { error: "Demasiados intentos" } } }));
+    montarSinSesion("/login");
+    const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await u.type(screen.getByLabelText("Correo"), "a@b.com");
+    await u.type(screen.getByLabelText("Contraseña"), "secreta123");
+    await u.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    const boton = await screen.findByRole<HTMLButtonElement>("button", { name: "Reenviar código" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    await u.click(boton);
+    expect(await screen.findByText("Demasiados intentos")).toBeTruthy();
+    expect(boton.disabled).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it("/login/codigo sin desafío redirige a /login", () => {
+    const router = montarSinSesion("/login/codigo");
+    expect(router.state.location.pathname).toBe("/login");
+  });
+
+  it("tras recargar en /login/codigo el desafío se pierde y vuelve a /login", async () => {
+    simularApi(rutas());
+    montarSinSesion("/login");
+    await iniciar();
+    await screen.findByText(/código de 6 dígitos/);
+    cleanup(); // equivale a recargar: el estado en memoria desaparece
     const router = montarSinSesion("/login/codigo");
     expect(router.state.location.pathname).toBe("/login");
   });

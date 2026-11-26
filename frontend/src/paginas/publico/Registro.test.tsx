@@ -72,6 +72,16 @@ describe("Registro", () => {
     expect(await screen.findByText("Tu cuenta quedó pendiente de aprobación")).toBeTruthy();
   });
 
+  it("camión sin capacidades se valida antes de crear la cuenta", async () => {
+    const mock = simularApi({});
+    montarSinSesion("/registro");
+    await userEvent.click(screen.getByLabelText("Transportista"));
+    await escribir({ ...acceso, Placa: "A123456" });
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+    expect(await screen.findByText("Revisa las capacidades y el costo del camión A123456")).toBeTruthy();
+    expect(mock).not.toHaveBeenCalled();
+  });
+
   it("camión rechazado (409) entra igual y muestra el toast con la placa", async () => {
     simularApi({
       "POST /auth/registro/transportista": { status: 201, cuerpo: { token: jwtFalso("ADMIN_TRANSPORTISTA"), rol: "ADMIN_TRANSPORTISTA" } },

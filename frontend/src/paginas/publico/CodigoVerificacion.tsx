@@ -1,19 +1,20 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router";
+import { Link, Navigate } from "react-router";
 import { ShieldCheck } from "lucide-react";
 import { reenviarCodigo, verificarCodigo } from "../../api/auth";
 import { Boton } from "../../componentes/Boton";
 import { CampoCodigo } from "../../componentes/CampoCodigo";
-import { panelDeRol, useSesion } from "../../sesion/sesion";
+import { useToast } from "../../componentes/Toast";
+import { mensajeDeError } from "../../api/cliente";
+import { panelDeRol, useSesion, type Desafio } from "../../sesion/sesion";
 import { MarcoDividido } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import { useEnvio } from "./useEnvio";
 
-type Estado = { desafio: string; email: string };
-
 const enmascarar = (email: string) => email.replace(/^(.)[^@]*/, "$1••••••");
 
 function useReenvio(desafio: string) {
+  const toast = useToast();
   const [bloqueado, setBloqueado] = useState(true); // el código se acaba de enviar
   useEffect(() => {
     if (!bloqueado) return;
@@ -22,12 +23,15 @@ function useReenvio(desafio: string) {
   }, [bloqueado]);
   const reenviar = async () => {
     setBloqueado(true);
-    await reenviarCodigo(desafio).catch(() => setBloqueado(false));
+    await reenviarCodigo(desafio).catch((e: unknown) => {
+      setBloqueado(false);
+      toast(mensajeDeError(e));
+    });
   };
   return { bloqueado, reenviar };
 }
 
-function Formulario({ desafio, email }: Estado) {
+function Formulario({ desafio, email }: Desafio) {
   const { iniciar } = useSesion();
   const [codigo, setCodigo] = useState("");
   const [recordar, setRecordar] = useState(false);
@@ -40,7 +44,7 @@ function Formulario({ desafio, email }: Estado) {
 
   return (
     <MarcoDividido>
-      <ShieldCheck size={24} strokeWidth={1.5} aria-hidden="true" />
+      <span className={estilos.icono}><ShieldCheck size={24} strokeWidth={1.5} aria-hidden="true" /></span>
       <h1 className={estilos.titulo}>Verificación en dos pasos</h1>
       <p className={estilos.texto}>Te enviamos un código de 6 dígitos a {enmascarar(email)}. Escríbelo para continuar.</p>
       <form className={estilos.formulario} onSubmit={enviar}>
@@ -50,15 +54,14 @@ function Formulario({ desafio, email }: Estado) {
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <Boton type="submit" cargando={cargando} disabled={codigo.length !== 6}>Verificar</Boton>
       </form>
-      <Boton type="button" variante="secundario" disabled={bloqueado} onClick={() => void reenviar()}>Reenviar código</Boton>
+      <button type="button" className={estilos.accion} disabled={bloqueado} onClick={() => void reenviar()}>Reenviar código</button>
       <Link to="/login" className={estilos.secundario}>Volver a iniciar sesión</Link>
     </MarcoDividido>
   );
 }
 
 export function CodigoVerificacion() {
-  const { usuario } = useSesion();
-  const estado = useLocation().state as Estado | null;
+  const { usuario, desafio: estado } = useSesion();
   if (usuario) return <Navigate to={panelDeRol(usuario.rol)} replace />;
   if (!estado) return <Navigate to="/login" replace />;
   return <Formulario desafio={estado.desafio} email={estado.email} />;

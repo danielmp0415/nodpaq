@@ -3,12 +3,15 @@ import { api, ErrorApi } from "../api/cliente";
 import type { PerfilDTO, Rol } from "../api/tipos";
 
 type Usuario = { rol: Rol; nombre: string; organizacion: string | null; sucursal: string | null; estadoTransportista: string | null };
+export type Desafio = { desafio: string; email: string };
 type Sesion = {
   usuario: Usuario | null;
   iniciar: (token: string) => Promise<void>;
   cerrar: () => void;
   renombrar: (nombre: string) => void;
   aviso: string | null;
+  desafio: Desafio | null; // paso 2 del login; solo en memoria, una recarga lo descarta
+  guardarDesafio: (d: Desafio | null) => void;
   cargando: boolean; // true mientras se restaura la sesión guardada
 };
 
@@ -67,6 +70,7 @@ function useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando }: Accio
 export function SesionProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [desafio, guardarDesafio] = useState<Desafio | null>(null);
   const [cargando, setCargando] = useState(() => localStorage.getItem("token") !== null);
 
   const cerrar = useCallback(() => {
@@ -90,7 +94,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando });
 
-  const valor = useMemo(() => ({ usuario, iniciar, cerrar, renombrar, aviso, cargando }), [usuario, iniciar, cerrar, renombrar, aviso, cargando]);
+  const valor = useMemo(() => ({ usuario, iniciar, cerrar, renombrar, aviso, cargando, desafio, guardarDesafio }), [usuario, iniciar, cerrar, renombrar, aviso, cargando, desafio]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 

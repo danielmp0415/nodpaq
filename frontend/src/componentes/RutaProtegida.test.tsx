@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { rutas } from "../rutas";
 import { SesionProvider } from "../sesion/sesion";
@@ -15,22 +15,22 @@ describe("RutaProtegida", () => {
 
   it("CONDUCTOR en /transportista/flota va a /conductor", async () => {
     const { router } = await montarConSesion("CONDUCTOR", "/transportista/flota");
-    expect(router.state.location.pathname).toBe("/conductor");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
   });
 
   it("CLIENTE en /empresa/sucursales va a /empresa", async () => {
     const { router } = await montarConSesion("CLIENTE", "/empresa/sucursales");
-    expect(router.state.location.pathname).toBe("/empresa");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/empresa"));
   });
 
   it("ADMIN_CLIENTE entra a /empresa/sucursales", async () => {
     const { router } = await montarConSesion("ADMIN_CLIENTE", "/empresa/sucursales");
-    expect(router.state.location.pathname).toBe("/empresa/sucursales");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/empresa/sucursales"));
   });
 
   it("con sesión, / lleva al panel del rol", async () => {
     const { router } = await montarConSesion("ADMIN_PLATAFORMA", "/");
-    expect(router.state.location.pathname).toBe("/plataforma");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/plataforma"));
   });
 
   it("ruta inexistente muestra la página 404 (E1)", () => {
@@ -45,7 +45,7 @@ describe("RutaProtegida", () => {
     const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
     render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
     expect(screen.getByText("Cargando…")).toBeTruthy();
-    expect(router.state.location.pathname).toBe("/conductor");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
     await act(() => { responder(new Response(JSON.stringify(perfilFalso("CONDUCTOR")), { status: 200 })); return Promise.resolve(); });
     expect(await screen.findByRole("heading", { name: "Ruta de hoy" })).toBeTruthy();
   });

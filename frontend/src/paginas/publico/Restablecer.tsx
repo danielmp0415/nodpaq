@@ -3,15 +3,10 @@ import { useNavigate, useSearchParams } from "react-router";
 import { restablecer } from "../../api/auth";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
+import { validarPassword } from "../../lib/password";
 import { MarcoTarjeta } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import { useEnvio } from "./useEnvio";
-
-// Lanza el mensaje de validación para que `useEnvio` lo muestre sin llamar a la API.
-export function validarPassword(password: string, confirmar: string) {
-  if (password.length < 8) throw new Error("La contraseña debe tener al menos 8 caracteres");
-  if (password !== confirmar) throw new Error("Las contraseñas no coinciden");
-}
 
 export function Restablecer() {
   const token = useSearchParams()[0].get("token") ?? "";

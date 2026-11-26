@@ -9,14 +9,15 @@ import estilos from "./Marcos.module.css";
 import { useEnvio } from "./useEnvio";
 
 export function Login() {
-  const { usuario, iniciar, aviso } = useSesion();
+  const { usuario, iniciar, aviso, guardarDesafio } = useSesion();
   const navegar = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { error, cargando, enviar } = useEnvio(async () => {
     const r = await login(email, password);
-    if ("requiereCodigo" in r) void navegar("/login/codigo", { state: { desafio: r.desafio, email } });
-    else await iniciar(r.token);
+    if (!("requiereCodigo" in r)) return iniciar(r.token);
+    guardarDesafio({ desafio: r.desafio, email });
+    void navegar("/login/codigo");
   });
 
   if (usuario) return <Navigate to={panelDeRol(usuario.rol)} replace />;
