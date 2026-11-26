@@ -1,0 +1,74 @@
+import { prisma } from "../db.js";
+import { pendientesDeNotificar, type PedidoPorNotificar } from "../core/pedidos/pedidos.consultas.js";
+import { enviarCorreo, type Correo } from "../lib/correo.js";
+import { fechaLocal, parsearFecha } from "../lib/fechas.js";
+import { horasDeRecogida, planDeRuta } from "../ruteo/rutas.consultas.js";
+
+export type TipoNotificacion = "RECORDATORIO_RECOGIDA" | "RECOGIDA" | "ENTREGA" | "INCIDENCIA" | "CAMBIO_CAMION";
+type Registro = { pedidoId: number; tipo: TipoNotificacion; mensaje: string; ahora: Date };
+
+const ZONA = "America/Santo_Domingo";
+const pad4 = (n: number) => String(n).padStart(4, "0");
+
+/** Deja constancia de un correo ya enviado (la usan también las notificaciones de las Tareas 13-15). */
+export async function registrarNotificacion({ pedidoId, tipo, mensaje, ahora }: Registro): Promise<void> {
+  await prisma.notificacion.create({ data: { pedidoId, tipo, mensaje: mensaje.slice(0, 255), enviadaEn: ahora } });
+}
+
+type DatosCorreo = { pedido: PedidoPorNotificar; hora: Date; paradas: number };
+
+export function correoRecordatorio({ pedido, hora, paradas }: DatosCorreo): Omit<Correo, "para"> {
+  const horaTexto = new Intl.DateTimeFormat("es-DO", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ZONA }).format(hora);
+  const codigo = `PED-${pad4(pedido.id)}`;
+  return {
+    asunto: `Mañana recogemos tu pedido ${codigo} · hora estimada ${horaTexto}`,
+    texto: [
+      `Hola ${pedido.nombreEmpresa},`,
+      "",
+      `Hora estimada de recogida: ${horaTexto}`,
+      `Fecha: ${hora.toLocaleDateString("es-DO", { dateStyle: "full", timeZone: ZONA })}`,
+      `Pedido: ${codigo}`,
+      `Dirección de recogida: ${pedido.origenDireccion}`,
+      `Ruta: R-${pad4(pedido.rutaId)} · ${paradas} paradas`,
+      "",
+      `Código de entrega: ${pedido.codigoEntrega}`,
+      "Entrégale este código a quien reciba la mercancía; el conductor lo pedirá al entregar.",
+      "",
+      "La hora es estimada y se calculó al cerrar la ruta.",
+    ].join("\n"),
+  };
+}
+
+/** Fecha (@db.Date) del día siguiente al local de `ahora`. */
+function mananaDe(ahora: Date): Date {
+  const d = new Date(ahora);
+  d.setDate(d.getDate() + 1);
+  return parsearFecha(fechaLocal(d));
+}
+
+async function notificar({ pedido, hora, paradas }: Omit<DatosCorreo, "hora"> & { hora: Date | null | undefined }, ahora: Date): Promise<void> {
+  if (!hora) throw new Error(`El pedido ${pedido.id} no tiene hora de recogida estimada`);
+  const { asunto, texto } = correoRecordatorio({ pedido, hora, paradas });
+  await enviarCorreo({ para: pedido.emailCreador, asunto, texto });
+  await registrarNotificacion({ pedidoId: pedido.id, tipo: "RECORDATORIO_RECOGIDA", mensaje: asunto, ahora });
+}
+
+/** Recordatorio de recogida (RF-06.1) a quien creó cada pedido que se recoge mañana. Un fallo no frena a los demás. */
+export async function enviarNotificacionesPendientes(ahora: Date): Promise<{ enviadas: number; fallidas: number }> {
+  const pedidos = await pendientesDeNotificar(mananaDe(ahora));
+  const horas = await horasDeRecogida(pedidos.map((p) => p.id));
+  const paradasPorRuta = new Map<number, number>();
+  let enviadas = 0;
+  let fallidas = 0;
+  for (const pedido of pedidos) {
+    try {
+      if (!paradasPorRuta.has(pedido.rutaId)) paradasPorRuta.set(pedido.rutaId, (await planDeRuta(pedido.rutaId)).paradas.length);
+      await notificar({ pedido, hora: horas.get(pedido.id), paradas: paradasPorRuta.get(pedido.rutaId)! }, ahora);
+      enviadas++;
+    } catch (error) {
+      console.error(`No se pudo notificar el pedido ${pedido.id}:`, error);
+      fallidas++;
+    }
+  }
+  return { enviadas, fallidas };
+}

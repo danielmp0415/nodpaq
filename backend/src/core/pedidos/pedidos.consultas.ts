@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
+import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { EstadoPedido } from "../estados.js";
 import type { Coordenada } from "../../ruteo/distancias.js";
 
@@ -96,4 +97,37 @@ export async function contactosDePedidos(ids: number[]): Promise<Map<number, Con
   return new Map(filas.map(({ id, estado, creadoPor: c }) => [
     id, { estado: estado as EstadoPedido, contacto: { empresa: c.empresa.nombre, sucursal: c.sucursal?.nombre ?? "", telefono: c.telefono ?? "" } },
   ]));
+}
+
+export type PedidoPorNotificar = {
+  id: number;
+  rutaId: number;
+  emailCreador: string;
+  nombreEmpresa: string;
+  origenDireccion: string;
+  codigoEntrega: string;
+  fechaRecogida: Date;
+};
+
+/** Pedidos PROGRAMADOS con recogida ≤ `hasta` que aún no tienen su recordatorio (una sola consulta). */
+export async function pendientesDeNotificar(hasta: Date): Promise<PedidoPorNotificar[]> {
+  const filas = await prisma.pedido.findMany({
+    where: {
+      estado: EstadoPedido.PROGRAMADO,
+      fechaRecogida: { lte: hasta },
+      rutaId: { not: null },
+      notificaciones: { none: { tipo: "RECORDATORIO_RECOGIDA" } },
+    },
+    include: { creadoPor: { select: { correo: true, empresa: { select: { nombre: true } } } } },
+    orderBy: { id: "asc" },
+  });
+  return filas.map((p) => ({
+    id: p.id,
+    rutaId: p.rutaId!,
+    emailCreador: p.creadoPor.correo,
+    nombreEmpresa: p.creadoPor.empresa.nombre,
+    origenDireccion: p.origenDireccion,
+    codigoEntrega: codigoEntrega(p.id),
+    fechaRecogida: p.fechaRecogida,
+  }));
 }

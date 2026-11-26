@@ -813,14 +813,14 @@ it("GET /rutas?fecha= filtra por fecha; ADMIN_PLATAFORMA ve todas", async () => 
 
 **Files:**
 - Create: `src/notificaciones/notificaciones.service.ts`, `src/jobs.ts`, `src/admin.routes.ts`, `tests/notificaciones.test.ts`
-- Modify: `src/core/pedidos/pedidos.consultas.ts`, `src/core/pedidos/pedidos.service.ts`, `src/app.ts`, `src/index.ts`
+- Modify: `src/core/pedidos/pedidos.consultas.ts`, `src/app.ts`, `src/index.ts`
 
 **Interfaces:**
 - Consumes: `enviarCorreo` (Task 4); `cerrarRutasVencidas` (Task 11); `planDeRuta` (Task 10); `aHoraLocal`, `corteDe` (Task 9).
 - Produces:
-  - `pedidos.consultas.ts`: `pendientesDeNotificar(hasta: Date): Promise<{ id: number; rutaId: number; emailCreador: string; nombreEmpresa: string; origenDireccion: string; codigoEntrega: string; fechaRecogida: Date }[]>` — pedidos `PROGRAMADO` con `notificadoEn` null y `fechaRecogida ≤ hasta`.
-  - `pedidos.service.ts`: `marcarNotificado(id: number, ahora: Date): Promise<void>`.
-  - `enviarNotificacionesPendientes(ahora: Date): Promise<{ enviadas: number; fallidas: number }>` — `hasta` = la fecha de mañana según `ahora`. Por cada pedido: toma la hora de su parada RECOGIDA, llama a `enviarCorreo` y luego a `marcarNotificado`. Si el correo falla: `console.error`, suma a `fallidas` y sigue con el siguiente.
+  - `pedidos.consultas.ts`: `pendientesDeNotificar(hasta: Date): Promise<{ id: number; rutaId: number; emailCreador: string; nombreEmpresa: string; origenDireccion: string; codigoEntrega: string; fechaRecogida: Date }[]>` — pedidos `PROGRAMADO` con `rutaId`, sin `notificacion` `RECORDATORIO_RECOGIDA` y `fechaRecogida ≤ hasta`.
+  - `notificaciones.service.ts`: `registrarNotificacion({ pedidoId, tipo, mensaje, ahora })` (inserta la fila en `notificacion`; la reutilizan las Tareas 13–15).
+  - `enviarNotificacionesPendientes(ahora: Date): Promise<{ enviadas: number; fallidas: number }>` — `hasta` = la fecha de mañana según `ahora`. Por cada pedido: toma la hora de su parada RECOGIDA, llama a `enviarCorreo` y luego a `registrarNotificacion`. Si el correo falla: `console.error`, suma a `fallidas` y sigue con el siguiente.
   - `ejecutarJobs(ahora?: Date): Promise<{ rutasCerradas: number; enviadas: number; fallidas: number }>` (primero cierra, después notifica); `iniciarJobs(intervaloMs = 60_000): NodeJS.Timeout` (atrapa y registra cualquier error).
   - `POST /admin/jobs/ejecutar` `{ ahora?: string ISO }` — se monta solo si `NODE_ENV !== "production"`. Sirve para la demo: permite simular "el día anterior".
 
@@ -842,10 +842,10 @@ it("un día antes envía un correo por pedido y no lo repite", async () => {
 
 it("dos días antes no envía nada", async () => { /* … */ });
 
-it("SMTP falla → fallidas 1, ruta sigue CERRADA y se reintenta luego", async () => {
+it("SMTP falla → fallidas 1, ruta sigue PROGRAMADA y se reintenta luego", async () => {
   vi.mocked(enviarCorreo).mockRejectedValueOnce(new Error("SMTP down"));
   expect(await enviarNotificacionesPendientes(ahora)).toEqual({ enviadas: 0, fallidas: 1 });
-  expect((await prisma.ruta.findFirstOrThrow()).estado).toBe("CERRADA");
+  expect((await prisma.ruta.findFirstOrThrow()).estado).toBe("PROGRAMADA");
   expect(await enviarNotificacionesPendientes(ahora)).toEqual({ enviadas: 1, fallidas: 0 });
 });
 
