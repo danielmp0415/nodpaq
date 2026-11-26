@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import type { ParadaPlan } from "../api/tipos";
 import { paradasFalsas } from "../test/pedido";
 import { MapaRuta, urlMapaEstatico } from "./MapaRuta";
@@ -35,5 +35,13 @@ describe("MapaRuta", () => {
     vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K");
     render(<MapaRuta paradas={paradas} />);
     expect(screen.getByRole("img", { name: "Mapa de la ruta" }).getAttribute("src")).toContain("key=K");
+  });
+
+  it("si la imagen falla (clave inválida) muestra el aviso en lugar de una imagen rota", () => {
+    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "MALA");
+    render(<MapaRuta paradas={paradas} />);
+    fireEvent.error(screen.getByRole("img", { name: "Mapa de la ruta" }));
+    expect(screen.getByText("Mapa no disponible: no se pudo cargar la imagen")).toBeTruthy();
+    expect(screen.queryByRole("img")).toBeNull();
   });
 });

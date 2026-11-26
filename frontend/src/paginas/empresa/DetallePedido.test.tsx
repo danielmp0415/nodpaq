@@ -5,6 +5,7 @@ import type { FacturaDTO, PedidoDTO, PlanRuta } from "../../api/tipos";
 import { montarConApi } from "../../test/montar";
 import { paradasFalsas, pedidoFalso, planFalso } from "../../test/pedido";
 
+
 const plan: PlanRuta = { ...planFalso, paradas: paradasFalsas };
 
 const factura: FacturaDTO = {
@@ -70,6 +71,7 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.getByText("Incompletos")).toBeTruthy();
     expect(screen.getByText("Faltó una caja")).toBeTruthy();
     expect(screen.queryByText("123456")).toBeNull();
+    expect(screen.getByText("KM 3").closest("li")?.className).toMatch(/hecho/); // el último paso ya no es "actual"
     await waitFor(() => expect(screen.getByRole("img", { name: "Foto de la entrega" }).getAttribute("src")).toBe("blob:foto"));
     const llamada = fetchMock.mock.calls.find(([u]) => u.endsWith("/foto-entrega"));
     expect(new Headers(llamada?.[1]?.headers).get("Authorization")).toMatch(/^Bearer /);
@@ -108,12 +110,26 @@ describe("Detalle del pedido (09a–09c)", () => {
 
   it("Plan de ruta marca las paradas hechas", async () => {
     const paradas = paradasFalsas.map((p, i) => ({ ...p, horaEstimada: "2026-11-20T11:55:00Z", completadaEn: i === 0 ? "2026-11-20T12:00:00Z" : null }));
-    montar("/empresa/pedidos/148/ruta", { api: { "GET /pedidos/148/ruta": { cuerpo: { ...plan, paradas } } } });
+    montar("/empresa/pedidos/148/ruta", { api: { "GET /pedidos/148/ruta": { cuerpo: { ...plan, estadoOperativo: "EN_CURSO", paradas } } } });
     const items = within(await screen.findByRole("list", { name: "Paradas" })).getAllByRole("listitem");
     expect(within(items[0]).getByText("HECHA")).toBeTruthy();
     expect(within(items[1]).getByText("AHORA")).toBeTruthy();
     expect(within(items[2]).getByText("PENDIENTE")).toBeTruthy();
     expect(within(items[0]).getByText("07:55")).toBeTruthy();
+  });
+
+  it("ruta EN_CURSO sin paradas hechas: la primera es AHORA y las demás PENDIENTE", async () => {
+    montar("/empresa/pedidos/148/ruta", { api: { "GET /pedidos/148/ruta": { cuerpo: { ...plan, estadoOperativo: "EN_CURSO" } } } });
+    const items = within(await screen.findByRole("list", { name: "Paradas" })).getAllByRole("listitem");
+    expect(within(items[0]).getByText("AHORA")).toBeTruthy();
+    expect(screen.getAllByText("PENDIENTE")).toHaveLength(3);
+  });
+
+  it("ruta PROGRAMADA no muestra insignias de parada", async () => {
+    montar("/empresa/pedidos/148/ruta", { api: { "GET /pedidos/148/ruta": { cuerpo: { ...plan, estadoOperativo: "PROGRAMADA" } } } });
+    await screen.findByRole("list", { name: "Paradas" });
+    expect(screen.queryByText("AHORA")).toBeNull();
+    expect(screen.queryByText("PENDIENTE")).toBeNull();
   });
 
   it("Recibo con 409 muestra 'El recibo se emite cuando la ruta cierra'", async () => {
@@ -137,6 +153,11 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.queryByText(/PDF/)).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
     expect(imprimir).toHaveBeenCalled();
+    // Al imprimir solo sale el recibo: migas, encabezado y pestañas van en .cabecera (oculta en @media print; jsdom no aplica media queries).
+    const cabecera = screen.getByRole("link", { name: "Pedidos" }).closest("div");
+    expect(cabecera?.contains(screen.getByRole("heading", { name: "PED-0148" }))).toBe(true);
+    expect(cabecera?.contains(screen.getByRole("link", { name: "Recibo" }))).toBe(true);
+    expect(cabecera?.className).toMatch(/cabecera/);
   });
 
   it("Recibo con otro error muestra el mensaje y permite reintentar", async () => {

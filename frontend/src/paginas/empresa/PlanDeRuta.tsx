@@ -21,7 +21,7 @@ export function PlanDeRuta() {
       </section>
       <section className={`${estilos.tarjeta} ${estilos.paradas}`}>
         <p className={estilos.rotulo}>PARADAS Y HORA ESTIMADA</p>
-        <ListaParadas paradas={plan.paradas} />
+        <ListaParadas paradas={plan.paradas} enCurso={plan.estadoOperativo === "EN_CURSO" || plan.estadoOperativo === "COMPLETADA"} />
       </section>
     </div>
   );

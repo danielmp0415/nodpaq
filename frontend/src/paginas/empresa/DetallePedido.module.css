@@ -4,6 +4,11 @@
 .migas a { color: var(--color-semantic-enlace); text-decoration: none; }
 .migas a:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
 .codigo { font: 500 14px/1.4 var(--font-mono); color: var(--color-marca-rojo-600); }
+/* Migas, encabezado y pestañas: no salen al imprimir el recibo. */
+.cabecera { display: contents; }
+@media print {
+  .cabecera { display: none; }
+}
 .encabezado { display: flex; justify-content: space-between; align-items: center; }
 .titulo { display: flex; gap: var(--space-16); align-items: center; }
 .titulo h1 { margin: 0; font: 700 25px/1.2 var(--font-mono); color: var(--color-neutral-900); }

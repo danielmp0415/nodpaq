@@ -24,7 +24,7 @@ function Encabezado({ pedido }: { pedido: PedidoDTO }) {
   const estado = estadoPedido(pedido.estado);
   const base = `/empresa/pedidos/${pedido.id}`;
   return (
-    <>
+    <div className={estilos.cabecera}>
       <nav className={estilos.migas}><Link to="/empresa/pedidos">Pedidos</Link><span>›</span><span className={estilos.codigo}>{codigoPedido(pedido.id)}</span></nav>
       <header className={estilos.encabezado}>
         <div className={estilos.titulo}>
@@ -35,7 +35,7 @@ function Encabezado({ pedido }: { pedido: PedidoDTO }) {
         <PrecioFijo precio={pedido.precioCotizado} />
       </header>
       <Pestanas items={[{ texto: "Resumen", a: base }, { texto: "Plan de ruta", a: `${base}/ruta` }, { texto: "Recibo", a: `${base}/recibo` }]} />
-    </>
+    </div>
   );
 }
 

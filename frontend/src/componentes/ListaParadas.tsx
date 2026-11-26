@@ -7,8 +7,8 @@ const titulo = (p: ParadaPlan) =>
   p.tipo === "RECOGIDA" ? (p.propia ? "Recogida de tu pedido" : "Recogida · otra empresa") : p.propia ? "Entrega de tu pedido" : "Entrega · otra empresa";
 
 // Las paradas ajenas llegan sin dirección (y con coordenadas aproximadas): no se muestra nada de ellas.
-export function ListaParadas({ paradas }: { paradas: ParadaPlan[] }) {
-  const enCurso = paradas.some((p) => p.completadaEn);
+// `enCurso`: la ruta ya salió (EN_CURSO o COMPLETADA); antes no hay HECHA/AHORA/PENDIENTE.
+export function ListaParadas({ paradas, enCurso }: { paradas: ParadaPlan[]; enCurso: boolean }) {
   const siguiente = paradas.findIndex((p) => !p.completadaEn);
   return (
     <>
