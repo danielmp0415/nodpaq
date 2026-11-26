@@ -10,7 +10,7 @@ import { completarParada, rutaDePedidoVisible } from "../../ruteo/rutas.consulta
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { rutasVisibles } from "../alcance.js";
 import { EstadoPedido, EstadoRuta } from "../estados.js";
-import { obtenerPedidoVisible } from "./pedidos.service.js";
+import { CATEGORIA_FOTO, obtenerPedidoVisible } from "./pedidos.service.js";
 
 export const esquemaEntrega = z.object({
   codigo: z.string(),
@@ -70,7 +70,7 @@ type Guardado = { d: DatosEntrega; rutaId: number; foto: Imagen | null; ahora: D
 async function guardarEntrega(tx: Prisma.TransactionClient, { d, rutaId, foto, ahora }: Guardado): Promise<boolean> {
   const { count } = await tx.pedido.updateMany({ where: { id: d.pedidoId, estado: EstadoPedido.EN_TRANSITO }, data: { estado: EstadoPedido.ENTREGADO } });
   if (count === 0) return false;
-  const fotos = foto ? { create: { rutaArchivo: foto.nombre, tipo: foto.tipo, tamanoBytes: foto.tamanoBytes, subidaEn: ahora } } : undefined;
+  const fotos = foto ? { create: { rutaArchivo: foto.nombre, tipo: CATEGORIA_FOTO, tamanoBytes: foto.tamanoBytes, subidaEn: ahora } } : undefined;
   await tx.entrega.create({
     data: { pedidoId: d.pedidoId, recibidoPor: d.recibidoPor, bultosCompletos: d.bultosCompletos, nota: d.nota || null, confirmadaEn: ahora, fotos },
   });
@@ -110,7 +110,7 @@ export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, ahora 
 /** Última foto de entrega de un pedido visible para el usuario. */
 export async function fotoDeEntrega(u: UsuarioSesion, pedidoId: number): Promise<{ ruta: string; tipo: string }> {
   await obtenerPedidoVisible(u, pedidoId);
-  const foto = await prisma.fotoEntrega.findFirst({ where: { entrega: { pedidoId } }, orderBy: { id: "desc" } });
+  const foto = await prisma.fotoEntrega.findFirst({ where: { entrega: { pedidoId }, tipo: CATEGORIA_FOTO }, orderBy: { id: "desc" } });
   if (!foto) throw new AppError(404, "El pedido no tiene foto de entrega");
-  return { ruta: rutaImagen(foto.rutaArchivo), tipo: foto.tipo ?? "image/jpeg" };
+  return { ruta: rutaImagen(foto.rutaArchivo), tipo: foto.rutaArchivo.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg" };
 }

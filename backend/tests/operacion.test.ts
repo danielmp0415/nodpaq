@@ -70,6 +70,7 @@ describe("recogida y entrega", () => {
     const foto = await get(`/pedidos/${id}/foto-entrega`);
     expect(foto.status).toBe(200);
     expect(foto.headers["content-type"]).toBe("image/jpeg");
+    expect(await prisma.fotoEntrega.findMany({ select: { tipo: true } })).toEqual([{ tipo: "CARGA" }]);
     expect(foto.headers["x-content-type-options"]).toBe("nosniff");
     expect((foto.body as Buffer).toString()).toBe("jpeg-falso");
     const ruta = await prisma.ruta.findUniqueOrThrow({ where: { id: rutaId } });
@@ -162,6 +163,16 @@ describe("recogida y entrega", () => {
     const r = await get(`/pedidos/${id}/foto-entrega`);
     expect(r.status).toBe(404);
     expect(r.body).toEqual({ error: "El pedido no tiene foto de entrega" });
+  });
+
+  it("PNG se sirve como image/png; las fotos FIRMA o DANO no cuentan como foto de entrega", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    await entregar(id, { foto: "data:image/png;base64," + Buffer.from("png-falso").toString("base64") });
+    expect((await get(`/pedidos/${id}/foto-entrega`)).headers["content-type"]).toBe("image/png");
+    await prisma.fotoEntrega.updateMany({ data: { tipo: "FIRMA" } });
+    expect((await get(`/pedidos/${id}/foto-entrega`)).status).toBe(404);
+    expect((await get(`/pedidos/${id}`)).body).toMatchObject({ entrega: { tieneFoto: false } });
   });
 
   it("pedido de otro conductor o inexistente → 404; cliente → 403", async () => {

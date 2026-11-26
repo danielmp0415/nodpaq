@@ -33,7 +33,10 @@ const incluir = { creadoPor: { include: { sucursal: true } } } satisfies Prisma.
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
 
-type FilaEntrega = Prisma.EntregaGetPayload<{ include: { _count: { select: { fotos: true } } } }>;
+/** foto_entrega.tipo_foto de la foto de la carga entregada (el seed usa CARGA, FIRMA y DANO). */
+export const CATEGORIA_FOTO = "CARGA";
+const contarFotos = { _count: { select: { fotos: { where: { tipo: CATEGORIA_FOTO } } } } } satisfies Prisma.EntregaInclude;
+type FilaEntrega = Prisma.EntregaGetPayload<{ include: typeof contarFotos }>;
 type Extras = { r: ResumenPedido; recogida?: { estimada: Date | null; real: Date | null }; entrega?: FilaEntrega };
 
 const entregaDTO = (e: FilaEntrega) => ({
@@ -113,7 +116,7 @@ async function aDTOs(filas: Fila[]): Promise<PedidoDTO[]> {
   const ids = filas.map((f) => f.id);
   const [resumenes, horas, entregas] = await Promise.all([
     resumenesDePedidos(ids), horasDeRecogida(ids),
-    prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, include: { _count: { select: { fotos: true } } } }),
+    prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, include: contarFotos }),
   ]);
   const entregaDe = new Map(entregas.map((e) => [e.pedidoId, e]));
   return filas.map((f) => aDTO(f, { r: resumenes.get(f.id)!, recogida: horas.get(f.id), entrega: entregaDe.get(f.id) }));
