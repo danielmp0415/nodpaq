@@ -1,0 +1,103 @@
+import type { Express } from "express";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import { prisma } from "../src/db.js";
+import { enviarCorreo } from "../src/lib/correo.js";
+import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+
+vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
+
+const app = createApp();
+const ASUNTO_OK = "Tu cuenta de transportista fue aprobada";
+const ASUNTO_NO = "Tu cuenta de transportista no fue aprobada";
+
+beforeEach(() => {
+  vi.mocked(enviarCorreo).mockClear();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+const revisarEn = (a: Express) => (token: string, id: number | string, cuerpo: object) =>
+  request(a).patch(`/admin/transportistas/${id}`).set(auth(token)).send(cuerpo);
+const revisar = revisarEn(app);
+
+async function pendiente() {
+  const t = await crearTransportista(app, { aprobado: false });
+  const { token: ap } = await crearUsuario("ADMIN_PLATAFORMA", {});
+  return { ...t, ap };
+}
+
+describe("aprobación de transportistas", () => {
+  it("lista PENDIENTES y al aprobar sus camiones entran a la consolidación", async () => {
+    const { token: at, ap, transportistaId } = await pendiente();
+    await crearCamion(app, at);
+    await prisma.conductor.create({ data: { transportistaId, nombre: "C", cedula: "K1", licencia: "L" } }); // la consolidación necesita conductor
+    const l = await request(app).get("/admin/transportistas?estado=PENDIENTE").set(auth(ap));
+    expect(l.body).toEqual([expect.objectContaining({ id: transportistaId, estado: "PENDIENTE", camiones: 1 })]);
+    const cliente = await crearEmpresa(app);
+    const post = () => request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
+    expect((await post()).status).toBe(409);
+    expect((await revisar(ap, transportistaId, { estado: "APROBADO" })).status).toBe(204);
+    expect(vi.mocked(enviarCorreo).mock.lastCall![0].asunto).toBe(ASUNTO_OK);
+    expect((await post()).status).toBe(201);
+  });
+
+  it("rechazar envía el correo de rechazo y no habilita camiones", async () => {
+    const { token: at, ap, transportistaId } = await pendiente();
+    await crearCamion(app, at);
+    expect((await revisar(ap, transportistaId, { estado: "RECHAZADO" })).status).toBe(204);
+    const c = vi.mocked(enviarCorreo).mock.lastCall![0];
+    expect(c.asunto).toBe(ASUNTO_NO);
+    expect(c.texto).toContain("@");
+    expect((await prisma.transportista.findUniqueOrThrow({ where: { id: transportistaId } })).estado).toBe("RECHAZADO");
+    const cliente = await crearEmpresa(app);
+    expect((await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido())).status).toBe(409);
+  });
+
+  it("otro rol → 403; estado inválido → 400; id inexistente → 404; id inválido → 400", async () => {
+    const { token: at, ap, transportistaId } = await pendiente();
+    expect((await revisar(at, transportistaId, { estado: "APROBADO" })).status).toBe(403);
+    expect((await request(app).get("/admin/transportistas").set(auth(at))).status).toBe(403);
+    expect((await revisar(ap, transportistaId, { estado: "PENDIENTE" })).status).toBe(400);
+    expect((await revisar(ap, "abc", { estado: "APROBADO" })).status).toBe(400);
+    expect((await revisar(ap, transportistaId + 99999, { estado: "APROBADO" })).status).toBe(404);
+    expect((await request(app).get("/admin/transportistas?estado=XYZ").set(auth(ap))).status).toBe(400);
+  });
+
+  it("SMTP caído al aprobar → 204 igual y queda APROBADO", async () => {
+    const { ap, transportistaId } = await pendiente();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(enviarCorreo).mockRejectedValue(new Error("SMTP down"));
+    expect((await revisar(ap, transportistaId, { estado: "APROBADO" })).status).toBe(204);
+    expect(log).toHaveBeenCalled();
+    expect((await prisma.transportista.findUniqueOrThrow({ where: { id: transportistaId } })).estado).toBe("APROBADO");
+    vi.mocked(enviarCorreo).mockResolvedValue(undefined);
+  });
+
+  it("una segunda revisión → 409", async () => {
+    const { ap, transportistaId } = await pendiente();
+    expect((await revisar(ap, transportistaId, { estado: "RECHAZADO" })).status).toBe(204);
+    const r = await revisar(ap, transportistaId, { estado: "APROBADO" });
+    expect(r.status).toBe(409);
+    expect((r.body as { error: string }).error).toBe("El transportista ya fue revisado");
+  });
+
+  it("destinatarios sin duplicados: correo de la empresa y admins", async () => {
+    const { ap, transportistaId } = await pendiente();
+    const admin = await prisma.usuarioTransportista.findFirstOrThrow({ where: { transportistaId } });
+    await prisma.transportista.update({ where: { id: transportistaId }, data: { correo: admin.correo } });
+    await revisar(ap, transportistaId, { estado: "APROBADO" });
+    expect(vi.mocked(enviarCorreo).mock.calls.map((c) => c[0].para)).toEqual([admin.correo]);
+  });
+
+  it("también funciona con NODE_ENV=production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const prod = createApp();
+    const { ap, transportistaId } = await pendiente();
+    expect((await request(prod).get("/admin/transportistas").set(auth(ap))).status).toBe(200);
+    expect((await revisarEn(prod)(ap, transportistaId, { estado: "APROBADO" })).status).toBe(204);
+  });
+});

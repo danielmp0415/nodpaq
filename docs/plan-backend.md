@@ -874,7 +874,7 @@ it("POST /admin/jobs/ejecutar con ahora = corte cierra la ruta y notifica", asyn
 **Interfaces:**
 - Consumes: `enviarCorreo` (Task 4); `requireAuth` (Task 3).
 - Produces:
-  - `transportistas.service.ts`: `listarTransportistas(estado?: EstadoTransportista)` (con conteo de camiones, más antiguo primero); `revisarTransportista(id: number, estado: "APROBADO" | "RECHAZADO", ahora: Date): Promise<void>` — guarda `estado` y `revisadoEn`, y después de guardar envía a cada `ADMIN_TRANSPORTISTA` del transportista: `"Tu cuenta de transportista fue aprobada"` (ya puede recibir rutas) o `"Tu cuenta de transportista no fue aprobada"` (con el correo de contacto de la plataforma, `config.smtp.from`). Si el correo falla: `console.error`, la decisión queda guardada.
+  - `transportistas.service.ts`: `listarTransportistas(estado?: EstadoTransportista)` (con conteo de camiones, más antiguo primero); `revisarTransportista(id: number, estado: "APROBADO" | "RECHAZADO"): Promise<void>` — solo si está `PENDIENTE` (si no, 409 "El transportista ya fue revisado"; 404 si no existe); guarda `estado`, y después de guardar envía a `correo_transportista` y a cada `ADMIN_TRANSPORTISTA` del transportista (sin duplicados): `"Tu cuenta de transportista fue aprobada"` (ya puede recibir rutas) o `"Tu cuenta de transportista no fue aprobada"` (con el correo de contacto de la plataforma, `config.smtp.from`). Si el correo falla: `console.error`, la decisión queda guardada.
   - `GET /admin/transportistas`, `PATCH /admin/transportistas/:id` (`requireAuth("ADMIN_PLATAFORMA")`). Ver todos los pedidos, rutas e incidencias no necesita rutas nuevas: `GET /pedidos`, `GET /rutas` y `GET /incidencias` ya responden según el rol.
 
 - [ ] **Step 1: Escribir las pruebas que fallan**
