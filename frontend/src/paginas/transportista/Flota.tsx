@@ -1,0 +1,126 @@
+import { useState, type ChangeEvent } from "react";
+import { crearCamion, editarCamion, listarCamiones } from "../../api/camiones";
+import type { Camion } from "../../api/tipos";
+import { Boton } from "../../componentes/Boton";
+import { Campo } from "../../componentes/Campo";
+import cabecera from "../../componentes/Encabezado.module.css";
+import { Modal } from "../../componentes/Modal";
+import { Tarjeta } from "../../componentes/Tarjeta";
+import { useToast } from "../../componentes/Toast";
+import { kg, m3, moneda } from "../../lib/formato";
+import { useDatos } from "../../lib/useDatos";
+import { ErrorAlCargar } from "../Errores";
+import { useEnvio } from "../publico/useEnvio";
+import estilos from "./Flota.module.css";
+
+type Texto = { placa: string; peso: string; volumen: string; costo: string };
+type Errores = Partial<Record<keyof Texto, string>>;
+
+const positivo = (v: string) => Number(v) > 0;
+
+function validar(t: Texto, nuevo: boolean): Errores {
+  return {
+    ...(nuevo && !t.placa.trim() && { placa: "Escribe la placa" }),
+    ...(!positivo(t.peso) && { peso: "Debe ser mayor que 0" }),
+    ...(!positivo(t.volumen) && { volumen: "Debe ser mayor que 0" }),
+    ...(!positivo(t.costo) && { costo: "Debe ser mayor que 0" }),
+  };
+}
+
+const inicial = (c: Camion | null): Texto => ({
+  placa: c?.placa ?? "",
+  peso: String(c?.capacidadPesoKg ?? ""),
+  volumen: String(c?.capacidadVolumenM3 ?? ""),
+  costo: String(c?.costoPorKm ?? ""),
+});
+
+type PropsCampos = { t: Texto; errores: Errores; cambiar: (t: Texto) => void; fijarPlaca: boolean };
+
+function Campos({ t, errores, cambiar, fijarPlaca }: PropsCampos) {
+  const campo = (k: keyof Texto) => ({
+    value: t[k],
+    error: errores[k],
+    onChange: (e: ChangeEvent<HTMLInputElement>) => cambiar({ ...t, [k]: e.target.value }),
+  });
+  return (
+    <>
+      <Campo etiqueta="Placa" maxLength={20} placeholder="L-000000" disabled={fijarPlaca} {...campo("placa")} />
+      <Campo etiqueta="Capacidad de peso (kg)" type="number" inputMode="decimal" {...campo("peso")} />
+      <Campo etiqueta="Capacidad de volumen (m³)" type="number" inputMode="decimal" {...campo("volumen")} />
+      <Campo etiqueta="Costo por km (RD$)" type="number" inputMode="decimal" {...campo("costo")} />
+    </>
+  );
+}
+
+type PropsModal = { camion: Camion | null; alGuardar: (c: Camion) => void; alCerrar: () => void };
+
+// `camion` null = nuevo. La placa solo se escribe al crear.
+function ModalCamion({ camion, alGuardar, alCerrar }: PropsModal) {
+  const [t, setT] = useState<Texto>(inicial(camion));
+  const [errores, setErrores] = useState<Errores>({});
+  const { error, cargando, enviar } = useEnvio(async () => {
+    const nuevos = validar(t, !camion);
+    setErrores(nuevos);
+    if (Object.keys(nuevos).length) return;
+    const datos = { capacidadPesoKg: Number(t.peso), capacidadVolumenM3: Number(t.volumen), costoPorKm: Number(t.costo) };
+    alGuardar(await (camion ? editarCamion(camion.placa, datos) : crearCamion({ placa: t.placa.trim(), ...datos })));
+  });
+  return (
+    <Modal titulo={camion ? `Editar camión ${camion.placa}` : "Registrar camión"} abierto alCerrar={alCerrar}>
+      <form className={estilos.formulario} onSubmit={enviar} noValidate>
+        <Campos t={t} errores={errores} cambiar={setT} fijarPlaca={!!camion} />
+        {camion && <p className={estilos.nota}>Los cambios de capacidad aplican a rutas nuevas; no cambian las que ya están asignadas.</p>}
+        {error && <p role="alert" className={estilos.error}>{error}</p>}
+        <div className={estilos.acciones}>
+          <Boton type="button" variante="secundario" onClick={alCerrar}>Cancelar</Boton>
+          <Boton type="submit" cargando={cargando}>{camion ? "Guardar cambios" : "Registrar camión"}</Boton>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function TarjetaCamion({ camion, editar }: { camion: Camion; editar: () => void }) {
+  return (
+    <Tarjeta className={estilos.camion}>
+      <h2 className={estilos.placa}>{camion.placa}</h2>
+      <dl>
+        <div className={estilos.dato}><dt>Capacidad de peso</dt><dd>{kg(camion.capacidadPesoKg)}</dd></div>
+        <div className={estilos.dato}><dt>Capacidad de volumen</dt><dd>{m3(camion.capacidadVolumenM3)}</dd></div>
+        <div className={estilos.dato}><dt>Costo por km</dt><dd>{`${moneda(camion.costoPorKm)}/km`}</dd></div>
+      </dl>
+      <Boton variante="secundario" aria-label={`Editar ${camion.placa}`} onClick={editar}>Editar</Boton>
+    </Tarjeta>
+  );
+}
+
+const reemplazar = (lista: Camion[], c: Camion) =>
+  lista.some((x) => x.placa === c.placa) ? lista.map((x) => (x.placa === c.placa ? c : x)) : [...lista, c];
+
+// RF-01.2. Lo guardado se aplica a la lista local, sin volver a pedirla.
+export function Flota() {
+  const { datos, error, recargar } = useDatos(listarCamiones, []);
+  const [propios, setPropios] = useState<Camion[] | null>(null);
+  const [editando, setEditando] = useState<Camion | null | undefined>(undefined); // null = nuevo
+  const toast = useToast();
+  const lista = propios ?? datos;
+  if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
+  if (!lista) return <p>Cargando…</p>;
+  const guardado = (c: Camion) => {
+    setPropios(reemplazar(lista, c));
+    toast(editando ? "Camión actualizado" : "Camión registrado");
+    setEditando(undefined);
+  };
+  return (
+    <div className={estilos.pagina}>
+      <header className={cabecera.encabezado}>
+        <div><h1>Flota</h1><p>Camiones de la empresa y sus capacidades.</p></div>
+        <Boton onClick={() => setEditando(null)}>Registrar camión</Boton>
+      </header>
+      <div className={estilos.rejilla}>
+        {lista.map((c) => <TarjetaCamion key={c.placa} camion={c} editar={() => setEditando(c)} />)}
+      </div>
+      {editando !== undefined && <ModalCamion camion={editando} alGuardar={guardado} alCerrar={() => setEditando(undefined)} />}
+    </div>
+  );
+}

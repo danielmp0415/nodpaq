@@ -13,6 +13,8 @@ import { ResumenPedido } from "./paginas/empresa/ResumenPedido";
 import { Sucursales } from "./paginas/empresa/Sucursales";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
 import { Perfil } from "./paginas/Perfil";
+import { Conductores } from "./paginas/transportista/Conductores";
+import { Flota } from "./paginas/transportista/Flota";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
 import { Landing } from "./paginas/publico/Landing";
 import { Login } from "./paginas/publico/Login";
@@ -66,7 +68,8 @@ export const rutas: RouteObject[] = [
           element: <Layout />,
           children: [
             { path: "/transportista", element: pagina("Panel") },
-            { path: "/transportista/flota", element: pagina("Flota") },
+            { path: "/transportista/flota", element: <Flota /> },
+            { path: "/transportista/conductores", element: <Conductores /> },
             { path: "/transportista/perfil", element: <Perfil /> },
           ],
         }],

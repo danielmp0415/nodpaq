@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { cuerpos } from "../../test/fetch";
+import { montarConApi } from "../../test/montar";
+
+const camiones = [
+  { placa: "L-284519", capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 64 },
+  { placa: "L-301772", capacidadPesoKg: 3500, capacidadVolumenM3: 16, costoPorKm: 52 },
+];
+
+type Api = Parameters<typeof montarConApi>[0]["api"];
+const montar = (api: Api = {}) =>
+  montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/flota", api: { "GET /camiones": { cuerpo: camiones }, ...api } });
+
+async function llenar(modal: HTMLElement, v: { placa?: string; peso: string; volumen: string; costo: string }) {
+  if (v.placa) await userEvent.type(within(modal).getByLabelText("Placa"), v.placa);
+  for (const [etiqueta, valor] of [["Capacidad de peso (kg)", v.peso], ["Capacidad de volumen (m³)", v.volumen], ["Costo por km (RD$)", v.costo]] as const) {
+    await userEvent.clear(within(modal).getByLabelText(etiqueta));
+    await userEvent.type(within(modal).getByLabelText(etiqueta), valor);
+  }
+}
+
+describe("Flota (RF-01.2)", () => {
+  it("lista una tarjeta por camión con placa, capacidades y costo/km", async () => {
+    montar();
+    expect(await screen.findByText("L-284519")).toBeTruthy();
+    expect(screen.getByText("5,000 kg")).toBeTruthy();
+    expect(screen.getByText("24 m³")).toBeTruthy();
+    expect(screen.getByText("RD$ 64.00/km")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Editar / })).toHaveLength(2);
+    expect(screen.queryByText("Sin conductor")).toBeNull();
+  });
+
+  it("registrar camión lo agrega a la lista y muestra el toast 'Camión registrado'", async () => {
+    const nuevo = { placa: "L-310245", capacidadPesoKg: 2500, capacidadVolumenM3: 12, costoPorKm: 45 };
+    const { fetchMock } = montar({ "POST /camiones": { status: 201, cuerpo: nuevo } });
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar camión" }));
+    const modal = screen.getByRole("dialog");
+    await llenar(modal, { placa: "L-310245", peso: "2500", volumen: "12", costo: "45" });
+    await userEvent.click(within(modal).getByRole("button", { name: "Registrar camión" }));
+    expect(await screen.findByText("Camión registrado")).toBeTruthy();
+    expect(screen.getByText("L-310245")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/camiones").at(-1)).toEqual({ placa: "L-310245", capacidadPesoKg: 2500, capacidadVolumenM3: 12, costoPorKm: 45 });
+  });
+
+  it("editar camión abre el overlay con sus datos y guarda con PATCH", async () => {
+    const { fetchMock } = montar({ "PATCH /camiones/L-284519": { cuerpo: { ...camiones[0], costoPorKm: 70 } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Editar L-284519" }));
+    const modal = screen.getByRole("dialog", { name: "Editar camión L-284519" });
+    expect(within(modal).getByLabelText<HTMLInputElement>("Placa").disabled).toBe(true);
+    expect(within(modal).getByLabelText<HTMLInputElement>("Capacidad de peso (kg)").value).toBe("5000");
+    await llenar(modal, { peso: "5000", volumen: "24", costo: "70" });
+    await userEvent.click(within(modal).getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("RD$ 70.00/km")).toBeTruthy();
+    expect(screen.getByText("Camión actualizado")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/camiones/L-284519")[0]).toEqual({ capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 70 });
+  });
+
+  it("placa duplicada (409) muestra el error en el formulario", async () => {
+    montar({ "POST /camiones": { status: 409, cuerpo: { error: "Ya existe un camión con esa placa" } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar camión" }));
+    const modal = screen.getByRole("dialog");
+    await llenar(modal, { placa: "L-284519", peso: "5000", volumen: "24", costo: "64" });
+    await userEvent.click(within(modal).getByRole("button", { name: "Registrar camión" }));
+    expect(await within(modal).findByText("Ya existe un camión con esa placa")).toBeTruthy();
+    expect(screen.getAllByText("L-284519")).toHaveLength(1);
+  });
+
+  it("sin placa ni números mayores que 0 no se envía", async () => {
+    const { fetchMock } = montar();
+    await userEvent.click(await screen.findByRole("button", { name: "Registrar camión" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar camión" }));
+    expect(screen.getByText("Escribe la placa")).toBeTruthy();
+    expect(screen.getAllByText("Debe ser mayor que 0")).toHaveLength(3);
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  });
+
+  it("si la lista no carga muestra el error", async () => {
+    montar({ "GET /camiones": { status: 500, cuerpo: { error: "Falla del servidor" } } });
+    expect(await screen.findByText("Falla del servidor")).toBeTruthy();
+  });
+});
