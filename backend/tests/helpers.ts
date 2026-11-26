@@ -119,3 +119,21 @@ export async function crearSucursal(app: Express, token: string, nombre: string)
   if (res.status !== 201) throw new Error(`Sucursal falló (${res.status}): ${JSON.stringify(res.body)}`);
   return { id: (res.body as { id: number }).id };
 }
+
+// Fecha local de hoy + `dias`, como YYYY-MM-DD.
+export const fechaEnDias = (dias: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+// Zona Industrial de Herrera → Villa Mella (Santo Domingo), recogida pasado mañana.
+export const nuevoPedido = (extra: Record<string, unknown> = {}) => ({
+  origen: { direccion: "Av. Isabel Aguiar 120, Herrera", provincia: "Santo Domingo", lat: 18.48, lng: -69.965 },
+  destino: { direccion: "Av. Hermanas Mirabal, Villa Mella", provincia: "Santo Domingo", lat: 18.555, lng: -69.9 },
+  volumenM3: 2,
+  pesoKg: 1000,
+  bultos: 10,
+  fechaRecogida: fechaEnDias(2),
+  ...extra,
+});

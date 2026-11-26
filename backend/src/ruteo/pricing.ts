@@ -12,7 +12,7 @@ export type Cotizacion = {
 
 type Datos = { pesosKg: Map<number, number>; dist: FnDistancia; costoPorKm: number };
 
-const round2 = (n: number): number => Math.round(n * 100) / 100;
+export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 function pesoDe(pesosKg: Map<number, number>, id: number): number {
   const peso = pesosKg.get(id);

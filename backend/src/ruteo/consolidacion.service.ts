@@ -1,0 +1,190 @@
+import type { Camion, Prisma, Ruta } from "@prisma/client";
+import { config } from "../config.js";
+import { prisma } from "../db.js";
+import { aRuteo, buscarCamionDisponible, type CamionRuteo } from "../core/camiones/camiones.service.js";
+import { EstadoRuta } from "../core/estados.js";
+import { datosRuteo, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
+import { AppError } from "../http/errores.js";
+import { aHoraLocal, diaLocal } from "../lib/fechas.js";
+import { obtenerProveedor } from "./distancias.js";
+import { costoSecuencia, mejorInsercion, type FnDistancia, type Parada } from "./insercion.js";
+import { cotizar, round2, type Cotizacion } from "./pricing.js";
+
+/** Id provisional del pedido nuevo mientras se planifica (aún no existe en BD). */
+export const PEDIDO_NUEVO = -1;
+
+type Motivo = "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "DESVIO";
+export type CandidataEvaluada = {
+  rutaId: number;
+  resultado: "GANADORA" | "VALIDA" | "DESCARTADA";
+  motivo: Motivo | null;
+  deltaKm: number | null;
+  costoInsercion: number | null;
+  libreVolumenM3: number;
+  librePesoKg: number;
+};
+export type Evaluacion = { candidatas: CandidataEvaluada[]; rutaNueva: boolean; duracionMs: number };
+
+type PedidoPlan = Omit<DatosRuteoPedido, "empresaId">;
+type Carga = { pesoKg: number; volumenM3: number };
+type Distancias = { km: FnDistancia; minutos: FnDistancia };
+
+export type PlanInsercion = {
+  rutaId: number | null; // null = ruta nueva
+  conductorId: number;
+  camion: CamionRuteo;
+  secuencia: Parada[];
+  cotizacion: Cotizacion;
+  distanciaTotalKm: number;
+  llena: boolean;
+  evaluacion: Evaluacion;
+  carga: Carga;
+  fechaSalida: Date;
+  llegadaEstimada: Date;
+  origenProvincia: string;
+  destinoProvincia: string;
+};
+
+/** Una forma de llevar el pedido: insertado en una ruta abierta o en una ruta nueva. */
+type Opcion = Pick<PlanInsercion, "rutaId" | "conductorId" | "camion" | "secuencia"> & { pedidos: PedidoPlan[]; dist: Distancias };
+type RutaAbierta = { id: number; conductorId: number; camion: CamionRuteo; secuencia: Parada[]; pedidos: PedidoPlan[] };
+type Evaluada = { entrada: CandidataEvaluada; opcion: Opcion | null };
+
+const sumar = (pedidos: Carga[]): Carga => ({
+  pesoKg: pedidos.reduce((a, p) => a + p.pesoKg, 0),
+  volumenM3: pedidos.reduce((a, p) => a + p.volumenM3, 0),
+});
+
+/** Una sola llamada a la matriz con la recogida y la entrega de cada pedido. */
+async function medir(pedidos: PedidoPlan[]): Promise<Distancias> {
+  const m = await obtenerProveedor().matriz(pedidos.flatMap((p) => [p.origen, p.destino]));
+  const indice = new Map(pedidos.map((p, i) => [p.id, i]));
+  const pos = (s: Parada) => 2 * (indice.get(s.pedidoId) ?? -1) + (s.tipo === "ENTREGA" ? 1 : 0);
+  return { km: (a, b) => m.km[pos(a)][pos(b)], minutos: (a, b) => m.minutos[pos(a)][pos(b)] };
+}
+
+async function cargarRuta(r: Ruta & { camion: Camion }): Promise<RutaAbierta> {
+  const paradas = await prisma.paradaRuta.findMany({
+    where: { pedido: { rutaId: r.id } },
+    orderBy: { orden: "asc" },
+    select: { pedidoId: true, tipo: true },
+  });
+  const secuencia = paradas.map((p): Parada => ({ pedidoId: p.pedidoId, tipo: p.tipo === "ENTREGA" ? "ENTREGA" : "RECOGIDA" }));
+  const pedidos = await datosRuteo([...new Set(paradas.map((p) => p.pedidoId))]);
+  return { id: r.id, conductorId: r.conductorId, camion: aRuteo(r.camion), secuencia, pedidos };
+}
+
+/** Rutas abiertas del día (candidatas) y placas ocupadas ese día (cualquier estado). */
+async function rutasDelDia(fechaSalida: Date): Promise<{ abiertas: RutaAbierta[]; placas: string[] }> {
+  const rutas = await prisma.ruta.findMany({ where: { fechaSalida: diaLocal(fechaSalida) }, include: { camion: true }, orderBy: { id: "asc" } });
+  const abiertas = await Promise.all(rutas.filter((r) => r.estado === EstadoRuta.ABIERTA).map(cargarRuta));
+  return { abiertas, placas: rutas.map((r) => r.camionPlaca) };
+}
+
+function motivoCapacidad(nuevo: Carga, libre: Carga): Motivo | null {
+  if (nuevo.pesoKg > libre.pesoKg) return "CAPACIDAD_PESO";
+  if (nuevo.volumenM3 > libre.volumenM3) return "CAPACIDAD_VOLUMEN";
+  return null;
+}
+
+async function evaluarRuta(ruta: RutaAbierta, nuevo: PedidoPlan): Promise<Evaluada> {
+  const carga = sumar(ruta.pedidos);
+  const libre = { pesoKg: round2(ruta.camion.capacidadPesoKg - carga.pesoKg), volumenM3: round2(ruta.camion.capacidadVolumenM3 - carga.volumenM3) };
+  const base = { rutaId: ruta.id, librePesoKg: libre.pesoKg, libreVolumenM3: libre.volumenM3 };
+  const capacidad = motivoCapacidad(nuevo, libre);
+  if (capacidad) return { entrada: { ...base, resultado: "DESCARTADA", motivo: capacidad, deltaKm: null, costoInsercion: null }, opcion: null };
+  const pedidos = [...ruta.pedidos, nuevo];
+  const dist = await medir(pedidos);
+  const { secuencia, deltaKm } = mejorInsercion(ruta.secuencia, PEDIDO_NUEVO, dist.km);
+  const valida = deltaKm <= config.ruteo.maxDesvioKm;
+  const entrada: CandidataEvaluada = {
+    ...base, resultado: valida ? "VALIDA" : "DESCARTADA", motivo: valida ? null : "DESVIO", deltaKm, costoInsercion: round2(deltaKm * ruta.camion.costoPorKm),
+  };
+  const opcion = { rutaId: ruta.id, conductorId: ruta.conductorId, camion: ruta.camion, secuencia, pedidos, dist };
+  return { entrada, opcion: valida ? opcion : null };
+}
+
+/** La válida de menor deltaKm pasa a GANADORA (empate: la ruta más antigua). */
+function elegir(evaluadas: Evaluada[]): Opcion | null {
+  let mejor: Evaluada | null = null;
+  for (const e of evaluadas) {
+    if (e.opcion && (!mejor || (e.entrada.deltaKm ?? Infinity) < (mejor.entrada.deltaKm ?? Infinity))) mejor = e;
+  }
+  if (!mejor) return null;
+  mejor.entrada.resultado = "GANADORA";
+  return mejor.opcion;
+}
+
+async function rutaNueva(nuevo: PedidoPlan, dia: { fechaSalida: Date; placas: string[] }): Promise<Opcion> {
+  const libre = await buscarCamionDisponible({ carga: nuevo, excluirPlacas: dia.placas, fecha: dia.fechaSalida });
+  if (!libre) throw new AppError(409, "No hay un camión disponible con capacidad para este pedido en esa fecha");
+  const secuencia: Parada[] = [{ pedidoId: PEDIDO_NUEVO, tipo: "RECOGIDA" }, { pedidoId: PEDIDO_NUEVO, tipo: "ENTREGA" }];
+  return { rutaId: null, conductorId: libre.conductorId, camion: libre.camion, secuencia, pedidos: [nuevo], dist: await medir([nuevo]) };
+}
+
+const estaLlena = (carga: Carga, camion: CamionRuteo): boolean =>
+  carga.pesoKg / camion.capacidadPesoKg >= config.ruteo.umbralCierreCapacidad ||
+  carga.volumenM3 / camion.capacidadVolumenM3 >= config.ruteo.umbralCierreCapacidad;
+
+/** Provincia de la primera recogida y de la última entrega. */
+function provincias(o: Opcion): { origenProvincia: string; destinoProvincia: string } {
+  const pedido = (p: Parada | undefined) => o.pedidos.find((x) => x.id === p?.pedidoId);
+  const primero = pedido(o.secuencia[0]);
+  const ultimo = pedido(o.secuencia[o.secuencia.length - 1]);
+  if (!primero || !ultimo) throw new Error("secuencia sin pedidos");
+  return { origenProvincia: primero.origen.provincia, destinoProvincia: ultimo.destino.provincia };
+}
+
+function armarPlan(o: Opcion, fechaSalida: Date, evaluacion: Evaluacion): PlanInsercion {
+  const carga = sumar(o.pedidos);
+  const pesosKg = new Map(o.pedidos.map((p) => [p.id, p.pesoKg]));
+  const minutos = costoSecuencia(o.secuencia, o.dist.minutos) + config.ruteo.minutosPorParada * o.secuencia.length;
+  return {
+    rutaId: o.rutaId, conductorId: o.conductorId, camion: o.camion, secuencia: o.secuencia, evaluacion, carga, fechaSalida,
+    cotizacion: cotizar(o.secuencia, PEDIDO_NUEVO, { pesosKg, dist: o.dist.km, costoPorKm: o.camion.costoPorKm }),
+    distanciaTotalKm: costoSecuencia(o.secuencia, o.dist.km),
+    llena: estaLlena(carga, o.camion),
+    llegadaEstimada: new Date(fechaSalida.getTime() + minutos * 60_000),
+    ...provincias(o),
+  };
+}
+
+/** Solo lecturas y Google Maps: no escribe nada, así un fallo no deja datos a medias. */
+export async function planificar(datos: Omit<DatosRuteoPedido, "id" | "empresaId">): Promise<PlanInsercion> {
+  const inicio = performance.now();
+  const nuevo: PedidoPlan = { ...datos, id: PEDIDO_NUEVO };
+  const fechaSalida = aHoraLocal(nuevo.fechaRecogida, config.ruteo.horaSalida);
+  const { abiertas, placas } = await rutasDelDia(fechaSalida);
+  const evaluadas = await Promise.all(abiertas.map((r) => evaluarRuta(r, nuevo)));
+  const elegida = elegir(evaluadas);
+  const opcion = elegida ?? (await rutaNueva(nuevo, { fechaSalida, placas }));
+  const evaluacion: Evaluacion = { candidatas: evaluadas.map((e) => e.entrada), rutaNueva: elegida === null, duracionMs: 0 };
+  const plan = armarPlan(opcion, fechaSalida, evaluacion);
+  evaluacion.duracionMs = Math.round(performance.now() - inicio);
+  return plan;
+}
+
+function datosRuta(plan: PlanInsercion) {
+  const { carga } = plan;
+  const costoTotal = plan.cotizacion.costoRutaAlCotizar;
+  return {
+    origenProvincia: plan.origenProvincia, destinoProvincia: plan.destinoProvincia,
+    fechaSalida: plan.fechaSalida, llegadaEstimada: plan.llegadaEstimada,
+    pesoOcupadoKg: round2(carga.pesoKg), volumenOcupadoM3: round2(carga.volumenM3),
+    distanciaTotalKm: round2(plan.distanciaTotalKm), costoTotal,
+    tarifaKg: round2(costoTotal / carga.pesoKg), tarifaM3: round2(costoTotal / carga.volumenM3),
+    estado: EstadoRuta.ABIERTA,
+  };
+}
+
+/** Crea o actualiza la ruta y reemplaza las paradas de sus pedidos. Los precios de los pedidos anteriores quedan congelados. */
+export async function aplicarPlan(tx: Prisma.TransactionClient, plan: PlanInsercion, pedidoId: number): Promise<{ rutaId: number; precioCotizado: number }> {
+  const datos = datosRuta(plan);
+  const rutaId = plan.rutaId === null
+    ? (await tx.ruta.create({ data: { ...datos, camionPlaca: plan.camion.placa, conductorId: plan.conductorId } })).id
+    : (await tx.ruta.update({ where: { id: plan.rutaId }, data: datos })).id;
+  const paradas = plan.secuencia.map((p, orden) => ({ pedidoId: p.pedidoId === PEDIDO_NUEVO ? pedidoId : p.pedidoId, tipo: p.tipo, orden }));
+  await tx.paradaRuta.deleteMany({ where: { pedidoId: { in: paradas.map((p) => p.pedidoId) } } });
+  await tx.paradaRuta.createMany({ data: paradas });
+  return { rutaId, precioCotizado: plan.cotizacion.precio };
+}

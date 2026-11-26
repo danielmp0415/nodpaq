@@ -7,6 +7,7 @@ import { perfilRouter } from "./core/perfil/perfil.routes.js";
 import { sucursalesRouter } from "./core/sucursales/sucursales.routes.js";
 import { camionesRouter } from "./core/camiones/camiones.routes.js";
 import { conductoresRouter } from "./core/camiones/conductores.routes.js";
+import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
 import { manejadorErrores } from "./http/errores.js";
 
 export function createApp(): Express {
@@ -30,6 +31,7 @@ export function createApp(): Express {
   app.use("/sucursales", sucursalesRouter);
   app.use("/camiones", camionesRouter);
   app.use("/conductores", conductoresRouter);
+  app.use("/pedidos", pedidosRouter);
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Ruta no encontrada" });
