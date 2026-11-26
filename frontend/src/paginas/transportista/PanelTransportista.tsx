@@ -1,0 +1,55 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { listarCamiones } from "../../api/camiones";
+import { listarRutas, type RutaDTO } from "../../api/rutas";
+import cabecera from "../../componentes/Encabezado.module.css";
+import { codigoRuta, fechaCorta, hora } from "../../lib/formato";
+import { resumenTransportista } from "../../lib/resumenes";
+import { useDatos } from "../../lib/useDatos";
+import { ErrorAlCargar } from "../Errores";
+import comun from "../empresa/Pedidos.module.css";
+import estilos from "./Rutas.module.css";
+
+const Metrica = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
+  <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
+);
+
+function ProximaSalida({ r }: { r: RutaDTO | null }) {
+  if (!r) return <Metrica rotulo="PRÓXIMA SALIDA"><p className={estilos.nota}>Sin salidas programadas</p></Metrica>;
+  return (
+    <Metrica rotulo="PRÓXIMA SALIDA">
+      <p className={estilos.dato}>{`${fechaCorta(r.fechaRecogida)} · ${hora(r.horaSalida)}`}</p>
+      <p className={estilos.nota}>{`${codigoRuta(r.id)} · ${r.placa}`}</p>
+      <Link to={`/transportista/rutas/${r.id}`} className={comun.enlace}>Ver ruta</Link>
+    </Metrica>
+  );
+}
+
+const cargar = () => Promise.all([listarRutas(), listarCamiones()]);
+
+// RF-05.2: el transportista ve sus rutas y su flota de un vistazo.
+export function PanelTransportista() {
+  const { datos, error, recargar } = useDatos(cargar, []);
+  if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
+  if (!datos) return <p>Cargando…</p>;
+  const r = resumenTransportista(datos[0], datos[1], new Date());
+  return (
+    <div className={comun.pagina}>
+      <header className={cabecera.encabezado}>
+        <div><h1>Panel</h1><p>Tus rutas y tu flota de un vistazo.</p></div>
+      </header>
+      <div className={estilos.metricas}>
+        <Metrica rotulo="RUTAS">
+          <p className={estilos.grande}>{r.rutas}</p>
+          <p className={estilos.nota}>{`${r.abiertas} abiertas · ${r.programadas} programadas`}</p>
+          <Link to="/transportista/rutas" className={comun.enlace}>Ver rutas</Link>
+        </Metrica>
+        <ProximaSalida r={r.proximaSalida} />
+        <Metrica rotulo="CAMIONES DISPONIBLES">
+          <p className={estilos.grande}>{`${r.disponibles} de ${r.camiones}`}</p>
+          <Link to="/transportista/flota" className={comun.enlace}>Ver flota</Link>
+        </Metrica>
+      </div>
+    </div>
+  );
+}

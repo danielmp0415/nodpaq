@@ -1,12 +1,31 @@
 import { api } from "./cliente";
 
-// Solo lo que usa el modal de asignar conductor; la Tarea 8 lo amplía.
-export type RutaResumen = {
+// Copiado de backend/src/ruteo/rutas.consultas.ts (costoPorKm/costoTotal no llegan al conductor).
+export type ParadaRutaDTO = {
+  orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string;
+  horaEstimada: string | null; completadaEn: string | null; pesoKg: number; volumenM3: number; estadoPedido: string;
+  contacto: { empresa: string; sucursal: string; telefono: string | null };
+};
+
+export type RutaDTO = {
   id: number;
+  estado: string;
   estadoOperativo: "EN_CONSOLIDACION" | "PROGRAMADA" | "EN_CURSO" | "COMPLETADA";
+  progreso: { hechas: number; total: number };
+  /** "YYYY-MM-DD" (día local). */
   fechaRecogida: string;
   placa: string;
   conductor: { nombre: string; telefono: string | null } | null;
+  distanciaTotalKm: number;
+  costoPorKm?: number;
+  costoTotal?: number;
+  /** Instante ISO. */
+  horaSalida: string;
+  capacidadPesoKg: number;
+  capacidadVolumenM3: number;
+  paradas: ParadaRutaDTO[];
 };
 
-export const listarRutas = () => api<RutaResumen[]>("/rutas");
+export type RutaResumen = RutaDTO;
+
+export const listarRutas = (fecha?: string) => api<RutaDTO[]>(`/rutas${fecha ? `?fecha=${fecha}` : ""}`);

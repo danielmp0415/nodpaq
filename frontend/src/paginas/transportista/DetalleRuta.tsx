@@ -1,0 +1,110 @@
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router";
+import { listarRutas, type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
+import { CamionCarga } from "../../componentes/CamionCarga";
+import { estadoRuta, Insignia } from "../../componentes/Insignia";
+import cabecera from "../../componentes/Encabezado.module.css";
+import { codigoPedido, codigoRuta, fechaLarga, hora, km, kg, m3, moneda } from "../../lib/formato";
+import { ordenCarga } from "../../lib/ordenCarga";
+import { useDatos } from "../../lib/useDatos";
+import { ErrorAlCargar } from "../Errores";
+import comun from "../empresa/Pedidos.module.css";
+import estilos from "./Rutas.module.css";
+
+const Dato = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
+  <div><dt>{rotulo}</dt><dd>{children}</dd></div>
+);
+
+function Costo({ r }: { r: RutaDTO }) {
+  if (r.costoTotal === undefined || r.costoPorKm === undefined) return null;
+  return (
+    <Dato rotulo="COSTO DE LA RUTA">
+      <span>{`${km(r.distanciaTotalKm)} × ${moneda(r.costoPorKm)}`}</span>
+      <strong>{moneda(r.costoTotal)}</strong>
+    </Dato>
+  );
+}
+
+function FilaParada({ p, conEstado }: { p: ParadaRutaDTO; conEstado: boolean }) {
+  return (
+    <tr>
+      <td className={comun.mono}>{p.orden}</td>
+      <td>{p.tipo === "RECOGIDA" ? "Recogida" : "Entrega"}</td>
+      <td className={comun.mono}>{codigoPedido(p.pedidoId)}</td>
+      <td><strong>{p.contacto.empresa}</strong><span className={comun.tenue}>{p.direccion}</span></td>
+      <td className={comun.mono}>{kg(p.pesoKg)}</td>
+      <td className={comun.mono}>{m3(p.volumenM3)}</td>
+      <td className={comun.mono}>{p.horaEstimada ? hora(p.horaEstimada) : "—"}</td>
+      {conEstado && <td className={comun.mono}>{p.completadaEn ? "HECHA" : "PENDIENTE"}</td>}
+    </tr>
+  );
+}
+
+function Paradas({ r }: { r: RutaDTO }) {
+  const conEstado = r.estadoOperativo === "EN_CURSO" || r.estadoOperativo === "COMPLETADA";
+  return (
+    <table className={comun.tabla} aria-label="Paradas">
+      <thead><tr><th>#</th><th>Tipo</th><th>Pedido</th><th>Empresa</th><th>Peso</th><th>Volumen</th><th>Hora</th>{conEstado && <th>Estado</th>}</tr></thead>
+      <tbody>{r.paradas.map((p) => <FilaParada key={p.orden} p={p} conEstado={conEstado} />)}</tbody>
+    </table>
+  );
+}
+
+function Carga({ r }: { r: RutaDTO }) {
+  const ocupacion = {
+    capacidadPesoKg: r.capacidadPesoKg, capacidadVolumenM3: r.capacidadVolumenM3,
+    cargas: r.paradas.filter((p) => p.tipo === "RECOGIDA").map((p) => ({ etiqueta: codigoPedido(p.pedidoId), pesoKg: p.pesoKg, volumenM3: p.volumenM3 })),
+  };
+  return (
+    <>
+      <section aria-labelledby="carga" className={`${comun.tarjeta} ${estilos.seccion}`}>
+        <h2 id="carga">Carga en orden inverso a la entrega</h2>
+        <ol className={estilos.carga}>
+          {ordenCarga(r.paradas).map((o) => (
+            <li key={o.pedidoId}>
+              <span className={estilos.puesto}>{`SE CARGA ${o.seCarga}º`}</span>
+              <span className={comun.mono}>{codigoPedido(o.pedidoId)}</span>
+              <span className={estilos.nota}>{`sale ${o.sale}º`}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section aria-labelledby="capacidad" className={`${comun.tarjeta} ${estilos.seccion}`}>
+        <h2 id="capacidad">Capacidad final</h2>
+        <CamionCarga ocupacion={ocupacion} />
+      </section>
+    </>
+  );
+}
+
+function Vista({ r }: { r: RutaDTO }) {
+  return (
+    <div className={comun.pagina}>
+      <header className={cabecera.encabezado}>
+        <div>
+          <h1>{codigoRuta(r.id)}</h1>
+          <p>{`${fechaLarga(r.fechaRecogida)} · salida ${hora(r.horaSalida)} · ${r.placa} · ${r.paradas.length} paradas · ${km(r.distanciaTotalKm)}`}</p>
+        </div>
+        <Link to="/transportista/rutas" className={comun.enlace}>Volver a rutas</Link>
+      </header>
+      <dl className={`${comun.tarjeta} ${estilos.datos}`}>
+        <Dato rotulo="CONDUCTOR">{r.conductor?.nombre ?? "Sin conductor"}</Dato>
+        <Dato rotulo="ESTADO"><span><Insignia {...estadoRuta(r)} /></span><span>{`${r.progreso.hechas} de ${r.progreso.total} paradas`}</span></Dato>
+        <Costo r={r} />
+      </dl>
+      {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
+      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Paradas</h2><Paradas r={r} /></div>
+      <Carga r={r} />
+    </div>
+  );
+}
+
+// RF-05.4: detalle de una ruta (sin endpoint por id: se busca en la lista).
+export function DetalleRuta() {
+  const { id } = useParams();
+  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
+  if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
+  if (!datos) return <p>Cargando…</p>;
+  const ruta = datos.find((r) => String(r.id) === id);
+  return ruta ? <Vista r={ruta} /> : <p>Ruta no encontrada</p>;
+}

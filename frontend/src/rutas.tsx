@@ -14,7 +14,10 @@ import { Sucursales } from "./paginas/empresa/Sucursales";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
 import { Perfil } from "./paginas/Perfil";
 import { Conductores } from "./paginas/transportista/Conductores";
+import { DetalleRuta } from "./paginas/transportista/DetalleRuta";
 import { Flota } from "./paginas/transportista/Flota";
+import { PanelTransportista } from "./paginas/transportista/PanelTransportista";
+import { RutasAsignadas } from "./paginas/transportista/RutasAsignadas";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
 import { Landing } from "./paginas/publico/Landing";
 import { Login } from "./paginas/publico/Login";
@@ -67,7 +70,9 @@ export const rutas: RouteObject[] = [
         children: [{
           element: <Layout />,
           children: [
-            { path: "/transportista", element: pagina("Panel") },
+            { path: "/transportista", element: <PanelTransportista /> },
+            { path: "/transportista/rutas", element: <RutasAsignadas /> },
+            { path: "/transportista/rutas/:id", element: <DetalleRuta /> },
             { path: "/transportista/flota", element: <Flota /> },
             { path: "/transportista/conductores", element: <Conductores /> },
             { path: "/transportista/perfil", element: <Perfil /> },

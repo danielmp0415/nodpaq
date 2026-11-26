@@ -1,0 +1,101 @@
+import { describe, expect, it } from "vitest";
+import { screen, within } from "@testing-library/react";
+import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
+import { montarConApi } from "../../test/montar";
+
+const dia = (d: number) => {
+  const f = new Date();
+  f.setDate(f.getDate() + d);
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
+};
+const parada = (orden: number, [tipo, pedidoId]: [ParadaRutaDTO["tipo"], number], extra: Partial<ParadaRutaDTO> = {}): ParadaRutaDTO => ({
+  orden, tipo, pedidoId, lat: 0, lng: 0, direccion: `Calle ${pedidoId}`, horaEstimada: null, completadaEn: null, pesoKg: 1200, volumenM3: 4.5,
+  estadoPedido: "ASIGNADO", contacto: { empresa: `Empresa ${pedidoId}`, sucursal: "Central", telefono: null }, ...extra,
+});
+const ruta = (id: number, extra: Partial<RutaDTO> = {}): RutaDTO => ({
+  id, estado: "PLANIFICADA", estadoOperativo: "PROGRAMADA", progreso: { hechas: 0, total: 4 }, fechaRecogida: dia(3), placa: "L-284519",
+  conductor: { nombre: "Pedro Gómez", telefono: null }, distanciaTotalKm: 96, costoPorKm: 64, costoTotal: 6144, horaSalida: "2026-11-18T11:30:00.000Z",
+  capacidadPesoKg: 5000, capacidadVolumenM3: 24,
+  paradas: [parada(1, ["RECOGIDA", 140]), parada(2, ["RECOGIDA", 142]), parada(3, ["ENTREGA", 142]), parada(4, ["ENTREGA", 140])], ...extra,
+});
+const camiones = [{ placa: "L-284519", capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 64 }, { placa: "L-2", capacidadPesoKg: 1, capacidadVolumenM3: 1, costoPorKm: 1 }];
+const montar = (url: string, rutas: RutaDTO[]) =>
+  montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: url, api: { "GET /rutas": { cuerpo: rutas }, "GET /camiones": { cuerpo: camiones } } });
+
+describe("Rutas asignadas", () => {
+  it("muestra MAÑANA, PROGRAMADA y EN CONSOLIDACIÓN según estado y fecha", async () => {
+    montar("/transportista/rutas", [ruta(1, { fechaRecogida: dia(1) }), ruta(2), ruta(3, { estadoOperativo: "EN_CONSOLIDACION" })]);
+    expect(await screen.findByText("MAÑANA")).toBeTruthy();
+    expect(screen.getByText("PROGRAMADA")).toBeTruthy();
+    expect(screen.getByText("EN CONSOLIDACIÓN")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Ver ruta" })[0]?.getAttribute("href")).toBe("/transportista/rutas/1");
+  });
+
+  it("muestra EN CURSO con el progreso 'x de y paradas'", async () => {
+    montar("/transportista/rutas", [ruta(1, { estadoOperativo: "EN_CURSO", progreso: { hechas: 2, total: 4 } })]);
+    expect(await screen.findByText("EN CURSO")).toBeTruthy();
+    expect(screen.getByText("2 de 4 paradas")).toBeTruthy();
+  });
+
+  it("sin rutas avisa que no hay", async () => {
+    montar("/transportista/rutas", []);
+    expect(await screen.findByText("No hay rutas asignadas.")).toBeTruthy();
+  });
+});
+
+describe("Detalle de ruta", () => {
+  it("muestra costo, paradas con kg/m³ y el orden de carga", async () => {
+    const paradas = [
+      parada(1, ["RECOGIDA", 140], { completadaEn: "2026-11-18T12:00:00Z", horaEstimada: "2026-11-18T12:00:00Z" }),
+      parada(2, ["RECOGIDA", 142]), parada(3, ["ENTREGA", 142]), parada(4, ["ENTREGA", 140]),
+    ];
+    montar("/transportista/rutas/5", [ruta(5, { estadoOperativo: "EN_CURSO", progreso: { hechas: 1, total: 4 }, paradas })]);
+    expect(await screen.findByText("96 km × RD$ 64.00")).toBeTruthy();
+    expect(screen.getByText("RD$ 6,144.00")).toBeTruthy();
+    expect(screen.getByText("Pedro Gómez")).toBeTruthy();
+    expect(screen.getByText("1 de 4 paradas")).toBeTruthy();
+    expect(screen.getAllByText("1,200 kg").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("4.5 m³").length).toBeGreaterThan(0);
+    expect(screen.getByText("HECHA")).toBeTruthy();
+    expect(screen.getAllByText("PENDIENTE")).toHaveLength(3);
+    const carga = screen.getByRole("region", { name: "Carga en orden inverso a la entrega" });
+    expect(within(carga).getAllByRole("listitem")[0]?.textContent).toContain("PED-0140");
+  });
+
+  it("ruta abierta avisa que las horas se calculan al cerrar", async () => {
+    montar("/transportista/rutas/5", [ruta(5, { estadoOperativo: "EN_CONSOLIDACION" })]);
+    expect(await screen.findByText("Las horas se calculan al cerrar la ruta")).toBeTruthy();
+    expect(screen.queryByText("HECHA")).toBeNull();
+  });
+
+  it("ruta que no está en la lista → 'Ruta no encontrada'", async () => {
+    montar("/transportista/rutas/99", [ruta(5)]);
+    expect(await screen.findByText("Ruta no encontrada")).toBeTruthy();
+  });
+
+  it("DetalleRuta sin costoTotal (conductor) no muestra el bloque de costo", async () => {
+    const sinCosto = { ...ruta(5), costoPorKm: undefined, costoTotal: undefined };
+    montar("/transportista/rutas/5", [sinCosto]);
+    expect(await screen.findByText("Pedro Gómez")).toBeTruthy();
+    expect(screen.queryByText(/RD\$/)).toBeNull();
+  });
+
+  it("sin conductor", async () => {
+    montar("/transportista/rutas/5", [ruta(5, { conductor: null })]);
+    expect(await screen.findByText("Sin conductor")).toBeTruthy();
+  });
+});
+
+describe("Panel del transportista", () => {
+  it("muestra los conteos y la próxima salida", async () => {
+    montar("/transportista", [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "EN_CONSOLIDACION", fechaRecogida: dia(5) })]);
+    expect(await screen.findByText("PRÓXIMA SALIDA")).toBeTruthy();
+    expect(screen.getByText("1 de 2")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver rutas" }).getAttribute("href")).toBe("/transportista/rutas");
+  });
+
+  it("sin rutas: 'Sin salidas programadas'", async () => {
+    montar("/transportista", []);
+    expect(await screen.findByText("Sin salidas programadas")).toBeTruthy();
+  });
+});

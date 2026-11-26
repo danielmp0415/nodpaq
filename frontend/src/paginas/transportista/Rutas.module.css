@@ -1,0 +1,17 @@
+/* Panel (11), Rutas de la empresa (11b) y Ruta asignada (13); tablas y encabezado vienen de Pedidos.module.css y Encabezado.module.css. */
+.metricas { display: flex; gap: var(--space-24); }
+.metrica { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
+.rotulo { margin: 0; font: 700 12px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-neutral-600); }
+.grande { margin: 0; font: 800 49px/1.05 var(--font-sans); color: var(--color-neutral-900); }
+.dato { margin: 0; font: 700 20px/1.2 var(--font-mono); color: var(--color-neutral-900); }
+.nota { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.seccion { display: flex; flex-direction: column; gap: var(--space-16); }
+.seccion h2 { margin: 0; font: 600 20px/1.3 var(--font-sans); color: var(--color-neutral-900); }
+.datos { display: flex; gap: var(--space-48); margin: 0; }
+.datos div { display: flex; flex-direction: column; gap: var(--space-4); }
+.datos dt { font: 700 12px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-neutral-600); }
+.datos dd { margin: 0; display: flex; flex-direction: column; gap: var(--space-4); font: 500 16px/1.4 var(--font-sans); color: var(--color-neutral-900); }
+.aviso { margin: 0; padding: var(--space-16); border-radius: var(--radius-card); background: var(--color-primary-100); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.carga { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
+.carga li { display: flex; gap: var(--space-16); align-items: center; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.puesto { min-width: 120px; font: 700 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
