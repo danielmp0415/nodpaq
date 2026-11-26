@@ -160,7 +160,7 @@ Abreviaturas de rol: `AP` = ADMIN_PLATAFORMA, `AT` = ADMIN_TRANSPORTISTA, `CO` =
 Tipos que consume el frontend (se definen en las tareas indicadas; el frontend los copia a `src/api/tipos.ts`):
 - `PerfilDTO` (Tarea 5): `{ id, nombre, email, telefono, rol, dosPasosActivo, organizacion: { tipo: "EMPRESA" | "TRANSPORTISTA"; id; nombre; rnc; contacto; correo; provincia?; direccion?; estado? } | null, sucursal: { id, nombre } | null, conductor: { cedula, licencia } | null }`.
 - `PedidoDTO` (Tareas 9–10, 14): `{ id, estado: "ASIGNADO"|"PROGRAMADO"|"EN_TRANSITO"|"ENTREGADO", sucursal: {id, nombre}, creadoPor: {id, nombre}, origen: {direccion,provincia,lat,lng}, destino, volumenM3, pesoKg, bultos, fechaRecogida: "YYYY-MM-DD", rutaId, precioCotizado, precioIndividual, ahorro, tonKm, participacion, horaRecogidaEstimada: string|null, codigoEntrega /* solo AC, CL y AP */, recogidoEn: string|null, entrega: { en, recibidoPor, bultosCompletos, nota, tieneFoto } | null, creadoEn }`.
-- `RutaDTO` (Tarea 11, 14): además de lo de la Tarea 11, `estadoOperativo: "EN_CONSOLIDACION"|"PROGRAMADA"|"EN_CURSO"|"COMPLETADA"` (derivado: `ABIERTA` → EN_CONSOLIDACION; `CERRADA` sin paradas hechas → PROGRAMADA; con alguna → EN_CURSO; todas → COMPLETADA), `progreso: { hechas, total }` y `paradas[].completadaEn`.
+- `RutaDTO` (Tarea 11, 14): además de lo de la Tarea 11, `estadoOperativo: "EN_CONSOLIDACION"|"PROGRAMADA"|"EN_CURSO"|"COMPLETADA"` (= `estado_ruta` guardado, decisión 6; `ABIERTA` → EN_CONSOLIDACION), `progreso: { hechas, total }` y `paradas[].completadaEn`.
 - `IncidenciaDTO` (Tarea 14): `{ id, tipo: {id, nombre}, pedidoId, rutaId, placa, transportista, conductor: {nombre, email} | null, detalle, requiereReasignacion, estado: "ABIERTA"|"EN_PROCESO"|"RESUELTA", paradasPendientes, clientesAfectados, creadaEn, resueltaEn: string|null, notaResolucion: string|null }`.
 - `PanelEmpresaDTO` (Tarea 16): `{ pedidosActivos, asignados, enTransito, proximaRecogida: PedidoDTO | null, gastoMes, ahorroMes, ahorroTotal, individualTotal, ocupacionMedia, usuarios?, porSucursal?: { id, nombre, direccion, usuarios, pedidosActivos, gastoMes, ahorroMes }[], recientes: PedidoDTO[] }` (`usuarios` y `porSucursal` solo para AC).
 - `PanelPlataformaDTO` (Tarea 16): `{ pedidosActivos, enRuta, rutasHoy, enCursoHoy, programadasHoy, ocupacionPromedio, transportistasPendientes, pendienteMasAntiguo: string|null, incidenciasAbiertas, ultimaIncidencia: IncidenciaDTO | null, ahorroTotal, rutasDeHoy: RutaDTO[] }`.
@@ -914,31 +914,31 @@ it("SMTP caído al aprobar → 204 igual y queda APROBADO", async () => { /* …
 - Modify: `src/core/pedidos/pedidos.routes.ts`, `src/core/pedidos/pedidos.consultas.ts`, `src/ruteo/rutas.consultas.ts`, `src/lib/correo.ts`, `src/app.ts`
 
 **Interfaces:**
-- Consumes: `camionesVisibles`, `filtroPedidos` (Task 3); `obtenerPedidoVisible` (Task 10); `enviarCorreo` (Task 4).
+- Consumes: `rutasVisibles`, `filtroPedidos` (Task 3); `obtenerPedidoVisible` (Task 10); `enviarCorreo` (Task 4); `registrarNotificacion` (Task 13); `pedidosDeRuta`, `contactosDePedidos` (Task 11).
 - Produces:
   - `enviarCorreo` acepta `adjuntos?: { nombre: string; ruta: string }[]` (para la foto de entrega).
-  - `src/lib/archivos.ts`: `guardarImagen(dataUrl: string): Promise<string>` — solo `data:image/jpeg` o `data:image/png` en base64, ≤ 10 MB decodificado (si no, `AppError(400, "La foto debe ser JPG o PNG de hasta 10 MB")`); la escribe en `config.uploadsDir` como `crypto.randomUUID()` + extensión y devuelve el nombre. `rutaImagen(nombre): string`; `borrarImagen(nombre): Promise<void>`. Comentario `shortcut: base64 en JSON pesa +33 %; si las fotos crecen, pasar a multipart y almacenamiento de objetos`.
-  - `rutas.consultas.ts`: `completarParada(tx, pedidoId: number, tipo: TipoParada, ahora: Date): Promise<void>` (la llama Core dentro de su transacción); `paradaDeCamiones(pedidoId, tipo, camionIds): Promise<{ rutaId: number; rutaCerrada: boolean } | null>`.
-  - `src/ruteo/progreso.ts` (función pura): `estadoOperativo(estado: EstadoRuta, paradas: { completadaEn: Date | null }[]): { estadoOperativo: EstadoOperativo; progreso: { hechas: number; total: number } }`. `rutasDeCamiones` y `planDeRuta` lo agregan a sus DTO, con `completadaEn` por parada.
+  - `src/lib/archivos.ts`: `guardarImagen(dataUrl: string): Promise<{ nombre; tipo; tamanoBytes }>` — solo `data:image/jpeg` o `data:image/png` en base64, ≤ 10 MB decodificado (si no, `AppError(400, "La foto debe ser JPG o PNG de hasta 10 MB")`); la escribe en `config.uploadsDir` como `crypto.randomUUID()` + extensión y devuelve nombre, tipo MIME y tamaño (para `foto_entrega`). `rutaImagen(nombre): string` (con `path.basename`); `borrarImagen(nombre): Promise<void>`. Comentario `shortcut: base64 en JSON pesa +33 %; si las fotos crecen, pasar a multipart y almacenamiento de objetos`.
+  - `rutas.consultas.ts`: `completarParada(tx, { rutaId, pedidoId, tipo }, ahora): Promise<void>` (la llama Core dentro de su transacción: llena `horaReal` de la parada y pasa la ruta `PROGRAMADA → EN_CURSO`, y a `COMPLETADA` con `llegadaReal` cuando no quedan paradas sin hora real); `rutaDePedidoVisible(pedidoId, filtro): Promise<Ruta | null>` (la ruta del pedido si cumple `rutasVisibles(u)`). `horasDeRecogida` devuelve `{ estimada, real }` (el `recogidoEn` del `PedidoDTO` es la hora real de la parada de recogida; no hay columna `recogidoEn`).
+  - `src/ruteo/progreso.ts` (función pura): `estadoOperativo(estado: EstadoRuta, paradas: { completadaEn: string | null }[]): { estadoOperativo: EstadoOperativo; progreso: { hechas: number; total: number } }` (estado guardado; `ABIERTA` → EN_CONSOLIDACION). `listarRutas`/`rutasDTO` y `planDeRuta` lo agregan a sus DTO, con `completadaEn` por parada.
   - `operacion.service.ts`:
-    - `confirmarRecogida(u, pedidoId, ahora)` — 404 si no va en el camión del conductor; 409 `"La ruta aún no está cerrada"` o `"El pedido ya fue recogido"`; en una transacción `updateMany({ where: { id, estado: "PROGRAMADO" } })` → `EN_TRANSITO`, `recogidoEn`, y `completarParada(RECOGIDA)`; si actualizó 0 filas → 409. Después, correo "Recogimos tu pedido PED-0142" con el código de entrega (la pantalla 13c dice que el cliente lo recibe al salir el camión).
-    - `confirmarEntrega(u, pedidoId, input: { codigo; recibidoPor; bultosCompletos; nota?; foto? }, ahora)` — 404 igual; 409 si no está `EN_TRANSITO`; 422 `"Código de entrega incorrecto"` (`timingSafeEqual`); guarda la foto (si hay) **antes** de la transacción `updateMany({ where: { id, estado: "EN_TRANSITO" } })` → `ENTREGADO` + campos de entrega + `completarParada(ENTREGA)`; si actualizó 0 filas, borra la foto y responde 409. Después, correo "Tu pedido PED-0142 fue entregado" con hora, `recibidoPor`, bultos ("completos" o "incompletos: revisa con el transportista"), nota y la foto adjunta.
-    - Los correos que fallan se registran en log; la operación queda hecha.
-  - `incidencias.service.ts`: `reportar(u, input: { rutaId; paradaId?; tipo; descripcion; requiereTrasbordo })` (404 si la ruta no es de su camión o la parada no es de esa ruta) y, después de guardar, correo a cada `ADMIN_PLATAFORMA` y a quien creó cada pedido aún no entregado de la ruta: "Incidencia en la ruta R-0026: Avería del camión" con la descripción y "Te avisaremos la nueva hora". `listar(u, soloAbiertas)` (AP todas, AT su flota, CO las suyas; más reciente primero; con `paradasPendientes` y `clientesAfectados`); `resolver(id, ahora)` (idempotente).
-  - Rutas: `POST /pedidos/:id/recogida`, `POST /pedidos/:id/entrega` (`requireAuth("CONDUCTOR")`), `GET /pedidos/:id/foto-entrega` (`obtenerPedidoVisible` + `res.sendFile`), `POST/GET /incidencias`, `PATCH /incidencias/:id`. En `app.ts`, `express.json({ limit: "15mb" })` con el comentario `shortcut: límite alto para todas las rutas por la foto en base64; con multipart vuelve a 100kb`.
+    - `confirmarRecogida(u, pedidoId, ahora)` — 404 si no va en una ruta del conductor; 409 `"La ruta aún no está cerrada"` (ruta `ABIERTA`) o `"El pedido ya fue recogido"`; en una transacción `updateMany({ where: { id, estado: "PROGRAMADO" } })` → `EN_TRANSITO` y `completarParada(RECOGIDA)`; si actualizó 0 filas → 409. Después, correo "Recogimos tu pedido PED-0142" con el código de entrega (la pantalla 13c dice que el cliente lo recibe al salir el camión).
+    - `confirmarEntrega(u, { pedidoId, codigo, recibidoPor, bultosCompletos, nota?, foto? }, ahora)` — 404 igual; 409 si no está `EN_TRANSITO`; 422 `"Código de entrega incorrecto"` (`timingSafeEqual`); guarda la foto (si hay) **antes** de la transacción `updateMany({ where: { id, estado: "EN_TRANSITO" } })` → `ENTREGADO` + `confirmacion_entrega` (+ `foto_entrega`) + `completarParada(ENTREGA)`; si actualizó 0 filas, borra la foto y responde 409. Después, correo "Tu pedido PED-0142 fue entregado" con hora, `recibidoPor`, bultos ("completos" o "incompletos: revisa con el transportista"), nota y la foto adjunta.
+    - Los correos se envían tras el commit con `avisarCreadores` (notificaciones; registra `RECOGIDA`/`ENTREGA` por pedido); los que fallan se registran en log (ids y mensaje, nunca correos); la operación queda hecha.
+  - `incidencias.service.ts`: `reportar(u, input: { pedidoId; tipoId; detalle; requiereReasignacion; lat?; lng? })` (404 `"Pedido no encontrado"` si el pedido no va en una ruta suya; 400 `"Tipo de incidencia inválido"`) y, después de guardar, correo a cada `ADMIN_PLATAFORMA` y a quien creó cada pedido aún no entregado de la ruta (registra `INCIDENCIA`): "Incidencia en la ruta R-0026: Avería del vehículo" con el detalle y "Te avisaremos la nueva hora". `listarIncidencias(u, soloAbiertas)` (AP todas, AT las de su flota, CO las de sus rutas; más reciente primero; con `paradasPendientes` y `clientesAfectados`); `resolverIncidencia(u, { id, nota? }, ahora)` (idempotente; llena el admin, la fecha y la nota). `tiposIncidencia()` para `GET /tipos-incidencia`.
+  - Rutas: `POST /pedidos/:id/recogida`, `POST /pedidos/:id/entrega` (`requireAuth("CONDUCTOR")`), `GET /pedidos/:id/foto-entrega` (`obtenerPedidoVisible` + `res.sendFile`), `POST/GET /incidencias`, `PATCH /incidencias/:id`, `GET /tipos-incidencia`. En `app.ts`, `express.json({ limit: "15mb" })` con el comentario `shortcut: límite alto para todas las rutas por la foto en base64; con multipart vuelve a 100kb`.
 
 - [ ] **Step 1: Escribir las pruebas que fallan**
 
 ```ts
 const FOTO = "data:image/jpeg;base64," + Buffer.from("jpeg-falso").toString("base64");
 
-it("estadoOperativo: ABIERTA, CERRADA sin hechas, a medias y completa", () => {
-  expect(estadoOperativo("CERRADA", [{ completadaEn: new Date() }, { completadaEn: null }])).toEqual({ estadoOperativo: "EN_CURSO", progreso: { hechas: 1, total: 2 } });
-  // ABIERTA → EN_CONSOLIDACION; ninguna → PROGRAMADA; todas → COMPLETADA
+it("estadoOperativo: estado guardado y paradas hechas", () => {
+  expect(estadoOperativo("EN_CURSO", [{ completadaEn: "2026-11-26T12:00:00.000Z" }, { completadaEn: null }])).toEqual({ estadoOperativo: "EN_CURSO", progreso: { hechas: 1, total: 2 } });
+  // ABIERTA → EN_CONSOLIDACION; PROGRAMADA → PROGRAMADA; COMPLETADA → COMPLETADA
 });
 
 it("recoger y entregar: EN_TRANSITO → ENTREGADO, parada hecha, foto visible y dos correos", async () => {
-  // pedido en ruta CERRADA del camión del conductor
+  // pedido en ruta PROGRAMADA (cerrada) del conductor
   expect((await request(app).post(`/pedidos/${pedidoId}/recogida`).set(auth(conductor))).status).toBe(204);
   const r = await request(app).post(`/pedidos/${pedidoId}/entrega`).set(auth(conductor))
     .send({ codigo, recibidoPor: "María Rosario", bultosCompletos: true, nota: "Almacén 2", foto: FOTO });
@@ -951,7 +951,7 @@ it("recoger y entregar: EN_TRANSITO → ENTREGADO, parada hecha, foto visible y 
 it("entrega sin foto también vale", async () => { /* … */ });
 it("entregar sin haber recogido → 409; recoger dos veces → 409; ruta ABIERTA → 409", async () => { /* … */ });
 it("código incorrecto → 422, sigue EN_TRANSITO y no queda foto en disco", async () => { /* … */ });
-it("pedido de otro camión → 404", async () => { /* … */ });
+it("pedido de otro conductor → 404", async () => { /* … */ });
 it("foto que no es JPG/PNG o > 10 MB → 400; recibidoPor vacío → 400", async () => { /* … */ });
 it("dos entregas simultáneas → una 204 y otra 409", async () => { /* Promise.all */ });
 it("GET /rutas del conductor muestra EN_CURSO con progreso 2 de 4", async () => { /* … */ });
@@ -959,14 +959,14 @@ it("GET /rutas del conductor muestra EN_CURSO con progreso 2 de 4", async () => 
 // tests/incidencias.test.ts
 it("reportar avisa a los admins de plataforma y a los clientes con pedidos sin entregar (no a los ya entregados)", async () => { /* … */ });
 it("AT y AP la ven con paradasPendientes y clientesAfectados; otro transportista no", async () => { /* … */ });
-it("ruta ajena → 404; parada de otra ruta → 404; tipo inválido → 400; ADMIN_CLIENTE → 403", async () => { /* … */ });
+it("pedido de una ruta ajena → 404; tipo inválido → 400; ADMIN_CLIENTE → 403", async () => { /* … */ });
 it("ADMIN_PLATAFORMA la resuelve y sale de ?abiertas=true", async () => { /* … */ });
 ```
 
 - [ ] **Step 2: Ejecutar** → FAIL.
 - [ ] **Step 3: Implementar.** En `tests/setup.ts`, `UPLOADS_DIR` apunta a un directorio temporal que se vacía en `beforeEach`. Partir `confirmarEntrega` en `validarEntrega` + `guardarEntrega` + `avisarEntrega` para quedar en ≤ 30 líneas.
 - [ ] **Step 4: Ejecutar** → PASS. Verificar de nuevo la frontera RNF-05 (grep de la Tarea 9).
-- [ ] **Step 5: Commit** — `git commit -m "feat: recogidas, entregas e incidencias del conductor"`
+- [ ] **Step 5: Commit** — `feat(backend): recogida y entrega del conductor con progreso de la ruta` y `feat(backend): incidencias del conductor y su resolución`
 
 ---
 

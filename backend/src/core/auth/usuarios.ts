@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
+import { EstadoUsuario } from "../estados.js";
 import type { UsuarioSesion } from "./sesion.js";
 
 // Un usuario vive en una de tres tablas; esta referencia dice en cuál.
@@ -35,4 +36,10 @@ export async function revocarSesiones({ tabla, id }: UsuarioRef, db: Cliente = p
   if (tabla === "cliente") return (await db.usuarioCliente.update(args)).versionSesion;
   if (tabla === "transportista") return (await db.usuarioTransportista.update(args)).versionSesion;
   return (await db.usuarioAdmin.update(args)).versionSesion;
+}
+
+/** Correos de los administradores de plataforma activos (avisos de incidencias). */
+export async function correosAdminsPlataforma(): Promise<string[]> {
+  const filas = await prisma.usuarioAdmin.findMany({ where: { estado: EstadoUsuario.ACTIVO }, select: { correo: true }, orderBy: { id: "asc" } });
+  return filas.map((f) => f.correo);
 }

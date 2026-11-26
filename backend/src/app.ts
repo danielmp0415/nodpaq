@@ -12,6 +12,7 @@ import { manejadorErrores } from "./http/errores.js";
 import { adminRouter } from "./admin.routes.js";
 import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
 import { rutasRouter } from "./ruteo/rutas.routes.js";
+import { incidenciasRouter, tiposIncidenciaRouter } from "./ruteo/incidencias.routes.js";
 
 export function createApp(): Express {
   const app = express();
@@ -37,6 +38,8 @@ export function createApp(): Express {
   app.use("/conductores", conductoresRouter);
   app.use("/pedidos", pedidosRouter);
   app.use("/rutas", rutasRouter);
+  app.use("/incidencias", incidenciasRouter);
+  app.use("/tipos-incidencia", tiposIncidenciaRouter);
   app.use("/admin/transportistas", transportistasAdminRouter);
   if (process.env.NODE_ENV !== "production") app.use("/admin", adminRouter);
 

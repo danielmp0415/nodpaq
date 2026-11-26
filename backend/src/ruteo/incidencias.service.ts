@@ -1,0 +1,123 @@
+import type { Incidencia, Prisma, Ruta, TipoIncidencia } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "../db.js";
+import { rutasVisibles } from "../core/alcance.js";
+import type { UsuarioSesion } from "../core/auth/sesion.js";
+import { correosAdminsPlataforma } from "../core/auth/usuarios.js";
+import { transportistasDeCamiones } from "../core/camiones/camiones.service.js";
+import { conductoresPorId } from "../core/camiones/conductores.service.js";
+import { EstadoIncidencia, EstadoPedido } from "../core/estados.js";
+import { contactosDePedidos, pedidosDeRuta, pedidosDeRutas, rutasDePedidos, type ContactoPedido } from "../core/pedidos/pedidos.consultas.js";
+import { AppError } from "../http/errores.js";
+import { enviarCorreo, type Correo } from "../lib/correo.js";
+import { avisarCreadores, mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
+import { rutaDePedidoVisible } from "./rutas.consultas.js";
+
+const id = z.number().int().positive();
+export const esquemaIncidencia = z.object({
+  pedidoId: id, tipoId: id, detalle: z.string().trim().min(1).max(500), requiereReasignacion: z.boolean(),
+  lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional(),
+});
+export type NuevaIncidencia = z.infer<typeof esquemaIncidencia>;
+
+type Fila = Incidencia & { tipo: TipoIncidencia };
+type Contexto = {
+  rutaDe: Map<number, number>; rutas: Map<number, Ruta>; porRuta: Map<number, number[]>; sinHora: number[];
+  contactos: Map<number, ContactoPedido>; conductores: Awaited<ReturnType<typeof conductoresPorId>>; transportistas: Map<string, string>;
+};
+
+/** Datos de las rutas de varias incidencias con un número fijo de consultas. */
+async function cargarContexto(filas: Fila[]): Promise<Contexto> {
+  const rutaDe = await rutasDePedidos(filas.map((f) => f.pedidoId ?? -1));
+  const rutas = await prisma.ruta.findMany({ where: { id: { in: [...new Set(rutaDe.values())] } } });
+  const porRuta = await pedidosDeRutas(rutas.map((r) => r.id));
+  const ids = [...porRuta.values()].flat();
+  const [paradas, contactos, conductores, transportistas] = await Promise.all([
+    prisma.paradaRuta.findMany({ where: { pedidoId: { in: ids }, horaReal: null }, select: { pedidoId: true } }),
+    contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)), transportistasDeCamiones(rutas.map((r) => r.camionPlaca)),
+  ]);
+  return { rutaDe, rutas: new Map(rutas.map((r) => [r.id, r])), porRuta, sinHora: paradas.map((p) => p.pedidoId), contactos, conductores, transportistas };
+}
+
+function aDTO(f: Fila, lote: Contexto) {
+  const ruta = lote.rutas.get(lote.rutaDe.get(f.pedidoId ?? -1)!)!;
+  const pedidos = lote.porRuta.get(ruta.id)!;
+  const sinEntregar = pedidos.map((p) => lote.contactos.get(p)!).filter((c) => c.estado !== EstadoPedido.ENTREGADO);
+  const c = lote.conductores.get(ruta.conductorId);
+  return {
+    id: f.id, tipo: { id: f.tipo.id, nombre: f.tipo.nombre }, pedidoId: f.pedidoId, rutaId: ruta.id, placa: ruta.camionPlaca,
+    transportista: lote.transportistas.get(ruta.camionPlaca) ?? "", conductor: c ? { nombre: c.nombre, email: c.email } : null,
+    detalle: f.detalle, requiereReasignacion: f.requiereReasignacion, estado: f.estado,
+    paradasPendientes: lote.sinHora.filter((p) => pedidos.includes(p)).length,
+    clientesAfectados: new Set(sinEntregar.map((x) => x.empresaId)).size,
+    creadaEn: f.reportadaEn.toISOString(), resueltaEn: f.resueltaEn?.toISOString() ?? null, notaResolucion: f.notaResolucion,
+  };
+}
+export type IncidenciaDTO = ReturnType<typeof aDTO>;
+
+async function aDTOs(filas: Fila[]): Promise<IncidenciaDTO[]> {
+  const lote = await cargarContexto(filas);
+  return filas.map((f) => aDTO(f, lote));
+}
+
+type AvisoIncidencia = { rutaId: number; tipo: string; detalle: string; ahora: Date };
+
+async function avisarAdmins(correo: Omit<Correo, "para">): Promise<void> {
+  for (const para of await correosAdminsPlataforma()) {
+    await enviarCorreo({ ...correo, para }).catch((e: unknown) => console.error("No se pudo avisar la incidencia a un administrador:", mensajeDe(e)));
+  }
+}
+
+/** A los administradores de plataforma y a quien creó cada pedido aún sin entregar de la ruta. Un fallo solo va al log. */
+async function avisarIncidencia({ rutaId, tipo, detalle, ahora }: AvisoIncidencia): Promise<void> {
+  const correo = { asunto: `Incidencia en la ruta R-${pad4(rutaId)}: ${tipo}`, texto: [detalle, "", "Te avisaremos la nueva hora."].join("\n") };
+  try {
+    await avisarAdmins(correo);
+    const contactos = await contactosDePedidos(await pedidosDeRuta(rutaId));
+    const pedidoIds = [...contactos].filter(([, c]) => c.estado !== EstadoPedido.ENTREGADO).map(([p]) => p);
+    await avisarCreadores({ pedidoIds, tipo: "INCIDENCIA", correo, ahora });
+  } catch (e) {
+    console.error(`No se pudo avisar la incidencia de la ruta ${rutaId}:`, mensajeDe(e));
+  }
+}
+
+/** El conductor reporta una incidencia de un pedido de una de sus rutas. */
+export async function reportar(u: UsuarioSesion, input: NuevaIncidencia, ahora = new Date()): Promise<IncidenciaDTO> {
+  const ruta = await rutaDePedidoVisible(input.pedidoId, rutasVisibles(u));
+  if (!ruta) throw new AppError(404, "Pedido no encontrado");
+  const tipo = await prisma.tipoIncidencia.findUnique({ where: { id: input.tipoId } });
+  if (!tipo) throw new AppError(400, "Tipo de incidencia inválido");
+  const fila = await prisma.incidencia.create({ data: { ...input, estado: EstadoIncidencia.ABIERTA, reportadaEn: ahora }, include: { tipo: true } });
+  await avisarIncidencia({ rutaId: ruta.id, tipo: tipo.nombre, detalle: input.detalle, ahora });
+  return (await aDTOs([fila]))[0];
+}
+
+/** AP: todas; AT y CO: las de pedidos de las rutas que ven. */
+async function filtroIncidencias(u: UsuarioSesion): Promise<Prisma.IncidenciaWhereInput> {
+  if (u.rol === "ADMIN_PLATAFORMA") return {};
+  const rutas = await prisma.ruta.findMany({ where: rutasVisibles(u), select: { id: true } });
+  return { pedidoId: { in: [...(await pedidosDeRutas(rutas.map((r) => r.id))).values()].flat() } };
+}
+
+export async function listarIncidencias(u: UsuarioSesion, soloAbiertas: boolean): Promise<IncidenciaDTO[]> {
+  const abiertas: Prisma.IncidenciaWhereInput = soloAbiertas ? { estado: { not: EstadoIncidencia.RESUELTA } } : {};
+  const filas = await prisma.incidencia.findMany({
+    where: { AND: [await filtroIncidencias(u), abiertas] }, include: { tipo: true }, orderBy: [{ reportadaEn: "desc" }, { id: "desc" }],
+  });
+  return aDTOs(filas);
+}
+
+/** El AP la marca resuelta. Idempotente: si ya lo estaba, la devuelve sin cambios. */
+export async function resolverIncidencia(u: UsuarioSesion, { id, nota }: { id: number; nota?: string }, ahora = new Date()): Promise<IncidenciaDTO> {
+  await prisma.incidencia.updateMany({
+    where: { id, estado: { not: EstadoIncidencia.RESUELTA } },
+    data: { estado: EstadoIncidencia.RESUELTA, resueltaEn: ahora, notaResolucion: nota || null, adminId: u.id },
+  });
+  const fila = await prisma.incidencia.findUnique({ where: { id }, include: { tipo: true } });
+  if (!fila) throw new AppError(404, "Incidencia no encontrada");
+  return (await aDTOs([fila]))[0];
+}
+
+export async function tiposIncidencia() {
+  return prisma.tipoIncidencia.findMany({ select: { id: true, nombre: true, descripcion: true }, orderBy: { id: "asc" } });
+}

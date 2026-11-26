@@ -31,6 +31,12 @@ export async function camionesPorPlaca(placas: string[]): Promise<Map<string, Ca
   return new Map(filas.map((c) => [c.placa, aRuteo(c)]));
 }
 
+/** Nombre del transportista dueño de cada camión. */
+export async function transportistasDeCamiones(placas: string[]): Promise<Map<string, string>> {
+  const filas = await prisma.camion.findMany({ where: { placa: { in: placas } }, select: { placa: true, transportista: { select: { nombre: true } } } });
+  return new Map(filas.map((c) => [c.placa, c.transportista.nombre]));
+}
+
 type Busqueda = { carga: { pesoKg: number; volumenM3: number }; excluirPlacas: string[]; fecha: Date };
 
 // El conductor libre de menor id del transportista ese día, si el camión también está libre.
