@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../http/autenticacion.js";
 import { esquemaIncidencia, listarIncidencias, reportar, resolverIncidencia, tiposIncidencia } from "./incidencias.service.js";
+import { camionesParaReasignar, reasignar } from "./reasignacion.service.js";
 
 export const incidenciasRouter = Router();
 export const tiposIncidenciaRouter = Router();
@@ -9,6 +10,7 @@ export const tiposIncidenciaRouter = Router();
 const consulta = z.object({ abiertas: z.stringbool().optional() });
 const resolucion = z.object({ resuelta: z.literal(true), nota: z.string().trim().max(255).optional() });
 const parametros = z.object({ id: z.coerce.number().int().positive() });
+const reasignacion = z.object({ placa: z.string().trim().min(1) });
 
 incidenciasRouter.post("/", requireAuth("CONDUCTOR"), async (req, res) => {
   res.status(201).json(await reportar(req.usuario, esquemaIncidencia.parse(req.body)));
@@ -21,6 +23,15 @@ incidenciasRouter.get("/", requireAuth("ADMIN_PLATAFORMA", "ADMIN_TRANSPORTISTA"
 incidenciasRouter.patch("/:id", requireAuth("ADMIN_PLATAFORMA"), async (req, res) => {
   const { nota } = resolucion.parse(req.body);
   res.json(await resolverIncidencia(req.usuario, { id: parametros.parse(req.params).id, nota }));
+});
+
+incidenciasRouter.get("/:id/camiones", requireAuth("ADMIN_PLATAFORMA"), async (req, res) => {
+  res.json(await camionesParaReasignar(parametros.parse(req.params).id));
+});
+
+incidenciasRouter.post("/:id/reasignar", requireAuth("ADMIN_PLATAFORMA"), async (req, res) => {
+  const { placa } = reasignacion.parse(req.body);
+  res.json(await reasignar(req.usuario, { id: parametros.parse(req.params).id, placa }));
 });
 
 tiposIncidenciaRouter.get("/", requireAuth("CONDUCTOR", "ADMIN_PLATAFORMA"), async (_req, res) => {

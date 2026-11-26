@@ -124,6 +124,10 @@ export async function resolverIncidencia(u: UsuarioSesion, { id, nota }: { id: n
     where: { id, estado: { not: EstadoIncidencia.RESUELTA } },
     data: { estado: EstadoIncidencia.RESUELTA, resueltaEn: ahora, notaResolucion: nota || null, adminId: u.id },
   });
+  return obtenerIncidencia(id);
+}
+
+export async function obtenerIncidencia(id: number): Promise<IncidenciaDTO> {
   const fila = await prisma.incidencia.findUnique({ where: { id }, include: { tipo: true } });
   if (!fila) throw new AppError(404, "Incidencia no encontrada");
   return (await aDTOs([fila]))[0];

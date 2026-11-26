@@ -39,18 +39,20 @@ export async function transportistasDeCamiones(placas: string[]): Promise<Map<st
 
 type Busqueda = { carga: { pesoKg: number; volumenM3: number }; excluirPlacas: string[]; fecha: Date };
 
+export type CamionDisponible = { camion: CamionRuteo; transportista: string; conductor: { id: number; nombre: string } };
+
 // El conductor libre de menor id del transportista ese día, si el camión también está libre.
-async function conductorLibre(c: Camion, dia: { gte: Date; lt: Date }): Promise<number | null> {
+async function conductorLibre(c: Camion, dia: { gte: Date; lt: Date }): Promise<{ id: number; nombre: string } | null> {
   if ((await prisma.ruta.count({ where: { camionPlaca: c.placa, fechaSalida: dia } })) > 0) return null;
-  const libre = await prisma.conductor.findFirst({
+  return prisma.conductor.findFirst({
     where: { transportistaId: c.transportistaId, rutas: { none: { fechaSalida: dia } } },
     orderBy: { id: "asc" },
-    select: { id: true },
+    select: { id: true, nombre: true },
   });
-  return libre?.id ?? null;
 }
 
-export async function buscarCamionDisponible({ carga, excluirPlacas, fecha }: Busqueda): Promise<{ camion: CamionRuteo; conductorId: number } | null> {
+/** Camiones de transportistas aprobados con capacidad para la carga, libres ese día y con un conductor libre (mayor capacidad primero). */
+export async function camionesDisponibles({ carga, excluirPlacas, fecha }: Busqueda): Promise<CamionDisponible[]> {
   const camiones = await prisma.camion.findMany({
     where: {
       placa: { notIn: excluirPlacas },
@@ -58,12 +60,18 @@ export async function buscarCamionDisponible({ carga, excluirPlacas, fecha }: Bu
       capacidadVolumenM3: { gte: carga.volumenM3 },
       transportista: { estado: EstadoTransportista.APROBADO },
     },
+    include: { transportista: { select: { nombre: true } } },
     orderBy: [{ capacidadPesoKg: "desc" }, { capacidadVolumenM3: "desc" }, { placa: "asc" }],
   });
   const dia = diaLocal(fecha);
-  for (const c of camiones) {
-    const conductorId = await conductorLibre(c, dia);
-    if (conductorId !== null) return { camion: aRuteo(c), conductorId };
-  }
-  return null;
+  const libres = await Promise.all(camiones.map((c) => conductorLibre(c, dia)));
+  return camiones.flatMap((c, i) => {
+    const conductor = libres[i];
+    return conductor ? [{ camion: aRuteo(c), transportista: c.transportista.nombre, conductor }] : [];
+  });
+}
+
+export async function buscarCamionDisponible(busqueda: Busqueda): Promise<{ camion: CamionRuteo; conductorId: number } | null> {
+  const primero = (await camionesDisponibles(busqueda))[0];
+  return primero ? { camion: primero.camion, conductorId: primero.conductor.id } : null;
 }

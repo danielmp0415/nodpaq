@@ -978,37 +978,18 @@ it("ADMIN_PLATAFORMA la resuelve y sale de ?abiertas=true", async () => { /* …
 
 **Files:**
 - Create: `src/ruteo/reasignacion.service.ts`, `tests/reasignacion.test.ts`
-- Modify: `src/ruteo/incidencias.routes.ts`, `src/ruteo/cierre.service.ts`
+- Modify: `src/ruteo/incidencias.routes.ts`, `src/ruteo/incidencias.service.ts` (exporta `obtenerIncidencia`), `src/core/camiones/camiones.service.ts`
 
 **Interfaces:**
-- Consumes: `buscarCamionDisponible`, `obtenerCamion` (Task 5); `obtenerProveedor` (Task 6); `datosRuteo` (Task 9); `serializar` (Task 9); `enviarCorreo` (Task 4).
+- Consumes: `camionesDisponibles` (core); `horasDeParadas`, `medir` (Task 9/11); `pedidosDeRuta`, `datosRuteo`, `contactosDePedidos`, `correosDeCreadores`, `rutasDePedidos` (core); `serializar`; `enviarCorreo`; `registrarNotificacion`.
 - Produces:
-  - `cierre.service.ts`: extraer `calcularHoras(paradas: Coordenada[], desde: Date): Promise<Date[]>` de `cerrarRuta` (misma regla: viaje + `MINUTOS_POR_PARADA`), para reusarla.
-  - `camionesParaReasignar(incidenciaId): Promise<CamionOpcion[]>` — camiones de transportistas `APROBADO`, distintos al actual, sin otra ruta esa fecha y con capacidad ≥ la carga **aún no entregada** de la ruta.
-  - `reasignar(incidenciaId: number, camionId: number, ahora: Date): Promise<IncidenciaDTO>` dentro de `serializar` — 409 `"El camión no tiene espacio o ya tiene ruta ese día"` si no está en `camionesParaReasignar`; 409 si la incidencia ya se reasignó. En una transacción: `Ruta.camionId = camionId`, `Incidencia.camionAnteriorId` y `reasignadaEn`, y nuevas `horaEstimada` para las paradas sin `completadaEn` con `calcularHoras(pendientes, ahora + MINUTOS_TRASBORDO)` (nueva variable, por defecto 60). Después, correo a quien creó cada pedido aún no entregado: "Cambio de camión en tu pedido PED-0142", con la placa nueva y la nueva hora estimada de su próxima parada.
-  - Decisión de diseño (tesis): se cambia el camión de **toda** la ruta (el nuevo pasa a buscar la carga y sigue el mismo orden), el precio de cada pedido no cambia (RF-04.2) y `Ruta.costoTotal` tampoco (`shortcut: el costo real del trasbordo no se registra; si hace falta, agregar costoTrasbordo a la ruta`). La primera parada pendiente se calcula desde la última dirección conocida (la última parada hecha) o, si no hay, desde la primera pendiente.
+  - Core: `camionesDisponibles({ carga, excluirPlacas, fecha })` → todos los candidatos `{ camion, transportista, conductor: { id, nombre } }[]` (transportista `APROBADO`, capacidad ≥ carga, camión sin ruta ese día y un conductor libre del transportista; mayor capacidad primero). `buscarCamionDisponible` = el primero.
+  - `GET /incidencias/:id/camiones` (AP) → `{ placa, transportista, capacidadPesoKg, capacidadVolumenM3, conductorLibre: { id, nombre } }[]`: excluye el camión actual y pide capacidad solo para la carga **aún no entregada**. 404 si no existe la incidencia; 409 `"La ruta no admite reasignación"` si no tiene pedido/ruta o la ruta no está `PROGRAMADA`/`EN_CURSO`.
+  - `POST /incidencias/:id/reasignar` (AP) `{ placa }` → `IncidenciaDTO` (con el camión, transportista y conductor nuevos; `estado: EN_PROCESO`), dentro de `serializar`. 409 `"La incidencia ya fue reasignada o resuelta"` si no está `ABIERTA`; 409 `"La ruta no admite reasignación"`; 409 `"El camión no tiene espacio o ya tiene ruta ese día"` si la placa no está entre las opciones. En una transacción: `updateMany` con guarda `estado = ABIERTA` → `EN_PROCESO`, `adminId` y `notaResolucion = "Reasignada: camión <vieja> → <nueva>"`; la ruta cambia `camionPlaca`, `conductorId` y `llegadaEstimada`; nuevas `horaEstimada` para las paradas sin `horaReal` con `horasDeParadas` desde la última parada hecha (o la primera pendiente), saliendo a `max(ahora + MINUTOS_TRASBORDO, fechaSalida)`. Después del commit, un correo por pedido sin entregar a quien lo creó: "Cambio de camión en tu pedido PED-0142", con la placa nueva y la hora de su próxima parada (recogida si `PROGRAMADO`, entrega si `EN_TRANSITO`), y `notificacion` `CAMBIO_CAMION`. Un fallo de correo solo va al log (sin correos).
+  - Decisión de diseño (tesis): se cambia el camión de **toda** la ruta (el nuevo pasa a buscar la carga y sigue el mismo orden), el precio de cada pedido no cambia (RF-04.2) y `Ruta.costoTotal` tampoco (`shortcut: el costo real del trasbordo no se registra; si hace falta, agregar costoTrasbordo a la ruta`).
 
-- [ ] **Step 1: Escribir las pruebas que fallan**
-
-```ts
-it("reasignar mueve la ruta al camión nuevo, recalcula solo las paradas pendientes y avisa a los afectados", async () => {
-  // ruta EN_CURSO con 1 pedido entregado y 2 pendientes; incidencia AVERIA con requiereTrasbordo
-  const opciones = await request(app).get(`/incidencias/${incId}/camiones`).set(auth(ap));
-  const r = await request(app).post(`/incidencias/${incId}/reasignar`).set(auth(ap)).send({ camionId: opciones.body[0].id });
-  expect(r.body.reasignadaA.placa).toBe(opciones.body[0].placa);
-  // horaEstimada de la parada hecha no cambió; las pendientes son ≥ ahora + 60 min
-  // 2 correos (los pendientes), ninguno al pedido ya entregado
-  // el conductor del camión nuevo ve la ruta en GET /rutas; el del viejo ya no
-});
-it("camiones: excluye el actual, los ocupados ese día, los sin capacidad y los de transportistas no aprobados", async () => { /* … */ });
-it("camión que no está en las opciones → 409 y la ruta no cambia", async () => { /* … */ });
-it("reasignar dos veces la misma incidencia → 409; otro rol → 403", async () => { /* … */ });
-```
-
-- [ ] **Step 2: Ejecutar** → FAIL.
-- [ ] **Step 3: Implementar** (primero extraer `calcularHoras` y volver a correr las pruebas de la Tarea 11).
-- [ ] **Step 4: Ejecutar** → PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat(ruteo): reasignación de camión por incidencia"`
+- [x] **Pruebas** (`tests/reasignacion.test.ts`): reasignar mueve la ruta, recalcula solo las pendientes (≥ ahora + 60 min, o ≥ la salida si la ruta aún no sale) y avisa solo a los pedidos sin entregar; el conductor nuevo ve la ruta en `GET /rutas` y el viejo no; opciones excluyen el actual, ocupados, sin capacidad y no aprobados, y cuentan solo la carga sin entregar; cada 409, 404, 400 y 403; dos reasignaciones simultáneas → una 200 y una 409; correo caído → la reasignación queda y el log no lleva correos.
+- [x] **Commit** — `feat(backend): reasignación de camión por incidencia`
 
 ---
 
