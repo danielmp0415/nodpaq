@@ -3,8 +3,8 @@ import { Link, useNavigate } from "react-router";
 import { mensajeDeError } from "../../api/cliente";
 import { crearPedido } from "../../api/pedidos";
 import { obtenerPerfil } from "../../api/perfil";
-import { listarSucursales } from "../../api/sucursales";
-import type { NuevoPedido as Pedido, Punto, Sucursal } from "../../api/tipos";
+import { listarSucursales, puntoDe } from "../../api/sucursales";
+import type { NuevoPedido as Pedido, Punto } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { CampoDireccion } from "../../componentes/CampoDireccion";
@@ -39,9 +39,6 @@ const aPedido = ({ origen, destino, valores: v }: Formulario): Pedido => ({
   origen: origen as Punto, destino: destino as Punto, pesoKg: Number(v.peso), volumenM3: Number(v.volumen),
   bultos: Number(v.bultos), fechaRecogida: v.fecha, ...(v.descripcion.trim() && { descripcion: v.descripcion.trim() }),
 });
-
-const puntoDe = (s: Sucursal | null): Punto | null =>
-  s && s.lat !== null && s.lng !== null ? { direccion: s.direccion, provincia: s.provincia, lat: s.lat, lng: s.lng } : null;
 
 // La sucursal del usuario (fija); su dirección precarga el origen hasta que el usuario lo cambie.
 function useFormulario() {

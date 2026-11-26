@@ -10,7 +10,9 @@ import { Pedidos } from "./paginas/empresa/Pedidos";
 import { PlanDeRuta } from "./paginas/empresa/PlanDeRuta";
 import { Recibo } from "./paginas/empresa/Recibo";
 import { ResumenPedido } from "./paginas/empresa/ResumenPedido";
+import { Sucursales } from "./paginas/empresa/Sucursales";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
+import { Perfil } from "./paginas/Perfil";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
 import { Login } from "./paginas/publico/Login";
 import { Recuperar } from "./paginas/publico/Recuperar";
@@ -37,6 +39,7 @@ export const rutas: RouteObject[] = [
           children: [
             { path: "/empresa", element: <PanelEmpresa /> },
             { path: "/empresa/pedidos", element: <Pedidos /> },
+            { path: "/empresa/perfil", element: <Perfil /> },
             { path: "/empresa/pedidos/nuevo", element: <NuevoPedido /> },
             { path: "/empresa/pedidos/:id/evaluacion", element: <EvaluacionRutas /> },
             { path: "/empresa/pedidos/:id/asignado", element: <PedidoAsignado /> },
@@ -51,7 +54,7 @@ export const rutas: RouteObject[] = [
             },
             {
               element: <RutaProtegida roles={["ADMIN_CLIENTE"]} />,
-              children: [{ path: "/empresa/sucursales", element: pagina("Sucursales") }],
+              children: [{ path: "/empresa/sucursales", element: <Sucursales /> }],
             },
           ],
         }],
@@ -63,16 +66,23 @@ export const rutas: RouteObject[] = [
           children: [
             { path: "/transportista", element: pagina("Panel") },
             { path: "/transportista/flota", element: pagina("Flota") },
+            { path: "/transportista/perfil", element: <Perfil /> },
           ],
         }],
       },
       {
         element: <RutaProtegida roles={["CONDUCTOR"]} />,
-        children: [{ element: <Layout />, children: [{ path: "/conductor", element: pagina("Ruta de hoy") }] }],
+        children: [{ element: <Layout />, children: [
+          { path: "/conductor", element: pagina("Ruta de hoy") },
+          { path: "/conductor/perfil", element: <Perfil /> },
+        ] }],
       },
       {
         element: <RutaProtegida roles={["ADMIN_PLATAFORMA"]} />,
-        children: [{ element: <Layout />, children: [{ path: "/plataforma", element: pagina("Panel") }] }],
+        children: [{ element: <Layout />, children: [
+          { path: "/plataforma", element: pagina("Panel") },
+          { path: "/plataforma/perfil", element: <Perfil /> },
+        ] }],
       },
       { path: "*", element: <NoEncontrada /> },
     ],
