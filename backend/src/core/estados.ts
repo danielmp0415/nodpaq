@@ -29,4 +29,6 @@ export const EstadoIncidencia = {
 } as const;
 export type EstadoIncidencia = (typeof EstadoIncidencia)[keyof typeof EstadoIncidencia];
 
+export const EstadoSucursal = { ACTIVA: "ACTIVA" } as const;
+
 export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO" } as const;

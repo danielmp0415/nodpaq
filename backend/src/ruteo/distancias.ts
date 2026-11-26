@@ -11,7 +11,7 @@ export interface ProveedorDistancias {
 const FACTOR_VIAL = 1.3;
 const VELOCIDAD_KMH = 50;
 // shortcut: máx 25 puntos (~11 pedidos por ruta); dividir en bloques si se necesitan rutas más grandes
-const MAX_PUNTOS = 25;
+export const MAX_PUNTOS = 25;
 const URL_GOOGLE = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";
 
 const ceros = (n: number): number[][] => Array.from({ length: n }, () => new Array<number>(n).fill(0));

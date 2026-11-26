@@ -27,6 +27,9 @@ export function diaLocal(fecha: Date): { gte: Date; lt: Date } {
   return { gte, lt: new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + 1) };
 }
 
+/** Primer día del mes local de `ahora`, a medianoche local. */
+export const inicioDeMes = (ahora: Date): Date => new Date(ahora.getFullYear(), ahora.getMonth(), 1);
+
 /** "YYYY-MM-DD" del día calendario local de un instante (p. ej. `fechaSalida` de una ruta). */
 export const fechaLocal = (d: Date): string =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
-import { aHoraLocal, parsearFecha } from "../src/lib/fechas.js";
+import { aHoraLocal, inicioDeMes, parsearFecha } from "../src/lib/fechas.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { auth, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
@@ -77,9 +77,13 @@ describe("GET /panel/empresa", () => {
     await conductor();
     const viejo = await crear(empresa.token);
     const nuevo = await crear(empresa.token, { fechaRecogida: fechaEnDias(3) });
-    // creadoEn lo pone la BD: se lleva el viejo al último instante del mes anterior.
-    const hoy = new Date();
-    await prisma.pedido.update({ where: { id: viejo.id }, data: { creadoEn: new Date(hoy.getFullYear(), hoy.getMonth(), 1, 0, 0, 0, -1) } });
+    // creadoEn lo pone la BD: se fija relativo a `desde` y el servicio ve el mismo "ahora" (sin cruzar la medianoche del día 1).
+    const ahora = new Date();
+    const desde = inicioDeMes(ahora);
+    await prisma.pedido.update({ where: { id: viejo.id }, data: { creadoEn: new Date(desde.getTime() - 1) } });
+    await prisma.pedido.update({ where: { id: nuevo.id }, data: { creadoEn: desde } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(ahora);
 
     const body = await panel(empresa.token);
     expect(body.gastoMes).toBe(nuevo.precioCotizado);

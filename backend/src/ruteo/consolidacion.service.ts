@@ -6,14 +6,14 @@ import { EstadoRuta } from "../core/estados.js";
 import { datosRuteo, pedidosDeRuta, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { aHoraLocal, diaLocal } from "../lib/fechas.js";
-import { obtenerProveedor } from "./distancias.js";
+import { MAX_PUNTOS, obtenerProveedor } from "./distancias.js";
 import { costoSecuencia, mejorInsercion, type FnDistancia, type Parada } from "./insercion.js";
 import { cotizar, round2, type Cotizacion } from "./pricing.js";
 
 /** Id provisional del pedido nuevo mientras se planifica (aún no existe en BD). */
 export const PEDIDO_NUEVO = -1;
 
-type Motivo = "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "DESVIO";
+type Motivo = "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "PARADAS" | "DESVIO";
 // `opcion` es el ordinal (1, 2, …) de la ruta evaluada: no se exponen ids de rutas ajenas al cliente.
 export type CandidataEvaluada = {
   opcion: number;
@@ -93,7 +93,8 @@ async function evaluarRuta(ruta: RutaAbierta, nuevo: PedidoPlan, opcion: number)
   const carga = sumar(ruta.pedidos);
   const libre = { pesoKg: round2(ruta.camion.capacidadPesoKg - carga.pesoKg), volumenM3: round2(ruta.camion.capacidadVolumenM3 - carga.volumenM3) };
   const base = { opcion, librePesoKg: libre.pesoKg, libreVolumenM3: libre.volumenM3 };
-  const capacidad = motivoCapacidad(nuevo, libre);
+  // Google admite MAX_PUNTOS puntos (2 por pedido): una ruta más larga se descarta en vez de fallar toda la planificación.
+  const capacidad = motivoCapacidad(nuevo, libre) ?? (2 * (ruta.pedidos.length + 1) > MAX_PUNTOS ? "PARADAS" : null);
   if (capacidad) return { entrada: { ...base, resultado: "DESCARTADA", motivo: capacidad, deltaKm: null, costoInsercion: null }, opcion: null, deltaKm: Infinity };
   const pedidos = [...ruta.pedidos, nuevo];
   const dist = await medir(pedidos);

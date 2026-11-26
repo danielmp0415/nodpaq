@@ -1,5 +1,5 @@
 import { prisma } from "../../db.js";
-import { aHoraLocal, fechaLocal, parsearFecha } from "../../lib/fechas.js";
+import { fechaLocal, inicioDeMes, parsearFecha } from "../../lib/fechas.js";
 import { listarIncidencias } from "../../ruteo/incidencias.service.js";
 import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupacionMedia } from "../../ruteo/rutas.consultas.js";
@@ -37,9 +37,6 @@ function delMes(filas: Fila[], desde: Date) {
   const gastoMes = suma(mes, (f) => f.cotizado);
   return { pedidosActivos: filas.filter((f) => f.estado !== EstadoPedido.ENTREGADO).length, gastoMes, ahorroMes: suma(mes, (f) => f.individual) - gastoMes };
 }
-
-/** Primer día del mes local de `ahora`, a medianoche local. */
-const inicioDeMes = (ahora: Date) => aHoraLocal(parsearFecha(`${fechaLocal(ahora).slice(0, 7)}-01`), 0);
 
 /** La próxima recogida (desde hoy) y los 4 pedidos más nuevos, como PedidoDTO. */
 async function destacados(filas: Fila[], ahora: Date): Promise<{ proximaRecogida: PedidoDTO | null; recientes: PedidoDTO[] }> {

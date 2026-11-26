@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
-import { EstadoTransportista, EstadoUsuario } from "../estados.js";
+import { EstadoSucursal, EstadoTransportista, EstadoUsuario } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
 import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
 import { datosUsuario, type UsuarioRef } from "./usuarios.js";
@@ -109,7 +109,7 @@ export async function registrarEmpresa(d: DatosEmpresa): Promise<Resultado> {
       });
       const { nombre, provincia, municipio, direccion, lat, lng } = d.sucursal;
       const sucursal = await tx.sucursal.create({
-        data: { empresaId: empresa.id, nombre, provincia, municipio: municipio ?? null, direccion, lat: lat ?? null, lng: lng ?? null, esPrincipal: true, estado: "ACTIVO" },
+        data: { empresaId: empresa.id, nombre, provincia, municipio: municipio ?? null, direccion, lat: lat ?? null, lng: lng ?? null, esPrincipal: true, estado: EstadoSucursal.ACTIVA },
       });
       const tipo = await tx.tipoUsuario.findUniqueOrThrow({ where: { nombre: "Cliente Administrador" } });
       return tx.usuarioCliente.create({ data: { ...usuario, empresaId: empresa.id, sucursalId: sucursal.id, tipoUsuarioId: tipo.id } });

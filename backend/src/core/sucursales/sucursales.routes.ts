@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { AppError } from "../../http/errores.js";
+import { EstadoSucursal } from "../estados.js";
+import { inicioDeMes } from "../../lib/fechas.js";
 
 export const sucursalesRouter = Router();
 
@@ -15,10 +17,9 @@ const nueva = z.object({
 
 type Fila = Sucursal & { _count: { usuarios: number } };
 const num = (d: { toNumber(): number } | null) => (d ? d.toNumber() : null);
-const inicioMes = () => new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
 async function dto(s: Fila) {
-  const pedidosMes = await prisma.pedido.count({ where: { creadoEn: { gte: inicioMes() }, creadoPor: { sucursalId: s.id } } });
+  const pedidosMes = await prisma.pedido.count({ where: { creadoEn: { gte: inicioDeMes(new Date()) }, creadoPor: { sucursalId: s.id } } });
   return {
     id: s.id, nombre: s.nombre, provincia: s.provincia, municipio: s.municipio, direccion: s.direccion,
     lat: num(s.lat), lng: num(s.lng), esPrincipal: s.esPrincipal, estado: s.estado, usuarios: s._count.usuarios, pedidosMes,
@@ -46,7 +47,7 @@ sucursalesRouter.post("/", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
   const empresaId = req.usuario.clienteId ?? -1;
   const datos = nueva.parse(req.body);
   await exigirNombreLibre(empresaId, datos.nombre);
-  const fila = await prisma.sucursal.create({ data: { ...datos, empresaId, esPrincipal: false, estado: "ACTIVA" }, include: incluir });
+  const fila = await prisma.sucursal.create({ data: { ...datos, empresaId, esPrincipal: false, estado: EstadoSucursal.ACTIVA }, include: incluir });
   res.status(201).json(await dto(fila));
 });
 

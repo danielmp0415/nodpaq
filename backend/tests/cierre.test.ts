@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { corteDe, parsearFecha } from "../src/lib/fechas.js";
 import { cerrarRuta, cerrarRutasVencidas } from "../src/ruteo/cierre.service.js";
-import { proveedorHaversine, usarProveedor } from "../src/ruteo/distancias.js";
+import { MAX_PUNTOS, proveedorHaversine, usarProveedor } from "../src/ruteo/distancias.js";
 import { auth, crearCamion, crearEmpresa, crearTransportista, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 const app = createApp();
@@ -159,5 +159,22 @@ describe("cerrarRutasVencidas", () => {
     expect(error).toHaveBeenCalledTimes(1);
     const estados = await prisma.ruta.findMany({ where: { id: { in: [f.rutaId, f1.rutaId] } }, orderBy: { id: "asc" } });
     expect(estados.map((r) => r.estado)).toEqual(["ABIERTA", "PROGRAMADA"]);
+  });
+});
+
+describe("límite de puntos del proveedor", () => {
+  it("una ruta con 12 pedidos se descarta y el pedido nuevo va a otra ruta", async () => {
+    usarProveedor({
+      matriz(puntos) {
+        if (puntos.length > MAX_PUNTOS) return Promise.reject(new Error("más de 25 puntos"));
+        return proveedorHaversine.matriz(puntos);
+      },
+    });
+    await flota([100000, 100000]);
+    const primero = (await crear()).pedido;
+    for (let i = 1; i < 12; i++) expect((await crear()).pedido.rutaId).toBe(primero.rutaId);
+    const r = await crear();
+    expect(r.pedido.rutaId).not.toBe(primero.rutaId);
+    expect(r.evaluacion.candidatas).toMatchObject([{ resultado: "DESCARTADA", motivo: "PARADAS" }]);
   });
 });
