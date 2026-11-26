@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
+import { facturaDelPedido } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
 
@@ -25,4 +26,8 @@ pedidosRouter.get("/:id", lectores, async (req, res) => {
 
 pedidosRouter.get("/:id/ruta", lectores, async (req, res) => {
   res.json(await planDelPedido(req.usuario, parametros.parse(req.params).id));
+});
+
+pedidosRouter.get("/:id/factura", lectores, async (req, res) => {
+  res.json(await facturaDelPedido(req.usuario, parametros.parse(req.params).id));
 });

@@ -18,6 +18,7 @@ const esquema = z.object({
   HORA_SALIDA: z.coerce.number().default(7),
   MINUTOS_POR_PARADA: z.coerce.number().default(20),
   MINUTOS_TRASBORDO: z.coerce.number().default(60),
+  ITBIS: z.coerce.number().min(0).max(1).default(0.18),
 });
 
 export function cargarConfig(env: NodeJS.ProcessEnv) {
@@ -29,6 +30,7 @@ export function cargarConfig(env: NodeJS.ProcessEnv) {
     frontendUrl: e.FRONTEND_URL,
     googleMapsApiKey: e.GOOGLE_MAPS_API_KEY,
     uploadsDir: e.UPLOADS_DIR,
+    itbis: e.ITBIS,
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.MAIL_FROM },
     ruteo: {
       maxDesvioKm: e.MAX_DESVIO_KM,

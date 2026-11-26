@@ -57,14 +57,14 @@ const sumar = (pedidos: Carga[]): Carga => ({
 });
 
 /** Una sola llamada a la matriz con la recogida y la entrega de cada pedido. */
-async function medir(pedidos: PedidoPlan[]): Promise<Distancias> {
+export async function medir(pedidos: PedidoPlan[]): Promise<Distancias> {
   const m = await obtenerProveedor().matriz(pedidos.flatMap((p) => [p.origen, p.destino]));
   const indice = new Map(pedidos.map((p, i) => [p.id, i]));
   const pos = (s: Parada) => 2 * (indice.get(s.pedidoId) ?? -1) + (s.tipo === "ENTREGA" ? 1 : 0);
   return { km: (a, b) => m.km[pos(a)][pos(b)], minutos: (a, b) => m.minutos[pos(a)][pos(b)] };
 }
 
-async function cargarRuta(r: Ruta): Promise<RutaAbierta> {
+export async function cargarRuta(r: Ruta): Promise<RutaAbierta> {
   const ids = await pedidosDeRuta(r.id);
   const paradas = await prisma.paradaRuta.findMany({
     where: { pedidoId: { in: ids } },
@@ -125,6 +125,17 @@ async function rutaNueva(nuevo: PedidoPlan, dia: { fechaSalida: Date; placas: st
   return { rutaId: null, conductorId: libre.conductorId, camion: libre.camion, secuencia, pedidos: [nuevo], dist: await medir([nuevo]) };
 }
 
+/** RF-05.4: la primera parada a `salida`; cada una suma el viaje desde la anterior más MINUTOS_POR_PARADA; se llega tras la última parada. */
+export function horasDeParadas(secuencia: Parada[], minutos: FnDistancia, salida: Date): { horas: Date[]; llegada: Date } {
+  const parada = config.ruteo.minutosPorParada * 60_000;
+  let t = salida.getTime();
+  const horas = secuencia.map((p, i) => {
+    if (i > 0) t += minutos(secuencia[i - 1], p) * 60_000 + parada;
+    return new Date(t);
+  });
+  return { horas, llegada: new Date(t + parada) };
+}
+
 const estaLlena = (carga: Carga, camion: CamionRuteo): boolean =>
   carga.pesoKg / camion.capacidadPesoKg >= config.ruteo.umbralCierreCapacidad ||
   carga.volumenM3 / camion.capacidadVolumenM3 >= config.ruteo.umbralCierreCapacidad;
@@ -141,13 +152,12 @@ function provincias(o: Opcion): { origenProvincia: string; destinoProvincia: str
 function armarPlan(o: Opcion, fechaSalida: Date, evaluacion: Evaluacion): PlanInsercion {
   const carga = sumar(o.pedidos);
   const pesosKg = new Map(o.pedidos.map((p) => [p.id, p.pesoKg]));
-  const minutos = costoSecuencia(o.secuencia, o.dist.minutos) + config.ruteo.minutosPorParada * o.secuencia.length;
   return {
     rutaId: o.rutaId, conductorId: o.conductorId, camion: o.camion, secuencia: o.secuencia, evaluacion, carga, fechaSalida,
     cotizacion: cotizar(o.secuencia, PEDIDO_NUEVO, { pesosKg, dist: o.dist.km, costoPorKm: o.camion.costoPorKm }),
     distanciaTotalKm: costoSecuencia(o.secuencia, o.dist.km),
     llena: estaLlena(carga, o.camion),
-    llegadaEstimada: new Date(fechaSalida.getTime() + minutos * 60_000),
+    llegadaEstimada: horasDeParadas(o.secuencia, o.dist.minutos, fechaSalida).llegada,
     ...provincias(o),
   };
 }

@@ -3,6 +3,7 @@ import { obtenerCamion } from "../core/camiones/camiones.service.js";
 import { EstadoRuta } from "../core/estados.js";
 import { datosRuteo, pedidosDeRuta } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
+import { fechaLocal } from "../lib/fechas.js";
 
 export type ParadaPlan = {
   orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string; horaEstimada: Date | null;
@@ -41,5 +42,24 @@ export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
   return {
     rutaId, estado: ruta.estado as EstadoRuta, distanciaTotalKm: ruta.distanciaTotalKm?.toNumber() ?? 0, paradas,
     ocupacion: { capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, cargas },
+  };
+}
+
+export type FacturaRuteo = {
+  numero: string; emitidaEn: Date; subtotal: number; itbis: number; total: number;
+  ruta: { id: number; placa: string; fechaRecogida: string }; costoRuta: number;
+};
+
+/** La factura del pedido y los datos de su ruta; 409 si la ruta aún no cierra. */
+export async function facturaDePedido(pedidoId: number, rutaId: number | null): Promise<FacturaRuteo> {
+  const [f, ruta] = await Promise.all([
+    prisma.factura.findUnique({ where: { pedidoId } }),
+    rutaId === null ? null : prisma.ruta.findUnique({ where: { id: rutaId } }),
+  ]);
+  if (!f || !ruta) throw new AppError(409, "La factura se emite cuando la ruta cierra");
+  return {
+    numero: `REC-${String(f.id).padStart(4, "0")}`, emitidaEn: f.emitidaEn,
+    subtotal: f.subtotal.toNumber(), itbis: f.itbis.toNumber(), total: f.total.toNumber(),
+    ruta: { id: ruta.id, placa: ruta.camionPlaca, fechaRecogida: fechaLocal(ruta.fechaSalida) }, costoRuta: ruta.costoTotal.toNumber(),
   };
 }

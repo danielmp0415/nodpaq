@@ -25,3 +25,7 @@ export function diaLocal(fecha: Date): { gte: Date; lt: Date } {
   const gte = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
   return { gte, lt: new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + 1) };
 }
+
+/** "YYYY-MM-DD" del día calendario local de un instante (p. ej. `fechaSalida` de una ruta). */
+export const fechaLocal = (d: Date): string =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

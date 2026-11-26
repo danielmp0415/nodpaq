@@ -6,7 +6,8 @@ import { AppError } from "../../http/errores.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { corteDe, formatearFecha, parsearFecha } from "../../lib/fechas.js";
 import { serializar } from "../../lib/serializar.js";
-import { aplicarPlan, planificar, type Evaluacion } from "../../ruteo/consolidacion.service.js";
+import { cerrarRuta } from "../../ruteo/cierre.service.js";
+import { aplicarPlan, planificar, type Evaluacion, type PlanInsercion } from "../../ruteo/consolidacion.service.js";
 import { round2 } from "../../ruteo/pricing.js";
 import { horasDeRecogida } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
@@ -70,6 +71,18 @@ const datosPedido = (creadoPorId: number, input: NuevoPedido, fechaRecogida: Dat
   pesoKg: input.pesoKg, volumenM3: input.volumenM3, bultos: input.bultos,
 });
 
+/** RF-04.3: si el pedido llenó el camión, la ruta cierra ya. Si falla, el pedido sigue creado y el job la cerrará. */
+async function cerrarSiLlena(plan: PlanInsercion, fila: Fila, ahora: Date): Promise<Fila> {
+  if (!plan.llena || fila.rutaId === null) return fila;
+  try {
+    await cerrarRuta(fila.rutaId, ahora);
+  } catch (e) {
+    console.error(`No se pudo cerrar la ruta llena ${fila.rutaId}:`, e);
+    return fila;
+  }
+  return prisma.pedido.findUniqueOrThrow({ where: { id: fila.id }, include: incluir });
+}
+
 /** Planifica (lecturas + Google Maps) fuera de la transacción y luego guarda pedido, ruta y paradas juntos. */
 export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = new Date()): Promise<{ pedido: PedidoDTO; evaluacion: Evaluacion }> {
   const fechaRecogida = validarFechaYLugares(input, ahora);
@@ -84,7 +97,8 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
       const data = { rutaId, precioCotizado, precioIndividual, distanciaCompartidaKm: round2(distanciaPedidoKm) };
       return tx.pedido.update({ where: { id }, data, include: incluir });
     });
-    return { pedido: (await aDTOs([fila]))[0], evaluacion: plan.evaluacion };
+    const final = await cerrarSiLlena(plan, fila, ahora);
+    return { pedido: (await aDTOs([final]))[0], evaluacion: plan.evaluacion };
   });
 }
 

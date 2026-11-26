@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
+import { EstadoPedido } from "../estados.js";
 import type { Coordenada } from "../../ruteo/distancias.js";
 
 // Lo que el módulo de ruteo puede leer de los pedidos (frontera RNF-05).
@@ -26,6 +27,11 @@ function coordenada({ id, lat, lng }: Decimales): Coordenada {
 export async function pedidosDeRuta(rutaId: number): Promise<number[]> {
   const filas = await prisma.pedido.findMany({ where: { rutaId }, select: { id: true }, orderBy: { id: "asc" } });
   return filas.map((p) => p.id);
+}
+
+/** Al cerrar la ruta (dentro de su transacción): ASIGNADO → PROGRAMADO. */
+export async function marcarProgramados(tx: Prisma.TransactionClient, ids: number[]): Promise<void> {
+  await tx.pedido.updateMany({ where: { id: { in: ids }, estado: EstadoPedido.ASIGNADO }, data: { estado: EstadoPedido.PROGRAMADO } });
 }
 
 export async function datosRuteo(ids: number[]): Promise<DatosRuteoPedido[]> {
