@@ -1,0 +1,108 @@
+import { prisma } from "../../db.js";
+import { aHoraLocal, fechaLocal, parsearFecha } from "../../lib/fechas.js";
+import { listarIncidencias } from "../../ruteo/incidencias.service.js";
+import { round2 } from "../../ruteo/pricing.js";
+import { listarRutas, ocupacionMedia } from "../../ruteo/rutas.consultas.js";
+import type { UsuarioSesion } from "../auth/sesion.js";
+import { filtroPedidos } from "../alcance.js";
+import { EstadoPedido, EstadoRuta, EstadoTransportista } from "../estados.js";
+import { buscarPedidos, type PedidoDTO } from "../pedidos/pedidos.service.js";
+import { listarTransportistas } from "../transportistas/transportistas.service.js";
+
+type Fila = {
+  id: number; estado: string; creadoEn: Date; fechaRecogida: Date; rutaId: number | null;
+  cotizado: number; individual: number; sucursalId: number | null;
+};
+
+// shortcut: suma en memoria, pasar a groupBy si una empresa supera unos miles de pedidos
+async function pedidosDelAlcance(u: UsuarioSesion): Promise<Fila[]> {
+  const filas = await prisma.pedido.findMany({
+    where: filtroPedidos(u),
+    select: {
+      id: true, estado: true, creadoEn: true, fechaRecogida: true, rutaId: true, precioCotizado: true, precioIndividual: true,
+      creadoPor: { select: { sucursalId: true } },
+    },
+  });
+  return filas.map(({ precioCotizado, precioIndividual, creadoPor, ...f }) => ({
+    ...f, cotizado: precioCotizado?.toNumber() ?? 0, individual: precioIndividual?.toNumber() ?? 0, sucursalId: creadoPor.sucursalId,
+  }));
+}
+
+const suma = (filas: Fila[], valor: (f: Fila) => number) => filas.reduce((s, f) => s + valor(f), 0);
+const porRecoger: string[] = [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO];
+
+/** Activos y montos del mes (sin redondear) de un grupo de pedidos. */
+function delMes(filas: Fila[], desde: Date) {
+  const mes = filas.filter((f) => f.creadoEn >= desde);
+  const gastoMes = suma(mes, (f) => f.cotizado);
+  return { pedidosActivos: filas.filter((f) => f.estado !== EstadoPedido.ENTREGADO).length, gastoMes, ahorroMes: suma(mes, (f) => f.individual) - gastoMes };
+}
+
+/** Primer día del mes local de `ahora`, a medianoche local. */
+const inicioDeMes = (ahora: Date) => aHoraLocal(parsearFecha(`${fechaLocal(ahora).slice(0, 7)}-01`), 0);
+
+/** La próxima recogida (desde hoy) y los 4 pedidos más nuevos, como PedidoDTO. */
+async function destacados(filas: Fila[], ahora: Date): Promise<{ proximaRecogida: PedidoDTO | null; recientes: PedidoDTO[] }> {
+  const hoy = parsearFecha(fechaLocal(ahora));
+  const proxima = filas
+    .filter((f) => porRecoger.includes(f.estado) && f.fechaRecogida >= hoy)
+    .sort((a, b) => a.fechaRecogida.getTime() - b.fechaRecogida.getTime() || a.id - b.id)[0];
+  const recientes = [...filas].sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime() || b.id - a.id).slice(0, 4);
+  const ids = [...recientes, ...(proxima ? [proxima] : [])].map((f) => f.id);
+  const dtos = new Map((await buscarPedidos({ where: { id: { in: ids } } })).map((p) => [p.id, p]));
+  return { proximaRecogida: proxima ? dtos.get(proxima.id)! : null, recientes: recientes.map((f) => dtos.get(f.id)!) };
+}
+
+/** Solo AC: usuarios de la empresa y una fila por sucursal (también las que no tienen pedidos). */
+async function datosDeEmpresa(empresaId: number, filas: Fila[], desde: Date) {
+  const [usuarios, sucursales] = await Promise.all([
+    prisma.usuarioCliente.count({ where: { empresaId } }),
+    prisma.sucursal.findMany({ where: { empresaId }, include: { _count: { select: { usuarios: true } } }, orderBy: { id: "asc" } }),
+  ]);
+  const porSucursal = sucursales.map((s) => {
+    const t = delMes(filas.filter((f) => f.sucursalId === s.id), desde);
+    return { id: s.id, nombre: s.nombre, direccion: s.direccion, usuarios: s._count.usuarios, ...t, gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes) };
+  });
+  return { usuarios, porSucursal };
+}
+
+export async function panelEmpresa(u: UsuarioSesion, ahora = new Date()) {
+  const filas = await pedidosDelAlcance(u);
+  const desde = inicioDeMes(ahora);
+  const rutaIds = [...new Set(filas.flatMap((f) => (f.rutaId === null ? [] : [f.rutaId])))];
+  const [{ proximaRecogida, recientes }, ocupacion, empresa] = await Promise.all([
+    destacados(filas, ahora), ocupacionMedia(rutaIds), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, filas, desde) : {},
+  ]);
+  const t = delMes(filas, desde);
+  const individualTotal = suma(filas, (f) => f.individual);
+  return {
+    pedidosActivos: t.pedidosActivos, asignados: filas.filter((f) => porRecoger.includes(f.estado)).length,
+    enTransito: filas.filter((f) => f.estado === EstadoPedido.EN_TRANSITO).length, proximaRecogida,
+    gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes), ahorroTotal: round2(individualTotal - suma(filas, (f) => f.cotizado)),
+    individualTotal: round2(individualTotal), ocupacionMedia: ocupacion, ...empresa, recientes,
+  };
+}
+
+async function pedidosDePlataforma() {
+  const [pedidosActivos, enRuta, precios] = await Promise.all([
+    prisma.pedido.count({ where: { estado: { not: EstadoPedido.ENTREGADO } } }),
+    prisma.pedido.count({ where: { estado: EstadoPedido.EN_TRANSITO } }),
+    prisma.pedido.aggregate({ _sum: { precioCotizado: true, precioIndividual: true } }),
+  ]);
+  const { precioCotizado, precioIndividual } = precios._sum;
+  return { pedidosActivos, enRuta, ahorroTotal: round2((precioIndividual?.toNumber() ?? 0) - (precioCotizado?.toNumber() ?? 0)) };
+}
+
+export async function panelPlataforma(u: UsuarioSesion, ahora = new Date()) {
+  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias] = await Promise.all([
+    pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null),
+    listarTransportistas(EstadoTransportista.PENDIENTE), listarIncidencias(u, true),
+  ]);
+  const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
+  return {
+    pedidosActivos: pedidos.pedidosActivos, enRuta: pedidos.enRuta,
+    rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionPromedio,
+    transportistasPendientes: pendientes.length, pendienteMasAntiguo: pendientes[0]?.creadoEn ?? null,
+    incidenciasAbiertas: incidencias.length, ultimaIncidencia: incidencias[0] ?? null, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
+  };
+}

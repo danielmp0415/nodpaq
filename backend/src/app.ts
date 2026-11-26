@@ -8,6 +8,7 @@ import { sucursalesRouter } from "./core/sucursales/sucursales.routes.js";
 import { camionesRouter } from "./core/camiones/camiones.routes.js";
 import { conductoresRouter } from "./core/camiones/conductores.routes.js";
 import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
+import { panelRouter } from "./core/panel/panel.routes.js";
 import { manejadorErrores } from "./http/errores.js";
 import { adminRouter } from "./admin.routes.js";
 import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
@@ -19,21 +20,23 @@ const json = express.json();
 const esEntrega = /^\/pedidos\/[^/]+\/entrega\/?$/;
 const jsonSalvoEntrega: RequestHandler = (req, res, next) => (req.method === "POST" && esEntrega.test(req.path) ? next() : json(req, res, next));
 
+const salud: RequestHandler = async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: "ok", database: "connected" });
+  } catch (error) {
+    console.error("Health check failed:", error);
+    res.status(503).json({ status: "error", database: "unreachable" });
+  }
+};
+
 export function createApp(): Express {
   const app = express();
 
   app.use(cors({ origin: config.frontendUrl }));
   app.use(jsonSalvoEntrega);
 
-  app.get("/health", async (_req, res) => {
-    try {
-      await prisma.$queryRaw`SELECT 1`;
-      res.json({ status: "ok", database: "connected" });
-    } catch (error) {
-      console.error("Health check failed:", error);
-      res.status(503).json({ status: "error", database: "unreachable" });
-    }
-  });
+  app.get("/health", salud);
 
   app.use("/auth", authRouter);
   app.use("/perfil", perfilRouter);
@@ -41,6 +44,7 @@ export function createApp(): Express {
   app.use("/camiones", camionesRouter);
   app.use("/conductores", conductoresRouter);
   app.use("/pedidos", pedidosRouter);
+  app.use("/panel", panelRouter);
   app.use("/rutas", rutasRouter);
   app.use("/incidencias", incidenciasRouter);
   app.use("/tipos-incidencia", tiposIncidenciaRouter);

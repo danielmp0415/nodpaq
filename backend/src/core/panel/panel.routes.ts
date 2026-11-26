@@ -1,0 +1,13 @@
+import { Router } from "express";
+import { requireAuth } from "../../http/autenticacion.js";
+import { panelEmpresa, panelPlataforma } from "./panel.service.js";
+
+export const panelRouter = Router();
+
+panelRouter.get("/empresa", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res) => {
+  res.json(await panelEmpresa(req.usuario));
+});
+
+panelRouter.get("/plataforma", requireAuth("ADMIN_PLATAFORMA"), async (req, res) => {
+  res.json(await panelPlataforma(req.usuario));
+});

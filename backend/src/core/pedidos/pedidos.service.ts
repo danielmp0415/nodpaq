@@ -40,6 +40,7 @@ const entregaDTO = (e: FilaEntrega) => ({
   en: e.confirmadaEn.toISOString(), recibidoPor: e.recibidoPor, bultosCompletos: e.bultosCompletos, nota: e.nota, tieneFoto: e._count.fotos > 0,
 });
 
+// La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
 function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
   const s = p.creadoPor.sucursal;
   return {
@@ -118,12 +119,14 @@ async function aDTOs(filas: Fila[]): Promise<PedidoDTO[]> {
   return filas.map((f) => aDTO(f, { r: resumenes.get(f.id)!, recogida: horas.get(f.id), entrega: entregaDe.get(f.id) }));
 }
 
+/** PedidoDTO de los pedidos que cumplan la búsqueda (el alcance lo pone quien llama). */
+export async function buscarPedidos(busqueda: Pick<Prisma.PedidoFindManyArgs, "where" | "orderBy">): Promise<PedidoDTO[]> {
+  return aDTOs(await prisma.pedido.findMany({ ...busqueda, include: incluir }));
+}
+
 export async function listarPedidos(u: UsuarioSesion, sucursalId?: number): Promise<PedidoDTO[]> {
   const deSucursal: Prisma.PedidoWhereInput = sucursalId === undefined ? {} : { creadoPor: { sucursalId } };
-  const filas = await prisma.pedido.findMany({
-    where: { AND: [filtroPedidos(u), deSucursal] }, include: incluir, orderBy: [{ creadoEn: "desc" }, { id: "desc" }],
-  });
-  return aDTOs(filas);
+  return buscarPedidos({ where: { AND: [filtroPedidos(u), deSucursal] }, orderBy: [{ creadoEn: "desc" }, { id: "desc" }] });
 }
 
 /** 404 tanto si no existe como si está fuera del alcance del usuario. */

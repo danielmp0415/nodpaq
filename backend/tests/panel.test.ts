@@ -1,0 +1,199 @@
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import { prisma } from "../src/db.js";
+import { codigoEntrega } from "../src/lib/codigoEntrega.js";
+import { enviarCorreo } from "../src/lib/correo.js";
+import { aHoraLocal, parsearFecha } from "../src/lib/fechas.js";
+import { cerrarRuta } from "../src/ruteo/cierre.service.js";
+import { auth, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
+
+vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
+
+const app = createApp();
+const cercano = {
+  origen: { direccion: "Calle A", provincia: "Santo Domingo", lat: 18.49, lng: -69.955 },
+  destino: { direccion: "Calle B", provincia: "Santo Domingo", lat: 18.545, lng: -69.91 },
+};
+type Pedido = { id: number; rutaId: number; precioCotizado: number; precioIndividual: number; ahorro: number };
+type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number };
+type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
+type PanelEmpresa = Montos & { usuarios?: number; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[] };
+type PanelPlataforma = { ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[] };
+
+let empresa: Awaited<ReturnType<typeof crearEmpresa>>;
+let transportistaId: number;
+let atToken: string;
+beforeEach(async () => {
+  vi.mocked(enviarCorreo).mockClear();
+  empresa = await crearEmpresa(app);
+  const t = await crearTransportista(app);
+  transportistaId = t.transportistaId;
+  atToken = t.token;
+  await crearCamion(app, t.token);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+async function crear(token: string, extra: Record<string, unknown> = {}): Promise<Pedido> {
+  const r = await request(app).post("/pedidos").set(auth(token)).send(nuevoPedido(extra));
+  if (r.status !== 201) throw new Error(`POST falló (${r.status}): ${JSON.stringify(r.body)}`);
+  return (r.body as { pedido: Pedido }).pedido;
+}
+const get = (ruta: string, token: string) => request(app).get(ruta).set(auth(token));
+const panel = async (token: string) => (await get("/panel/empresa", token)).body as PanelEmpresa;
+const conductor = () => crearUsuario("CONDUCTOR", { transportistaId });
+const recoger = (id: number, token: string) => request(app).post(`/pedidos/${id}/recogida`).set(auth(token));
+const entregar = (id: number, token: string) =>
+  request(app).post(`/pedidos/${id}/entrega`).set(auth(token)).send({ codigo: codigoEntrega(id), recibidoPor: "X", bultosCompletos: true });
+const ids = (lista: { id: number }[]) => lista.map((p) => p.id);
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+describe("GET /panel/empresa", () => {
+  it("CLIENTE ve solo su sucursal; ADMIN_CLIENTE ve la empresa con porSucursal y usuarios (lo del AC cuenta en la principal)", async () => {
+    await conductor();
+    const b = await crearSucursal(app, empresa.token, "Santiago");
+    const clienteA = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: empresa.sucursalId });
+    const clienteB = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: b.id });
+    const pedidos = [await crear(clienteA.token), await crear(empresa.token, cercano), await crear(clienteB.token, cercano)];
+
+    const a = await get("/panel/empresa", clienteA.token);
+    const e = { body: await panel(empresa.token) };
+    expect(a.status).toBe(200);
+    expect(a.body).toMatchObject({ pedidosActivos: 2, asignados: 2, enTransito: 0 });
+    expect(a.body).not.toHaveProperty("porSucursal");
+    expect(a.body).not.toHaveProperty("usuarios");
+    expect(e.body.usuarios).toBe(3);
+    expect(e.body.porSucursal!.map((s) => [s.id, s.usuarios, s.pedidosActivos])).toEqual([[empresa.sucursalId, 2, 2], [b.id, 1, 1]]);
+    const cotizado = pedidos.reduce((s, p) => s + p.precioCotizado, 0);
+    expect(e.body.gastoMes).toBeCloseTo(cotizado, 2);
+    expect(e.body.ahorroTotal).toBeCloseTo(e.body.individualTotal - e.body.gastoMes, 2); // todos son de este mes
+    expect(e.body.ahorroMes).toBeCloseTo(e.body.ahorroTotal, 2);
+  });
+
+  it("gastoMes y ahorroMes ignoran pedidos de meses anteriores", async () => {
+    await conductor();
+    const viejo = await crear(empresa.token);
+    const nuevo = await crear(empresa.token, { fechaRecogida: fechaEnDias(3) });
+    // creadoEn lo pone la BD: se lleva el viejo al último instante del mes anterior.
+    const hoy = new Date();
+    await prisma.pedido.update({ where: { id: viejo.id }, data: { creadoEn: new Date(hoy.getFullYear(), hoy.getMonth(), 1, 0, 0, 0, -1) } });
+
+    const body = await panel(empresa.token);
+    expect(body.gastoMes).toBe(nuevo.precioCotizado);
+    expect(body.ahorroMes).toBe(nuevo.ahorro);
+    expect(body.individualTotal).toBe(round2(viejo.precioIndividual + nuevo.precioIndividual));
+    expect(body.ahorroTotal).toBe(round2(viejo.ahorro + nuevo.ahorro));
+    expect(body.porSucursal![0]).toMatchObject({ pedidosActivos: 2, gastoMes: nuevo.precioCotizado });
+  });
+
+  it("sin pedidos → todo 0, ocupación 0 y la sucursal sale igual en porSucursal", async () => {
+    const vacia = await crearSucursal(app, empresa.token, "Vacía");
+    const body = await panel(empresa.token);
+    expect(body).toEqual({
+      pedidosActivos: 0, asignados: 0, enTransito: 0, proximaRecogida: null, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0, individualTotal: 0,
+      ocupacionMedia: 0, usuarios: 1, recientes: [],
+      porSucursal: [
+        { id: empresa.sucursalId, nombre: "Principal", direccion: "Av. 27 de Febrero 1", usuarios: 1, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0 },
+        { id: vacia.id, nombre: "Vacía", direccion: "Calle 2", usuarios: 0, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0 },
+      ],
+    });
+  });
+
+  it("asignados/enTransito tras una recogida, próxima recogida, 4 recientes y ocupación media", async () => {
+    const co = await conductor();
+    const delDia = [await crear(empresa.token), await crear(empresa.token, cercano), await crear(empresa.token, cercano), await crear(empresa.token)];
+    const otroDia = await crear(empresa.token, { fechaRecogida: fechaEnDias(3) });
+    await cerrarRuta(delDia[0].rutaId, new Date());
+    expect((await recoger(delDia[0].id, co.token)).status).toBe(204);
+
+    const body = await panel(empresa.token);
+    expect(body).toMatchObject({ pedidosActivos: 5, asignados: 4, enTransito: 1 });
+    expect(body.proximaRecogida).toMatchObject({ id: delDia[1].id, estado: "PROGRAMADO", codigoEntrega: codigoEntrega(delDia[1].id) });
+    expect(ids(body.recientes)).toEqual([otroDia.id, delDia[3].id, delDia[2].id, delDia[1].id]);
+    // Ruta del día: 4000 kg de 10000 (0.4) vs 8 m³ de 30; la otra: 1000 kg (0.1) vs 2 m³ → (0.4 + 0.1) / 2.
+    expect(body.ocupacionMedia).toBe(0.25);
+  });
+
+  it("la próxima recogida ignora fechas pasadas", async () => {
+    await conductor();
+    const p = await crear(empresa.token);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(aHoraLocal(parsearFecha(fechaEnDias(3)), 9));
+    // El token se firma con el reloj falso para que no salga vencido.
+    const ac = await crearUsuario("ADMIN_CLIENTE", { clienteId: empresa.clienteId, sucursalId: empresa.sucursalId });
+    const body = await panel(ac.token);
+    expect(body.proximaRecogida).toBeNull();
+    expect(ids(body.recientes)).toEqual([p.id]);
+  });
+
+  it("otros roles → 403", async () => {
+    const co = await conductor();
+    const ap = await crearUsuario("ADMIN_PLATAFORMA");
+    for (const token of [co.token, atToken, ap.token]) expect((await get("/panel/empresa", token)).status).toBe(403);
+  });
+});
+
+describe("GET /panel/plataforma", () => {
+  it("cuenta pedidos, rutas de hoy, pendientes con el más antiguo, incidencias abiertas con la última y el ahorro", async () => {
+    await crearCamion(app, atToken);
+    const [c1, c2] = [await conductor(), await conductor()];
+    const tokenDe = new Map<number, string>();
+    for (const c of [c1, c2]) tokenDe.set((await prisma.usuarioTransportista.findUniqueOrThrow({ where: { id: c.id } })).conductorId!, c.token);
+    const p1 = await crear(empresa.token, { pesoKg: 6000 });
+    const p3 = await crear(empresa.token, { ...cercano, pesoKg: 1000 });
+    const p2 = await crear(empresa.token, { pesoKg: 6000 });
+    expect(p3.rutaId).toBe(p1.rutaId);
+    expect(p2.rutaId).not.toBe(p1.rutaId);
+    for (const r of [p1.rutaId, p2.rutaId]) await cerrarRuta(r, new Date());
+    const ruta1 = await prisma.ruta.findUniqueOrThrow({ where: { id: p1.rutaId } });
+    const co1 = tokenDe.get(ruta1.conductorId)!;
+    const co2 = tokenDe.get((await prisma.ruta.findUniqueOrThrow({ where: { id: p2.rutaId } })).conductorId)!;
+    for (const id of [p1.id, p3.id]) expect((await recoger(id, co1)).status).toBe(204);
+    expect((await entregar(p3.id, co1)).status).toBe(204);
+
+    const pendientes = [await crearTransportista(app, { aprobado: false }), await crearTransportista(app, { aprobado: false })];
+    const antiguo = new Date(2026, 0, 5, 10);
+    await prisma.transportista.update({ where: { id: pendientes[1].transportistaId }, data: { creadoEn: antiguo } });
+
+    const reportar = (pedidoId: number, token: string) => request(app).post("/incidencias").set(auth(token))
+      .send({ pedidoId, tipoId: 1, detalle: "Algo pasó", requiereReasignacion: false });
+    const ap = await crearUsuario("ADMIN_PLATAFORMA");
+    const i1 = (await reportar(p1.id, co1)).body as { id: number };
+    const i2 = (await reportar(p2.id, co2)).body as { id: number };
+    const i3 = (await reportar(p2.id, co2)).body as { id: number };
+    expect((await request(app).patch(`/incidencias/${i3.id}`).set(auth(ap.token)).send({ resuelta: true })).status).toBe(200);
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(aHoraLocal(parsearFecha(fechaEnDias(2)), 6));
+    const r = await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token); // firmado con el reloj falso
+    expect(r.status).toBe(200);
+    const body = r.body as PanelPlataforma;
+    const precios = await prisma.pedido.findMany({ select: { precioCotizado: true, precioIndividual: true } });
+    const ahorro = precios.reduce((s, p) => s + p.precioIndividual!.toNumber() - p.precioCotizado!.toNumber(), 0);
+    expect(body).toMatchObject({
+      pedidosActivos: 2, enRuta: 1, rutasHoy: 2, enCursoHoy: 1, programadasHoy: 1,
+      ocupacionPromedio: 0.65, // (7000 + 6000) / 2 de 10000 kg; el volumen pesa menos
+      transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
+      incidenciasAbiertas: 2, ahorroTotal: round2(ahorro),
+    });
+    expect(body.ultimaIncidencia).toMatchObject({ id: i2.id, estado: "ABIERTA", pedidoId: p2.id });
+    expect(i1.id).toBeLessThan(i2.id);
+    expect(ids(body.rutasDeHoy).sort()).toEqual([p1.rutaId, p2.rutaId].sort());
+  });
+
+  it("sin datos → ceros y nulos", async () => {
+    const ap = await crearUsuario("ADMIN_PLATAFORMA");
+    expect((await get("/panel/plataforma", ap.token)).body).toEqual({
+      pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0,
+      pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
+    });
+  });
+
+  it("CLIENTE y ADMIN_CLIENTE → 403", async () => {
+    const cliente = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: empresa.sucursalId });
+    for (const token of [cliente.token, empresa.token]) expect((await get("/panel/plataforma", token)).status).toBe(403);
+  });
+});

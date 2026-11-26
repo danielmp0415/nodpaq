@@ -1001,14 +1001,14 @@ it("ADMIN_PLATAFORMA la resuelve y sale de ?abiertas=true", async () => { /* …
 
 **Files:**
 - Create: `src/core/panel/panel.routes.ts`, `src/core/panel/panel.service.ts`, `tests/panel.test.ts`
-- Modify: `src/ruteo/rutas.consultas.ts`, `src/app.ts`
+- Modify: `src/ruteo/rutas.consultas.ts`, `src/core/pedidos/pedidos.service.ts` (exporta `buscarPedidos`), `src/app.ts`
 
 **Interfaces:**
-- Consumes: `filtroPedidos` (Task 3); `resumenesDePedidos` (Task 10); `rutasDeCamiones` (Task 11); `listarTransportistas` (Task 13); `listar` de incidencias (Task 14).
+- Consumes: `filtroPedidos` (Task 3); `PedidoDTO` vía `buscarPedidos` (Task 10); `listarRutas` y `camionesPorPlaca` (Task 11); `listarTransportistas` (Task 13); `listarIncidencias(u, true)` (Task 14).
 - Produces:
-  - `rutas.consultas.ts`: `totalesDePedidos(pedidoIds: number[], desde?: Date): Promise<{ precio: number; individual: number }>` (una consulta agregada sobre `Factura`); `ocupacionMedia(pedidoIds: number[] | null): Promise<number>` — promedio de `max(peso/capacidad, volumen/capacidad)` de las rutas donde viajaron esos pedidos (`null` = todas).
+  - `rutas.consultas.ts`: `ocupacionMedia(rutaIds: number[] | null): Promise<number>` — promedio de `max(pesoOcupado/capacidadPeso, volumenOcupado/capacidadVolumen)` de esas rutas (`null` = todas; capacidades de `camionesPorPlaca`; sin rutas → 0; 4 decimales). Los precios salen de `solicitud` (`precioCotizado`, `precioIndividual`), que Core lee directo y suma en memoria.
   - `GET /panel/empresa` (`requireAuth("ADMIN_CLIENTE", "CLIENTE")`) → `PanelEmpresaDTO`. Activo = estado ≠ ENTREGADO. `gastoMes`/`ahorroMes` = pedidos creados en el mes actual (hora local). `ahorroTotal = individualTotal − precioTotal` de todos sus pedidos (el ahorro se congela al asignar, RF-04.2). Para AC: `usuarios` y `porSucursal` (una fila por sucursal, también las que no tienen pedidos). `recientes` = 4.
-  - `GET /panel/plataforma` (`requireAuth("ADMIN_PLATAFORMA")`) → `PanelPlataformaDTO` ("Requiere tu atención": transportistas pendientes con el más antiguo, incidencias abiertas con la última; "Rutas de hoy" = `rutasDeCamiones(null, hoy)`).
+  - `GET /panel/plataforma` (`requireAuth("ADMIN_PLATAFORMA")`) → `PanelPlataformaDTO` ("Requiere tu atención": transportistas pendientes con el más antiguo, incidencias abiertas con la última; "Rutas de hoy" = `listarRutas({}, fechaLocal(ahora))`).
   - Montos redondeados a 2 decimales al final, no por fila.
 
 - [ ] **Step 1: Escribir las pruebas que fallan**

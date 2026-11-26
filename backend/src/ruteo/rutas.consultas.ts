@@ -152,3 +152,17 @@ export async function facturaDePedido(pedidoId: number, rutaId: number | null): 
     ruta: { id: ruta.id, placa: ruta.camionPlaca, fechaRecogida: fechaLocal(ruta.fechaSalida) }, costoRuta: ruta.costoTotal.toNumber(),
   };
 }
+
+/** Promedio, sobre esas rutas (null = todas), de max(peso, volumen) ocupado ÷ capacidad del camión; fracción en [0, 1], 0 si no hay rutas. */
+export async function ocupacionMedia(rutaIds: number[] | null): Promise<number> {
+  const rutas = await prisma.ruta.findMany({
+    where: rutaIds === null ? {} : { id: { in: rutaIds } }, select: { camionPlaca: true, pesoOcupadoKg: true, volumenOcupadoM3: true },
+  });
+  if (rutas.length === 0) return 0;
+  const camiones = await camionesPorPlaca(rutas.map((r) => r.camionPlaca));
+  const suma = rutas.reduce((s, r) => {
+    const c = camiones.get(r.camionPlaca)!;
+    return s + Math.max(r.pesoOcupadoKg.toNumber() / c.capacidadPesoKg, r.volumenOcupadoM3.toNumber() / c.capacidadVolumenM3);
+  }, 0);
+  return Math.round((suma / rutas.length) * 10_000) / 10_000;
+}
