@@ -33,6 +33,7 @@ beforeEach(async () => {
   conductor = (await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId })).token;
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -130,6 +131,16 @@ describe("recogida y entrega", () => {
     expect(r.status).toBe(429);
     expect(r.body).toEqual({ error: "Demasiados intentos con el código de entrega" });
     expect((await prisma.pedido.findUniqueOrThrow({ where: { id } })).estado).toBe("EN_TRANSITO");
+  });
+
+  it("el bloqueo por código incorrecto vence a los 15 minutos", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    for (let i = 0; i < 5; i++) await entregar(id, { codigo: "x" });
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 14 * 60_000 });
+    expect((await entregar(id)).status).toBe(429);
+    vi.setSystemTime(Date.now() + 2 * 60_000);
+    expect((await entregar(id)).status).toBe(204);
   });
 
   it("una entrega correcta limpia los intentos fallidos", async () => {

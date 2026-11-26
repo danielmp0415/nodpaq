@@ -21,9 +21,10 @@ export const esquemaEntrega = z.object({
 });
 export type DatosEntrega = z.infer<typeof esquemaEntrega> & { pedidoId: number };
 
-// shortcut: contador en memoria, se reinicia al reiniciar el servidor; si importa, guardarlo en BD
+// shortcut: contador en memoria (se pierde al reiniciar el servidor; si importa, guardarlo en BD); el bloqueo vence solo a los 15 min
 const MAX_INTENTOS_CODIGO = 5;
-const intentosFallidos = new Map<number, number>();
+const BLOQUEO_MS = 15 * 60_000;
+const intentosFallidos = new Map<number, { n: number; desde: number }>();
 export const reiniciarIntentosDeCodigo = () => intentosFallidos.clear();
 
 /** La ruta del pedido si la maneja este conductor; si no, 404 como si el pedido no existiera. */
@@ -52,14 +53,20 @@ export async function confirmarRecogida(u: UsuarioSesion, pedidoId: number, ahor
   await avisarCreadores({ pedidoIds: [pedidoId], tipo: "RECOGIDA", correo: { asunto: `Recogimos tu pedido ${codigo}`, texto }, ahora });
 }
 
+const intentosVigentes = (pedidoId: number) => {
+  const previo = intentosFallidos.get(pedidoId);
+  return previo && Date.now() - previo.desde < BLOQUEO_MS ? previo : undefined;
+};
+
 function validarEntrega(estado: string, d: DatosEntrega): void {
   if (estado !== EstadoPedido.EN_TRANSITO) throw new AppError(409, "El pedido no está en tránsito");
-  const fallidos = intentosFallidos.get(d.pedidoId) ?? 0;
+  const vigente = intentosVigentes(d.pedidoId);
+  const fallidos = vigente?.n ?? 0;
   if (fallidos >= MAX_INTENTOS_CODIGO) throw new AppError(429, "Demasiados intentos con el código de entrega");
   const esperado = Buffer.from(codigoEntrega(d.pedidoId));
   const dado = Buffer.from(d.codigo);
   if (dado.length !== esperado.length || !timingSafeEqual(dado, esperado)) {
-    intentosFallidos.set(d.pedidoId, fallidos + 1);
+    intentosFallidos.set(d.pedidoId, { n: fallidos + 1, desde: vigente?.desde ?? Date.now() });
     throw new AppError(422, "Código de entrega incorrecto");
   }
 }

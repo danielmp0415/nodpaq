@@ -52,6 +52,18 @@ describe("camiones", () => {
     expect((await request(app).patch(`/camiones/${placa}`).set(auth(a.token)).send({ placa: "Z" })).status).toBe(400);
   });
 
+  it("PATCH con capacidad menor que la carga de una ruta no completada → 409; si está completada o es suficiente → 200", async () => {
+    const f = await flota();
+    const data = { origenProvincia: "A", destinoProvincia: "B", fechaSalida: new Date(), llegadaEstimada: new Date(), tarifaKg: 1, tarifaM3: 1, camionPlaca: f.c1.placa, conductorId: f.conductor.id };
+    const ruta = await prisma.ruta.create({ data: { ...data, estado: "ABIERTA", pesoOcupadoKg: 3000, volumenOcupadoM3: 10 } });
+    const patch = (body: object) => request(app).patch(`/camiones/${f.c1.placa}`).set(auth(f.token)).send(body);
+    expect((await patch({ capacidadPesoKg: 2000 })).status).toBe(409);
+    expect((await patch({ capacidadVolumenM3: 5 })).status).toBe(409);
+    expect((await patch({ capacidadPesoKg: 3000, capacidadVolumenM3: 10 })).status).toBe(200);
+    await prisma.ruta.update({ where: { id: ruta.id }, data: { estado: "COMPLETADA" } });
+    expect((await patch({ capacidadPesoKg: 100 })).status).toBe(200);
+  });
+
   it("no lista camiones de otro transportista", async () => {
     const a = await crearTransportista(app);
     const b = await crearTransportista(app);

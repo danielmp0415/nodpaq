@@ -29,7 +29,10 @@ async function falla(p: Promise<unknown>): Promise<AppError> {
   return e as AppError;
 }
 
-afterEach(() => usarProveedor(null));
+afterEach(() => {
+  usarProveedor(null);
+  vi.restoreAllMocks();
+});
 
 describe("haversine", () => {
   it("diagonal 0, simétrica, Santo Domingo→Santiago ≈ 174 km", async () => {
@@ -64,7 +67,9 @@ describe("google", () => {
 
   it("HTTP no-OK → AppError 502", async () => {
     const fetchFn = vi.fn().mockResolvedValue(respuesta({}, 500));
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect((await falla(crearProveedorGoogle("K", fetchFn).matriz(par))).status).toBe(502);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("HTTP 500"));
   });
 
   it("error de red → AppError 502", async () => {
