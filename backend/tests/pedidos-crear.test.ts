@@ -4,6 +4,8 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { AppError } from "../src/http/errores.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
+import { parsearFecha } from "../src/lib/fechas.js";
+import { aplicarPlan, planificar } from "../src/ruteo/consolidacion.service.js";
 import { proveedorHaversine, usarProveedor } from "../src/ruteo/distancias.js";
 import { auth, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
@@ -20,7 +22,7 @@ type PedidoResp = {
   participacion: number; codigoEntrega: string; sucursal: { id: number }; creadoPor: { id: number };
 };
 type Candidata = {
-  rutaId: number; resultado: string; motivo: string | null; deltaKm: number | null;
+  opcion: number; resultado: string; motivo: string | null; deltaKm: number | null;
   costoInsercion: number | null; libreVolumenM3: number; librePesoKg: number;
 };
 type Resp = { pedido: PedidoResp; evaluacion: { candidatas: Candidata[]; rutaNueva: boolean; duracionMs: number }; error?: string };
@@ -104,8 +106,9 @@ describe("POST /pedidos", () => {
     expect(evaluacion.rutaNueva).toBe(false);
     const [c] = evaluacion.candidatas;
     expect(evaluacion.candidatas).toHaveLength(1);
-    expect(c).toMatchObject({ rutaId: a.rutaId, resultado: "GANADORA", motivo: null, librePesoKg: 9000, libreVolumenM3: 28 });
-    expect(c.costoInsercion).toBe(Math.round(c.deltaKm! * 5000 * 100) / 100);
+    expect(c).toEqual({ opcion: 1, resultado: "GANADORA", motivo: null, deltaKm: expect.any(Number) as number, costoInsercion: expect.any(Number) as number, librePesoKg: 9000, libreVolumenM3: 28 });
+    expect(c.deltaKm).toBe(Math.round(c.deltaKm! * 100) / 100);
+    expect(Math.abs(c.costoInsercion! - c.deltaKm! * 5000)).toBeLessThanOrEqual(25); // deltaKm va redondeado a 0.01 km
     expect((await paradas(a.rutaId)).map((p) => [p.pedidoId, p.tipo])).toEqual([
       [a.id, "RECOGIDA"], [b.id, "RECOGIDA"], [b.id, "ENTREGA"], [a.id, "ENTREGA"],
     ]);
@@ -129,7 +132,7 @@ describe("POST /pedidos", () => {
     const a = (await post(nuevoPedido())).body.pedido;
     const r = await post(nuevoPedido(santiago));
     expect(r.body.pedido.rutaId).not.toBe(a.rutaId);
-    expect(r.body.evaluacion.candidatas).toEqual([expect.objectContaining({ rutaId: a.rutaId, resultado: "DESCARTADA", motivo: "DESVIO" })]);
+    expect(r.body.evaluacion.candidatas).toEqual([expect.objectContaining({ opcion: 1, resultado: "DESCARTADA", motivo: "DESVIO" })]);
     expect(r.body.evaluacion.candidatas[0].deltaKm).toBeGreaterThan(30);
     const rutas = await prisma.ruta.findMany({ orderBy: { id: "asc" } });
     expect(rutas[0].camionPlaca).not.toBe(rutas[1].camionPlaca);
@@ -142,7 +145,7 @@ describe("POST /pedidos", () => {
     const b = await post(nuevoPedido({ pesoKg: 3000 }));
     expect(b.body.pedido.rutaId).not.toBe(a.rutaId);
     expect(b.body.evaluacion.candidatas).toEqual([
-      { rutaId: a.rutaId, resultado: "DESCARTADA", motivo: "CAPACIDAD_PESO", deltaKm: null, costoInsercion: null, librePesoKg: 2000, libreVolumenM3: 28 },
+      { opcion: 1, resultado: "DESCARTADA", motivo: "CAPACIDAD_PESO", deltaKm: null, costoInsercion: null, librePesoKg: 2000, libreVolumenM3: 28 },
     ]);
     const c = await post(nuevoPedido({ pesoKg: 100, volumenM3: 29 }));
     expect(c.body.evaluacion.rutaNueva).toBe(true);
@@ -244,10 +247,33 @@ describe("POST /pedidos", () => {
     const { pedido, evaluacion } = (await post(nuevoPedido({ pesoKg: 500 }))).body;
     expect(evaluacion.rutaNueva).toBe(false);
     expect(evaluacion.candidatas).toEqual([
-      expect.objectContaining({ rutaId: lejana, resultado: "DESCARTADA", motivo: "DESVIO" }),
-      expect.objectContaining({ rutaId: llena, resultado: "GANADORA", motivo: null, deltaKm: expect.any(Number) as number }),
-      expect.objectContaining({ rutaId: otra.body.pedido.rutaId, resultado: "VALIDA", motivo: null }),
+      expect.objectContaining({ opcion: 1, resultado: "DESCARTADA", motivo: "DESVIO" }),
+      expect.objectContaining({ opcion: 2, resultado: "GANADORA", motivo: null, deltaKm: expect.any(Number) as number }),
+      expect.objectContaining({ opcion: 3, resultado: "VALIDA", motivo: null }),
     ]);
+    // No se exponen ids de rutas ajenas; la elegida es la del pedido.
+    expect(evaluacion.candidatas.some((c) => "rutaId" in c)).toBe(false);
+    expect([lejana, otra.body.pedido.rutaId]).not.toContain(pedido.rutaId);
     expect(pedido.rutaId).toBe(llena);
+  });
+
+  it("la ruta se cerró entre planificar y guardar → 409 y no cambia", async () => {
+    await flota();
+    const a = (await post(nuevoPedido())).body.pedido;
+    const { origen: o, destino: d, pesoKg, volumenM3, fechaRecogida } = nuevoPedido({ pesoKg: 500 });
+    const plan = await planificar({ origen: o, destino: d, pesoKg, volumenM3, fechaRecogida: parsearFecha(fechaRecogida) });
+    expect(plan.rutaId).toBe(a.rutaId);
+    await prisma.ruta.update({ where: { id: a.rutaId }, data: { estado: "PROGRAMADA" } });
+    await expect(prisma.$transaction((tx) => aplicarPlan(tx, plan, a.id))).rejects.toMatchObject({ status: 409, message: "La ruta ya no admite pedidos" });
+    expect((await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } })).pesoOcupadoKg.toNumber()).toBe(1000);
+  });
+
+  it("pedido de la ruta sin coordenadas → 409 con mensaje claro", async () => {
+    await flota();
+    const a = (await post(nuevoPedido())).body.pedido;
+    await prisma.pedido.update({ where: { id: a.id }, data: { origenLat: null } });
+    const r = await post(nuevoPedido());
+    expect(r.status).toBe(409);
+    expect(r.body.error).toBe(`El pedido ${a.id} no tiene coordenadas; no se puede consolidar su ruta`);
   });
 });

@@ -1,9 +1,9 @@
-import type { Camion, Prisma, Ruta } from "@prisma/client";
+import type { Prisma, Ruta } from "@prisma/client";
 import { config } from "../config.js";
 import { prisma } from "../db.js";
-import { aRuteo, buscarCamionDisponible, type CamionRuteo } from "../core/camiones/camiones.service.js";
+import { buscarCamionDisponible, obtenerCamion, type CamionRuteo } from "../core/camiones/camiones.service.js";
 import { EstadoRuta } from "../core/estados.js";
-import { datosRuteo, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
+import { datosRuteo, pedidosDeRuta, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { aHoraLocal, diaLocal } from "../lib/fechas.js";
 import { obtenerProveedor } from "./distancias.js";
@@ -14,8 +14,9 @@ import { cotizar, round2, type Cotizacion } from "./pricing.js";
 export const PEDIDO_NUEVO = -1;
 
 type Motivo = "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "DESVIO";
+// `opcion` es el ordinal (1, 2, …) de la ruta evaluada: no se exponen ids de rutas ajenas al cliente.
 export type CandidataEvaluada = {
-  rutaId: number;
+  opcion: number;
   resultado: "GANADORA" | "VALIDA" | "DESCARTADA";
   motivo: Motivo | null;
   deltaKm: number | null;
@@ -45,10 +46,10 @@ export type PlanInsercion = {
   destinoProvincia: string;
 };
 
-/** Una forma de llevar el pedido: insertado en una ruta abierta o en una ruta nueva. */
+/** Una forma de llevar el pedido (insertado en una ruta abierta o en una ruta nueva). */
 type Opcion = Pick<PlanInsercion, "rutaId" | "conductorId" | "camion" | "secuencia"> & { pedidos: PedidoPlan[]; dist: Distancias };
 type RutaAbierta = { id: number; conductorId: number; camion: CamionRuteo; secuencia: Parada[]; pedidos: PedidoPlan[] };
-type Evaluada = { entrada: CandidataEvaluada; opcion: Opcion | null };
+type Evaluada = { entrada: CandidataEvaluada; opcion: Opcion | null; deltaKm: number };
 
 const sumar = (pedidos: Carga[]): Carga => ({
   pesoKg: pedidos.reduce((a, p) => a + p.pesoKg, 0),
@@ -63,20 +64,21 @@ async function medir(pedidos: PedidoPlan[]): Promise<Distancias> {
   return { km: (a, b) => m.km[pos(a)][pos(b)], minutos: (a, b) => m.minutos[pos(a)][pos(b)] };
 }
 
-async function cargarRuta(r: Ruta & { camion: Camion }): Promise<RutaAbierta> {
+async function cargarRuta(r: Ruta): Promise<RutaAbierta> {
+  const ids = await pedidosDeRuta(r.id);
   const paradas = await prisma.paradaRuta.findMany({
-    where: { pedido: { rutaId: r.id } },
+    where: { pedidoId: { in: ids } },
     orderBy: { orden: "asc" },
     select: { pedidoId: true, tipo: true },
   });
   const secuencia = paradas.map((p): Parada => ({ pedidoId: p.pedidoId, tipo: p.tipo === "ENTREGA" ? "ENTREGA" : "RECOGIDA" }));
-  const pedidos = await datosRuteo([...new Set(paradas.map((p) => p.pedidoId))]);
-  return { id: r.id, conductorId: r.conductorId, camion: aRuteo(r.camion), secuencia, pedidos };
+  const [pedidos, camion] = await Promise.all([datosRuteo(ids), obtenerCamion(r.camionPlaca)]);
+  return { id: r.id, conductorId: r.conductorId, camion, secuencia, pedidos };
 }
 
 /** Rutas abiertas del día (candidatas) y placas ocupadas ese día (cualquier estado). */
 async function rutasDelDia(fechaSalida: Date): Promise<{ abiertas: RutaAbierta[]; placas: string[] }> {
-  const rutas = await prisma.ruta.findMany({ where: { fechaSalida: diaLocal(fechaSalida) }, include: { camion: true }, orderBy: { id: "asc" } });
+  const rutas = await prisma.ruta.findMany({ where: { fechaSalida: diaLocal(fechaSalida) }, orderBy: { id: "asc" } });
   const abiertas = await Promise.all(rutas.filter((r) => r.estado === EstadoRuta.ABIERTA).map(cargarRuta));
   return { abiertas, placas: rutas.map((r) => r.camionPlaca) };
 }
@@ -87,28 +89,29 @@ function motivoCapacidad(nuevo: Carga, libre: Carga): Motivo | null {
   return null;
 }
 
-async function evaluarRuta(ruta: RutaAbierta, nuevo: PedidoPlan): Promise<Evaluada> {
+async function evaluarRuta(ruta: RutaAbierta, nuevo: PedidoPlan, opcion: number): Promise<Evaluada> {
   const carga = sumar(ruta.pedidos);
   const libre = { pesoKg: round2(ruta.camion.capacidadPesoKg - carga.pesoKg), volumenM3: round2(ruta.camion.capacidadVolumenM3 - carga.volumenM3) };
-  const base = { rutaId: ruta.id, librePesoKg: libre.pesoKg, libreVolumenM3: libre.volumenM3 };
+  const base = { opcion, librePesoKg: libre.pesoKg, libreVolumenM3: libre.volumenM3 };
   const capacidad = motivoCapacidad(nuevo, libre);
-  if (capacidad) return { entrada: { ...base, resultado: "DESCARTADA", motivo: capacidad, deltaKm: null, costoInsercion: null }, opcion: null };
+  if (capacidad) return { entrada: { ...base, resultado: "DESCARTADA", motivo: capacidad, deltaKm: null, costoInsercion: null }, opcion: null, deltaKm: Infinity };
   const pedidos = [...ruta.pedidos, nuevo];
   const dist = await medir(pedidos);
   const { secuencia, deltaKm } = mejorInsercion(ruta.secuencia, PEDIDO_NUEVO, dist.km);
   const valida = deltaKm <= config.ruteo.maxDesvioKm;
   const entrada: CandidataEvaluada = {
-    ...base, resultado: valida ? "VALIDA" : "DESCARTADA", motivo: valida ? null : "DESVIO", deltaKm, costoInsercion: round2(deltaKm * ruta.camion.costoPorKm),
+    ...base, resultado: valida ? "VALIDA" : "DESCARTADA", motivo: valida ? null : "DESVIO",
+    deltaKm: round2(deltaKm), costoInsercion: round2(deltaKm * ruta.camion.costoPorKm),
   };
-  const opcion = { rutaId: ruta.id, conductorId: ruta.conductorId, camion: ruta.camion, secuencia, pedidos, dist };
-  return { entrada, opcion: valida ? opcion : null };
+  const insercion = { rutaId: ruta.id, conductorId: ruta.conductorId, camion: ruta.camion, secuencia, pedidos, dist };
+  return { entrada, opcion: valida ? insercion : null, deltaKm };
 }
 
 /** La válida de menor deltaKm pasa a GANADORA (empate: la ruta más antigua). */
 function elegir(evaluadas: Evaluada[]): Opcion | null {
   let mejor: Evaluada | null = null;
   for (const e of evaluadas) {
-    if (e.opcion && (!mejor || (e.entrada.deltaKm ?? Infinity) < (mejor.entrada.deltaKm ?? Infinity))) mejor = e;
+    if (e.opcion && (!mejor || e.deltaKm < mejor.deltaKm)) mejor = e;
   }
   if (!mejor) return null;
   mejor.entrada.resultado = "GANADORA";
@@ -155,7 +158,7 @@ export async function planificar(datos: Omit<DatosRuteoPedido, "id" | "empresaId
   const nuevo: PedidoPlan = { ...datos, id: PEDIDO_NUEVO };
   const fechaSalida = aHoraLocal(nuevo.fechaRecogida, config.ruteo.horaSalida);
   const { abiertas, placas } = await rutasDelDia(fechaSalida);
-  const evaluadas = await Promise.all(abiertas.map((r) => evaluarRuta(r, nuevo)));
+  const evaluadas = await Promise.all(abiertas.map((r, i) => evaluarRuta(r, nuevo, i + 1)));
   const elegida = elegir(evaluadas);
   const opcion = elegida ?? (await rutaNueva(nuevo, { fechaSalida, placas }));
   const evaluacion: Evaluacion = { candidatas: evaluadas.map((e) => e.entrada), rutaNueva: elegida === null, duracionMs: 0 };
@@ -177,12 +180,19 @@ function datosRuta(plan: PlanInsercion) {
   };
 }
 
+/** La ruta elegida pudo cerrarse entre planificar y guardar (el cierre no pasa por la cola). */
+async function actualizarAbierta(tx: Prisma.TransactionClient, rutaId: number, datos: ReturnType<typeof datosRuta>): Promise<number> {
+  const { count } = await tx.ruta.updateMany({ where: { id: rutaId, estado: EstadoRuta.ABIERTA }, data: datos });
+  if (count !== 1) throw new AppError(409, "La ruta ya no admite pedidos");
+  return rutaId;
+}
+
 /** Crea o actualiza la ruta y reemplaza las paradas de sus pedidos. Los precios de los pedidos anteriores quedan congelados. */
 export async function aplicarPlan(tx: Prisma.TransactionClient, plan: PlanInsercion, pedidoId: number): Promise<{ rutaId: number; precioCotizado: number }> {
   const datos = datosRuta(plan);
   const rutaId = plan.rutaId === null
     ? (await tx.ruta.create({ data: { ...datos, camionPlaca: plan.camion.placa, conductorId: plan.conductorId } })).id
-    : (await tx.ruta.update({ where: { id: plan.rutaId }, data: datos })).id;
+    : await actualizarAbierta(tx, plan.rutaId, datos);
   const paradas = plan.secuencia.map((p, orden) => ({ pedidoId: p.pedidoId === PEDIDO_NUEVO ? pedidoId : p.pedidoId, tipo: p.tipo, orden }));
   await tx.paradaRuta.deleteMany({ where: { pedidoId: { in: paradas.map((p) => p.pedidoId) } } });
   await tx.paradaRuta.createMany({ data: paradas });
