@@ -4,8 +4,8 @@ import estilos from "./Toast.module.css";
 const Contexto = createContext<((mensaje: string) => void) | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [mensaje, setMensaje] = useState<string | null>(null);
-  const mostrar = useCallback((m: string) => setMensaje(m), []);
+  const [mensaje, setMensaje] = useState<{ texto: string; n: number } | null>(null);
+  const mostrar = useCallback((texto: string) => setMensaje((a) => ({ texto, n: (a?.n ?? 0) + 1 })), []);
 
   useEffect(() => {
     if (mensaje === null) return;
@@ -16,7 +16,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Contexto.Provider value={mostrar}>
       {children}
-      {mensaje !== null && <div role="status" className={estilos.toast}>{mensaje}</div>}
+      <div role="status">{mensaje && <div className={estilos.toast}>{mensaje.texto}</div>}</div>
     </Contexto.Provider>
   );
 }

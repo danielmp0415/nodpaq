@@ -9,6 +9,7 @@ describe("formato", () => {
     expect(codigoPedido(142)).toBe("PED-0142");
     expect(codigoRuta(34)).toBe("R-0034");
     expect(fechaCorta("2026-11-20")).toBe("Vie 20 nov");
+    expect(fechaCorta("2026-11-21T02:00:00Z")).toBe("Vie 20 nov"); // 22:00 del viernes en Santo Domingo
     expect(fechaLarga("2026-11-20")).toBe("Vie 20 nov 2026");
     expect(hora("2026-11-18T11:55:00.000Z")).toBe("07:55");
   });

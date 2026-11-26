@@ -82,8 +82,20 @@ describe("Toast", () => {
     await userEvent.click(screen.getByText("avisar"));
     expect(screen.getByRole("status").textContent).toBe("Guardado");
     await act(() => vi.advanceTimersByTimeAsync(3100));
-    expect(screen.queryByRole("status")).toBeNull();
-    vi.useRealTimers();
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("la región de estado siempre está montada y repetir el mensaje reinicia los 3 s", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<ToastProvider><Disparador /></ToastProvider>);
+    expect(screen.getByRole("status").textContent).toBe("");
+    await userEvent.click(screen.getByText("avisar"));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await userEvent.click(screen.getByText("avisar"));
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(screen.getByRole("status").textContent).toBe("Guardado");
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(screen.getByRole("status").textContent).toBe("");
   });
 
   it("useToast fuera del proveedor falla", () => {

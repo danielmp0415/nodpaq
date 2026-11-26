@@ -6,7 +6,13 @@ type Props = { valor: string; alCambiar: (valor: string) => void };
 // shortcut: borrar una casilla intermedia corre los dígitos siguientes; basta mientras se escribe en orden.
 function useCasillas({ valor, alCambiar }: Props) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
+  const repartir = (texto: string) => {
+    const digitos = texto.replace(/\D/g, "").slice(0, 6);
+    alCambiar(digitos);
+    refs.current[Math.min(digitos.length, 5)]?.focus();
+  };
   const escribir = (i: number, texto: string) => {
+    if (texto.length > 1) return repartir(texto); // autocompletado one-time-code: igual que pegar
     const digito = texto.replace(/\D/g, "").slice(-1);
     alCambiar(valor.slice(0, i) + digito + valor.slice(i + 1));
     if (digito) refs.current[i + 1]?.focus();
@@ -16,9 +22,7 @@ function useCasillas({ valor, alCambiar }: Props) {
   };
   const pegar = (e: ClipboardEvent) => {
     e.preventDefault();
-    const digitos = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    alCambiar(digitos);
-    refs.current[Math.min(digitos.length, 5)]?.focus();
+    repartir(e.clipboardData.getData("text"));
   };
   return { refs, escribir, atras, pegar };
 }
@@ -27,7 +31,7 @@ function useCasillas({ valor, alCambiar }: Props) {
 export function CampoCodigo(props: Props) {
   const { refs, escribir, atras, pegar } = useCasillas(props);
   return (
-    <div className={estilos.codigo} onPaste={pegar}>
+    <div className={estilos.codigo} onPaste={pegar} role="group" aria-label="Código de verificación">
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <Fragment key={i}>
           {i === 3 && <span className={estilos.guion} aria-hidden="true">–</span>}

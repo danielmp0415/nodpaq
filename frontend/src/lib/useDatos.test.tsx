@@ -13,6 +13,19 @@ describe("useDatos", () => {
     expect(result.current.cargando).toBe(false);
   });
 
+  it("recargar conserva los datos viejos con cargando hasta que llega el nuevo", async () => {
+    let resolver: (v: string) => void = () => undefined;
+    const cargar = vi.fn().mockResolvedValueOnce("viejo").mockReturnValueOnce(new Promise<string>((r) => { resolver = r; }));
+    const { result } = renderHook(() => useDatos<string>(cargar, []));
+    await waitFor(() => expect(result.current.datos).toBe("viejo"));
+    act(() => result.current.recargar());
+    expect(result.current.datos).toBe("viejo");
+    expect(result.current.cargando).toBe(true);
+    await act(() => { resolver("nuevo"); return Promise.resolve(); });
+    expect(result.current.datos).toBe("nuevo");
+    expect(result.current.cargando).toBe(false);
+  });
+
   it("al cambiar deps oculta lo viejo y marca cargando", async () => {
     const cargar = vi.fn((n: number) => Promise.resolve(`dato${n}`));
     const { result, rerender } = renderHook(({ n }) => useDatos<string>(() => cargar(n), [n]), { initialProps: { n: 1 } });

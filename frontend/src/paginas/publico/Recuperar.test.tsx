@@ -43,6 +43,20 @@ describe("Recuperar y restablecer", () => {
     expect(router.state.location.pathname).toBe("/login");
   });
 
+  it("restablecer correcto avisa 'Contraseña actualizada' en /login", async () => {
+    simularApi({ "POST /auth/restablecer": { status: 204 } });
+    montarSinSesion("/restablecer?token=abc");
+    await restablecer();
+    expect((await screen.findByRole("status")).textContent).toBe("Contraseña actualizada");
+  });
+
+  it("/restablecer sin token muestra enlace inválido y no el formulario", () => {
+    montarSinSesion("/restablecer");
+    expect(screen.getByText("El enlace no es válido o venció")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Solicitar un enlace nuevo" }).getAttribute("href")).toBe("/recuperar");
+    expect(screen.queryByLabelText("Nueva contraseña")).toBeNull();
+  });
+
   it("contraseña < 8 caracteres se valida antes de enviar", async () => {
     const mock = simularApi({});
     montarSinSesion("/restablecer?token=abc");

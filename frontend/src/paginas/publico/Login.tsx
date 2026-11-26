@@ -27,8 +27,8 @@ export function Login() {
       {aviso && <p role="alert" className={estilos.aviso}>{aviso}</p>}
       <h1 className={estilos.titulo}>Iniciar sesión</h1>
       <form className={estilos.formulario} onSubmit={enviar}>
-        <Campo etiqueta="Correo" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Campo etiqueta="Contraseña" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Campo etiqueta="Correo" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Campo etiqueta="Contraseña" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <Link to="/recuperar" className={estilos.enlace}>¿Olvidaste tu contraseña?</Link>
         <Boton type="submit" cargando={cargando}>Iniciar sesión</Boton>

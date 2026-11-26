@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { cuerpos, jwtFalso, perfilFalso, simularApi } from "../../test/fetch";
 import { montarConSesion, montarSinSesion } from "../../test/montar";
@@ -97,6 +97,30 @@ describe("Verificación en dos pasos", () => {
     await u.click(screen.getByRole("button", { name: "Verificar" }));
     expect(await screen.findByText("Código inválido o vencido")).toBeTruthy();
     expect(casillas().every((i) => i.value === "")).toBe(true);
+  });
+
+  it("un autocompletado con varios dígitos en una casilla se reparte en las seis", async () => {
+    simularApi(rutas());
+    montarSinSesion("/login");
+    await iniciar();
+    await screen.findByText(/código de 6 dígitos/);
+    fireEvent.change(casillas()[0], { target: { value: "482917" } });
+    expect(casillas().map((i) => i.value).join("")).toBe("482917");
+    expect(screen.getByRole("group", { name: "Código de verificación" })).toBeTruthy();
+  });
+
+  it("reenvío exitoso avisa 'Te enviamos un código nuevo'", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    simularApi(rutas());
+    montarSinSesion("/login");
+    const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await u.type(screen.getByLabelText("Correo"), "a@b.com");
+    await u.type(screen.getByLabelText("Contraseña"), "secreta123");
+    await u.click(screen.getByRole("button", { name: "Iniciar sesión" }));
+    const boton = await screen.findByRole<HTMLButtonElement>("button", { name: "Reenviar código" });
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    await u.click(boton);
+    expect((await screen.findByRole("status")).textContent).toBe("Te enviamos un código nuevo");
   });
 
   it("pegar '482917' llena las seis casillas", async () => {

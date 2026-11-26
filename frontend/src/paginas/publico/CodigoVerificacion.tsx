@@ -23,10 +23,13 @@ function useReenvio(desafio: string) {
   }, [bloqueado]);
   const reenviar = async () => {
     setBloqueado(true);
-    await reenviarCodigo(desafio).catch((e: unknown) => {
-      setBloqueado(false);
-      toast(mensajeDeError(e));
-    });
+    await reenviarCodigo(desafio).then(
+      () => toast("Te enviamos un código nuevo"),
+      (e: unknown) => {
+        setBloqueado(false);
+        toast(mensajeDeError(e));
+      },
+    );
   };
   return { bloqueado, reenviar };
 }

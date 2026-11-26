@@ -18,12 +18,15 @@ export function aFechaLocal(yyyyMmDd: string): Date {
   return new Date(a, m - 1, d);
 }
 
+// Un timestamp completo se lee en la hora local; "YYYY-MM-DD" como día local.
+const aFecha = (iso: string) => (iso.length > 10 ? new Date(iso) : aFechaLocal(iso));
+
 export function fechaCorta(iso: string): string {
-  const f = aFechaLocal(iso);
+  const f = aFecha(iso);
   return `${DIAS[f.getDay()] ?? ""} ${f.getDate()} ${MESES[f.getMonth()] ?? ""}`;
 }
 
-export const fechaLarga = (iso: string) => `${fechaCorta(iso)} ${aFechaLocal(iso).getFullYear()}`;
+export const fechaLarga = (iso: string) => `${fechaCorta(iso)} ${aFecha(iso).getFullYear()}`;
 
 export const hora = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
