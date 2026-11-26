@@ -12,7 +12,7 @@ function useCasillas({ valor, alCambiar }: Props) {
     refs.current[Math.min(digitos.length, 5)]?.focus();
   };
   const escribir = (i: number, texto: string) => {
-    if (texto.length > 1) return repartir(texto); // autocompletado one-time-code: igual que pegar
+    if (texto.length > 2) return repartir(texto); // autocompletado one-time-code: igual que pegar
     const digito = texto.replace(/\D/g, "").slice(-1);
     alCambiar(valor.slice(0, i) + digito + valor.slice(i + 1));
     if (digito) refs.current[i + 1]?.focus();

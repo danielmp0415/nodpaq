@@ -25,6 +25,12 @@ describe("Login", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/empresa"));
   });
 
+  it("correo y contraseña son obligatorios", () => {
+    montarSinSesion("/login");
+    expect(screen.getByLabelText<HTMLInputElement>("Correo").required).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("Contraseña").required).toBe(true);
+  });
+
   it("login 401 muestra 'Credenciales inválidas' y conserva el correo", async () => {
     simularApi({ "POST /auth/login": { status: 401, cuerpo: { error: "Credenciales inválidas" } } });
     montarSinSesion("/login");
@@ -97,6 +103,17 @@ describe("Verificación en dos pasos", () => {
     await u.click(screen.getByRole("button", { name: "Verificar" }));
     expect(await screen.findByText("Código inválido o vencido")).toBeTruthy();
     expect(casillas().every((i) => i.value === "")).toBe(true);
+  });
+
+  it("sobrescribir una casilla llena cambia solo ese dígito", async () => {
+    simularApi(rutas());
+    montarSinSesion("/login");
+    await iniciar();
+    await screen.findByText(/código de 6 dígitos/);
+    await userEvent.click(casillas()[0]);
+    await userEvent.paste("482917");
+    await userEvent.type(casillas()[1], "5");
+    expect(casillas().map((i) => i.value).join("")).toBe("452917");
   });
 
   it("un autocompletado con varios dígitos en una casilla se reparte en las seis", async () => {

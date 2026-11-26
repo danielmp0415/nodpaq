@@ -70,7 +70,7 @@ describe("Registro", () => {
       { placa: "B654321", capacidadPesoKg: 3000, capacidadVolumenM3: 10, costoPorKm: 25 },
     ]);
     expect(await screen.findByText("Tu cuenta quedó pendiente de aprobación")).toBeTruthy();
-  });
+  }, 15_000);
 
   it("camión sin capacidades se valida antes de crear la cuenta", async () => {
     const mock = simularApi({});

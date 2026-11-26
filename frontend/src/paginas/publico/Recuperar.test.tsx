@@ -50,6 +50,12 @@ describe("Recuperar y restablecer", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Contraseña actualizada");
   });
 
+  it("los campos de restablecer son obligatorios", () => {
+    montarSinSesion("/restablecer?token=abc");
+    expect(screen.getByLabelText<HTMLInputElement>("Nueva contraseña").required).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("Confirmar contraseña").required).toBe(true);
+  });
+
   it("/restablecer sin token muestra enlace inválido y no el formulario", () => {
     montarSinSesion("/restablecer");
     expect(screen.getByText("El enlace no es válido o venció")).toBeTruthy();
