@@ -45,7 +45,7 @@ async function avisar(id: number, estado: Revision): Promise<void> {
     try {
       await enviarCorreo({ para, ...contenido });
     } catch (e) {
-      console.error(`No se pudo avisar a ${para} de la revisión del transportista ${id}:`, e);
+      console.error(`No se pudo avisar de la revisión del transportista ${id}:`, e instanceof Error ? e.message : e);
     }
   }
 }
