@@ -1,10 +1,11 @@
-import { readdir } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { config } from "../src/config.js";
 import { prisma } from "../src/db.js";
+import { reiniciarIntentosDeCodigo } from "../src/core/pedidos/operacion.service.js";
 import { rutaImagen } from "../src/lib/archivos.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
@@ -25,6 +26,7 @@ let cliente: Awaited<ReturnType<typeof crearEmpresa>>;
 let conductor: string;
 beforeEach(async () => {
   vi.mocked(enviarCorreo).mockClear();
+  reiniciarIntentosDeCodigo();
   cliente = await crearEmpresa(app);
   const t = await crearTransportista(app);
   await crearCamion(app, t.token);
@@ -117,6 +119,49 @@ describe("recogida y entrega", () => {
     }
     expect((await prisma.pedido.findUniqueOrThrow({ where: { id } })).estado).toBe("EN_TRANSITO");
     expect(await enDisco()).toEqual([]);
+  });
+
+  it("tras 5 códigos incorrectos el 6.º intento → 429 aunque el código sea correcto; sigue EN_TRANSITO", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    for (let i = 0; i < 5; i++) expect((await entregar(id, { codigo: "x" })).status).toBe(422);
+    const r = await entregar(id);
+    expect(r.status).toBe(429);
+    expect(r.body).toEqual({ error: "Demasiados intentos con el código de entrega" });
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id } })).estado).toBe("EN_TRANSITO");
+  });
+
+  it("una entrega correcta limpia los intentos fallidos", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    for (let i = 0; i < 4; i++) await entregar(id, { codigo: "x" });
+    expect((await entregar(id)).status).toBe(204);
+  });
+
+  it("solo la entrega acepta cuerpos grandes: foto de ~1 MB → 204; > 15 MB → 413; /auth con 200 KB → 413", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    const auth413 = await request(app).post("/auth/login").send({ email: "x".repeat(200 * 1024), password: "y" });
+    expect(auth413.status).toBe(413);
+    expect(auth413.body).toEqual({ error: "La solicitud es demasiado grande" });
+    const enorme = await entregar(id, { foto: "data:image/png;base64," + "A".repeat(16 * 1024 * 1024) });
+    expect(enorme.status).toBe(413);
+    expect((await entregar(id, { foto: "data:image/png;base64," + Buffer.alloc(1024 * 1024).toString("base64") })).status).toBe(204);
+  });
+
+  it("sin token, la entrega responde 401 antes de leer el cuerpo (ni 413 ni parseo de 15 MB)", async () => {
+    const r = await request(app).post("/pedidos/1/entrega").send({ foto: "A".repeat(200 * 1024) });
+    expect(r.status).toBe(401);
+  });
+
+  it("fila de foto sin archivo en disco → 404", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    await entregar(id, { foto: FOTO });
+    for (const archivo of await enDisco()) await rm(join(config.uploadsDir, archivo));
+    const r = await get(`/pedidos/${id}/foto-entrega`);
+    expect(r.status).toBe(404);
+    expect(r.body).toEqual({ error: "El pedido no tiene foto de entrega" });
   });
 
   it("pedido de otro conductor o inexistente → 404; cliente → 403", async () => {

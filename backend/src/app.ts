@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type Express, type RequestHandler } from "express";
 import cors from "cors";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
@@ -14,12 +14,16 @@ import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
 import { rutasRouter } from "./ruteo/rutas.routes.js";
 import { incidenciasRouter, tiposIncidenciaRouter } from "./ruteo/incidencias.routes.js";
 
+// POST /pedidos/:id/entrega lee su cuerpo (con la foto) en su propia ruta, después de autenticar.
+const json = express.json();
+const esEntrega = /^\/pedidos\/[^/]+\/entrega\/?$/;
+const jsonSalvoEntrega: RequestHandler = (req, res, next) => (req.method === "POST" && esEntrega.test(req.path) ? next() : json(req, res, next));
+
 export function createApp(): Express {
   const app = express();
 
   app.use(cors({ origin: config.frontendUrl }));
-  // shortcut: límite alto para todas las rutas por la foto en base64; con multipart vuelve a 100kb
-  app.use(express.json({ limit: "15mb" }));
+  app.use(jsonSalvoEntrega);
 
   app.get("/health", async (_req, res) => {
     try {

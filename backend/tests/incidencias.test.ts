@@ -125,6 +125,15 @@ describe("GET /incidencias", () => {
     expect((await get("/incidencias", t2.token)).body).toEqual([]);
   });
 
+  it("una incidencia sin pedido no rompe la lista: campos de ruta nulos y conteos en 0", async () => {
+    const suelta = await prisma.incidencia.create({ data: { tipoId: 1, detalle: "Sin pedido", estado: "ABIERTA" } });
+    const r = await get("/incidencias", ap.token);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual([expect.objectContaining({
+      id: suelta.id, pedidoId: null, rutaId: null, placa: null, transportista: null, conductor: null, paradasPendientes: 0, clientesAfectados: 0,
+    })]);
+  });
+
   it("ordena de la más reciente a la más antigua, con consultas en lote", async () => {
     const primera = (await reportar()).body as Incidencia;
     const segunda = (await reportar({ tipoId: 1 })).body as Incidencia;

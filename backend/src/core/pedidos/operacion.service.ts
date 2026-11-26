@@ -21,6 +21,11 @@ export const esquemaEntrega = z.object({
 });
 export type DatosEntrega = z.infer<typeof esquemaEntrega> & { pedidoId: number };
 
+// shortcut: contador en memoria, se reinicia al reiniciar el servidor; si importa, guardarlo en BD
+const MAX_INTENTOS_CODIGO = 5;
+const intentosFallidos = new Map<number, number>();
+export const reiniciarIntentosDeCodigo = () => intentosFallidos.clear();
+
 /** La ruta del pedido si la maneja este conductor; si no, 404 como si el pedido no existiera. */
 async function rutaDelConductor(u: UsuarioSesion, pedidoId: number): Promise<Ruta> {
   const ruta = await rutaDePedidoVisible(pedidoId, rutasVisibles(u));
@@ -49,9 +54,14 @@ export async function confirmarRecogida(u: UsuarioSesion, pedidoId: number, ahor
 
 function validarEntrega(estado: string, d: DatosEntrega): void {
   if (estado !== EstadoPedido.EN_TRANSITO) throw new AppError(409, "El pedido no está en tránsito");
+  const fallidos = intentosFallidos.get(d.pedidoId) ?? 0;
+  if (fallidos >= MAX_INTENTOS_CODIGO) throw new AppError(429, "Demasiados intentos con el código de entrega");
   const esperado = Buffer.from(codigoEntrega(d.pedidoId));
   const dado = Buffer.from(d.codigo);
-  if (dado.length !== esperado.length || !timingSafeEqual(dado, esperado)) throw new AppError(422, "Código de entrega incorrecto");
+  if (dado.length !== esperado.length || !timingSafeEqual(dado, esperado)) {
+    intentosFallidos.set(d.pedidoId, fallidos + 1);
+    throw new AppError(422, "Código de entrega incorrecto");
+  }
 }
 
 type Guardado = { d: DatosEntrega; rutaId: number; foto: Imagen | null; ahora: Date };
@@ -93,6 +103,7 @@ export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, ahora 
     if (!entregado && foto) await borrarImagen(foto.nombre);
   }
   if (!entregado) throw new AppError(409, "El pedido no está en tránsito");
+  intentosFallidos.delete(d.pedidoId);
   await avisarEntrega(d, foto, ahora);
 }
 

@@ -39,17 +39,28 @@ async function cargarContexto(filas: Fila[]): Promise<Contexto> {
   return { rutaDe, rutas: new Map(rutas.map((r) => [r.id, r])), porRuta, sinHora: paradas.map((p) => p.pedidoId), contactos, conductores, transportistas };
 }
 
-function aDTO(f: Fila, lote: Contexto) {
-  const ruta = lote.rutas.get(lote.rutaDe.get(f.pedidoId ?? -1)!)!;
-  const pedidos = lote.porRuta.get(ruta.id)!;
-  const sinEntregar = pedidos.map((p) => lote.contactos.get(p)!).filter((c) => c.estado !== EstadoPedido.ENTREGADO);
+const sinRuta = { rutaId: null, placa: null, transportista: null, conductor: null, paradasPendientes: 0, clientesAfectados: 0 };
+
+/** Datos de la ruta del pedido; vacíos si la incidencia no tiene pedido o el pedido ya no tiene ruta. */
+function datosDeRuta(pedidoId: number | null, lote: Contexto) {
+  const rutaId = pedidoId === null ? undefined : lote.rutaDe.get(pedidoId);
+  const ruta = rutaId === undefined ? undefined : lote.rutas.get(rutaId);
+  if (!ruta) return sinRuta;
+  const pedidos = lote.porRuta.get(ruta.id) ?? [];
+  const sinEntregar = pedidos.flatMap((p) => lote.contactos.get(p) ?? []).filter((c) => c.estado !== EstadoPedido.ENTREGADO);
   const c = lote.conductores.get(ruta.conductorId);
   return {
-    id: f.id, tipo: { id: f.tipo.id, nombre: f.tipo.nombre }, pedidoId: f.pedidoId, rutaId: ruta.id, placa: ruta.camionPlaca,
-    transportista: lote.transportistas.get(ruta.camionPlaca) ?? "", conductor: c ? { nombre: c.nombre, email: c.email } : null,
-    detalle: f.detalle, requiereReasignacion: f.requiereReasignacion, estado: f.estado,
+    rutaId: ruta.id, placa: ruta.camionPlaca, transportista: lote.transportistas.get(ruta.camionPlaca) ?? null,
+    conductor: c ? { nombre: c.nombre, email: c.email } : null,
     paradasPendientes: lote.sinHora.filter((p) => pedidos.includes(p)).length,
     clientesAfectados: new Set(sinEntregar.map((x) => x.empresaId)).size,
+  };
+}
+
+function aDTO(f: Fila, lote: Contexto) {
+  return {
+    id: f.id, tipo: { id: f.tipo.id, nombre: f.tipo.nombre }, pedidoId: f.pedidoId, ...datosDeRuta(f.pedidoId, lote),
+    detalle: f.detalle, requiereReasignacion: f.requiereReasignacion, estado: f.estado,
     creadaEn: f.reportadaEn.toISOString(), resueltaEn: f.resueltaEn?.toISOString() ?? null, notaResolucion: f.notaResolucion,
   };
 }

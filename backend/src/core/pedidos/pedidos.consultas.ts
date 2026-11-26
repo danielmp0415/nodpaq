@@ -24,9 +24,9 @@ function coordenada({ id, lat, lng }: Decimales): Coordenada {
   return { lat: lat.toNumber(), lng: lng.toNumber() };
 }
 
-/** Ids de los pedidos asignados a la ruta. */
-export async function pedidosDeRuta(rutaId: number): Promise<number[]> {
-  const filas = await prisma.pedido.findMany({ where: { rutaId }, select: { id: true }, orderBy: { id: "asc" } });
+/** Ids de los pedidos asignados a la ruta (`db`: la transacción, si se llama dentro de una). */
+export async function pedidosDeRuta(rutaId: number, db: Prisma.TransactionClient = prisma): Promise<number[]> {
+  const filas = await db.pedido.findMany({ where: { rutaId }, select: { id: true }, orderBy: { id: "asc" } });
   return filas.map((p) => p.id);
 }
 

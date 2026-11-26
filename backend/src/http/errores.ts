@@ -10,6 +10,13 @@ export class AppError extends Error {
   }
 }
 
+/** Status 4xx de los errores de Express/body-parser que se pueden mostrar (p. ej. 413 cuerpo muy grande, 400 JSON mal formado). */
+function status4xx(err: unknown): number | null {
+  if (typeof err !== "object" || err === null || !("expose" in err) || err.expose !== true) return null;
+  const s = "status" in err ? err.status : "statusCode" in err ? err.statusCode : undefined;
+  return typeof s === "number" && s >= 400 && s < 500 ? s : null;
+}
+
 // Express reconoce un manejador de errores solo si declara 4 parámetros.
 // eslint-disable-next-line max-params, @typescript-eslint/no-unused-vars -- firma obligatoria de Express
 export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -17,6 +24,9 @@ export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => 
     res.status(err.status).json({ error: err.message });
   } else if (err instanceof ZodError) {
     res.status(400).json({ error: "Datos inválidos", detalles: err.issues });
+  } else if (status4xx(err) !== null) {
+    const status = status4xx(err)!;
+    res.status(status).json({ error: status === 413 ? "La solicitud es demasiado grande" : "Solicitud inválida" });
   } else {
     console.error(err);
     res.status(500).json({ error: "Error interno" });

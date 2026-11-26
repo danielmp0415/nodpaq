@@ -126,10 +126,11 @@ type ParadaHecha = { rutaId: number; pedidoId: number; tipo: TipoParada };
 /** Dentro de la transacción de Core: marca la parada hecha y pasa la ruta a EN_CURSO o, si ya no quedan paradas, a COMPLETADA. */
 export async function completarParada(tx: Prisma.TransactionClient, { rutaId, pedidoId, tipo }: ParadaHecha, ahora: Date): Promise<void> {
   await tx.paradaRuta.update({ where: { pedidoId_tipo: { pedidoId, tipo } }, data: { horaReal: ahora } });
-  // Bloquea la fila de la ruta primero: dos paradas simultáneas de la misma ruta se ven al contar las pendientes.
+  // Este updateMany toma el bloqueo de la fila de la ruta hasta el commit: si otra transacción completa una parada
+  // de la misma ruta a la vez, espera aquí y su conteo de pendientes (siguiente sentencia) ya ve la hora real de esta.
   const enCurso = [EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
   await tx.ruta.updateMany({ where: { id: rutaId, estado: { in: enCurso } }, data: { estado: EstadoRuta.EN_CURSO } });
-  const pendientes = await tx.paradaRuta.count({ where: { pedidoId: { in: await pedidosDeRuta(rutaId) }, horaReal: null } });
+  const pendientes = await tx.paradaRuta.count({ where: { pedidoId: { in: await pedidosDeRuta(rutaId, tx) }, horaReal: null } });
   if (pendientes === 0) await tx.ruta.update({ where: { id: rutaId }, data: { estado: EstadoRuta.COMPLETADA, llegadaReal: ahora } });
 }
 

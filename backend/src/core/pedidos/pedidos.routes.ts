@@ -1,4 +1,5 @@
-import { Router } from "express";
+import express, { Router } from "express";
+import { AppError } from "../../http/errores.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, fotoDeEntrega } from "./operacion.service.js";
@@ -34,9 +35,13 @@ pedidosRouter.get("/:id/factura", lectores, async (req, res) => {
   res.json(await facturaDelPedido(req.usuario, parametros.parse(req.params).id));
 });
 
-pedidosRouter.get("/:id/foto-entrega", lectores, async (req, res) => {
+pedidosRouter.get("/:id/foto-entrega", lectores, async (req, res, next) => {
   const { ruta, tipo } = await fotoDeEntrega(req.usuario, parametros.parse(req.params).id);
-  res.type(tipo).set("X-Content-Type-Options", "nosniff").sendFile(ruta);
+  // Si la fila existe pero el archivo no, es la misma respuesta que sin foto.
+  const headers = { "Content-Type": tipo, "X-Content-Type-Options": "nosniff" }; // solo si el archivo se envía
+  res.sendFile(ruta, { headers }, (e?: Error & { status?: number }) => {
+    if (e) next(e.status === 404 ? new AppError(404, "El pedido no tiene foto de entrega") : e);
+  });
 });
 
 pedidosRouter.post("/:id/recogida", conductor, async (req, res) => {
@@ -44,7 +49,8 @@ pedidosRouter.post("/:id/recogida", conductor, async (req, res) => {
   res.status(204).end();
 });
 
-pedidosRouter.post("/:id/entrega", conductor, async (req, res) => {
+// shortcut: límite alto por la foto en base64 (solo aquí y tras autenticar); con multipart vuelve a 100kb
+pedidosRouter.post("/:id/entrega", conductor, express.json({ limit: "15mb" }), async (req, res) => {
   const { id } = parametros.parse(req.params);
   await confirmarEntrega(req.usuario, { ...esquemaEntrega.parse(req.body), pedidoId: id });
   res.status(204).end();

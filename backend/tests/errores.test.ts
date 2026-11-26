@@ -14,6 +14,12 @@ app.get("/zod", () => {
 app.get("/boom", () => {
   throw new Error("boom");
 });
+app.get("/expuesto", () => {
+  throw Object.assign(new Error("detalle interno"), { status: 400, expose: true });
+});
+app.get("/oculto", () => {
+  throw Object.assign(new Error("detalle interno"), { status: 400, expose: false });
+});
 app.use(manejadorErrores);
 
 describe("manejadorErrores", () => {
@@ -29,6 +35,14 @@ describe("manejadorErrores", () => {
     const body = res.body as { error: string; detalles: unknown[] };
     expect(body.error).toBe("Datos inválidos");
     expect(body.detalles).toHaveLength(1);
+  });
+
+  it("error 4xx expuesto de Express responde su status con mensaje genérico; uno no expuesto → 500", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const res = await request(app).get("/expuesto");
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Solicitud inválida" });
+    expect((await request(app).get("/oculto")).status).toBe(500);
   });
 
   it("error desconocido responde 500 genérico", async () => {
