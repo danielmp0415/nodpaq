@@ -27,3 +27,7 @@ export const fechaLarga = (iso: string) => `${fechaCorta(iso)} ${aFechaLocal(iso
 
 export const hora = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+
+export const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
+/** "noviembre" (mes actual en Santo Domingo). */
+export const nombreMes = (d = new Date()) => new Intl.DateTimeFormat("es", { month: "long", timeZone: ZONA }).format(d);

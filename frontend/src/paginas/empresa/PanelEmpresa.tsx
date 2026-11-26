@@ -1,0 +1,160 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { obtenerPanelEmpresa } from "../../api/panel";
+import { listarPedidos } from "../../api/pedidos";
+import type { PanelEmpresaDTO, PedidoDTO, SucursalPanel } from "../../api/tipos";
+import { estadoPedido, Insignia } from "../../componentes/Insignia";
+import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
+import { nombreCorto, trayecto } from "../../lib/texto";
+import { useDatos } from "../../lib/useDatos";
+import { useSesion } from "../../sesion/sesion";
+import { ErrorAlCargar } from "../Errores";
+import { Encabezado, PrecioFijo } from "./Pedidos";
+import estilos from "./Pedidos.module.css";
+
+type PropsMetrica = { rotulo: string; children: ReactNode };
+const Metrica = ({ rotulo, children }: PropsMetrica) => (
+  <div className={`${estilos.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
+);
+
+const plural = (n: number, palabra: string) => `${n} ${palabra}${n === 1 ? "" : palabra.endsWith("l") ? "es" : "s"}`;
+
+function ProximaRecogida({ p }: { p: PedidoDTO | null }) {
+  if (!p) return <Metrica rotulo="PRÓXIMA RECOGIDA"><p className={estilos.nota}>Sin recogidas programadas</p></Metrica>;
+  const cuando = [fechaCorta(p.fechaRecogida), ...(p.horaRecogidaEstimada ? [hora(p.horaRecogidaEstimada)] : [])].join(" · ");
+  return (
+    <Metrica rotulo="PRÓXIMA RECOGIDA">
+      <p className={estilos.dato}>{cuando}</p>
+      <p className={estilos.nota}><span className={estilos.mono}>{codigoPedido(p.id)}</span> {nombreCorto(p.origen.direccion)}</p>
+      <Link to={`/empresa/pedidos/${p.id}/ruta`} className={estilos.enlace}>Ver plan de ruta</Link>
+    </Metrica>
+  );
+}
+
+function MetricasSucursal({ panel, total }: { panel: PanelEmpresaDTO; total: number }) {
+  return (
+    <div className={estilos.metricas}>
+      <Metrica rotulo="PEDIDOS ACTIVOS">
+        <p className={estilos.grande}>{panel.pedidosActivos}</p>
+        <p className={estilos.nota}>{`${panel.asignados} asignados a ruta · ${panel.enTransito} en tránsito`}</p>
+      </Metrica>
+      <ProximaRecogida p={panel.proximaRecogida} />
+      <Metrica rotulo="AHORRO ACUMULADO">
+        <p className={estilos.ahorro}>{moneda(panel.ahorroTotal)}</p>
+        <p className={estilos.nota}>{`vs. envío individual · ${plural(total, "pedido")}`}</p>
+      </Metrica>
+    </div>
+  );
+}
+
+function MetricasEmpresa({ panel }: { panel: PanelEmpresaDTO }) {
+  const conActivos = (panel.porSucursal ?? []).filter((s) => s.pedidosActivos > 0).length;
+  return (
+    <div className={estilos.metricas}>
+      <Metrica rotulo="PEDIDOS ACTIVOS">
+        <p className={estilos.grande}>{panel.pedidosActivos}</p>
+        <p className={estilos.nota}>{`En ${plural(conActivos, "sucursal")}`}</p>
+      </Metrica>
+      <Metrica rotulo={`GASTO DE ${nombreMes().toUpperCase()}`}>
+        <p className={estilos.dato}>{moneda(panel.gastoMes)}</p>
+        <p className={estilos.nota}>{`Ahorro: ${moneda(panel.ahorroMes)}`}</p>
+      </Metrica>
+      <Metrica rotulo="OCUPACIÓN MEDIA">
+        <p className={estilos.grande}>{porcentaje(panel.ocupacionMedia)}</p>
+        <p className={estilos.nota}>De las rutas donde viajó tu carga</p>
+      </Metrica>
+      <Metrica rotulo="USUARIOS"><p className={estilos.grande}>{panel.usuarios ?? 0}</p></Metrica>
+    </div>
+  );
+}
+
+type PropsSeccion = { titulo: string; texto?: string; accion: ReactNode; children: ReactNode };
+const Seccion = ({ titulo, texto, accion, children }: PropsSeccion) => (
+  <section className={`${estilos.tarjeta} ${estilos.seccion}`}>
+    <div className={estilos.tituloSeccion}><div><h2>{titulo}</h2>{texto && <p className={estilos.nota}>{texto}</p>}</div>{accion}</div>
+    {children}
+  </section>
+);
+
+const FilaSucursal = ({ s }: { s: SucursalPanel }) => (
+  <tr>
+    <td><strong>{s.nombre}</strong><span className={estilos.tenue}>{s.direccion}</span></td>
+    <td className={estilos.mono}>{s.usuarios}</td>
+    <td className={estilos.mono}>{s.pedidosActivos}</td>
+    <td className={`${estilos.mono} ${estilos.derecha}`}>{moneda(s.gastoMes)}</td>
+    <td className={`${estilos.mono} ${estilos.derecha}`}>{moneda(s.ahorroMes)}</td>
+    <td className={estilos.derecha}><Link to={`/empresa/pedidos?sucursal=${s.id}`} className={estilos.enlace}>Ver pedidos</Link></td>
+  </tr>
+);
+
+const PorSucursal = ({ filas }: { filas: SucursalPanel[] }) => (
+  <Seccion titulo="Por sucursal" texto="Gasto y pedidos de este mes." accion={<Link to="/empresa/sucursales" className={estilos.enlace}>Administrar sucursales</Link>}>
+    <table className={estilos.tabla} aria-label="Por sucursal">
+      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={estilos.derecha}>Gasto del mes</th><th className={estilos.derecha}>Ahorro</th><th><span hidden>Acciones</span></th></tr></thead>
+      <tbody>{filas.map((s) => <FilaSucursal key={s.id} s={s} />)}</tbody>
+    </table>
+  </Seccion>
+);
+
+function FilaReciente({ p, conSucursal }: { p: PedidoDTO; conSucursal: boolean }) {
+  const estado = estadoPedido(p.estado);
+  return (
+    <tr>
+      <td><Link to={`/empresa/pedidos/${p.id}`} className={estilos.mono}>{codigoPedido(p.id)}</Link></td>
+      {conSucursal && <td>{p.sucursal?.nombre ?? "—"}</td>}
+      <td>{trayecto(p)}</td>
+      <td className={estilos.mono}>{fechaCorta(p.fechaRecogida)}</td>
+      <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
+      <td className={estilos.derecha}><PrecioFijo precio={p.precioCotizado} /></td>
+    </tr>
+  );
+}
+
+const Recientes = ({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal: boolean }) => (
+  <Seccion titulo="Pedidos recientes" texto={conSucursal ? "De todas las sucursales." : undefined} accion={<Link to="/empresa/pedidos" className={estilos.enlace}>Ver todos</Link>}>
+    <table className={estilos.tabla} aria-label="Pedidos recientes">
+      <thead><tr><th>Pedido</th>{conSucursal && <th>Sucursal</th>}<th>Trayecto</th><th>Recogida</th><th>Estado</th><th className={estilos.derecha}>Precio</th></tr></thead>
+      <tbody>{pedidos.map((p) => <FilaReciente key={p.id} p={p} conSucursal={conSucursal} />)}</tbody>
+    </table>
+  </Seccion>
+);
+
+// El panel no trae cuántos pedidos suma el ahorro acumulado: CLIENTE lo cuenta con GET /pedidos.
+async function cargar(esAdmin: boolean): Promise<{ panel: PanelEmpresaDTO; total: number }> {
+  if (esAdmin) return { panel: await obtenerPanelEmpresa(), total: 0 };
+  const [panel, pedidos] = await Promise.all([obtenerPanelEmpresa(), listarPedidos()]);
+  return { panel, total: pedidos.length };
+}
+
+type Vista = { panel: PanelEmpresaDTO; total: number; nombre: string };
+
+const VistaEmpresa = ({ panel, nombre }: Vista) => (
+  <>
+    <Encabezado titulo="Panel de la empresa" texto={`Todas las sucursales de ${nombre} en un vistazo.`} />
+    <MetricasEmpresa panel={panel} />
+    <PorSucursal filas={panel.porSucursal ?? []} />
+    <Recientes pedidos={panel.recientes} conSucursal />
+  </>
+);
+
+const VistaSucursal = ({ panel, total, nombre }: Vista) => (
+  <>
+    <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${nombre}: activos, próxima recogida y ahorro.`} />
+    <MetricasSucursal panel={panel} total={total} />
+    <Recientes pedidos={panel.recientes} conSucursal={false} />
+  </>
+);
+
+export function PanelEmpresa() {
+  const { usuario } = useSesion();
+  const esAdmin = usuario?.rol === "ADMIN_CLIENTE";
+  const { datos, error, recargar } = useDatos(() => cargar(esAdmin), [esAdmin]);
+  if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
+  if (!datos) return <p>Cargando…</p>;
+  const nombre = (esAdmin ? usuario?.organizacion : usuario?.sucursal) ?? "";
+  return (
+    <div className={estilos.pagina}>
+      {esAdmin ? <VistaEmpresa {...datos} nombre={nombre} /> : <VistaSucursal {...datos} nombre={nombre} />}
+    </div>
+  );
+}
