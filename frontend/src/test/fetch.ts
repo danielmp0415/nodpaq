@@ -39,5 +39,5 @@ export function conSesion(rol: Rol, extra: Partial<PerfilDTO> = {}) {
 // Cuerpos JSON enviados por POST a `ruta`, en orden.
 export const cuerpos = (mock: ReturnType<typeof simularApi>, ruta: string) =>
   mock.mock.calls
-    .filter(([url, init]) => url.endsWith(ruta) && init?.body !== undefined) // un GET a la misma ruta no tiene cuerpo
+    .filter(([url, init]) => url.endsWith(ruta) && init?.body != null) // un GET a la misma ruta no tiene cuerpo
     .map(([, init]) => JSON.parse(init?.body as string) as Record<string, unknown>);
