@@ -115,6 +115,7 @@ CREATE TABLE usuario_cliente (
     clave_cliente                     VARCHAR(255) NOT NULL,
     estado_usuario_cliente            VARCHAR(20)  NOT NULL,
     dos_pasos_activo_usuario_cliente  BOOLEAN      NOT NULL DEFAULT FALSE,
+    version_sesion_usuario_cliente    INT          NOT NULL DEFAULT 0,
     CONSTRAINT fk_usuario_cliente_cliente
         FOREIGN KEY (id_cliente_usuario) REFERENCES cliente (id_cliente),
     CONSTRAINT fk_usuario_cliente_tipo
@@ -134,6 +135,7 @@ CREATE TABLE usuario_conductor (
     clave_transportista                     VARCHAR(255) NOT NULL,
     estado_usuario_transportista            VARCHAR(20)  NOT NULL,
     dos_pasos_activo_usuario_transportista  BOOLEAN      NOT NULL DEFAULT FALSE,
+    version_sesion_usuario_transportista    INT          NOT NULL DEFAULT 0,
     id_conductor_transportista              INT          NULL UNIQUE,   -- Conductor 1 : 0..1 UsuarioConductor
     CONSTRAINT fk_usuario_conductor_transportista
         FOREIGN KEY (id_transportista_usuario) REFERENCES transportista (id_transportista),
@@ -154,6 +156,7 @@ CREATE TABLE usuario_admin (
     estado_admin_sistema            VARCHAR(20)  NOT NULL,
     fecha_registro_admin_sistema    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     dos_pasos_activo_admin_sistema  BOOLEAN      NOT NULL DEFAULT FALSE,
+    version_sesion_admin_sistema    INT          NOT NULL DEFAULT 0,
     CONSTRAINT fk_usuario_admin_tipo
         FOREIGN KEY (id_tipo_usuario_admin_sistema) REFERENCES tipo_usuario (id_tipo_usuario)
 );

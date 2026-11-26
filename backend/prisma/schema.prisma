@@ -125,6 +125,7 @@ model UsuarioCliente {
   clave         String      @map("clave_cliente") @db.VarChar(255)
   estado        String      @map("estado_usuario_cliente") @db.VarChar(20)
   dosPasos      Boolean     @default(false) @map("dos_pasos_activo_usuario_cliente")
+  versionSesion Int @default(0) @map("version_sesion_usuario_cliente")
   empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_cliente")
   sucursal      Sucursal?   @relation(fields: [sucursalId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_sucursal")
   tipoUsuario   TipoUsuario @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_tipo")
@@ -145,6 +146,7 @@ model UsuarioTransportista {
   clave           String        @map("clave_transportista") @db.VarChar(255)
   estado          String        @map("estado_usuario_transportista") @db.VarChar(20)
   dosPasos        Boolean       @default(false) @map("dos_pasos_activo_usuario_transportista")
+  versionSesion Int @default(0) @map("version_sesion_usuario_transportista")
   conductorId     Int?          @unique @map("id_conductor_transportista")
   conductor       Conductor?    @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_conductor")
   tipoUsuario     TipoUsuario   @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_tipo")
@@ -165,6 +167,7 @@ model UsuarioAdmin {
   estado        String       @map("estado_admin_sistema") @db.VarChar(20)
   creadoEn      DateTime     @default(now()) @map("fecha_registro_admin_sistema") @db.Timestamp(6)
   dosPasos      Boolean      @default(false) @map("dos_pasos_activo_admin_sistema")
+  versionSesion Int @default(0) @map("version_sesion_admin_sistema")
   tipoUsuario   TipoUsuario  @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_admin_tipo")
   codigos       Codigo[]
   incidencias   Incidencia[]
