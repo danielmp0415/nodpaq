@@ -1,4 +1,6 @@
+import { rm } from "node:fs/promises";
 import { beforeEach } from "vitest";
+import { config } from "../src/config.js";
 import { prisma } from "../src/db.js";
 
 const CATALOGOS = ["tipo_usuario", "tipo_incidencia"];
@@ -13,4 +15,7 @@ export async function limpiarBD(): Promise<void> {
   if (lista) await prisma.$executeRawUnsafe(`TRUNCATE ${lista} RESTART IDENTITY CASCADE`);
 }
 
-beforeEach(limpiarBD);
+beforeEach(async () => {
+  await limpiarBD();
+  await rm(config.uploadsDir, { recursive: true, force: true });
+});

@@ -30,6 +30,20 @@ export async function pedidosDeRuta(rutaId: number): Promise<number[]> {
   return filas.map((p) => p.id);
 }
 
+/** Ruta de cada pedido que tiene una (los que no, no aparecen). */
+export async function rutasDePedidos(ids: number[]): Promise<Map<number, number>> {
+  const filas = await prisma.pedido.findMany({ where: { id: { in: ids }, rutaId: { not: null } }, select: { id: true, rutaId: true } });
+  return new Map(filas.map((f) => [f.id, f.rutaId!]));
+}
+
+/** Correo de quien creó cada pedido, con los pedidos de cada correo (para avisar una vez por persona). */
+export async function correosDeCreadores(ids: number[]): Promise<Map<string, number[]>> {
+  const filas = await prisma.pedido.findMany({ where: { id: { in: ids } }, select: { id: true, creadoPor: { select: { correo: true } } }, orderBy: { id: "asc" } });
+  const porCorreo = new Map<string, number[]>();
+  for (const f of filas) porCorreo.set(f.creadoPor.correo, [...(porCorreo.get(f.creadoPor.correo) ?? []), f.id]);
+  return porCorreo;
+}
+
 /** Al cerrar la ruta (dentro de su transacción): ASIGNADO → PROGRAMADO. */
 export async function marcarProgramados(tx: Prisma.TransactionClient, ids: number[]): Promise<void> {
   await tx.pedido.updateMany({ where: { id: { in: ids }, estado: EstadoPedido.ASIGNADO }, data: { estado: EstadoPedido.PROGRAMADO } });

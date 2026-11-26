@@ -12,5 +12,7 @@ describe("enviarCorreo", () => {
     expect(createTransport).toHaveBeenCalledTimes(1);
     expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ to: "a@x.do", subject: "Hola", text: "cuerpo", from: expect.any(String) as string }));
     expect(sendMail).toHaveBeenCalledTimes(2);
+    await enviarCorreo({ para: "c@x.do", asunto: "Foto", texto: "t", adjuntos: [{ nombre: "f.jpg", ruta: "/tmp/f.jpg" }] });
+    expect(sendMail).toHaveBeenLastCalledWith(expect.objectContaining({ attachments: [{ filename: "f.jpg", path: "/tmp/f.jpg" }] }));
   });
 });

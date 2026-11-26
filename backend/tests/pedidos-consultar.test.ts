@@ -165,12 +165,12 @@ describe("GET /pedidos/:id/ruta", () => {
 
 describe("enmascararPlan", () => {
   it("quita direccion y pedidoId de paradas ajenas salvo para ADMIN_PLATAFORMA", () => {
-    const base = { rutaId: 1, estado: "ABIERTA" as const, distanciaTotalKm: 1, ocupacion: { capacidadPesoKg: 1, capacidadVolumenM3: 1, cargas: [{ pedidoId: 9, pesoKg: 1, volumenM3: 1 }, { pedidoId: 7, pesoKg: 1, volumenM3: 1 }] } };
-    const parada = (pedidoId: number) => ({ orden: 0, tipo: "RECOGIDA" as const, pedidoId, lat: 1, lng: 2, direccion: "x", horaEstimada: null });
+    const base = { rutaId: 1, estado: "ABIERTA" as const, estadoOperativo: "EN_CONSOLIDACION" as const, progreso: { hechas: 1, total: 2 }, distanciaTotalKm: 1, ocupacion: { capacidadPesoKg: 1, capacidadVolumenM3: 1, cargas: [{ pedidoId: 9, pesoKg: 1, volumenM3: 1 }, { pedidoId: 7, pesoKg: 1, volumenM3: 1 }] } };
+    const parada = (pedidoId: number) => ({ orden: 0, tipo: "RECOGIDA" as const, pedidoId, lat: 1, lng: 2, direccion: "x", horaEstimada: null, completadaEn: "2026-11-26T12:00:00.000Z" });
     const plan = { ...base, paradas: [parada(7), parada(9)] };
     const ajena = { ...parada(9), lat: 18.4949, lng: -69.9551 };
     const c = enmascararPlan({ ...plan, paradas: [parada(7), ajena] }, 7, "CLIENTE");
-    expect(c.paradas).toEqual([{ ...parada(7), propia: true }, { orden: 0, tipo: "RECOGIDA", lat: 18.49, lng: -69.96, horaEstimada: null, propia: false }]);
+    expect(c.paradas).toEqual([{ ...parada(7), propia: true }, { orden: 0, tipo: "RECOGIDA", lat: 18.49, lng: -69.96, horaEstimada: null, completadaEn: "2026-11-26T12:00:00.000Z", propia: false }]);
     expect(c.ocupacion.cargas.map((x) => x.etiqueta)).toEqual(["B", "TÚ"]);
     expect(enmascararPlan(plan, 7, "ADMIN_PLATAFORMA").paradas[1]).toMatchObject({ pedidoId: 9, direccion: "x", propia: false });
   });

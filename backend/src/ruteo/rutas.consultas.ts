@@ -2,28 +2,33 @@ import type { Prisma, Ruta } from "@prisma/client";
 import { prisma } from "../db.js";
 import { camionesPorPlaca, type CamionRuteo } from "../core/camiones/camiones.service.js";
 import { conductoresPorId, type ConductorRuta } from "../core/camiones/conductores.service.js";
-import type { EstadoPedido, EstadoRuta } from "../core/estados.js";
-import { contactosDePedidos, datosRuteo, pedidosDeRutas, type ContactoPedido, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
+import { EstadoRuta, type EstadoPedido } from "../core/estados.js";
+import {
+  contactosDePedidos, datosRuteo, pedidosDeRuta, pedidosDeRutas, rutasDePedidos, type ContactoPedido, type DatosRuteoPedido,
+} from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
+import { estadoOperativo, type Progreso } from "./progreso.js";
 
 export type ParadaPlan = {
   orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string; horaEstimada: Date | null;
+  completadaEn: string | null;
 };
 // `cargas` lleva el pedidoId solo dentro del servidor: la capa HTTP lo cambia por una etiqueta.
 export type Ocupacion = {
   capacidadPesoKg: number; capacidadVolumenM3: number; cargas: { pedidoId: number; pesoKg: number; volumenM3: number }[];
 };
-export type PlanDeRuta = { rutaId: number; estado: EstadoRuta; distanciaTotalKm: number; paradas: ParadaPlan[]; ocupacion: Ocupacion };
+export type PlanDeRuta = Progreso & { rutaId: number; estado: EstadoRuta; distanciaTotalKm: number; paradas: ParadaPlan[]; ocupacion: Ocupacion };
+export type TipoParada = ParadaPlan["tipo"];
 
-/** Hora estimada de recogida de cada pedido (null si aún no se calcula). */
-export async function horasDeRecogida(ids: number[]): Promise<Map<number, Date | null>> {
-  const filas = await prisma.paradaRuta.findMany({ where: { pedidoId: { in: ids }, tipo: "RECOGIDA" }, select: { pedidoId: true, horaEstimada: true } });
-  return new Map(filas.map((f) => [f.pedidoId, f.horaEstimada]));
+/** Hora estimada de recogida (null si aún no se calcula) y hora real (null si aún no se recoge) de cada pedido. */
+export async function horasDeRecogida(ids: number[]): Promise<Map<number, { estimada: Date | null; real: Date | null }>> {
+  const filas = await prisma.paradaRuta.findMany({ where: { pedidoId: { in: ids }, tipo: "RECOGIDA" } });
+  return new Map(filas.map((f) => [f.pedidoId, { estimada: f.horaEstimada, real: f.horaReal }]));
 }
 
 type PlanYCamion = { plan: PlanDeRuta; camion: CamionRuteo };
-type FilaParada = { pedidoId: number; tipo: string; orden: number; horaEstimada: Date | null };
+type FilaParada = { pedidoId: number; tipo: string; orden: number; horaEstimada: Date | null; horaReal: Date | null };
 type Lote = { porId: Map<number, DatosRuteoPedido>; paradas: Map<number, FilaParada[]>; camiones: Map<string, CamionRuteo> };
 
 function armarPlan(ruta: Ruta, lote: Lote): PlanYCamion {
@@ -32,13 +37,15 @@ function armarPlan(ruta: Ruta, lote: Lote): PlanYCamion {
     const d = lote.porId.get(f.pedidoId)!;
     const tipo = f.tipo === "ENTREGA" ? "ENTREGA" : "RECOGIDA";
     const punto = tipo === "ENTREGA" ? d.destino : d.origen;
-    return { orden: f.orden, tipo, pedidoId: f.pedidoId, lat: punto.lat, lng: punto.lng, direccion: punto.direccion, horaEstimada: f.horaEstimada };
+    return { orden: f.orden, tipo, pedidoId: f.pedidoId, lat: punto.lat, lng: punto.lng, direccion: punto.direccion, horaEstimada: f.horaEstimada,
+      completadaEn: f.horaReal?.toISOString() ?? null };
   });
   const cargas = paradas
     .filter((p) => p.tipo === "RECOGIDA")
     .map((p) => ({ pedidoId: p.pedidoId, pesoKg: lote.porId.get(p.pedidoId)!.pesoKg, volumenM3: lote.porId.get(p.pedidoId)!.volumenM3 }));
+  const estado = ruta.estado as EstadoRuta;
   const plan: PlanDeRuta = {
-    rutaId: ruta.id, estado: ruta.estado as EstadoRuta, distanciaTotalKm: ruta.distanciaTotalKm?.toNumber() ?? 0, paradas,
+    ...estadoOperativo(estado, paradas), rutaId: ruta.id, estado, distanciaTotalKm: ruta.distanciaTotalKm?.toNumber() ?? 0, paradas,
     ocupacion: { capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, cargas },
   };
   return { plan, camion };
@@ -70,12 +77,13 @@ export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
 }
 
 export type ParadaRutaDTO = ParadaPlan & { pesoKg: number; volumenM3: number; estadoPedido: EstadoPedido; contacto: ContactoPedido["contacto"] };
-export type RutaDTO = {
+export type RutaDTO = Progreso & {
   id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null;
   distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; horaSalida: string;
   capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
 };
 type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta> };
+const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? { nombre: c.nombre, telefono: c.telefono } : null);
 
 function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
   const cargas = new Map(plan.ocupacion.cargas.map((c) => [c.pedidoId, c]));
@@ -85,8 +93,8 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
     return { ...p, pesoKg, volumenM3, estadoPedido: estado, contacto };
   });
   return {
-    id: ruta.id, estado: plan.estado, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
-    conductor: extras.conductores.get(ruta.conductorId) ?? null, distanciaTotalKm: plan.distanciaTotalKm,
+    id: ruta.id, estado: plan.estado, estadoOperativo: plan.estadoOperativo, progreso: plan.progreso, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
+    conductor: sinCorreo(extras.conductores.get(ruta.conductorId)), distanciaTotalKm: plan.distanciaTotalKm,
     costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), horaSalida: ruta.fechaSalida.toISOString(),
     capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, paradas,
   };
@@ -104,6 +112,25 @@ export async function listarRutas(filtro: Prisma.RutaWhereInput, fecha?: string)
   const delDia: Prisma.RutaWhereInput = fecha === undefined ? {} : { fechaSalida: diaLocal(aHoraLocal(parsearFecha(fecha), 0)) };
   const rutas = await prisma.ruta.findMany({ where: { AND: [filtro, delDia] }, orderBy: [{ fechaSalida: "asc" }, { id: "asc" }] });
   return rutasDTO(rutas);
+}
+
+/** La ruta del pedido si la deja ver `filtro` (de `rutasVisibles`); null si no tiene ruta o no es visible. */
+export async function rutaDePedidoVisible(pedidoId: number, filtro: Prisma.RutaWhereInput): Promise<Ruta | null> {
+  const rutaId = (await rutasDePedidos([pedidoId])).get(pedidoId);
+  if (rutaId === undefined) return null;
+  return prisma.ruta.findFirst({ where: { AND: [{ id: rutaId }, filtro] } });
+}
+
+type ParadaHecha = { rutaId: number; pedidoId: number; tipo: TipoParada };
+
+/** Dentro de la transacción de Core: marca la parada hecha y pasa la ruta a EN_CURSO o, si ya no quedan paradas, a COMPLETADA. */
+export async function completarParada(tx: Prisma.TransactionClient, { rutaId, pedidoId, tipo }: ParadaHecha, ahora: Date): Promise<void> {
+  await tx.paradaRuta.update({ where: { pedidoId_tipo: { pedidoId, tipo } }, data: { horaReal: ahora } });
+  // Bloquea la fila de la ruta primero: dos paradas simultáneas de la misma ruta se ven al contar las pendientes.
+  const enCurso = [EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
+  await tx.ruta.updateMany({ where: { id: rutaId, estado: { in: enCurso } }, data: { estado: EstadoRuta.EN_CURSO } });
+  const pendientes = await tx.paradaRuta.count({ where: { pedidoId: { in: await pedidosDeRuta(rutaId) }, horaReal: null } });
+  if (pendientes === 0) await tx.ruta.update({ where: { id: rutaId }, data: { estado: EstadoRuta.COMPLETADA, llegadaReal: ahora } });
 }
 
 export type FacturaRuteo = {

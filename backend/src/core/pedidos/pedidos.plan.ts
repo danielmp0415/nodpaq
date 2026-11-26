@@ -16,8 +16,8 @@ export function enmascararPlan(plan: PlanDeRuta, pedidoId: number, rol: UsuarioS
   const paradas = plan.paradas.map((p): ParadaVista => {
     const propia = p.pedidoId === pedidoId;
     if (propia || verTodo) return { ...p, propia };
-    const { orden, tipo, lat, lng, horaEstimada } = p;
-    return { orden, tipo, lat: aprox(lat), lng: aprox(lng), horaEstimada, propia };
+    const { orden, tipo, lat, lng, horaEstimada, completadaEn } = p;
+    return { orden, tipo, lat: aprox(lat), lng: aprox(lng), horaEstimada, completadaEn, propia };
   });
   let ajenas = 0;
   const cargas = plan.ocupacion.cargas.map(({ pedidoId: id, pesoKg, volumenM3 }) => ({

@@ -1,5 +1,5 @@
 import { prisma } from "../db.js";
-import { pendientesDeNotificar, type PedidoPorNotificar } from "../core/pedidos/pedidos.consultas.js";
+import { correosDeCreadores, pendientesDeNotificar, type PedidoPorNotificar } from "../core/pedidos/pedidos.consultas.js";
 import { enviarCorreo, type Correo } from "../lib/correo.js";
 import { fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { horasDeRecogida, planDeRuta } from "../ruteo/rutas.consultas.js";
@@ -8,7 +8,10 @@ export type TipoNotificacion = "RECORDATORIO_RECOGIDA" | "RECOGIDA" | "ENTREGA" 
 type Registro = { pedidoId: number; tipo: TipoNotificacion; mensaje: string; ahora: Date };
 
 const ZONA = "America/Santo_Domingo";
-const pad4 = (n: number) => String(n).padStart(4, "0");
+export const pad4 = (n: number) => String(n).padStart(4, "0");
+export const horaLocal = (d: Date) => new Intl.DateTimeFormat("es-DO", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ZONA }).format(d);
+// Los logs llevan ids y el mensaje del error, nunca correos (pueden venir en el error del SMTP como objeto).
+export const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : e);
 
 /** Deja constancia de un correo ya enviado (la usan también las notificaciones de las Tareas 13-15). */
 export async function registrarNotificacion({ pedidoId, tipo, mensaje, ahora }: Registro): Promise<void> {
@@ -18,7 +21,7 @@ export async function registrarNotificacion({ pedidoId, tipo, mensaje, ahora }: 
 type DatosCorreo = { pedido: PedidoPorNotificar; hora: Date; paradas: number };
 
 export function correoRecordatorio({ pedido, hora, paradas }: DatosCorreo): Omit<Correo, "para"> {
-  const horaTexto = new Intl.DateTimeFormat("es-DO", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: ZONA }).format(hora);
+  const horaTexto = horaLocal(hora);
   const codigo = `PED-${pad4(pedido.id)}`;
   return {
     asunto: `Mañana recogemos tu pedido ${codigo} · hora estimada ${horaTexto}`,
@@ -63,7 +66,7 @@ export async function enviarNotificacionesPendientes(ahora: Date): Promise<{ env
   for (const pedido of pedidos) {
     try {
       if (!paradasPorRuta.has(pedido.rutaId)) paradasPorRuta.set(pedido.rutaId, (await planDeRuta(pedido.rutaId)).paradas.length);
-      await notificar({ pedido, hora: horas.get(pedido.id), paradas: paradasPorRuta.get(pedido.rutaId)! }, ahora);
+      await notificar({ pedido, hora: horas.get(pedido.id)?.estimada, paradas: paradasPorRuta.get(pedido.rutaId)! }, ahora);
       enviadas++;
     } catch (error) {
       console.error(`No se pudo notificar el pedido ${pedido.id}:`, error);
@@ -71,4 +74,24 @@ export async function enviarNotificacionesPendientes(ahora: Date): Promise<{ env
     }
   }
   return { enviadas, fallidas };
+}
+
+type AvisoCreadores = { pedidoIds: number[]; tipo: TipoNotificacion; correo: Omit<Correo, "para">; ahora: Date };
+
+async function enviarYRegistrar(para: string, ids: number[], { tipo, correo, ahora }: Omit<AvisoCreadores, "pedidoIds">): Promise<void> {
+  try {
+    await enviarCorreo({ ...correo, para });
+    for (const pedidoId of ids) await registrarNotificacion({ pedidoId, tipo, mensaje: correo.asunto, ahora });
+  } catch (e) {
+    console.error(`No se pudo enviar el aviso ${tipo} de los pedidos ${ids.join(", ")}:`, mensajeDe(e));
+  }
+}
+
+/** Un correo por cada persona que creó alguno de los pedidos, y su registro por pedido. Se llama tras el commit: un fallo solo se registra en el log. */
+export async function avisarCreadores({ pedidoIds, ...aviso }: AvisoCreadores): Promise<void> {
+  try {
+    for (const [para, ids] of await correosDeCreadores(pedidoIds)) await enviarYRegistrar(para, ids, aviso);
+  } catch (e) {
+    console.error(`No se pudo enviar el aviso ${aviso.tipo} de los pedidos ${pedidoIds.join(", ")}:`, mensajeDe(e));
+  }
 }

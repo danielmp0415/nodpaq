@@ -1,0 +1,105 @@
+import { timingSafeEqual } from "node:crypto";
+import type { Prisma, Ruta } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "../../db.js";
+import { AppError } from "../../http/errores.js";
+import { borrarImagen, guardarImagen, rutaImagen, type Imagen } from "../../lib/archivos.js";
+import { codigoEntrega } from "../../lib/codigoEntrega.js";
+import { avisarCreadores, horaLocal, pad4 } from "../../notificaciones/notificaciones.service.js";
+import { completarParada, rutaDePedidoVisible } from "../../ruteo/rutas.consultas.js";
+import type { UsuarioSesion } from "../auth/sesion.js";
+import { rutasVisibles } from "../alcance.js";
+import { EstadoPedido, EstadoRuta } from "../estados.js";
+import { obtenerPedidoVisible } from "./pedidos.service.js";
+
+export const esquemaEntrega = z.object({
+  codigo: z.string(),
+  recibidoPor: z.string().trim().min(1).max(100),
+  bultosCompletos: z.boolean(),
+  nota: z.string().trim().max(255).optional(),
+  foto: z.string().optional(),
+});
+export type DatosEntrega = z.infer<typeof esquemaEntrega> & { pedidoId: number };
+
+/** La ruta del pedido si la maneja este conductor; si no, 404 como si el pedido no existiera. */
+async function rutaDelConductor(u: UsuarioSesion, pedidoId: number): Promise<Ruta> {
+  const ruta = await rutaDePedidoVisible(pedidoId, rutasVisibles(u));
+  if (!ruta) throw new AppError(404, "Pedido no encontrado");
+  return ruta;
+}
+
+/** El conductor recoge el pedido: pasa a EN_TRANSITO y su parada de recogida queda hecha; luego se avisa al cliente. */
+export async function confirmarRecogida(u: UsuarioSesion, pedidoId: number, ahora = new Date()): Promise<void> {
+  const ruta = await rutaDelConductor(u, pedidoId);
+  if (ruta.estado === EstadoRuta.ABIERTA) throw new AppError(409, "La ruta aún no está cerrada");
+  const recogido = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.pedido.updateMany({ where: { id: pedidoId, estado: EstadoPedido.PROGRAMADO }, data: { estado: EstadoPedido.EN_TRANSITO } });
+    if (count === 1) await completarParada(tx, { rutaId: ruta.id, pedidoId, tipo: "RECOGIDA" }, ahora);
+    return count === 1;
+  });
+  if (!recogido) throw new AppError(409, "El pedido ya fue recogido");
+  const codigo = `PED-${pad4(pedidoId)}`;
+  const texto = [
+    `Tu pedido ${codigo} ya va en camino.`, "",
+    `Código de entrega: ${codigoEntrega(pedidoId)}`,
+    "Entrégale este código a quien reciba la mercancía; el conductor lo pedirá al entregar.",
+  ].join("\n");
+  await avisarCreadores({ pedidoIds: [pedidoId], tipo: "RECOGIDA", correo: { asunto: `Recogimos tu pedido ${codigo}`, texto }, ahora });
+}
+
+function validarEntrega(estado: string, d: DatosEntrega): void {
+  if (estado !== EstadoPedido.EN_TRANSITO) throw new AppError(409, "El pedido no está en tránsito");
+  const esperado = Buffer.from(codigoEntrega(d.pedidoId));
+  const dado = Buffer.from(d.codigo);
+  if (dado.length !== esperado.length || !timingSafeEqual(dado, esperado)) throw new AppError(422, "Código de entrega incorrecto");
+}
+
+type Guardado = { d: DatosEntrega; rutaId: number; foto: Imagen | null; ahora: Date };
+
+/** Devuelve false si otra entrega se adelantó (el pedido ya no estaba EN_TRANSITO). */
+async function guardarEntrega(tx: Prisma.TransactionClient, { d, rutaId, foto, ahora }: Guardado): Promise<boolean> {
+  const { count } = await tx.pedido.updateMany({ where: { id: d.pedidoId, estado: EstadoPedido.EN_TRANSITO }, data: { estado: EstadoPedido.ENTREGADO } });
+  if (count === 0) return false;
+  const fotos = foto ? { create: { rutaArchivo: foto.nombre, tipo: foto.tipo, tamanoBytes: foto.tamanoBytes, subidaEn: ahora } } : undefined;
+  await tx.entrega.create({
+    data: { pedidoId: d.pedidoId, recibidoPor: d.recibidoPor, bultosCompletos: d.bultosCompletos, nota: d.nota || null, confirmadaEn: ahora, fotos },
+  });
+  await completarParada(tx, { rutaId, pedidoId: d.pedidoId, tipo: "ENTREGA" }, ahora);
+  return true;
+}
+
+async function avisarEntrega(d: DatosEntrega, foto: Imagen | null, ahora: Date): Promise<void> {
+  const codigo = `PED-${pad4(d.pedidoId)}`;
+  const texto = [
+    `Entregamos tu pedido ${codigo} a las ${horaLocal(ahora)}.`,
+    `Recibió: ${d.recibidoPor}`,
+    `Bultos: ${d.bultosCompletos ? "completos" : "incompletos: revisa con el transportista"}`,
+    ...(d.nota ? [`Nota: ${d.nota}`] : []),
+  ].join("\n");
+  const adjuntos = foto ? [{ nombre: foto.nombre, ruta: rutaImagen(foto.nombre) }] : undefined;
+  await avisarCreadores({ pedidoIds: [d.pedidoId], tipo: "ENTREGA", correo: { asunto: `Tu pedido ${codigo} fue entregado`, texto, adjuntos }, ahora });
+}
+
+/** El conductor entrega con el código del cliente. La foto se guarda antes de la transacción y se borra si la entrega no queda. */
+export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, ahora = new Date()): Promise<void> {
+  const ruta = await rutaDelConductor(u, d.pedidoId);
+  const { estado } = await prisma.pedido.findUniqueOrThrow({ where: { id: d.pedidoId }, select: { estado: true } });
+  validarEntrega(estado, d);
+  const foto = d.foto ? await guardarImagen(d.foto) : null;
+  let entregado = false;
+  try {
+    entregado = await prisma.$transaction((tx) => guardarEntrega(tx, { d, rutaId: ruta.id, foto, ahora }));
+  } finally {
+    if (!entregado && foto) await borrarImagen(foto.nombre);
+  }
+  if (!entregado) throw new AppError(409, "El pedido no está en tránsito");
+  await avisarEntrega(d, foto, ahora);
+}
+
+/** Última foto de entrega de un pedido visible para el usuario. */
+export async function fotoDeEntrega(u: UsuarioSesion, pedidoId: number): Promise<{ ruta: string; tipo: string }> {
+  await obtenerPedidoVisible(u, pedidoId);
+  const foto = await prisma.fotoEntrega.findFirst({ where: { entrega: { pedidoId } }, orderBy: { id: "desc" } });
+  if (!foto) throw new AppError(404, "El pedido no tiene foto de entrega");
+  return { ruta: rutaImagen(foto.rutaArchivo), tipo: foto.tipo ?? "image/jpeg" };
+}

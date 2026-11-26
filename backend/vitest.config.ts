@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { defineConfig, loadEnv } from "vite";
 
 // BD de pruebas: la de desarrollo con sufijo _test (en el contenedor viene DATABASE_URL; en el host se arma desde ../.env).
@@ -24,6 +26,7 @@ export default defineConfig(({ mode }) => {
       CODIGO_ENTREGA_SECRET: "test-secreto-entrega",
       GOOGLE_MAPS_API_KEY: "",
       NODE_ENV: "test",
+      UPLOADS_DIR: join(tmpdir(), "carga-compartida-uploads-test"), // tests/setup.ts lo vacía antes de cada prueba
     },
     coverage: {
       include: ["src/**/*.ts"],

@@ -17,7 +17,8 @@ export function createApp(): Express {
   const app = express();
 
   app.use(cors({ origin: config.frontendUrl }));
-  app.use(express.json());
+  // shortcut: límite alto para todas las rutas por la foto en base64; con multipart vuelve a 100kb
+  app.use(express.json({ limit: "15mb" }));
 
   app.get("/health", async (_req, res) => {
     try {

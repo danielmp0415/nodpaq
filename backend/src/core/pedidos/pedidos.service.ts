@@ -33,7 +33,14 @@ const incluir = { creadoPor: { include: { sucursal: true } } } satisfies Prisma.
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
 
-function aDTO(p: Fila, r: ResumenPedido, horaRecogida: Date | null) {
+type FilaEntrega = Prisma.EntregaGetPayload<{ include: { _count: { select: { fotos: true } } } }>;
+type Extras = { r: ResumenPedido; recogida?: { estimada: Date | null; real: Date | null }; entrega?: FilaEntrega };
+
+const entregaDTO = (e: FilaEntrega) => ({
+  en: e.confirmadaEn.toISOString(), recibidoPor: e.recibidoPor, bultosCompletos: e.bultosCompletos, nota: e.nota, tieneFoto: e._count.fotos > 0,
+});
+
+function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
   const s = p.creadoPor.sucursal;
   return {
     id: p.id, estado: p.estado,
@@ -44,8 +51,9 @@ function aDTO(p: Fila, r: ResumenPedido, horaRecogida: Date | null) {
     volumenM3: p.volumenM3.toNumber(), pesoKg: p.pesoKg.toNumber(), bultos: p.bultos,
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId,
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
-    tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: horaRecogida?.toISOString() ?? null,
-    codigoEntrega: codigoEntrega(p.id), recogidoEn: null, entrega: null, creadoEn: p.creadoEn,
+    tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: recogida?.estimada?.toISOString() ?? null,
+    codigoEntrega: codigoEntrega(p.id), recogidoEn: recogida?.real?.toISOString() ?? null,
+    entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn,
   };
 }
 export type PedidoDTO = ReturnType<typeof aDTO>;
@@ -102,8 +110,12 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
 
 async function aDTOs(filas: Fila[]): Promise<PedidoDTO[]> {
   const ids = filas.map((f) => f.id);
-  const [resumenes, horas] = await Promise.all([resumenesDePedidos(ids), horasDeRecogida(ids)]);
-  return filas.map((f) => aDTO(f, resumenes.get(f.id)!, horas.get(f.id) ?? null));
+  const [resumenes, horas, entregas] = await Promise.all([
+    resumenesDePedidos(ids), horasDeRecogida(ids),
+    prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, include: { _count: { select: { fotos: true } } } }),
+  ]);
+  const entregaDe = new Map(entregas.map((e) => [e.pedidoId, e]));
+  return filas.map((f) => aDTO(f, { r: resumenes.get(f.id)!, recogida: horas.get(f.id), entrega: entregaDe.get(f.id) }));
 }
 
 export async function listarPedidos(u: UsuarioSesion, sucursalId?: number): Promise<PedidoDTO[]> {
