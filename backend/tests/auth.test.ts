@@ -83,14 +83,16 @@ describe("registro", () => {
 });
 
 describe("login", () => {
-  it("clave errónea, email inexistente o usuario INACTIVO → 401 con el mismo mensaje", async () => {
+  it("clave errónea, email inexistente o usuario no ACTIVO (INACTIVO, SUSPENDIDO) → 401 con el mismo mensaje", async () => {
     const d = datosEmpresa();
     await registrar("empresa", d);
     const mala = await login(d.email, "incorrecta1");
     const nadie = await login("nadie@x.do", "secreta123");
     await prisma.usuarioCliente.update({ where: { correo: d.email }, data: { estado: "INACTIVO" } });
     const inactivo = await login(d.email, d.password);
-    for (const r of [mala, nadie, inactivo]) {
+    await prisma.usuarioCliente.update({ where: { correo: d.email }, data: { estado: "SUSPENDIDO" } });
+    const suspendido = await login(d.email, d.password);
+    for (const r of [mala, nadie, inactivo, suspendido]) {
       expect(r.status).toBe(401);
       expect(r.body).toEqual({ error: "Credenciales inválidas" });
     }

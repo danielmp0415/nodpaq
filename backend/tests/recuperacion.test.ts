@@ -60,6 +60,13 @@ describe("recuperación de contraseña", () => {
     expect(enviarCorreo).not.toHaveBeenCalled();
   });
 
+  it("usuario no ACTIVO (SUSPENDIDO) → 204 y no envía correo", async () => {
+    await crearEmpresa(app, { email: "s@ozama.do" });
+    await prisma.usuarioCliente.update({ where: { correo: "s@ozama.do" }, data: { estado: "SUSPENDIDO" } });
+    expect((await recuperar("s@ozama.do")).status).toBe(204);
+    expect(enviarCorreo).not.toHaveBeenCalled();
+  });
+
   it("si el correo falla igual responde 204", async () => {
     await crearEmpresa(app, { email: "a@ozama.do" });
     vi.mocked(enviarCorreo).mockRejectedValue(new Error("smtp caído"));

@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
-import { EstadoTransportista } from "../estados.js";
+import { EstadoTransportista, EstadoUsuario } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
 import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
 import { datosUsuario, type UsuarioRef } from "./usuarios.js";
@@ -60,7 +60,7 @@ export async function iniciarSesion(email: string, password: string, dispositivo
   const u = await buscarPorEmail(email);
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si el correo existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
-  if (!u || !ok || u.estado === "INACTIVO") throw credencialesInvalidas();
+  if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw credencialesInvalidas();
   if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
     await enviarCodigo(u.sesion);
     return { requiereCodigo: true, desafio: firmarDesafio(u.sesion) };
@@ -72,7 +72,7 @@ export async function iniciarSesion(email: string, password: string, dispositivo
 export async function completarLogin(ref: UsuarioRef, recordar: boolean): Promise<Resultado & { dispositivo?: string }> {
   const { correo } = await datosUsuario(ref);
   const u = await buscarPorEmail(correo);
-  if (!u || u.estado === "INACTIVO") throw credencialesInvalidas();
+  if (!u || u.estado !== EstadoUsuario.ACTIVO) throw credencialesInvalidas();
   const dispositivo = recordar ? await recordarDispositivo(ref) : undefined;
   return { token: firmarToken(u.sesion), rol: u.sesion.rol, ...(dispositivo ? { dispositivo } : {}) };
 }

@@ -7,13 +7,14 @@ import { buscarPorEmail, COSTO_BCRYPT } from "./auth.service.js";
 import { prisma } from "../../db.js";
 import { buscarVigentePorHash, columna, guardarCodigo, invalidar, refDeFila } from "./codigos.js";
 import { actualizarUsuario, revocarSesiones } from "./usuarios.js";
+import { EstadoUsuario } from "../estados.js";
 
 const VIGENCIA_MS = 60 * 60_000;
 
 // Responde igual exista o no el correo (no revela cuentas); un fallo de SMTP solo se registra.
 export async function recuperarClave(email: string, ahora = new Date()): Promise<void> {
   const u = await buscarPorEmail(email);
-  if (!u || u.estado === "INACTIVO") return;
+  if (!u || u.estado !== EstadoUsuario.ACTIVO) return;
   const ref = { tabla: u.sesion.tabla, id: u.sesion.id };
   const token = randomBytes(32).toString("hex");
   await invalidar(ref, "RECUPERAR_CLAVE", ahora);
