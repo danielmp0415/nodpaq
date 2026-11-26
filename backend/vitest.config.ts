@@ -21,6 +21,7 @@ export default defineConfig(({ mode }) => {
     setupFiles: ["tests/setup.ts"],
     env: {
       JWT_SECRET: "test-secret",
+      CODIGO_ENTREGA_SECRET: "test-secreto-entrega",
       GOOGLE_MAPS_API_KEY: "",
       NODE_ENV: "test",
     },

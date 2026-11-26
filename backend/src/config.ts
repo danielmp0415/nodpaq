@@ -3,6 +3,7 @@ import { z } from "zod";
 const esquema = z.object({
   PORT: z.coerce.number().default(3000),
   JWT_SECRET: z.string().min(1),
+  CODIGO_ENTREGA_SECRET: z.string().min(1),
   FRONTEND_URL: z.string().default("http://localhost:5173"),
   GOOGLE_MAPS_API_KEY: z.string().default(""),
   UPLOADS_DIR: z.string().default("/app/uploads"),
@@ -24,6 +25,7 @@ export function cargarConfig(env: NodeJS.ProcessEnv) {
   return {
     port: e.PORT,
     jwtSecret: e.JWT_SECRET,
+    codigoEntregaSecret: e.CODIGO_ENTREGA_SECRET,
     frontendUrl: e.FRONTEND_URL,
     googleMapsApiKey: e.GOOGLE_MAPS_API_KEY,
     uploadsDir: e.UPLOADS_DIR,

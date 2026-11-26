@@ -1,6 +1,7 @@
 import type { Camion } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
+import { diaLocal } from "../../lib/fechas.js";
 import { EstadoTransportista } from "../estados.js";
 
 export type CamionRuteo = {
@@ -23,12 +24,6 @@ export async function obtenerCamion(placa: string): Promise<CamionRuteo> {
   const c = await prisma.camion.findUnique({ where: { placa } });
   if (!c) throw new AppError(404, "Camión no encontrado");
   return aRuteo(c);
-}
-
-// Día calendario de `fecha` en la zona horaria del proceso (America/Santo_Domingo).
-function diaDe(fecha: Date): { gte: Date; lt: Date } {
-  const gte = new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
-  return { gte, lt: new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate() + 1) };
 }
 
 type Busqueda = { carga: { pesoKg: number; volumenM3: number }; excluirPlacas: string[]; fecha: Date };
@@ -54,7 +49,7 @@ export async function buscarCamionDisponible({ carga, excluirPlacas, fecha }: Bu
     },
     orderBy: [{ capacidadPesoKg: "desc" }, { capacidadVolumenM3: "desc" }, { placa: "asc" }],
   });
-  const dia = diaDe(fecha);
+  const dia = diaLocal(fecha);
   for (const c of camiones) {
     const conductorId = await conductorLibre(c, dia);
     if (conductorId !== null) return { camion: aRuteo(c), conductorId };

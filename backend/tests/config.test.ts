@@ -3,7 +3,7 @@ import { cargarConfig } from "../src/config.js";
 
 describe("cargarConfig", () => {
   it("usa los valores por defecto de ruteo", () => {
-    const c = cargarConfig({ JWT_SECRET: "x" });
+    const c = cargarConfig({ JWT_SECRET: "x", CODIGO_ENTREGA_SECRET: "y" });
     expect(c.port).toBe(3000);
     expect(c.ruteo).toEqual({
       maxDesvioKm: 30,
@@ -15,7 +15,8 @@ describe("cargarConfig", () => {
     });
   });
 
-  it("falla si falta JWT_SECRET", () => {
-    expect(() => cargarConfig({})).toThrow();
+  it("falla si falta JWT_SECRET o CODIGO_ENTREGA_SECRET", () => {
+    expect(() => cargarConfig({ CODIGO_ENTREGA_SECRET: "y" })).toThrow();
+    expect(() => cargarConfig({ JWT_SECRET: "x" })).toThrow();
   });
 });
