@@ -1,0 +1,27 @@
+import { describe, expect, it, vi } from "vitest";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { useDatos } from "./useDatos";
+
+describe("useDatos", () => {
+  it("carga datos y recarga", async () => {
+    const cargar = vi.fn().mockResolvedValueOnce("a").mockResolvedValueOnce("b");
+    const { result } = renderHook(() => useDatos<string>(cargar, []));
+    expect(result.current.cargando).toBe(true);
+    await waitFor(() => expect(result.current.datos).toBe("a"));
+    act(() => result.current.recargar());
+    await waitFor(() => expect(result.current.datos).toBe("b"));
+    expect(result.current.cargando).toBe(false);
+  });
+
+  it("expone el error", async () => {
+    const { result } = renderHook(() => useDatos<string>(() => Promise.reject(new Error("falló")), []));
+    await waitFor(() => expect(result.current.error).toBe("falló"));
+    expect(result.current.datos).toBeNull();
+  });
+
+  it("error que no es Error → mensaje genérico", async () => {
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- probar un rechazo que no es Error
+    const { result } = renderHook(() => useDatos<string>(() => Promise.reject("x"), []));
+    await waitFor(() => expect(result.current.error).toBe("Error inesperado"));
+  });
+});

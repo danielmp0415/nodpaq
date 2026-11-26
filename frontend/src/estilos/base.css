@@ -1,0 +1,2 @@
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-width: 1280px; font-family: var(--font-sans); background: var(--color-base-fondo); color: var(--color-neutral-900); }

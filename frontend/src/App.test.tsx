@@ -1,28 +1,10 @@
-// @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
 import App from "./App";
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
-
 describe("App", () => {
-  it("muestra el estado del backend", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        json: () => Promise.resolve({ status: "ok", database: "connected" }),
-      }),
-    );
+  it("monta con sesión y rutas", () => {
     render(<App />);
-    expect(await screen.findByText("Backend: ok · Base de datos: connected")).toBeTruthy();
-  });
-
-  it("muestra un error si el backend no responde", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Failed to fetch")));
-    render(<App />);
-    expect(await screen.findByText("Backend no disponible: Failed to fetch")).toBeTruthy();
+    expect(screen.getByText("Plataforma Digital de Optimización Logística")).toBeTruthy();
   });
 });

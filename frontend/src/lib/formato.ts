@@ -1,0 +1,27 @@
+const ZONA = "America/Santo_Domingo";
+const num = new Intl.NumberFormat("en-US");
+const dinero = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+export const moneda = (n: number) => `RD$ ${dinero.format(n)}`;
+export const kg = (n: number) => `${num.format(n)} kg`;
+export const m3 = (n: number) => `${num.format(n)} m³`;
+export const codigoPedido = (id: number) => `PED-${String(id).padStart(4, "0")}`;
+export const codigoRuta = (id: number) => `R-${String(id).padStart(4, "0")}`;
+
+// "2026-11-20" se interpreta como día local (no UTC) para no correrse al día anterior.
+export function aFechaLocal(yyyyMmDd: string): Date {
+  const [a = 0, m = 1, d = 1] = yyyyMmDd.slice(0, 10).split("-").map(Number);
+  return new Date(a, m - 1, d);
+}
+
+export function fechaCorta(iso: string): string {
+  const f = aFechaLocal(iso);
+  return `${DIAS[f.getDay()] ?? ""} ${f.getDate()} ${MESES[f.getMonth()] ?? ""}`;
+}
+
+export const fechaLarga = (iso: string) => `${fechaCorta(iso)} ${aFechaLocal(iso).getFullYear()}`;
+
+export const hora = (iso: string) =>
+  new Intl.DateTimeFormat("en-GB", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
