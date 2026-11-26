@@ -10,8 +10,11 @@ type Google = typeof google;
 async function aPunto(prediccion: google.maps.places.PlacePrediction): Promise<Punto> {
   const lugar = prediccion.toPlace();
   await lugar.fetchFields({ fields: ["formattedAddress", "location", "addressComponents"] });
+  const { formattedAddress: direccion, location } = lugar;
+  // Sin dirección o coordenadas no hay punto válido: se rechaza para que el usuario elija otro.
+  if (!direccion || !location) throw new Error("Lugar incompleto");
   const provincia = lugar.addressComponents?.find((c) => c.types.includes("administrative_area_level_1"))?.longText ?? "";
-  return { direccion: lugar.formattedAddress ?? "", provincia, lat: lugar.location?.lat() ?? 0, lng: lugar.location?.lng() ?? 0 };
+  return { direccion, provincia, lat: location.lat(), lng: location.lng() };
 }
 
 type PropsGoogle = { g: Google; id: string; alCambiar: (p: Punto) => void; alFallar: (m: string) => void };

@@ -49,6 +49,21 @@ describe("CampoDireccion", () => {
     expect(await screen.findByText("Av. Duarte 10, Santo Domingo")).toBeTruthy();
   });
 
+  it("un lugar sin coordenadas o sin dirección no cambia el valor y pide elegir otro", async () => {
+    vi.stubGlobal("google", {});
+    const g = { maps: { places: { PlaceAutocompleteElement: AutocompletadoFalso } } } as unknown as typeof google;
+    vi.mocked(cargarGoogle).mockResolvedValueOnce(g);
+    const alCambiar = vi.fn();
+    const { container } = render(<Prueba alCambiar={alCambiar} />);
+    await waitFor(() => expect(container.querySelector("autocompletado-falso")).not.toBeNull());
+    const el = container.querySelector("autocompletado-falso") as AutocompletadoFalso;
+    for (const incompleto of [{ ...lugar, location: null }, { ...lugar, formattedAddress: null }]) {
+      el.dispatchEvent(Object.assign(new Event("gmp-select"), { placePrediction: { toPlace: () => incompleto } }));
+    }
+    expect(await screen.findByText("No se pudo obtener la dirección, intenta de nuevo")).toBeTruthy();
+    expect(alCambiar).not.toHaveBeenCalled();
+  });
+
   it("si Google no carga avisa y ofrece las zonas de demo", async () => {
     vi.mocked(cargarGoogle).mockRejectedValueOnce(new Error("red"));
     render(<Prueba alCambiar={vi.fn()} />);

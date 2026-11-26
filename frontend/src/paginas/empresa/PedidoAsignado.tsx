@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { obtenerPedido, obtenerRuta } from "../../api/pedidos";
 import type { PedidoDTO } from "../../api/tipos";
 import { CamionCarga } from "../../componentes/CamionCarga";
@@ -26,13 +26,17 @@ function Precio({ pedido }: { pedido: PedidoDTO }) {
 const companeros = (n: number) =>
   n === 0 ? "Por ahora tu pedido va solo en el camión." : `Comparte camión con ${n} ${n === 1 ? "pedido" : "pedidos"} de otros clientes.`;
 
-// Toast al llegar desde la evaluación recién hecha (no en cada visita).
+// Toast solo al llegar desde la evaluación recién hecha; se borra el state para que una recarga no lo repita.
 function useAvisoCreado(id: number) {
   const toast = useToast();
-  const nuevo = (useLocation().state as { nuevo?: boolean } | null)?.nuevo === true;
+  const navegar = useNavigate();
+  const { pathname, state } = useLocation() as { pathname: string; state: { nuevo?: boolean } | null };
+  const nuevo = state?.nuevo === true;
   useEffect(() => {
-    if (nuevo) toast(`Pedido ${codigoPedido(id)} creado`);
-  }, [nuevo, id, toast]);
+    if (!nuevo) return;
+    toast(`Pedido ${codigoPedido(id)} creado`);
+    void navegar(pathname, { replace: true, state: null });
+  }, [nuevo, id, toast, navegar, pathname]);
 }
 
 // 07b: se carga siempre del backend (también tras recargar 07a).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { montarConApi } from "../../test/montar";
 import { pedidoFalso, planFalso } from "../../test/pedido";
 
@@ -7,7 +7,7 @@ const api = { "GET /pedidos/148": { cuerpo: pedidoFalso() }, "GET /pedidos/148/r
 
 describe("Pedido asignado (07b)", () => {
   it("07b muestra precio con insignia FIJO, envío individual y ahorro", async () => {
-    montarConApi({ rol: "CLIENTE", ruta: { pathname: "/empresa/pedidos/148/asignado", state: { nuevo: true } }, api });
+    const { router } = montarConApi({ rol: "CLIENTE", ruta: { pathname: "/empresa/pedidos/148/asignado", state: { nuevo: true } }, api });
     expect(await screen.findByText("RD$ 1,612.80")).toBeTruthy();
     expect(screen.getByText("FIJO")).toBeTruthy();
     expect(screen.getByText(/Precio fijo: se calculó al asignar tu pedido a la ruta/)).toBeTruthy();
@@ -19,6 +19,13 @@ describe("Pedido asignado (07b)", () => {
     expect(screen.getByText("Comparte camión con 2 pedidos de otros clientes.")).toBeTruthy();
     expect(screen.getByText("R-0034")).toBeTruthy();
     expect(await screen.findByText("Pedido PED-0148 creado")).toBeTruthy();
+    await waitFor(() => expect(router.state.location.state).toBeNull()); // una recarga ya no trae el aviso
+  });
+
+  it("sin state no hay toast", async () => {
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa/pedidos/148/asignado", api });
+    expect(await screen.findByText("RD$ 1,612.80")).toBeTruthy();
+    expect(screen.queryByText("Pedido PED-0148 creado")).toBeNull();
   });
 
   it("si el pedido no carga muestra el error del backend", async () => {
