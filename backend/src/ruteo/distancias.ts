@@ -79,19 +79,33 @@ async function pedirGoogle(apiKey: string, fetchFn: typeof fetch, puntos: Coorde
   throw new AppError(502, "No se pudo consultar el servicio de distancias");
 }
 
+type ElementoGoogle = z.infer<typeof respuestaGoogle>[number];
+
+const invalida = (): AppError => new AppError(502, "Respuesta inválida del servicio de distancias");
+
+function aplicarElemento(m: Matriz, e: ElementoGoogle, vistos: Set<number>): void {
+  const n = m.km.length;
+  if (e.originIndex >= n || e.destinationIndex >= n) throw invalida();
+  if (e.condition === "ROUTE_NOT_FOUND") throw new AppError(422, "No hay ruta por carretera entre los puntos");
+  if (e.condition !== undefined && e.condition !== "ROUTE_EXISTS") throw invalida();
+  const clave = e.originIndex * n + e.destinationIndex;
+  if (vistos.has(clave)) throw invalida();
+  vistos.add(clave);
+  m.km[e.originIndex][e.destinationIndex] = e.distanceMeters / 1000;
+  m.minutos[e.originIndex][e.destinationIndex] = parseFloat(e.duration) / 60;
+}
+
 function armarMatriz(datos: unknown, n: number): Matriz {
   const parsed = respuestaGoogle.safeParse(datos);
-  if (!parsed.success) throw new AppError(502, "Respuesta inválida del servicio de distancias");
+  if (!parsed.success) throw invalida();
   const m: Matriz = { km: ceros(n), minutos: ceros(n) };
-  for (const e of parsed.data) {
-    if (e.originIndex >= n || e.destinationIndex >= n) {
-      throw new AppError(502, "Respuesta inválida del servicio de distancias");
-    }
-    if (e.condition === "ROUTE_NOT_FOUND") {
-      throw new AppError(422, "No hay ruta por carretera entre los puntos");
-    }
-    m.km[e.originIndex][e.destinationIndex] = e.distanceMeters / 1000;
-    m.minutos[e.originIndex][e.destinationIndex] = parseFloat(e.duration) / 60;
+  const vistos = new Set<number>();
+  for (const e of parsed.data) aplicarElemento(m, e, vistos);
+  // Google omite los ceros (proto3), por eso se exige que llegue cada par (i,j) exactamente una vez.
+  if (vistos.size !== n * n) throw invalida();
+  for (let i = 0; i < n; i++) {
+    m.km[i][i] = 0;
+    m.minutos[i][i] = 0;
   }
   return m;
 }

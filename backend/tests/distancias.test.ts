@@ -86,6 +86,28 @@ describe("google", () => {
     }
   });
 
+  it("respuesta incompleta, duplicada o con condition desconocida → 502", async () => {
+    const completa = [elem(0, 1), elem(1, 0), elem(0, 0), elem(1, 1)];
+    const casos = [
+      completa.slice(0, 3),
+      [...completa.slice(0, 3), elem(0, 0)],
+      [...completa.slice(0, 3), elem(1, 1, { condition: "OTRA" })],
+    ];
+    for (const cuerpo of casos) {
+      const fetchFn = vi.fn().mockResolvedValue(respuesta(cuerpo));
+      expect((await falla(crearProveedorGoogle("K", fetchFn).matriz(par))).status).toBe(502);
+    }
+  });
+
+  it("fuerza la diagonal a 0", async () => {
+    const fetchFn = vi.fn().mockResolvedValue(
+      respuesta([elem(0, 1), elem(1, 0), elem(0, 0, { distanceMeters: 500, duration: "60s" }), elem(1, 1)]),
+    );
+    const m = await crearProveedorGoogle("K", fetchFn).matriz(par);
+    expect(m.km[0][0]).toBe(0);
+    expect(m.minutos[0][0]).toBe(0);
+  });
+
   it("más de 25 puntos → AppError 422 sin llamar a fetch", async () => {
     const fetchFn = vi.fn();
     const e = await falla(crearProveedorGoogle("K", fetchFn).matriz(Array.from({ length: 26 }, () => santoDomingo)));
