@@ -1,6 +1,9 @@
 import type { RouteObject } from "react-router";
 import { Layout } from "./componentes/Layout";
 import { RutaProtegida } from "./componentes/RutaProtegida";
+import { EvaluacionRutas } from "./paginas/empresa/EvaluacionRutas";
+import { NuevoPedido } from "./paginas/empresa/NuevoPedido";
+import { PedidoAsignado } from "./paginas/empresa/PedidoAsignado";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
 import { Login } from "./paginas/publico/Login";
@@ -27,6 +30,9 @@ export const rutas: RouteObject[] = [
           element: <Layout />,
           children: [
             { path: "/empresa", element: pagina("Panel") },
+            { path: "/empresa/pedidos/nuevo", element: <NuevoPedido /> },
+            { path: "/empresa/pedidos/:id/evaluacion", element: <EvaluacionRutas /> },
+            { path: "/empresa/pedidos/:id/asignado", element: <PedidoAsignado /> },
             {
               element: <RutaProtegida roles={["ADMIN_CLIENTE"]} />,
               children: [{ path: "/empresa/sucursales", element: pagina("Sucursales") }],

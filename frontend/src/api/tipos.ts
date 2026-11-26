@@ -52,3 +52,82 @@ export type RegistroTransportista = {
   email: string;
   password: string;
 };
+
+export type Punto = { direccion: string; provincia: string; lat: number; lng: number };
+
+export type Sucursal = {
+  id: number; nombre: string; provincia: string; municipio: string | null; direccion: string; lat: number | null; lng: number | null;
+  esPrincipal: boolean; estado: string; usuarios: number; pedidosMes: number;
+};
+
+export type NuevoPedido = {
+  origen: Punto; destino: Punto; volumenM3: number; pesoKg: number; bultos: number; fechaRecogida: string; descripcion?: string;
+};
+
+export type EstadoPedido = "ASIGNADO" | "PROGRAMADO" | "EN_TRANSITO" | "ENTREGADO";
+
+export type PedidoDTO = {
+  id: number;
+  estado: EstadoPedido;
+  sucursal: { id: number; nombre: string } | null;
+  creadoPor: { id: number; nombre: string };
+  origen: Punto;
+  destino: Punto;
+  volumenM3: number;
+  pesoKg: number;
+  bultos: number;
+  fechaRecogida: string;
+  rutaId: number | null;
+  precioCotizado: number;
+  precioIndividual: number;
+  ahorro: number;
+  tonKm: number;
+  participacion: number;
+  horaRecogidaEstimada: string | null;
+  codigoEntrega?: string;
+  recogidoEn: string | null;
+  entrega: { en: string; recibidoPor: string; bultosCompletos: boolean; nota: string | null; tieneFoto: boolean } | null;
+  creadoEn: string;
+};
+
+export type Candidata = {
+  opcion: number;
+  resultado: "GANADORA" | "VALIDA" | "DESCARTADA";
+  motivo: "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "PARADAS" | "DESVIO" | null;
+  deltaKm: number | null;
+  costoInsercion: number | null;
+  libreVolumenM3: number;
+  librePesoKg: number;
+};
+export type Evaluacion = { candidatas: Candidata[]; rutaNueva: boolean; duracionMs: number };
+
+export type Ocupacion = {
+  capacidadPesoKg: number; capacidadVolumenM3: number; cargas: { etiqueta: string; pesoKg: number; volumenM3: number }[];
+};
+
+export type ParadaPlan = {
+  orden: number; tipo: "RECOGIDA" | "ENTREGA"; lat: number; lng: number; horaEstimada: string | null; completadaEn: string | null;
+  propia: boolean; direccion?: string; pedidoId?: number;
+};
+
+export type PlanRuta = {
+  rutaId: number;
+  estado: string;
+  estadoOperativo: "EN_CONSOLIDACION" | "PROGRAMADA" | "EN_CURSO" | "COMPLETADA";
+  progreso: { hechas: number; total: number };
+  distanciaTotalKm: number;
+  paradas: ParadaPlan[];
+  ocupacion: Ocupacion;
+};
+
+export type FacturaDTO = {
+  numero: string;
+  emitidaEn: string;
+  pedido: PedidoDTO;
+  empresa: { nombre: string; rnc: string };
+  ruta: { id: number; placa: string; fechaRecogida: string };
+  desglose: {
+    distanciaPedidoKm: number; tonKm: number; costoRuta: number; participacion: number; precio: number;
+    precioIndividual: number; ahorro: number; itbis: number; total: number;
+  };
+};

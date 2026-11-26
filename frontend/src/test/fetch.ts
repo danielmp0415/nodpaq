@@ -1,7 +1,8 @@
 import { vi } from "vitest";
 import type { PerfilDTO, Rol } from "../api/tipos";
 
-type Respuesta = { status?: number; cuerpo?: unknown };
+// `espera`: la respuesta llega cuando esa promesa se resuelve (simula un backend lento).
+type Respuesta = { status?: number; cuerpo?: unknown; espera?: Promise<void> };
 
 // Responde según la clave "METODO /ruta"; sin coincidencia, 404.
 export function simularApi(rutas: Record<string, Respuesta>) {
@@ -10,7 +11,8 @@ export function simularApi(rutas: Record<string, Respuesta>) {
     const r = rutas[`${init?.method ?? "GET"} ${ruta}`] ?? { status: 404, cuerpo: { error: "No encontrado" } };
     const status = r.status ?? 200;
     const cuerpo = status === 204 ? null : JSON.stringify(r.cuerpo ?? {});
-    return Promise.resolve(new Response(cuerpo, { status }));
+    const respuesta = new Response(cuerpo, { status });
+    return r.espera ? r.espera.then(() => respuesta) : Promise.resolve(respuesta);
   });
   vi.stubGlobal("fetch", mock);
   return mock;

@@ -1,11 +1,11 @@
 import { expect } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { createMemoryRouter, RouterProvider, type InitialEntry } from "react-router";
 import type { PerfilDTO, Rol } from "../api/tipos";
 import { ToastProvider } from "../componentes/Toast";
 import { rutas } from "../rutas";
 import { SesionProvider } from "../sesion/sesion";
-import { conSesion } from "./fetch";
+import { conSesion, jwtFalso, perfilFalso, simularApi } from "./fetch";
 
 // Monta en `ruta` con token guardado; RutaProtegida espera a que se restaure la sesión.
 export async function montarConSesion(rol: Rol, ruta: string, extra: Partial<PerfilDTO> = {}) {
@@ -20,4 +20,14 @@ export function montarSinSesion(ruta: string) {
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
   render(<SesionProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></SesionProvider>);
   return router;
+}
+
+// Como montarConSesion, pero con más rutas de API simuladas desde el primer render.
+type Montaje = { rol: Rol; ruta: InitialEntry; api?: Parameters<typeof simularApi>[0]; perfil?: Partial<PerfilDTO> };
+export function montarConApi({ rol, ruta, api = {}, perfil = {} }: Montaje) {
+  localStorage.setItem("token", jwtFalso(rol));
+  const fetchMock = simularApi({ "GET /perfil": { cuerpo: perfilFalso(rol, perfil) }, ...api });
+  const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
+  render(<SesionProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></SesionProvider>);
+  return { router, fetchMock };
 }

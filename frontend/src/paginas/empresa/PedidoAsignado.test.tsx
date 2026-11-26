@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { screen } from "@testing-library/react";
+import { montarConApi } from "../../test/montar";
+import { pedidoFalso, planFalso } from "../../test/pedido";
+
+const api = { "GET /pedidos/148": { cuerpo: pedidoFalso() }, "GET /pedidos/148/ruta": { cuerpo: planFalso } };
+
+describe("Pedido asignado (07b)", () => {
+  it("07b muestra precio con insignia FIJO, envío individual y ahorro", async () => {
+    montarConApi({ rol: "CLIENTE", ruta: { pathname: "/empresa/pedidos/148/asignado", state: { nuevo: true } }, api });
+    expect(await screen.findByText("RD$ 1,612.80")).toBeTruthy();
+    expect(screen.getByText("FIJO")).toBeTruthy();
+    expect(screen.getByText(/Precio fijo: se calculó al asignar tu pedido a la ruta/)).toBeTruthy();
+    expect(screen.getByText("RD$ 2,176.00")).toBeTruthy();
+    expect(screen.getByText("RD$ 563.20")).toBeTruthy();
+    expect(screen.getByText("Vie 20 nov 2026")).toBeTruthy();
+    expect(screen.getByText("La hora se calcula al cerrar la ruta. Te la enviamos por correo un día antes.")).toBeTruthy();
+    expect(screen.getByText("ASIGNADO A RUTA")).toBeTruthy();
+    expect(screen.getByText("Comparte camión con 2 pedidos de otros clientes.")).toBeTruthy();
+    expect(screen.getByText("R-0034")).toBeTruthy();
+    expect(await screen.findByText("Pedido PED-0148 creado")).toBeTruthy();
+  });
+
+  it("si el pedido no carga muestra el error del backend", async () => {
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa/pedidos/999/asignado" });
+    expect(await screen.findByText("No encontrado")).toBeTruthy();
+  });
+});

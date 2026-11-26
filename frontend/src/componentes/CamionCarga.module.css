@@ -1,0 +1,11 @@
+.caja { display: flex; flex-direction: column; gap: var(--space-8); width: 100%; max-width: 560px; padding: var(--space-8); border: 1px solid var(--color-neutral-900); border-radius: var(--radius-input); background: var(--color-base-blanco); }
+.fila { display: flex; align-items: center; gap: var(--space-4); }
+.titulo { width: 32px; flex-shrink: 0; font: 700 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
+.segmento { flex-basis: 0; min-width: 0; height: 36px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.etiqueta { padding: 2px 6px; border-radius: 3px; background: var(--color-base-papel); font: 700 12px/1.4 var(--font-mono); color: var(--color-neutral-900); white-space: nowrap; }
+.tu { background: var(--color-primary-700); }
+.tu .etiqueta { background: none; color: var(--color-base-blanco); }
+.b { background: var(--color-primary-400); }
+.c { background: var(--color-primary-100); }
+/* Trama "rayado vial" de Figma a su tamaño original, recortada por el segmento. */
+.libre { background: url("../assets/trama-libre.svg") top left / 1200px 64px no-repeat; }
