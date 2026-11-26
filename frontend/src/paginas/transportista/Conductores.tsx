@@ -27,30 +27,43 @@ function textoRuta(r: Ruta): string {
   return `${codigoRuta(r.id)} · ${dia === diaLocal(new Date().toISOString()) ? "hoy" : fechaCorta(dia)}`;
 }
 
+type PropsLista = { rutas: RutaResumen[] | undefined; bloqueado: boolean; elegir: (r: RutaResumen) => void };
+
+function ListaRutas({ rutas, bloqueado, elegir }: PropsLista) {
+  if (rutas?.length === 0) return <p>No hay rutas por iniciar.</p>;
+  return (
+    <ul className={estilos.rutas}>
+      {rutas?.map((r) => (
+        <li key={r.id}>
+          <button type="button" disabled={bloqueado} onClick={() => elegir(r)}>
+            <strong>{`${codigoRuta(r.id)} · ${fechaCorta(r.fechaRecogida)}`}</strong>
+            <span>{`${r.placa} · ${r.conductor ? `Conductor actual: ${r.conductor.nombre}` : "Sin conductor"}`}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type PropsModal = { conductor: Conductor; alAsignar: () => void; alCerrar: () => void };
 
 function ModalAsignar({ conductor, alAsignar, alCerrar }: PropsModal) {
   const { datos, error: errorCarga } = useDatos(listarRutas, []);
   const [error, setError] = useState("");
+  const [enviando, setEnviando] = useState(false);
   const libres = datos?.filter((r) => r.estadoOperativo === "EN_CONSOLIDACION" || r.estadoOperativo === "PROGRAMADA");
   const elegir = (r: RutaResumen) => {
     setError("");
-    asignarConductor(r.id, conductor.id).then(alAsignar, (e: unknown) => setError(mensajeDeError(e)));
+    setEnviando(true);
+    asignarConductor(r.id, conductor.id).then(alAsignar, (e: unknown) => {
+      setError(mensajeDeError(e));
+      setEnviando(false);
+    });
   };
   return (
     <Modal titulo={`${conductor.rutaActual ? "Cambiar" : "Asignar"} ruta de ${conductor.nombre}`} abierto alCerrar={alCerrar}>
       {(error || errorCarga) && <p role="alert" className={estilos.error}>{error || errorCarga}</p>}
-      {libres && libres.length === 0 && <p>No hay rutas por iniciar.</p>}
-      <ul className={estilos.rutas}>
-        {libres?.map((r) => (
-          <li key={r.id}>
-            <button type="button" onClick={() => elegir(r)}>
-              <strong>{`${codigoRuta(r.id)} · ${fechaCorta(r.fechaRecogida)}`}</strong>
-              <span>{`${r.placa} · ${r.conductor ? `Conductor actual: ${r.conductor.nombre}` : "Sin conductor"}`}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <ListaRutas rutas={libres} bloqueado={enviando} elegir={elegir} />
       <div className={estilos.acciones}><Boton type="button" variante="secundario" onClick={alCerrar}>Cancelar</Boton></div>
     </Modal>
   );

@@ -16,14 +16,15 @@ import estilos from "./Flota.module.css";
 type Texto = { placa: string; peso: string; volumen: string; costo: string };
 type Errores = Partial<Record<keyof Texto, string>>;
 
-const positivo = (v: string) => Number(v) > 0;
+const enRango = (v: string) => Number(v) >= 0.01 && Number(v) < 100000000;
+const MENSAJE = "Debe estar entre 0.01 y 99,999,999";
 
 function validar(t: Texto, nuevo: boolean): Errores {
   return {
     ...(nuevo && !t.placa.trim() && { placa: "Escribe la placa" }),
-    ...(!positivo(t.peso) && { peso: "Debe ser mayor que 0" }),
-    ...(!positivo(t.volumen) && { volumen: "Debe ser mayor que 0" }),
-    ...(!positivo(t.costo) && { costo: "Debe ser mayor que 0" }),
+    ...(!enRango(t.peso) && { peso: MENSAJE }),
+    ...(!enRango(t.volumen) && { volumen: MENSAJE }),
+    ...(!enRango(t.costo) && { costo: MENSAJE }),
   };
 }
 
@@ -44,7 +45,7 @@ function Campos({ t, errores, cambiar, fijarPlaca }: PropsCampos) {
   });
   return (
     <>
-      <Campo etiqueta="Placa" maxLength={20} placeholder="L-000000" disabled={fijarPlaca} {...campo("placa")} />
+      <Campo etiqueta="Placa" maxLength={10} placeholder="L-000000" disabled={fijarPlaca} {...campo("placa")} />
       <Campo etiqueta="Capacidad de peso (kg)" type="number" inputMode="decimal" {...campo("peso")} />
       <Campo etiqueta="Capacidad de volumen (m³)" type="number" inputMode="decimal" {...campo("volumen")} />
       <Campo etiqueta="Costo por km (RD$)" type="number" inputMode="decimal" {...campo("costo")} />

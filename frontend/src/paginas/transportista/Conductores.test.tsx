@@ -70,6 +70,14 @@ describe("Conductores (RF-01.2)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("doble clic en una ruta envía un solo PATCH", async () => {
+    const { fetchMock } = montar({ "PATCH /rutas/31": { cuerpo: {} } });
+    await userEvent.click(within(await fila("Luis")).getByRole("button", { name: "Asignar ruta" }));
+    const boton = await within(await screen.findByRole("dialog")).findByRole("button", { name: /R-0031/ });
+    await userEvent.dblClick(boton);
+    expect(cuerpos(fetchMock, "/rutas/31")).toHaveLength(1);
+  });
+
   it("409 muestra el mensaje del backend dentro del modal y la fila queda igual", async () => {
     montar({ "PATCH /rutas/31": { status: 409, cuerpo: { error: "El conductor ya tiene otra ruta ese día" } } });
     await userEvent.click(within(await fila("Luis")).getByRole("button", { name: "Asignar ruta" }));

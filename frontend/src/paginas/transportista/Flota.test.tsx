@@ -67,12 +67,12 @@ describe("Flota (RF-01.2)", () => {
     expect(screen.getAllByText("L-284519")).toHaveLength(1);
   });
 
-  it("sin placa ni números mayores que 0 no se envía", async () => {
+  it("sin placa o con números fuera de rango no se envía", async () => {
     const { fetchMock } = montar();
     await userEvent.click(await screen.findByRole("button", { name: "Registrar camión" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar camión" }));
     expect(screen.getByText("Escribe la placa")).toBeTruthy();
-    expect(screen.getAllByText("Debe ser mayor que 0")).toHaveLength(3);
+    expect(screen.getAllByText("Debe estar entre 0.01 y 99,999,999")).toHaveLength(3);
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   });
 

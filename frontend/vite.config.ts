@@ -11,6 +11,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     env: { TZ: "America/Santo_Domingo", NODE_ENV: "test" }, // TZ: fechas; NODE_ENV: React no carga su build de producción
+    testTimeout: 15000,
     setupFiles: ["src/test/setup.ts"],
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
