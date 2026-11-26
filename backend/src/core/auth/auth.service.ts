@@ -43,14 +43,14 @@ export async function buscarPorEmail(email: string): Promise<Encontrado | null> 
   ]);
   const nulos = { clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
   if (c) {
-    const sesion = { ...nulos, id: c.id, tabla: "cliente" as const, rol: rolDeTipo(c.tipoUsuario.nombre), clienteId: c.empresaId, sucursalId: c.sucursalId };
+    const sesion = { ...nulos, id: c.id, tabla: "cliente" as const, rol: rolDeTipo(c.tipoUsuario.nombre), version: c.versionSesion, clienteId: c.empresaId, sucursalId: c.sucursalId };
     return { clave: c.clave, estado: c.estado, dosPasos: c.dosPasos, sesion };
   }
   if (t) {
-    const sesion = { ...nulos, id: t.id, tabla: "transportista" as const, rol: rolDeTipo(t.tipoUsuario.nombre), transportistaId: t.transportistaId, conductorId: t.conductorId };
+    const sesion = { ...nulos, id: t.id, tabla: "transportista" as const, rol: rolDeTipo(t.tipoUsuario.nombre), version: t.versionSesion, transportistaId: t.transportistaId, conductorId: t.conductorId };
     return { clave: t.clave, estado: t.estado, dosPasos: t.dosPasos, sesion };
   }
-  if (a) return { clave: a.clave, estado: a.estado, dosPasos: a.dosPasos, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre) } };
+  if (a) return { clave: a.clave, estado: a.estado, dosPasos: a.dosPasos, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre), version: a.versionSesion } };
   return null;
 }
 
@@ -114,7 +114,7 @@ export async function registrarEmpresa(d: DatosEmpresa): Promise<Resultado> {
       const tipo = await tx.tipoUsuario.findUniqueOrThrow({ where: { nombre: "Cliente Administrador" } });
       return tx.usuarioCliente.create({ data: { ...usuario, empresaId: empresa.id, sucursalId: sucursal.id, tipoUsuarioId: tipo.id } });
     });
-    const sesion = { id: u.id, tabla: "cliente" as const, rol: "ADMIN_CLIENTE" as const, clienteId: u.empresaId, sucursalId: u.sucursalId, transportistaId: null, conductorId: null };
+    const sesion = { id: u.id, tabla: "cliente" as const, rol: "ADMIN_CLIENTE" as const, version: u.versionSesion, clienteId: u.empresaId, sucursalId: u.sucursalId, transportistaId: null, conductorId: null };
     return { token: firmarToken(sesion), rol: sesion.rol };
   } catch (e) {
     return mapearUnico(e);
@@ -134,7 +134,7 @@ export async function registrarTransportista(d: DatosTransportista): Promise<Res
         },
       },
     });
-    const sesion = { id: u.id, tabla: "transportista" as const, rol: "ADMIN_TRANSPORTISTA" as const, clienteId: null, sucursalId: null, transportistaId: u.transportistaId, conductorId: null };
+    const sesion = { id: u.id, tabla: "transportista" as const, rol: "ADMIN_TRANSPORTISTA" as const, version: u.versionSesion, clienteId: null, sucursalId: null, transportistaId: u.transportistaId, conductorId: null };
     return { token: firmarToken(sesion), rol: sesion.rol };
   } catch (e) {
     return mapearUnico(e);

@@ -1,4 +1,4 @@
-import jwt from "jsonwebtoken";
+import jwt, { type JwtPayload } from "jsonwebtoken";
 import { config } from "../../config.js";
 import type { Rol } from "./roles.js";
 
@@ -6,6 +6,7 @@ export type UsuarioSesion = {
   id: number;
   tabla: "cliente" | "transportista" | "admin";
   rol: Rol;
+  version: number;
   clienteId: number | null;
   sucursalId: number | null;
   transportistaId: number | null;
@@ -16,12 +17,24 @@ export function firmarToken(u: UsuarioSesion): string {
   return jwt.sign({ ...u }, config.jwtSecret, { expiresIn: "8h" });
 }
 
+const TABLAS = ["cliente", "transportista", "admin"];
+const ROLES = ["ADMIN_PLATAFORMA", "ADMIN_CLIENTE", "CLIENTE", "ADMIN_TRANSPORTISTA", "CONDUCTOR"];
+const esEntero = (v: unknown): v is number => Number.isInteger(v);
+const esEnteroONulo = (v: unknown) => v === null || esEntero(v);
+
+// Valida la forma del payload; devuelve la sesión o null.
+function sesionValida(p: JwtPayload): UsuarioSesion | null {
+  const ok =
+    esEntero(p.id) && esEntero(p.version) && TABLAS.includes(p.tabla as string) && ROLES.includes(p.rol as string) &&
+    [p.clienteId, p.sucursalId, p.transportistaId, p.conductorId].every(esEnteroONulo);
+  return ok ? (p as unknown as UsuarioSesion) : null;
+}
+
 // Devuelve la sesión del token, o null si es inválido o es un desafío 2FA (lleva `proposito`).
 export function sesionDeToken(token: string): UsuarioSesion | null {
   try {
-    const p = jwt.verify(token, config.jwtSecret);
-    if (typeof p === "string" || "proposito" in p) return null;
-    return p as unknown as UsuarioSesion;
+    const p = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+    return typeof p === "string" || "proposito" in p ? null : sesionValida(p);
   } catch {
     return null;
   }
@@ -36,7 +49,7 @@ export function firmarDesafio({ id, tabla }: Pick<UsuarioSesion, "id" | "tabla">
 // Referencia al usuario de un desafío 2FA válido, o null.
 export function refDeDesafio(token: string): Pick<UsuarioSesion, "id" | "tabla"> | null {
   try {
-    const p = jwt.verify(token, config.jwtSecret);
+    const p = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
     if (typeof p === "string" || p.proposito !== "2fa" || !["cliente", "transportista", "admin"].includes(p.tabla as string)) return null;
     return { id: Number(p.sub), tabla: p.tabla as UsuarioSesion["tabla"] };
   } catch {

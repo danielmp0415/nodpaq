@@ -6,7 +6,7 @@ import { enviarCorreo } from "../../lib/correo.js";
 import { buscarPorEmail, COSTO_BCRYPT } from "./auth.service.js";
 import { prisma } from "../../db.js";
 import { buscarVigentePorHash, columna, guardarCodigo, invalidar, refDeFila } from "./codigos.js";
-import { actualizarUsuario } from "./usuarios.js";
+import { actualizarUsuario, revocarSesiones } from "./usuarios.js";
 
 const VIGENCIA_MS = 60 * 60_000;
 
@@ -35,6 +35,7 @@ export async function restablecerClave(d: { token: string; password: string }, a
     const { count } = await tx.codigo.updateMany({ where: { id: fila.id, fechaUso: null, fechaExpiracion: { gt: ahora } }, data: { fechaUso: ahora } });
     if (count !== 1) throw new AppError(400, "Token inválido o vencido");
     await actualizarUsuario(ref, { clave }, tx);
+    await revocarSesiones(ref, tx);
     await tx.codigo.updateMany({ where: { ...columna(ref), fechaUso: null }, data: { fechaUso: ahora } });
   });
 }

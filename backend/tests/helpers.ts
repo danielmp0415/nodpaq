@@ -80,7 +80,7 @@ async function sesionTransportista(rol: "CONDUCTOR" | "ADMIN_TRANSPORTISTA", tra
   const u = await prisma.usuarioTransportista.create({
     data: { ...(await base(tipo)), transportistaId, conductorId: conductor?.id ?? null },
   });
-  return { ...nulos, id: u.id, tabla: "transportista", rol, transportistaId, conductorId: u.conductorId };
+  return { ...nulos, id: u.id, tabla: "transportista", rol, version: u.versionSesion, transportistaId, conductorId: u.conductorId };
 }
 
 async function sesionCliente(rol: "ADMIN_CLIENTE" | "CLIENTE", org: Org): Promise<UsuarioSesion> {
@@ -88,7 +88,7 @@ async function sesionCliente(rol: "ADMIN_CLIENTE" | "CLIENTE", org: Org): Promis
   const u = await prisma.usuarioCliente.create({
     data: { ...(await base(tipo)), empresaId: org.clienteId!, sucursalId: org.sucursalId ?? null },
   });
-  return { ...nulos, id: u.id, tabla: "cliente", rol, clienteId: u.empresaId, sucursalId: u.sucursalId };
+  return { ...nulos, id: u.id, tabla: "cliente", rol, version: u.versionSesion, clienteId: u.empresaId, sucursalId: u.sucursalId };
 }
 
 // Crea el usuario con prisma en la tabla y con el tipo que corresponden al rol, y devuelve un token firmado.
@@ -96,7 +96,7 @@ export async function crearUsuario(rol: Rol, org: Org = {}): Promise<{ token: st
   let sesion: UsuarioSesion;
   if (rol === "ADMIN_PLATAFORMA") {
     const u = await prisma.usuarioAdmin.create({ data: await base("Administrador") });
-    sesion = { ...nulos, id: u.id, tabla: "admin", rol };
+    sesion = { ...nulos, id: u.id, tabla: "admin", rol, version: u.versionSesion };
   } else if (rol === "CONDUCTOR" || rol === "ADMIN_TRANSPORTISTA") {
     sesion = await sesionTransportista(rol, org.transportistaId!);
   } else {
