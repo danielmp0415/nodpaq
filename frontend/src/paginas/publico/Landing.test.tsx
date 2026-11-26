@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { rutas } from "../../rutas";
+import { SesionProvider } from "../../sesion/sesion";
+import { jwtFalso } from "../../test/fetch";
 import userEvent from "@testing-library/user-event";
 import { montarConSesion, montarSinSesion } from "../../test/montar";
 
@@ -25,5 +29,14 @@ describe("Landing", () => {
   it("con sesión, / redirige al panel del rol", async () => {
     const { router } = await montarConSesion("CONDUCTOR", "/");
     expect(router.state.location.pathname).toBe("/conductor");
+  });
+
+  it("mientras carga la sesión muestra 'Cargando…' y no la landing", () => {
+    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    const router = createMemoryRouter(rutas, { initialEntries: ["/"] });
+    render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
+    expect(screen.getByText("Cargando…")).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 });

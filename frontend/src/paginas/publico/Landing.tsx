@@ -106,7 +106,9 @@ function Hero() {
   );
 }
 
-function Seccion({ id, etiqueta, titulo, fondo, children }: { id?: string; etiqueta: string; titulo: string; fondo: "papel" | "blanco"; children?: React.ReactNode }) {
+type DatosSeccion = { id?: string; etiqueta: string; titulo: string; fondo: "papel" | "blanco" };
+
+function Seccion({ seccion: { id, etiqueta, titulo, fondo }, children }: { seccion: DatosSeccion; children?: React.ReactNode }) {
   return (
     <section id={id} className={`${estilos.seccion} ${estilos[fondo]}`}>
       <p className={estilos.etiqueta}>{etiqueta}</p>
@@ -118,7 +120,7 @@ function Seccion({ id, etiqueta, titulo, fondo, children }: { id?: string; etiqu
 
 function Problema() {
   return (
-    <Seccion etiqueta="EL PROBLEMA" titulo="Pagas el flete completo por media carga. El camión viaja semivacío." fondo="papel">
+    <Seccion seccion={{ etiqueta: "EL PROBLEMA", titulo: "Pagas el flete completo por media carga. El camión viaja semivacío.", fondo: "papel" }}>
       <div className={estilos.rejilla}>
         {DATOS_PROBLEMA.map((d) => (
           <div key={d.cifra} className={estilos.dato}>
@@ -132,7 +134,7 @@ function Problema() {
 
 function Pasos() {
   return (
-    <Seccion id="como-funciona" etiqueta="CÓMO FUNCIONA" titulo="Tres pasos. El motor hace el resto." fondo="blanco">
+    <Seccion seccion={{ id: "como-funciona", etiqueta: "CÓMO FUNCIONA", titulo: "Tres pasos. El motor hace el resto.", fondo: "blanco" }}>
       <div className={estilos.rejilla}>
         {PASOS.map((p) => (
           <div key={p.km} className={`${estilos.dato} ${estilos.paso}`}>
@@ -146,7 +148,7 @@ function Pasos() {
 
 function Perfiles() {
   return (
-    <Seccion id="para-quien" etiqueta="PARA QUIÉN" titulo="Una plataforma, dos tipos de cuenta." fondo="papel">
+    <Seccion seccion={{ id: "para-quien", etiqueta: "PARA QUIÉN", titulo: "Una plataforma, dos tipos de cuenta.", fondo: "papel" }}>
       <div className={estilos.rejilla}>
         {PERFILES.map((p) => (
           <div key={p.titulo} className={`${estilos.dato} ${estilos.perfil}`}>
