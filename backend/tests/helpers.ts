@@ -104,3 +104,9 @@ export async function crearUsuario(rol: Rol, org: Org = {}): Promise<{ token: st
   }
   return { token: firmarToken(sesion), id: sesion.id };
 }
+
+export async function crearSucursal(app: Express, token: string, nombre: string): Promise<{ id: number }> {
+  const res = await request(app).post("/sucursales").set(auth(token)).send({ nombre, provincia: "Santiago", direccion: "Calle 2" });
+  if (res.status !== 201) throw new Error(`Sucursal falló (${res.status}): ${JSON.stringify(res.body)}`);
+  return { id: (res.body as { id: number }).id };
+}
