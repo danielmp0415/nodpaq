@@ -4,7 +4,7 @@ import { config } from "../../config.js";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
-import { corteDe, formatearFecha, parsearFecha } from "../../lib/fechas.js";
+import { corteDe, esquemaFecha, formatearFecha, parsearFecha } from "../../lib/fechas.js";
 import { serializar } from "../../lib/serializar.js";
 import { cerrarRuta } from "../../ruteo/cierre.service.js";
 import { aplicarPlan, planificar, type Evaluacion, type PlanInsercion } from "../../ruteo/consolidacion.service.js";
@@ -21,13 +21,11 @@ const punto = z.object({
 });
 // Decimal(10,2): mínimo 0.01 (si no, se redondea a 0) y menor que 10^8.
 const medida = z.number().min(0.01).lt(100_000_000);
-// YYYY-MM-DD y fecha real (2027-02-30 no). Un solo refine: zod sigue validando tras fallar un regex.
-const fecha = z.string().refine((s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && formatearFecha(parsearFecha(s)) === s, "Fecha inválida");
 
 // Sin .strict(): un `sucursalId` enviado se descarta; la sucursal es siempre la del usuario.
 export const esquemaNuevoPedido = z.object({
   origen: punto, destino: punto, volumenM3: medida, pesoKg: medida,
-  bultos: z.number().int().min(1).max(32767), fechaRecogida: fecha, descripcion: z.string().trim().max(255).optional(),
+  bultos: z.number().int().min(1).max(32767), fechaRecogida: esquemaFecha, descripcion: z.string().trim().max(255).optional(),
 });
 export type NuevoPedido = z.infer<typeof esquemaNuevoPedido>;
 

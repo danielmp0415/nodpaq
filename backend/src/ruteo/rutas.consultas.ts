@@ -1,9 +1,11 @@
+import type { Prisma, Ruta } from "@prisma/client";
 import { prisma } from "../db.js";
-import { obtenerCamion } from "../core/camiones/camiones.service.js";
-import { EstadoRuta } from "../core/estados.js";
-import { datosRuteo, pedidosDeRuta } from "../core/pedidos/pedidos.consultas.js";
+import { obtenerCamion, type CamionRuteo } from "../core/camiones/camiones.service.js";
+import { conductoresPorId, type ConductorRuta } from "../core/camiones/conductores.service.js";
+import type { EstadoPedido, EstadoRuta } from "../core/estados.js";
+import { contactosDePedidos, datosRuteo, pedidosDeRuta, type ContactoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
-import { fechaLocal } from "../lib/fechas.js";
+import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
 
 export type ParadaPlan = {
   orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string; horaEstimada: Date | null;
@@ -20,10 +22,10 @@ export async function horasDeRecogida(ids: number[]): Promise<Map<number, Date |
   return new Map(filas.map((f) => [f.pedidoId, f.horaEstimada]));
 }
 
-export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
-  const ruta = await prisma.ruta.findUnique({ where: { id: rutaId } });
-  if (!ruta) throw new AppError(404, "Ruta no encontrada");
-  const ids = await pedidosDeRuta(rutaId);
+type PlanYCamion = { plan: PlanDeRuta; camion: CamionRuteo };
+
+async function cargarPlan(ruta: Ruta): Promise<PlanYCamion> {
+  const ids = await pedidosDeRuta(ruta.id);
   const [datos, filas, camion] = await Promise.all([
     datosRuteo(ids),
     prisma.paradaRuta.findMany({ where: { pedidoId: { in: ids } }, orderBy: { orden: "asc" } }),
@@ -39,10 +41,54 @@ export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
   const cargas = paradas
     .filter((p) => p.tipo === "RECOGIDA")
     .map((p) => ({ pedidoId: p.pedidoId, pesoKg: porId.get(p.pedidoId)!.pesoKg, volumenM3: porId.get(p.pedidoId)!.volumenM3 }));
-  return {
-    rutaId, estado: ruta.estado as EstadoRuta, distanciaTotalKm: ruta.distanciaTotalKm?.toNumber() ?? 0, paradas,
+  const plan: PlanDeRuta = {
+    rutaId: ruta.id, estado: ruta.estado as EstadoRuta, distanciaTotalKm: ruta.distanciaTotalKm?.toNumber() ?? 0, paradas,
     ocupacion: { capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, cargas },
   };
+  return { plan, camion };
+}
+
+export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
+  const ruta = await prisma.ruta.findUnique({ where: { id: rutaId } });
+  if (!ruta) throw new AppError(404, "Ruta no encontrada");
+  return (await cargarPlan(ruta)).plan;
+}
+
+export type ParadaRutaDTO = ParadaPlan & { pesoKg: number; volumenM3: number; estadoPedido: EstadoPedido; contacto: ContactoPedido["contacto"] };
+export type RutaDTO = {
+  id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null;
+  distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; horaSalida: string;
+  capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
+};
+type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta> };
+
+function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
+  const cargas = new Map(plan.ocupacion.cargas.map((c) => [c.pedidoId, c]));
+  const paradas = plan.paradas.map((p): ParadaRutaDTO => {
+    const { estado, contacto } = extras.contactos.get(p.pedidoId)!;
+    const { pesoKg, volumenM3 } = cargas.get(p.pedidoId)!;
+    return { ...p, pesoKg, volumenM3, estadoPedido: estado, contacto };
+  });
+  return {
+    id: ruta.id, estado: plan.estado, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
+    conductor: extras.conductores.get(ruta.conductorId) ?? null, distanciaTotalKm: plan.distanciaTotalKm,
+    costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), horaSalida: ruta.fechaSalida.toISOString(),
+    capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, paradas,
+  };
+}
+
+export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
+  const planes = await Promise.all(rutas.map(cargarPlan));
+  const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
+  const [contactos, conductores] = await Promise.all([contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId))]);
+  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores }));
+}
+
+/** Rutas que deja ver `filtro` (de `rutasVisibles`), opcionalmente solo las del día local `fecha` (YYYY-MM-DD). */
+export async function listarRutas(filtro: Prisma.RutaWhereInput, fecha?: string): Promise<RutaDTO[]> {
+  const delDia: Prisma.RutaWhereInput = fecha === undefined ? {} : { fechaSalida: diaLocal(aHoraLocal(parsearFecha(fecha), 0)) };
+  const rutas = await prisma.ruta.findMany({ where: { AND: [filtro, delDia] }, orderBy: [{ fechaSalida: "asc" }, { id: "asc" }] });
+  return rutasDTO(rutas);
 }
 
 export type FacturaRuteo = {
