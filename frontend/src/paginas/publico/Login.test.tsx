@@ -171,6 +171,28 @@ describe("Verificación en dos pasos", () => {
     expect(router.state.location.pathname).toBe("/login");
   });
 
+  it("tras cerrar sesión, /login/codigo ya no conserva el desafío", async () => {
+    simularApi(rutas());
+    const router = montarSinSesion("/login");
+    const u = await iniciar();
+    await screen.findByText(/código de 6 dígitos/);
+    await u.click(casillas()[0]);
+    await u.keyboard("482917");
+    await u.click(screen.getByRole("button", { name: "Verificar" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
+    await u.click(await screen.findByRole("button", { name: "Cerrar sesión" }));
+    await act(async () => { await router.navigate("/login/codigo"); });
+    expect(router.state.location.pathname).toBe("/login");
+  });
+
+  it("la primera casilla del código recibe el foco", async () => {
+    simularApi(rutas());
+    montarSinSesion("/login");
+    await iniciar();
+    await screen.findByText(/código de 6 dígitos/);
+    expect(document.activeElement).toBe(casillas()[0]);
+  });
+
   it("tras recargar en /login/codigo el desafío se pierde y vuelve a /login", async () => {
     simularApi(rutas());
     montarSinSesion("/login");

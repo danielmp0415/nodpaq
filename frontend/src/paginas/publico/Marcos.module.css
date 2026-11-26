@@ -23,6 +23,11 @@
 .fila { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-16); }
 .enlace { font: 600 14px/1.5 var(--font-sans); color: var(--color-semantic-enlace); text-decoration: none; }
 .secundario { font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-700); text-decoration: none; }
+.descripcion { margin: 0; font: 400 16px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.casilla { display: flex; align-items: center; gap: var(--space-8); font: 400 16px/1.5 var(--font-sans); }
+.casilla input { appearance: none; width: 20px; height: 20px; margin: 0; border: 1.5px solid var(--color-neutral-700); border-radius: 4px; background: var(--color-base-blanco); cursor: pointer; }
+.casilla input:checked { background: var(--color-marca-rojo-700); border-color: var(--color-marca-rojo-700); }
+.casilla input:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
 .texto { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
 .error { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-semantic-error); }
 .aviso { padding: var(--space-12); border: 1px solid var(--color-marca-rojo-600); border-radius: var(--radius-input); background: var(--color-marca-rojo-50); font: 400 14px/1.5 var(--font-sans); color: var(--color-marca-rojo-800); }

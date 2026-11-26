@@ -76,6 +76,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const cerrar = useCallback(() => {
     localStorage.removeItem("token");
     setUsuario(null);
+    guardarDesafio(null);
   }, []);
 
   const iniciar = useCallback(async (token: string) => {
@@ -83,6 +84,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     try {
       const usuario = aUsuario(token, await api<PerfilDTO>("/perfil"));
       setAviso(null);
+      guardarDesafio(null);
       setUsuario(usuario);
     } catch (e) {
       localStorage.removeItem("token");

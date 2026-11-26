@@ -46,11 +46,11 @@ function Formulario({ desafio, email }: Desafio) {
     <MarcoDividido>
       <span className={estilos.icono}><ShieldCheck size={24} strokeWidth={1.5} aria-hidden="true" /></span>
       <h1 className={estilos.titulo}>Verificación en dos pasos</h1>
-      <p className={estilos.texto}>Te enviamos un código de 6 dígitos a {enmascarar(email)}. Escríbelo para continuar.</p>
+      <p className={estilos.descripcion}>Te enviamos un código de 6 dígitos a {enmascarar(email)}. Escríbelo para continuar.</p>
       <form className={estilos.formulario} onSubmit={enviar}>
         <CampoCodigo valor={codigo} alCambiar={setCodigo} />
         <p className={estilos.texto}>El código vence en 10 minutos.</p>
-        <label><input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} /> Recordar este dispositivo durante 30 días</label>
+        <label className={estilos.casilla}><input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />Recordar este dispositivo durante 30 días</label>
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <Boton type="submit" cargando={cargando} disabled={codigo.length !== 6}>Verificar</Boton>
       </form>

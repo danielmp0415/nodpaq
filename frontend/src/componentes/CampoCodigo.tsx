@@ -33,6 +33,7 @@ export function CampoCodigo(props: Props) {
           {i === 3 && <span className={estilos.guion} aria-hidden="true">–</span>}
           <input
             ref={(el) => { refs.current[i] = el; }}
+            autoFocus={i === 0}
             inputMode="numeric"
             autoComplete={i === 0 ? "one-time-code" : "off"}
             aria-label={`Dígito ${i + 1}`}
