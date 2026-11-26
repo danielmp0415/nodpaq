@@ -11,7 +11,7 @@ import { validarPassword } from "../lib/password";
 import { useDatos } from "../lib/useDatos";
 import { useSesion } from "../sesion/sesion";
 import { ErrorAlCargar } from "./Errores";
-import { useEnvio } from "./publico/useEnvio";
+import { useEnvio } from "../lib/useEnvio";
 import estilos from "./Perfil.module.css";
 
 type Valores = Record<string, string>;

@@ -71,7 +71,7 @@ export function Layout() {
   const pendiente = usuario.rol === "ADMIN_TRANSPORTISTA" && usuario.estadoTransportista === "PENDIENTE";
 
   return (
-    <div className={estilos.layout}>
+    <div className={`${estilos.layout} ${usuario.rol === "CONDUCTOR" ? estilos.movil : ""}`}>
       <aside className={estilos.barra}>
         <div className={estilos.marca}>
           <img src={logo} alt="" width={32} height={32} />

@@ -7,7 +7,7 @@ import { useToast } from "../../componentes/Toast";
 import { validarPassword } from "../../lib/password";
 import { MarcoTarjeta } from "./Marcos";
 import estilos from "./Marcos.module.css";
-import { useEnvio } from "./useEnvio";
+import { useEnvio } from "../../lib/useEnvio";
 
 function Formulario({ token }: { token: string }) {
   const toast = useToast();

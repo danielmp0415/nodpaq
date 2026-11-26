@@ -1,0 +1,116 @@
+import { Link } from "react-router";
+import { confirmarRecogida } from "../../api/operacion";
+import { listarRutas, type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
+import { Boton } from "../../componentes/Boton";
+import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
+import { MapaRuta } from "../../componentes/MapaRuta";
+import { useToast } from "../../componentes/Toast";
+import { codigoPedido, codigoRuta, diaLocal, fechaCorta, hora, km, kg, m3 } from "../../lib/formato";
+import { paradaActual } from "../../lib/paradaActual";
+import { useDatos } from "../../lib/useDatos";
+import { useEnvio } from "../../lib/useEnvio";
+import { ErrorAlCargar } from "../Errores";
+import estilos from "./RutaDeHoy.module.css";
+
+export const hoy = () => diaLocal(new Date().toISOString());
+export const tipoParada = (p: ParadaRutaDTO) => (p.tipo === "RECOGIDA" ? "Recogida" : "Entrega");
+export const carga = (p: ParadaRutaDTO) => `${kg(p.pesoKg)} · ${m3(p.volumenM3)}`;
+
+function Recoger({ p, alConfirmar }: { p: ParadaRutaDTO; alConfirmar: () => void }) {
+  const toast = useToast();
+  const { error, cargando, enviar } = useEnvio(async () => {
+    await confirmarRecogida(p.pedidoId);
+    toast(`Recogida de ${codigoPedido(p.pedidoId)} confirmada`);
+    alConfirmar();
+  });
+  return (
+    <form onSubmit={enviar} className={estilos.confirmar}>
+      {error && <p role="alert" className={estilos.error}>{error}</p>}
+      <Boton type="submit" cargando={cargando}>Confirmar recogida</Boton>
+    </form>
+  );
+}
+
+function Contacto({ p }: { p: ParadaRutaDTO }) {
+  const { empresa, sucursal, telefono } = p.contacto;
+  return (
+    <p className={estilos.contacto}>
+      {`${empresa} · ${sucursal}`}
+      {telefono && <a href={`tel:${telefono}`}>{telefono}</a>}
+    </p>
+  );
+}
+
+function TarjetaActual({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
+  const n = r.paradas.indexOf(p) + 1;
+  return (
+    <section aria-label="Parada actual" className={estilos.actual}>
+      <header>
+        <span className={estilos.rotulo}>PARADA ACTUAL</span>
+        <h2>{`Parada ${n} de ${r.paradas.length} · ${tipoParada(p)} en ${p.contacto.empresa}`}</h2>
+      </header>
+      <p className={estilos.direccion}>{p.direccion}</p>
+      <dl className={estilos.datos}>
+        <div><dt>HORA ESTIMADA</dt><dd>{p.horaEstimada ? hora(p.horaEstimada) : "—"}</dd></div>
+        <div><dt>CARGA</dt><dd>{carga(p)}</dd></div>
+        <div><dt>PEDIDO</dt><dd>{codigoPedido(p.pedidoId)}</dd></div>
+      </dl>
+      <Contacto p={p} />
+      <div className={estilos.acciones}>
+        <a className={estilos.secundaria} target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}>Cómo llegar</a>
+        {p.tipo === "RECOGIDA"
+          ? <Recoger p={p} alConfirmar={alConfirmar} />
+          : <Link className={estilos.principal} to={`/conductor/rutas/${r.id}/paradas/${p.pedidoId}/entrega`}>Confirmar entrega</Link>}
+      </div>
+    </section>
+  );
+}
+
+function ListaParadas({ paradas, actual }: { paradas: ParadaRutaDTO[]; actual: number | null }) {
+  return (
+    <ol className={estilos.lista} aria-label="Paradas">
+      {paradas.map((p, i) => {
+        const e = estadoParada({ hecha: p.completadaEn !== null }, i === actual);
+        return (
+          <li key={p.orden}>
+            <span className={estilos.numero}>{i + 1}</span>
+            <div className={estilos.texto}><strong>{`${tipoParada(p)} · ${p.contacto.empresa}`}</strong><span>{p.direccion}</span></div>
+            <Insignia {...e} />
+            <span className={estilos.hora}>{p.horaEstimada ? hora(p.horaEstimada) : "—"}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
+  const actual = paradaActual(r.paradas);
+  const parada = actual === null ? null : r.paradas[actual];
+  const salida = r.estadoOperativo === "EN_CURSO" ? "salió" : "salida";
+  return (
+    <div className={estilos.pagina}>
+      <header className={estilos.encabezado}>
+        <div>
+          <h1>{`Ruta ${codigoRuta(r.id)} · ${estadoRuta(r).texto.toLowerCase()}`}</h1>
+          <p>{`${fechaCorta(r.fechaRecogida)} · ${salida} ${hora(r.horaSalida)} · ${r.placa} · ${r.paradas.length} paradas · ${km(r.distanciaTotalKm)}`}</p>
+        </div>
+        <Link className={estilos.secundaria} to={`/conductor/rutas/${r.id}/incidencia`}>Reportar incidencia</Link>
+      </header>
+      {parada ? <TarjetaActual r={r} p={parada} alConfirmar={recargar} /> : <p className={estilos.aviso}>Todas las paradas de la ruta están hechas</p>}
+      <div className={estilos.paradasYMapa}>
+        <div className={estilos.tarjeta}><h2>Paradas</h2><p className={estilos.conteo}>{`${r.progreso.hechas} hechas · ${r.progreso.total - r.progreso.hechas} por hacer`}</p><ListaParadas paradas={r.paradas} actual={actual} /></div>
+        <MapaRuta paradas={r.paradas.map((p) => ({ ...p, propia: true }))} />
+      </div>
+    </div>
+  );
+}
+
+// Ruta del día del conductor (RF-06): la parada actual arriba, con su acción.
+export function RutaDeHoy() {
+  const { datos, error, recargar } = useDatos(() => listarRutas(hoy()), []);
+  if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
+  if (!datos) return <p>Cargando…</p>;
+  const ruta = datos[0];
+  return ruta ? <Vista r={ruta} recargar={recargar} /> : <p className={estilos.vacio}>No tienes rutas para hoy</p>;
+}

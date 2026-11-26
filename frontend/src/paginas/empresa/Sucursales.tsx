@@ -9,7 +9,7 @@ import cabecera from "../../componentes/Encabezado.module.css";
 import { Modal } from "../../componentes/Modal";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
-import { useEnvio } from "../publico/useEnvio";
+import { useEnvio } from "../../lib/useEnvio";
 import tablas from "./Pedidos.module.css";
 import estilos from "./Sucursales.module.css";
 

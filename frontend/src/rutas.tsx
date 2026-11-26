@@ -11,6 +11,10 @@ import { PlanDeRuta } from "./paginas/empresa/PlanDeRuta";
 import { Recibo } from "./paginas/empresa/Recibo";
 import { ResumenPedido } from "./paginas/empresa/ResumenPedido";
 import { Sucursales } from "./paginas/empresa/Sucursales";
+import { ConfirmarEntrega } from "./paginas/conductor/ConfirmarEntrega";
+import { MisRutas } from "./paginas/conductor/MisRutas";
+import { ReportarIncidencia } from "./paginas/conductor/ReportarIncidencia";
+import { RutaDeHoy } from "./paginas/conductor/RutaDeHoy";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
 import { Perfil } from "./paginas/Perfil";
 import { Conductores } from "./paginas/transportista/Conductores";
@@ -82,7 +86,10 @@ export const rutas: RouteObject[] = [
       {
         element: <RutaProtegida roles={["CONDUCTOR"]} />,
         children: [{ element: <Layout />, children: [
-          { path: "/conductor", element: pagina("Ruta de hoy") },
+          { path: "/conductor", element: <RutaDeHoy /> },
+          { path: "/conductor/rutas", element: <MisRutas /> },
+          { path: "/conductor/rutas/:rutaId/paradas/:pedidoId/entrega", element: <ConfirmarEntrega /> },
+          { path: "/conductor/rutas/:rutaId/incidencia", element: <ReportarIncidencia /> },
           { path: "/conductor/perfil", element: <Perfil /> },
         ] }],
       },

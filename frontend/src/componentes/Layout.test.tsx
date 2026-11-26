@@ -35,6 +35,16 @@ describe("Layout", () => {
     expect(screen.getByText(/pendiente de aprobación/)).toBeTruthy();
   });
 
+  it("el CONDUCTOR usa el layout .movil y los demás no", async () => {
+    await montarConSesion("CONDUCTOR", "/conductor/perfil");
+    expect(document.querySelector("[class*=movil]")).not.toBeNull();
+  });
+
+  it("un rol de escritorio no lleva la clase .movil", async () => {
+    await montarConSesion("ADMIN_TRANSPORTISTA", "/transportista");
+    expect(document.querySelector("[class*=movil]")).toBeNull();
+  });
+
   it("sin estado pendiente no hay franja", async () => {
     await montarConSesion("ADMIN_TRANSPORTISTA", "/transportista");
     expect(screen.queryByText(/pendiente de aprobación/)).toBeNull();

@@ -1,0 +1,47 @@
+/* Ruta de hoy (13b) y Mis rutas (C1): se usan en el teléfono, así que todo apila en columna. */
+.pagina { display: flex; flex-direction: column; gap: var(--space-16); max-width: 960px; }
+.encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-16); }
+.encabezado h1 { margin: 0; font: 700 25px/1.2 var(--font-sans); color: var(--color-neutral-900); }
+.encabezado p { margin: var(--space-4) 0 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.tarjeta { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-16); background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); }
+.tarjeta h2 { margin: 0; font: 600 18px/1.3 var(--font-sans); color: var(--color-neutral-900); }
+.actual { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-16); background: var(--color-base-blanco); border: 2px solid var(--color-marca-rojo-700); border-radius: var(--radius-card); }
+.actual header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); }
+.actual h2 { margin: 0; font: 700 20px/1.3 var(--font-sans); color: var(--color-neutral-900); }
+.direccion { margin: 0; font: 400 16px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.datos { display: flex; flex-wrap: wrap; gap: var(--space-8) var(--space-24); margin: 0; }
+.datos dt { font: 700 12px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-neutral-600); }
+.datos dd { margin: 0; font: 500 16px/1.4 var(--font-mono); color: var(--color-neutral-900); }
+.contacto { display: flex; flex-wrap: wrap; gap: var(--space-8); margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.contacto a { font-weight: 600; color: var(--color-semantic-enlace); }
+.acciones { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-12); }
+.confirmar { display: flex; flex-direction: column; gap: var(--space-8); flex: 1; min-width: 200px; }
+.confirmar button { width: 100%; }
+.principal, .secundaria { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: var(--space-8) var(--space-16); border-radius: var(--radius-input); font: 600 16px/1.5 var(--font-sans); text-decoration: none; text-align: center; }
+.principal { flex: 1; min-width: 200px; background: var(--color-marca-rojo-700); border: 1px solid var(--color-marca-rojo-700); color: var(--color-base-blanco); }
+.secundaria { background: var(--color-base-blanco); border: 1px solid var(--color-neutral-700); color: var(--color-neutral-900); }
+.acciones .secundaria { order: 2; border-color: transparent; background: none; color: var(--color-marca-rojo-700); }
+.principal:focus-visible, .secundaria:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
+.error { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-semantic-error); }
+.lista { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lista li { display: flex; gap: var(--space-12); align-items: center; padding: var(--space-8) 0; border-top: 1px solid var(--color-neutral-200); }
+.numero { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: var(--color-primary-700); color: var(--color-base-blanco); font: 700 12px/1.4 var(--font-mono); }
+.texto { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.texto strong { font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.hora { font: 500 14px/1.4 var(--font-mono); color: var(--color-neutral-900); }
+.aviso { margin: 0; padding: var(--space-16); border-radius: var(--radius-card); background: var(--color-primary-100); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.vacio { margin: 0; padding: var(--space-48) var(--space-16); text-align: center; font: 600 20px/1.3 var(--font-sans); color: var(--color-neutral-600); }
+/* Mis rutas */
+.seccion { display: flex; flex-direction: column; gap: var(--space-12); }
+.seccion > h2 { margin: 0; font: 600 20px/1.3 var(--font-sans); color: var(--color-neutral-900); }
+.fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-8) var(--space-16); padding: var(--space-16); background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); }
+.fila strong { font: 600 16px/1.4 var(--font-mono); color: var(--color-neutral-900); }
+.fila span { font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.fila > div { display: flex; flex-direction: column; gap: var(--space-4); }
+.progreso { width: 100%; height: 12px; accent-color: var(--color-primary-700); }
+.botones { display: flex; flex-wrap: wrap; gap: var(--space-12); width: 100%; }
+.botones a { flex: 1; min-width: 140px; }
+.rotulo { font: 700 12px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-marca-rojo-700); }
+.paradasYMapa { display: flex; flex-wrap: wrap; gap: var(--space-16); align-items: flex-start; }
+.paradasYMapa > * { flex: 1 1 320px; min-width: 0; }
+.conteo { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }

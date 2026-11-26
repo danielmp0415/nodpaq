@@ -6,7 +6,7 @@ import { Campo } from "../../componentes/Campo";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { MarcoDividido } from "./Marcos";
 import estilos from "./Marcos.module.css";
-import { useEnvio } from "./useEnvio";
+import { useEnvio } from "../../lib/useEnvio";
 
 export function Login() {
   const { usuario, iniciar, aviso, guardarDesafio } = useSesion();

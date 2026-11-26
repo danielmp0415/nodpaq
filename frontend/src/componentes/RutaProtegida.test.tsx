@@ -39,15 +39,15 @@ describe("RutaProtegida", () => {
   });
 
   it("con token guardado y /perfil lento no redirige a /login y muestra la página al llegar", async () => {
-    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
+    localStorage.setItem("token", jwtFalso("ADMIN_PLATAFORMA"));
     let responder: (r: Response) => void = () => undefined;
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => { responder = r; })));
-    const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
+    const router = createMemoryRouter(rutas, { initialEntries: ["/plataforma"] });
     render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
     expect(screen.getByText("Cargando…")).toBeTruthy();
-    await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
-    await act(() => { responder(new Response(JSON.stringify(perfilFalso("CONDUCTOR")), { status: 200 })); return Promise.resolve(); });
-    expect(await screen.findByRole("heading", { name: "Ruta de hoy" })).toBeTruthy();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/plataforma"));
+    await act(() => { responder(new Response(JSON.stringify(perfilFalso("ADMIN_PLATAFORMA")), { status: 200 })); return Promise.resolve(); });
+    expect(await screen.findByRole("heading", { name: "Panel" })).toBeTruthy();
   });
 
   it("token inválido: termina de cargar y va a /login", async () => {

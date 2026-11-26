@@ -5,7 +5,7 @@ import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { MarcoTarjeta } from "./Marcos";
 import estilos from "./Marcos.module.css";
-import { useEnvio } from "./useEnvio";
+import { useEnvio } from "../../lib/useEnvio";
 
 export function Recuperar() {
   const [email, setEmail] = useState("");

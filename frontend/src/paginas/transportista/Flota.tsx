@@ -10,7 +10,7 @@ import { useToast } from "../../componentes/Toast";
 import { kg, m3, moneda } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
-import { useEnvio } from "../publico/useEnvio";
+import { useEnvio } from "../../lib/useEnvio";
 import estilos from "./Flota.module.css";
 
 type Texto = { placa: string; peso: string; volumen: string; costo: string };

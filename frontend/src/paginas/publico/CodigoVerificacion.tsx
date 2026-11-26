@@ -9,7 +9,7 @@ import { mensajeDeError } from "../../api/cliente";
 import { panelDeRol, useSesion, type Desafio } from "../../sesion/sesion";
 import { MarcoDividido } from "./Marcos";
 import estilos from "./Marcos.module.css";
-import { useEnvio } from "./useEnvio";
+import { useEnvio } from "../../lib/useEnvio";
 
 const enmascarar = (email: string) => email.replace(/^(.)[^@]*/, "$1••••••");
 

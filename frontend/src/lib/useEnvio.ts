@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { mensajeDeError } from "../../api/cliente";
+import { mensajeDeError } from "../api/cliente";
 
 // Envío de formulario: `accion` puede lanzar (validación o API) y el mensaje queda en `error`.
 export function useEnvio(accion: () => Promise<void>, alFallar?: () => void) {

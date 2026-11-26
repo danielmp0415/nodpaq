@@ -13,7 +13,7 @@ import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { MarcoTarjeta } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import registro from "./Registro.module.css";
-import { useEnvio } from "./useEnvio";
+import { useEnvio } from "../../lib/useEnvio";
 
 type Valores = Record<string, string>;
 type Enlazar = (nombre: string) => { value: string; onChange: (e: ChangeEvent<HTMLInputElement>) => void };
