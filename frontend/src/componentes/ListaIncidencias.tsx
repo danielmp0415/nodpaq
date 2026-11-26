@@ -11,6 +11,7 @@ const ESTADOS: Record<IncidenciaDTO["estado"], { tono: Tono; texto: string }> = 
 
 export function hace(iso: string, ahora = new Date()): string {
   const min = Math.max(0, Math.floor((ahora.getTime() - new Date(iso).getTime()) / 60_000));
+  if (min < 1) return "ahora";
   if (min < 60) return `hace ${min} min`;
   return min < 1440 ? `hace ${Math.floor(min / 60)} h` : `hace ${Math.floor(min / 1440)} d`;
 }

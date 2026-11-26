@@ -6,6 +6,7 @@ import cabecera from "../../componentes/Encabezado.module.css";
 import { codigoRuta, fechaCorta, hora } from "../../lib/formato";
 import { resumenTransportista } from "../../lib/resumenes";
 import { useDatos } from "../../lib/useDatos";
+import { TablaRutas } from "./RutasAsignadas";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
@@ -36,20 +37,22 @@ export function PanelTransportista() {
   return (
     <div className={comun.pagina}>
       <header className={cabecera.encabezado}>
-        <div><h1>Panel</h1><p>Tus rutas y tu flota de un vistazo.</p></div>
+        <div><h1>Panel</h1><p>Todas las rutas, camiones y conductores de tu empresa.</p></div>
       </header>
       <div className={estilos.metricas}>
-        <Metrica rotulo="RUTAS">
+        <Metrica rotulo="RUTAS ASIGNADAS">
           <p className={estilos.grande}>{r.rutas}</p>
-          <p className={estilos.nota}>{`${r.abiertas} abiertas · ${r.programadas} programadas`}</p>
+          <p className={estilos.nota}>{`${r.programadas} programadas · ${r.enCurso} en tránsito`}</p>
           <Link to="/transportista/rutas" className={comun.enlace}>Ver rutas</Link>
         </Metrica>
         <ProximaSalida r={r.proximaSalida} />
-        <Metrica rotulo="CAMIONES DISPONIBLES">
-          <p className={estilos.grande}>{`${r.disponibles} de ${r.camiones}`}</p>
+        <Metrica rotulo="CAMIONES">
+          <p className={estilos.grande}>{r.camiones}</p>
+          <p className={estilos.nota}>{`${r.disponibles} ${r.disponibles === 1 ? "disponible" : "disponibles"} · ${r.camiones - r.disponibles} con ruta`}</p>
           <Link to="/transportista/flota" className={comun.enlace}>Ver flota</Link>
         </Metrica>
       </div>
+      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Rutas asignadas</h2><TablaRutas rutas={datos[0]} /></div>
     </div>
   );
 }

@@ -28,6 +28,6 @@ describe("ListaIncidencias", () => {
     const ahora = new Date("2026-11-20T12:00:00Z");
     expect(hace("2026-11-20T09:00:00Z", ahora)).toBe("hace 3 h");
     expect(hace("2026-11-17T12:00:00Z", ahora)).toBe("hace 3 d");
-    expect(hace("2026-11-20T12:00:00Z", ahora)).toBe("hace 0 min");
+    expect(hace("2026-11-20T12:00:00Z", ahora)).toBe("ahora");
   });
 });

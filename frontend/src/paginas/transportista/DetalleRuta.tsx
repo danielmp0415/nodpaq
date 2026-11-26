@@ -4,7 +4,8 @@ import { listarRutas, type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import { estadoRuta, Insignia } from "../../componentes/Insignia";
 import cabecera from "../../componentes/Encabezado.module.css";
-import { codigoPedido, codigoRuta, fechaLarga, hora, km, kg, m3, moneda } from "../../lib/formato";
+import { MapaRuta } from "../../componentes/MapaRuta";
+import { codigoPedido, codigoRuta, fechaLarga, hora, km, kg, m3, moneda, porcentaje } from "../../lib/formato";
 import { ordenCarga } from "../../lib/ordenCarga";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
@@ -55,6 +56,8 @@ function Carga({ r }: { r: RutaDTO }) {
     capacidadPesoKg: r.capacidadPesoKg, capacidadVolumenM3: r.capacidadVolumenM3,
     cargas: r.paradas.filter((p) => p.tipo === "RECOGIDA").map((p) => ({ etiqueta: codigoPedido(p.pedidoId), pesoKg: p.pesoKg, volumenM3: p.volumenM3 })),
   };
+  const pesoUsado = ocupacion.cargas.reduce((s, c) => s + c.pesoKg, 0);
+  const volUsado = ocupacion.cargas.reduce((s, c) => s + c.volumenM3, 0);
   return (
     <>
       <section aria-labelledby="carga" className={`${comun.tarjeta} ${estilos.seccion}`}>
@@ -71,6 +74,7 @@ function Carga({ r }: { r: RutaDTO }) {
       </section>
       <section aria-labelledby="capacidad" className={`${comun.tarjeta} ${estilos.seccion}`}>
         <h2 id="capacidad">Capacidad final</h2>
+        <p className={estilos.capacidad}>{`Peso ${kg(pesoUsado)} / ${kg(r.capacidadPesoKg)} · ${porcentaje(pesoUsado / r.capacidadPesoKg)} · Volumen ${m3(volUsado)} / ${m3(r.capacidadVolumenM3)} · ${porcentaje(volUsado / r.capacidadVolumenM3)}`}</p>
         <CamionCarga ocupacion={ocupacion} />
       </section>
     </>
@@ -93,6 +97,9 @@ function Vista({ r }: { r: RutaDTO }) {
         <Costo r={r} />
       </dl>
       {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
+      <div className={`${comun.tarjeta} ${estilos.seccion}`}>
+        <MapaRuta paradas={r.paradas.map((p) => ({ ...p, propia: true }))} />
+      </div>
       <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Paradas</h2><Paradas r={r} /></div>
       <Carga r={r} />
     </div>

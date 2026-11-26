@@ -2,13 +2,14 @@ import { Link } from "react-router";
 import { listarRutas, type RutaDTO } from "../../api/rutas";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { estadoRuta, Insignia } from "../../componentes/Insignia";
-import { codigoRuta, fechaCorta, hora, km } from "../../lib/formato";
+import { codigoRuta, fechaCorta, hora, km, porcentaje } from "../../lib/formato";
+import { ocupacion } from "../../lib/resumenes";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
 
-export function EstadoRuta({ r }: { r: RutaDTO }) {
+function EstadoRuta({ r }: { r: RutaDTO }) {
   return (
     <>
       <Insignia {...estadoRuta(r)} />
@@ -23,12 +24,21 @@ const Fila = ({ r }: { r: RutaDTO }) => (
     <td className={comun.mono}>{`${fechaCorta(r.fechaRecogida)} · ${hora(r.horaSalida)}`}</td>
     <td className={comun.mono}>{r.placa}</td>
     <td>{r.conductor?.nombre ?? "Sin conductor"}</td>
-    <td className={comun.mono}>{r.progreso.total}</td>
-    <td className={comun.mono}>{km(r.distanciaTotalKm)}</td>
+    <td className={comun.mono}>{`${r.progreso.total} paradas · ${km(r.distanciaTotalKm)}`}</td>
+    <td><meter className={estilos.barra} min={0} max={1} value={ocupacion(r)} aria-label={`Ocupación ${porcentaje(ocupacion(r))}`} /></td>
     <td><EstadoRuta r={r} /></td>
     <td className={comun.derecha}><Link to={`/transportista/rutas/${r.id}`} className={comun.enlace}>Ver ruta</Link></td>
   </tr>
 );
+
+/** Tabla de rutas del transportista; el panel (11) y las rutas (11b) la comparten. */
+export const TablaRutas = ({ rutas }: { rutas: RutaDTO[] }) =>
+  rutas.length === 0 ? <p>No hay rutas asignadas.</p> : (
+    <table className={comun.tabla} aria-label="Rutas asignadas">
+      <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
+      <tbody>{rutas.map((r) => <Fila key={r.id} r={r} />)}</tbody>
+    </table>
+  );
 
 // RF-05.3: las rutas de la empresa, con su camión y conductor.
 export function RutasAsignadas() {
@@ -38,16 +48,9 @@ export function RutasAsignadas() {
   return (
     <div className={comun.pagina}>
       <header className={cabecera.encabezado}>
-        <div><h1>Rutas asignadas</h1><p>Las rutas de tu empresa, con su camión y conductor.</p></div>
+        <div><h1>Rutas de la empresa</h1><p>Todas las rutas de la empresa, con su camión y su conductor.</p></div>
       </header>
-      {datos.length === 0 ? <p>No hay rutas asignadas.</p> : (
-        <div className={`${comun.tarjeta} ${estilos.seccion}`}>
-          <table className={comun.tabla} aria-label="Rutas asignadas">
-            <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Paradas</th><th>Distancia</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
-            <tbody>{datos.map((r) => <Fila key={r.id} r={r} />)}</tbody>
-          </table>
-        </div>
-      )}
+      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Próximas y en curso</h2><TablaRutas rutas={datos} /></div>
     </div>
   );
 }

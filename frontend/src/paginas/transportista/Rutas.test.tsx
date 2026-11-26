@@ -52,6 +52,8 @@ describe("Detalle de ruta", () => {
     montar("/transportista/rutas/5", [ruta(5, { estadoOperativo: "EN_CURSO", progreso: { hechas: 1, total: 4 }, paradas })]);
     expect(await screen.findByText("96 km × RD$ 64.00")).toBeTruthy();
     expect(screen.getByText("RD$ 6,144.00")).toBeTruthy();
+    expect(screen.getByText("Peso 2,400 kg / 5,000 kg · 48 % · Volumen 9 m³ / 24 m³ · 38 %")).toBeTruthy();
+    expect(screen.getByText(/Mapa no disponible/)).toBeTruthy();
     expect(screen.getByText("Pedro Gómez")).toBeTruthy();
     expect(screen.getByText("1 de 4 paradas")).toBeTruthy();
     expect(screen.getAllByText("1,200 kg").length).toBeGreaterThan(0);
@@ -90,7 +92,9 @@ describe("Panel del transportista", () => {
   it("muestra los conteos y la próxima salida", async () => {
     montar("/transportista", [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "EN_CONSOLIDACION", fechaRecogida: dia(5) })]);
     expect(await screen.findByText("PRÓXIMA SALIDA")).toBeTruthy();
-    expect(screen.getByText("1 de 2")).toBeTruthy();
+    expect(screen.getByText("1 disponible · 1 con ruta")).toBeTruthy();
+    expect(screen.getByText("1 programadas · 0 en tránsito")).toBeTruthy();
+    expect(await screen.findByRole("table", { name: "Rutas asignadas" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ver rutas" }).getAttribute("href")).toBe("/transportista/rutas");
   });
 

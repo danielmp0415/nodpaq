@@ -15,3 +15,5 @@
 .carga { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; padding: 0; list-style: none; }
 .carga li { display: flex; gap: var(--space-16); align-items: center; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
 .puesto { min-width: 120px; font: 700 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
+.barra { width: 90px; height: 12px; vertical-align: middle; accent-color: var(--color-primary-700); }
+.capacidad { margin: 0; font: 400 14px/1.5 var(--font-mono); color: var(--color-neutral-600); }
