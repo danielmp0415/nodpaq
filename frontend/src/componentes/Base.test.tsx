@@ -1,0 +1,117 @@
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { Boton } from "./Boton";
+import { Campo } from "./Campo";
+import { Insignia } from "./Insignia";
+import { Modal } from "./Modal";
+import { Pestanas } from "./Pestanas";
+import { Tarjeta } from "./Tarjeta";
+import { ToastProvider, useToast } from "./Toast";
+
+function ModalDePrueba({ alCerrar }: { alCerrar: () => void }) {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <>
+      <button onClick={() => setAbierto(true)}>abrir</button>
+      <Modal titulo="Confirmar" abierto={abierto} alCerrar={() => { setAbierto(false); alCerrar(); }}>
+        <button>uno</button>
+        <button>dos</button>
+      </Modal>
+    </>
+  );
+}
+
+describe("Modal", () => {
+  it("se cierra con Esc y devuelve el foco", async () => {
+    const alCerrar = vi.fn();
+    render(<ModalDePrueba alCerrar={alCerrar} />);
+    await userEvent.click(screen.getByText("abrir"));
+    expect(screen.getByRole("dialog", { name: "Confirmar" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(screen.getByText("abrir"));
+  });
+
+  it("se cierra con clic en el fondo, no dentro de la caja", async () => {
+    const alCerrar = vi.fn();
+    render(<ModalDePrueba alCerrar={alCerrar} />);
+    await userEvent.click(screen.getByText("abrir"));
+    await userEvent.click(screen.getByText("uno"));
+    expect(alCerrar).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("dialog").parentElement as HTMLElement);
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
+
+  it("atrapa el foco con Tab y Shift+Tab", async () => {
+    render(<ModalDePrueba alCerrar={() => undefined} />);
+    await userEvent.click(screen.getByText("abrir"));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByText("uno"));
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByText("uno"));
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(screen.getByText("dos"));
+  });
+});
+
+function Disparador() {
+  const toast = useToast();
+  return <button onClick={() => toast("Guardado")}>avisar</button>;
+}
+
+describe("Toast", () => {
+  it("aparece y se va a los 3 s", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<ToastProvider><Disparador /></ToastProvider>);
+    await userEvent.click(screen.getByText("avisar"));
+    expect(screen.getByRole("status").textContent).toBe("Guardado");
+    await act(() => vi.advanceTimersByTimeAsync(3100));
+    expect(screen.queryByRole("status")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("useToast fuera del proveedor falla", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(() => render(<Disparador />)).toThrow("useToast requiere ToastProvider");
+  });
+});
+
+describe("Boton, Campo, Insignia, Tarjeta, Pestanas", () => {
+  it("Boton con cargando se desactiva y muestra 'Enviando…'", () => {
+    render(<Boton cargando>Guardar</Boton>);
+    const b = screen.getByRole("button");
+    expect(b.textContent).toBe("Enviando…");
+    expect((b as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("Campo asocia etiqueta y muestra el error", () => {
+    render(<Campo etiqueta="Correo" error="Obligatorio" />);
+    const input = screen.getByLabelText("Correo");
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe("Obligatorio");
+  });
+
+  it("Campo sin error no marca inválido", () => {
+    render(<Campo etiqueta="Correo" />);
+    expect(screen.getByLabelText("Correo").getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("Insignia y Tarjeta muestran su contenido; Pestanas marca la activa", () => {
+    render(
+      <MemoryRouter initialEntries={["/b"]}>
+        <Insignia tono="exito" texto="HECHA" />
+        <Tarjeta>contenido</Tarjeta>
+        <Pestanas items={[{ texto: "A", a: "/a" }, { texto: "B", a: "/b" }]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("HECHA")).toBeTruthy();
+    expect(screen.getByText("contenido")).toBeTruthy();
+    expect(screen.getByText("B").getAttribute("aria-current")).toBe("page");
+    expect(screen.getByText("A").getAttribute("aria-current")).toBeNull();
+  });
+});

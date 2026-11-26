@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 import App from "./App";
 
 describe("App", () => {
-  it("monta con sesión y rutas", () => {
+  it("monta con sesión y rutas: sin sesión cae en /login", () => {
     render(<App />);
-    expect(screen.getByText("Plataforma Digital de Optimización Logística")).toBeTruthy();
+    expect(screen.getByText("Iniciar sesión")).toBeTruthy();
   });
 });

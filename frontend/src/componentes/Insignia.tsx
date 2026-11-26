@@ -1,0 +1,42 @@
+import { aFechaLocal } from "../lib/formato";
+import estilos from "./Insignia.module.css";
+
+export type Tono = "primario" | "secundario" | "neutro" | "exito" | "peligro";
+type Estado = { tono: Tono; texto: string };
+
+export function Insignia({ tono, texto }: Estado) {
+  return <span className={`${estilos.insignia} ${estilos[tono]}`}>{texto}</span>;
+}
+
+const PEDIDOS: Record<string, Estado> = {
+  ASIGNADO: { tono: "primario", texto: "ASIGNADO A RUTA" },
+  PROGRAMADO: { tono: "primario", texto: "PROGRAMADO" },
+  EN_TRANSITO: { tono: "secundario", texto: "EN TRÁNSITO" },
+  ENTREGADO: { tono: "exito", texto: "ENTREGADO" },
+};
+export const estadoPedido = (e: string): Estado => PEDIDOS[e] ?? { tono: "neutro", texto: e };
+
+const RUTAS: Record<string, Estado> = {
+  EN_CONSOLIDACION: { tono: "neutro", texto: "EN CONSOLIDACIÓN" },
+  PROGRAMADA: { tono: "primario", texto: "PROGRAMADA" },
+  EN_CURSO: { tono: "secundario", texto: "EN CURSO" },
+  COMPLETADA: { tono: "exito", texto: "COMPLETADA" },
+};
+
+function esManana(fecha: string): boolean {
+  const manana = new Date();
+  manana.setDate(manana.getDate() + 1);
+  return aFechaLocal(fecha).toDateString() === manana.toDateString();
+}
+
+type RutaEstado = { estadoOperativo: string; fechaRecogida: string; incidenciaAbierta?: boolean };
+export function estadoRuta(r: RutaEstado): Estado {
+  if (r.incidenciaAbierta) return { tono: "peligro", texto: "INCIDENCIA" };
+  if (r.estadoOperativo === "PROGRAMADA" && esManana(r.fechaRecogida)) return { tono: "secundario", texto: "MAÑANA" };
+  return RUTAS[r.estadoOperativo] ?? { tono: "neutro", texto: r.estadoOperativo };
+}
+
+export function estadoParada(p: { hecha: boolean }, esLaSiguiente: boolean): Estado {
+  if (p.hecha) return { tono: "exito", texto: "HECHA" };
+  return esLaSiguiente ? { tono: "secundario", texto: "AHORA" } : { tono: "neutro", texto: "PENDIENTE" };
+}

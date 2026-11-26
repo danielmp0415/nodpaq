@@ -1,0 +1,54 @@
+import { Link, useNavigate } from "react-router";
+import { Boton } from "../componentes/Boton";
+import estilos from "./Errores.module.css";
+
+type Props = { codigo?: string; etiqueta: string; titulo: string; texto: string; children?: React.ReactNode };
+
+function Pantalla({ codigo, etiqueta, titulo, texto, children }: Props) {
+  return (
+    <div className={estilos.pantalla}>
+      {codigo && <p className={estilos.codigo}>{codigo}</p>}
+      <p className={estilos.etiqueta}>{etiqueta}</p>
+      <h1>{titulo}</h1>
+      <p>{texto}</p>
+      <div className={estilos.acciones}>{children}</div>
+    </div>
+  );
+}
+
+function Acciones() {
+  const volver = useNavigate();
+  return (
+    <>
+      <Link to="/" className={estilos.inicio}>Ir al inicio</Link>
+      <Boton variante="secundario" onClick={() => void volver(-1)}>Volver atrás</Boton>
+    </>
+  );
+}
+
+export const NoEncontrada = () => (
+  <Pantalla codigo="404" etiqueta="PÁGINA NO ENCONTRADA" titulo="Esta ruta no lleva a ninguna parte"
+    texto="La dirección puede estar mal escrita o la página ya no existe. Revisa el enlace o vuelve al inicio.">
+    <Acciones />
+  </Pantalla>
+);
+
+export const SinAcceso = () => (
+  <Pantalla codigo="403" etiqueta="SIN ACCESO" titulo="No tienes acceso a esta página"
+    texto="Tu rol no incluye esta sección. Vuelve al inicio para seguir trabajando.">
+    <Acciones />
+  </Pantalla>
+);
+
+export const ErrorGeneral = () => (
+  <Pantalla etiqueta="ALGO SALIÓ MAL" titulo="Ocurrió un error inesperado"
+    texto="No pudimos mostrar esta página. Vuelve al inicio e inténtalo de nuevo.">
+    <Acciones />
+  </Pantalla>
+);
+
+export const ErrorAlCargar = ({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) => (
+  <Pantalla etiqueta="NO SE PUDO CARGAR" titulo="No pudimos cargar la información" texto={mensaje}>
+    <Boton onClick={reintentar}>Reintentar</Boton>
+  </Pantalla>
+);

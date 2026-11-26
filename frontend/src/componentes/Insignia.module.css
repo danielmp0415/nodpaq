@@ -1,0 +1,6 @@
+.insignia { display: inline-block; padding: 2px var(--space-8); border-radius: 4px; font-family: var(--font-mono); font-weight: 500; font-size: 12px; line-height: 1.4; }
+.primario { background: var(--color-primary-100); color: var(--color-primary-700); }
+.secundario { background: var(--color-secondary-100); color: var(--color-secondary-700); }
+.neutro { background: var(--color-neutral-100); color: var(--color-neutral-600); }
+.exito { background: color-mix(in srgb, var(--color-semantic-exito) 12%, white); color: var(--color-semantic-exito); }
+.peligro { background: color-mix(in srgb, var(--color-semantic-error) 12%, white); color: var(--color-semantic-error); }

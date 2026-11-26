@@ -1,0 +1,5 @@
+.boton { padding: var(--space-8) var(--space-16); border-radius: var(--radius-input); font: 600 14px/1.5 var(--font-sans); cursor: pointer; border: 1px solid var(--color-marca-rojo-600); }
+.boton:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
+.boton:disabled { opacity: 0.6; cursor: not-allowed; }
+.primario { background: var(--color-marca-rojo-600); color: var(--color-base-blanco); }
+.secundario { background: var(--color-base-blanco); color: var(--color-neutral-900); border-color: var(--color-neutral-700); }

@@ -1,0 +1,49 @@
+import type { RouteObject } from "react-router";
+import { Layout } from "./componentes/Layout";
+import { RutaProtegida } from "./componentes/RutaProtegida";
+import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
+
+const pagina = (titulo: string) => <h1>{titulo}</h1>;
+
+// Páginas placeholder: las tareas siguientes las reemplazan.
+export const rutas: RouteObject[] = [
+  {
+    errorElement: <ErrorGeneral />,
+    children: [
+      { path: "/login", element: pagina("Iniciar sesión") },
+      { path: "/", element: <RutaProtegida roles={[]} /> }, // sin sesión → /login; con sesión → su panel
+      {
+        element: <RutaProtegida roles={["CLIENTE", "ADMIN_CLIENTE"]} />,
+        children: [{
+          element: <Layout />,
+          children: [
+            { path: "/empresa", element: pagina("Panel") },
+            {
+              element: <RutaProtegida roles={["ADMIN_CLIENTE"]} />,
+              children: [{ path: "/empresa/sucursales", element: pagina("Sucursales") }],
+            },
+          ],
+        }],
+      },
+      {
+        element: <RutaProtegida roles={["ADMIN_TRANSPORTISTA"]} />,
+        children: [{
+          element: <Layout />,
+          children: [
+            { path: "/transportista", element: pagina("Panel") },
+            { path: "/transportista/flota", element: pagina("Flota") },
+          ],
+        }],
+      },
+      {
+        element: <RutaProtegida roles={["CONDUCTOR"]} />,
+        children: [{ element: <Layout />, children: [{ path: "/conductor", element: pagina("Ruta de hoy") }] }],
+      },
+      {
+        element: <RutaProtegida roles={["ADMIN_PLATAFORMA"]} />,
+        children: [{ element: <Layout />, children: [{ path: "/plataforma", element: pagina("Panel") }] }],
+      },
+      { path: "*", element: <NoEncontrada /> },
+    ],
+  },
+];

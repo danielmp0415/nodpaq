@@ -1,0 +1,13 @@
+.layout { display: flex; min-height: 100vh; }
+.barra { width: 240px; flex-shrink: 0; display: flex; flex-direction: column; padding: var(--space-24) var(--space-16); background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
+.marca { display: flex; align-items: center; gap: var(--space-8); margin-bottom: var(--space-32); font: 600 14px/1.3 var(--font-sans); }
+.marca small { display: block; font: 400 10px/1.4 var(--font-mono); letter-spacing: 0.1em; opacity: 0.8; }
+.menu { display: flex; flex-direction: column; gap: var(--space-4); flex: 1; }
+.menu a { padding: var(--space-8) var(--space-12); border-radius: var(--radius-input); color: color-mix(in srgb, var(--color-base-blanco) 80%, transparent); font: 500 14px/1.5 var(--font-sans); text-decoration: none; }
+.menu a:focus-visible, .pie button:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; background: var(--color-base-blanco); color: var(--color-marca-rojo-600); }
+.menu a[aria-current="page"] { background: var(--color-base-blanco); color: var(--color-marca-rojo-600); }
+.pie { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding-top: var(--space-16); border-top: 1px solid color-mix(in srgb, var(--color-base-blanco) 24%, transparent); font: 400 12px/1.5 var(--font-sans); }
+.pie strong { font-weight: 600; }
+.pie button { padding: 0; background: none; border: 0; color: inherit; font: 600 12px/1.5 var(--font-sans); cursor: pointer; }
+.contenido { flex: 1; min-width: 0; padding: var(--space-32) var(--space-32) var(--space-48); }
+.franja { margin: calc(-1 * var(--space-32)) calc(-1 * var(--space-32)) var(--space-24); padding: var(--space-12) var(--space-32); background: var(--color-secondary-100); color: var(--color-secondary-700); font: 500 14px/1.5 var(--font-sans); }

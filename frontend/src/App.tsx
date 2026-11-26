@@ -1,14 +1,16 @@
-import { BrowserRouter, Route, Routes } from "react-router";
+import { createBrowserRouter, RouterProvider } from "react-router";
+import { ToastProvider } from "./componentes/Toast";
+import { rutas } from "./rutas";
 import { SesionProvider } from "./sesion/sesion";
+
+const router = createBrowserRouter(rutas);
 
 export default function App() {
   return (
     <SesionProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="*" element={<p>Plataforma Digital de Optimización Logística</p>} />
-        </Routes>
-      </BrowserRouter>
+      <ToastProvider>
+        <RouterProvider router={router} />
+      </ToastProvider>
     </SesionProvider>
   );
 }
