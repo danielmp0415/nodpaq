@@ -1,4 +1,4 @@
-import type { Evaluacion, Ocupacion, PedidoDTO, PlanRuta, Sucursal } from "../api/tipos";
+import type { Evaluacion, Ocupacion, ParadaPlan, PedidoDTO, PlanRuta, Sucursal } from "../api/tipos";
 
 export const pedidoFalso = (extra: Partial<PedidoDTO> = {}): PedidoDTO => ({
   id: 148, estado: "ASIGNADO", sucursal: { id: 2, nombre: "Santiago" }, creadoPor: { id: 1, nombre: "Ana" },
@@ -39,4 +39,12 @@ const sucursal = (extra: Partial<Sucursal>): Sucursal => ({
 export const sucursalesFalsas: Sucursal[] = [
   sucursal({}),
   sucursal({ id: 2, nombre: "Santiago", provincia: "Santiago", direccion: "Calle del Sol 5, Santiago", lat: 19.45, lng: -70.69, esPrincipal: false }),
+];
+
+// Ruta de 4 paradas: la recogida y la entrega propias en los extremos; las ajenas sin dirección.
+export const paradasFalsas: ParadaPlan[] = [
+  { orden: 0, tipo: "RECOGIDA", lat: 18.4, lng: -70.1, horaEstimada: null, completadaEn: null, propia: true, direccion: "Parque Industrial de Haina", pedidoId: 148 },
+  { orden: 1, tipo: "RECOGIDA", lat: 18.47, lng: -69.9, horaEstimada: null, completadaEn: null, propia: false },
+  { orden: 2, tipo: "ENTREGA", lat: 18.5, lng: -69.8, horaEstimada: null, completadaEn: null, propia: false },
+  { orden: 3, tipo: "ENTREGA", lat: 18.43, lng: -69.67, horaEstimada: null, completadaEn: null, propia: true, direccion: "Zona Franca Las Américas", pedidoId: 148 },
 ];

@@ -12,3 +12,8 @@
 .contenido { flex: 1; min-width: 0; padding: var(--space-32) var(--space-32) var(--space-48); }
 .franja { margin: calc(-1 * var(--space-32)) calc(-1 * var(--space-32)) var(--space-24); padding: var(--space-12) var(--space-32); background: var(--color-secondary-100); color: var(--color-secondary-700); font: 500 14px/1.5 var(--font-sans); }
 .rol { font: 400 12px/1.4 var(--font-mono); opacity: 0.8; }
+
+/* Al imprimir (recibo 09c) solo va el contenido. */
+@media print {
+  .barra { display: none; }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aFechaLocal, codigoPedido, codigoRuta, fechaCorta, fechaLarga, hora, kg, m3, moneda } from "./formato";
+import { aFechaLocal, codigoPedido, codigoRuta, decimal1, diaLocal, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje2 } from "./formato";
 
 describe("formato", () => {
   it("formatea como en Figma", () => {
@@ -15,5 +15,11 @@ describe("formato", () => {
 
   it("aFechaLocal no se corre de día", () => {
     expect(aFechaLocal("2026-11-20").getDate()).toBe(20);
+  });
+
+  it("diaLocal usa el día de Santo Domingo, no el de UTC", () => {
+    expect(diaLocal("2026-11-21T02:00:00Z")).toBe("2026-11-20"); // 22:00 del 20 en UTC−4
+    expect(porcentaje2(0.3857)).toBe("38.57 %");
+    expect(decimal1(54)).toBe("54.0");
   });
 });

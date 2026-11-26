@@ -1,0 +1,37 @@
+/* Detalle del pedido (09a–09c): encabezado común y tarjetas de las pestañas. */
+.pagina { display: flex; flex-direction: column; gap: var(--space-24); }
+.migas { display: flex; gap: var(--space-8); align-items: center; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-500); }
+.migas a { color: var(--color-semantic-enlace); text-decoration: none; }
+.migas a:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
+.codigo { font: 500 14px/1.4 var(--font-mono); color: var(--color-marca-rojo-600); }
+.encabezado { display: flex; justify-content: space-between; align-items: center; }
+.titulo { display: flex; gap: var(--space-16); align-items: center; }
+.titulo h1 { margin: 0; font: 700 25px/1.2 var(--font-mono); color: var(--color-neutral-900); }
+.titulo p { margin: 0; font: 600 20px/1.3 var(--font-sans); color: var(--color-neutral-900); }
+
+.tarjeta { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-24); background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); }
+.rotulo { display: flex; justify-content: space-between; margin: 0; font: 700 12px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-neutral-600); }
+.rotulo span { font-weight: 400; letter-spacing: 0; }
+.columnas { display: flex; gap: var(--space-24); align-items: stretch; }
+.columnas > * { flex: 1; min-width: 0; }
+.fila { display: flex; justify-content: space-between; gap: var(--space-16); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.valor { font: 500 14px/1.4 var(--font-mono); color: var(--color-neutral-900); text-align: right; }
+.ahorro { padding: var(--space-8) var(--space-12); border-radius: 4px; background: var(--color-secondary-400); color: var(--color-neutral-900); font-weight: 600; }
+.ayuda { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+
+/* Resumen */
+.pasos { display: flex; align-items: flex-start; margin: 0; padding: 0; list-style: none; }
+.pasos li { display: flex; flex: 1; flex-direction: column; gap: 6px; font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.pasos li small { font: 400 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
+.poste { align-self: flex-start; padding: var(--space-4) var(--space-8); border: 1px solid var(--color-neutral-400); border-radius: 4px; background: var(--color-neutral-100); font: 700 12px/1.4 var(--font-mono); }
+.pasos li.hecho { color: var(--color-neutral-900); }
+.hecho .poste { border-color: var(--color-primary-700); background: var(--color-primary-700); color: var(--color-base-blanco); }
+.pasos li.actual { color: var(--color-neutral-900); }
+.actual .poste { border-color: var(--color-secondary-500); background: var(--color-secondary-500); color: var(--color-neutral-900); }
+.codigoEntrega { margin: 0; font: 700 49px/1.05 var(--font-mono); letter-spacing: 0.2em; color: var(--color-neutral-900); }
+.foto { max-width: 320px; border-radius: var(--radius-input); }
+
+/* Plan de ruta */
+.mapa { flex: 0 0 auto; padding: var(--space-16); }
+.paradas { padding: var(--space-16) 20px; }
+.pie { margin: 0; font: 400 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }

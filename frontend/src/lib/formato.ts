@@ -29,5 +29,9 @@ export const hora = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
 export const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
+export const porcentaje2 = (fraccion: number) => `${(fraccion * 100).toFixed(2)} %`;
+export const decimal1 = (n: number) => n.toFixed(1);
+/** Día local "YYYY-MM-DD" de un instante ISO (para fechaLarga sin correrse de día en UTC). */
+export const diaLocal = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date(iso));
 /** "noviembre" (mes actual en Santo Domingo). */
 export const nombreMes = (d = new Date()) => new Intl.DateTimeFormat("es", { month: "long", timeZone: ZONA }).format(d);

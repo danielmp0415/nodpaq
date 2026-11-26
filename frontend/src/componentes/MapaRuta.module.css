@@ -1,0 +1,2 @@
+/* Mapa estático de 09b (656 × 440 en Figma). */
+.mapa { display: grid; place-items: center; width: 656px; height: 440px; margin: 0; object-fit: cover; border-radius: var(--radius-input); background: var(--color-neutral-100); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); text-align: center; }

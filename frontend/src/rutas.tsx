@@ -1,11 +1,15 @@
 import type { RouteObject } from "react-router";
 import { Layout } from "./componentes/Layout";
 import { RutaProtegida } from "./componentes/RutaProtegida";
+import { DetallePedido } from "./paginas/empresa/DetallePedido";
 import { EvaluacionRutas } from "./paginas/empresa/EvaluacionRutas";
 import { NuevoPedido } from "./paginas/empresa/NuevoPedido";
 import { PanelEmpresa } from "./paginas/empresa/PanelEmpresa";
 import { PedidoAsignado } from "./paginas/empresa/PedidoAsignado";
 import { Pedidos } from "./paginas/empresa/Pedidos";
+import { PlanDeRuta } from "./paginas/empresa/PlanDeRuta";
+import { Recibo } from "./paginas/empresa/Recibo";
+import { ResumenPedido } from "./paginas/empresa/ResumenPedido";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
 import { Login } from "./paginas/publico/Login";
@@ -36,6 +40,15 @@ export const rutas: RouteObject[] = [
             { path: "/empresa/pedidos/nuevo", element: <NuevoPedido /> },
             { path: "/empresa/pedidos/:id/evaluacion", element: <EvaluacionRutas /> },
             { path: "/empresa/pedidos/:id/asignado", element: <PedidoAsignado /> },
+            {
+              path: "/empresa/pedidos/:id",
+              element: <DetallePedido />,
+              children: [
+                { index: true, element: <ResumenPedido /> },
+                { path: "ruta", element: <PlanDeRuta /> },
+                { path: "recibo", element: <Recibo /> },
+              ],
+            },
             {
               element: <RutaProtegida roles={["ADMIN_CLIENTE"]} />,
               children: [{ path: "/empresa/sucursales", element: pagina("Sucursales") }],

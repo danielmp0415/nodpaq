@@ -52,3 +52,11 @@ export const ErrorAlCargar = ({ mensaje, reintentar }: { mensaje: string; reinte
     <Boton onClick={reintentar}>Reintentar</Boton>
   </Pantalla>
 );
+
+// 404 de un pedido ajeno: el backend no distingue "no existe" de "no es tuyo".
+export const PedidoNoEncontrado = () => (
+  <Pantalla codigo="404" etiqueta="PEDIDO NO ENCONTRADO" titulo="Pedido no encontrado"
+    texto="El pedido no existe o no pertenece a tu empresa o sucursal.">
+    <Link to="/empresa/pedidos" className={estilos.inicio}>Ir a Pedidos</Link>
+  </Pantalla>
+);

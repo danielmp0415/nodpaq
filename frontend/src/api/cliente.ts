@@ -10,7 +10,8 @@ export class ErrorApi extends Error {
   }
 }
 
-type Opciones = { metodo?: "GET" | "POST" | "PATCH"; cuerpo?: unknown; ignorar401?: boolean };
+// `blob`: la respuesta es un archivo (p. ej. la foto de entrega), no JSON.
+type Opciones = { metodo?: "GET" | "POST" | "PATCH"; cuerpo?: unknown; ignorar401?: boolean; blob?: boolean };
 
 function cabeceras(conCuerpo: boolean): Headers {
   const h = new Headers();
@@ -29,7 +30,7 @@ async function lanzarError(res: Response, ignorar401: boolean): Promise<never> {
   throw new ErrorApi(res.status, json.error ?? `Error ${res.status}`, json.detalles);
 }
 
-export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 = false }: Opciones = {}): Promise<T> {
+export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 = false, blob = false }: Opciones = {}): Promise<T> {
   const res = await fetch(`${BASE}${ruta}`, {
     method: metodo,
     headers: cabeceras(cuerpo !== undefined),
@@ -39,7 +40,14 @@ export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 
   });
   if (!res.ok) return lanzarError(res, ignorar401);
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return (blob ? await res.blob() : await res.json()) as T;
 }
 
 export const mensajeDeError = (e: unknown) => (e instanceof Error ? e.message : "Ocurrió un error inesperado");
+
+/** null cuando la API responde `status` (p. ej. 404 "no existe" o 409 "aún no"); los demás errores siguen. */
+export const nuloSi = <T>(status: number, promesa: Promise<T>): Promise<T | null> =>
+  promesa.catch((e: unknown) => {
+    if (e instanceof ErrorApi && e.status === status) return null;
+    throw e;
+  });

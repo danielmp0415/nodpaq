@@ -1,0 +1,10 @@
+/* Lista de paradas de 09b: las propias resaltadas en ámbar, como sus marcadores. */
+.lista { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lista li { display: flex; gap: var(--space-12); align-items: center; padding: 10px var(--space-8); border-radius: var(--radius-input); }
+.lista li.propia { background: var(--color-secondary-100); }
+.numero { display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border-radius: 14px; background: var(--color-primary-700); color: var(--color-base-blanco); font: 700 12px/1.4 var(--font-mono); }
+.propia .numero { background: var(--color-secondary-500); color: var(--color-neutral-900); }
+.texto { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.texto strong { font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.hora { font: 500 14px/1.4 var(--font-mono); color: var(--color-neutral-900); }
+.nota { margin: var(--space-8) 0 0; font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
