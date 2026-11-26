@@ -9,6 +9,7 @@ type Sesion = {
   cerrar: () => void;
   renombrar: (nombre: string) => void;
   aviso: string | null;
+  cargando: boolean; // true mientras se restaura la sesión guardada
 };
 
 const PANELES: Record<Rol, string> = {
@@ -38,16 +39,16 @@ function aUsuario(token: string, p: PerfilDTO): Usuario {
   };
 }
 
-type Acciones = { setUsuario: (u: Usuario) => void; cerrar: () => void; setAviso: (a: string) => void };
+type Acciones = { setUsuario: (u: Usuario) => void; cerrar: () => void; setAviso: (a: string) => void; setCargando: (c: boolean) => void };
 
 // Restaura la sesión guardada y escucha la expiración que emite el cliente de API.
-function useRestaurarSesion({ setUsuario, cerrar, setAviso }: Acciones) {
+function useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando }: Acciones) {
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
       api<PerfilDTO>("/perfil").then(
-        (perfil) => setUsuario(aUsuario(token, perfil)),
-        () => localStorage.removeItem("token"),
+        (perfil) => { setUsuario(aUsuario(token, perfil)); setCargando(false); },
+        () => { localStorage.removeItem("token"); setCargando(false); },
       );
     }
     const alExpirar = () => {
@@ -56,12 +57,13 @@ function useRestaurarSesion({ setUsuario, cerrar, setAviso }: Acciones) {
     };
     window.addEventListener("sesion-expirada", alExpirar);
     return () => window.removeEventListener("sesion-expirada", alExpirar);
-  }, [setUsuario, cerrar, setAviso]);
+  }, [setUsuario, cerrar, setAviso, setCargando]);
 }
 
 export function SesionProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [cargando, setCargando] = useState(() => localStorage.getItem("token") !== null);
 
   const cerrar = useCallback(() => {
     localStorage.removeItem("token");
@@ -77,9 +79,9 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   const renombrar = useCallback((nombre: string) => setUsuario((u) => u && { ...u, nombre }), []);
 
-  useRestaurarSesion({ setUsuario, cerrar, setAviso });
+  useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando });
 
-  const valor = useMemo(() => ({ usuario, iniciar, cerrar, renombrar, aviso }), [usuario, iniciar, cerrar, renombrar, aviso]);
+  const valor = useMemo(() => ({ usuario, iniciar, cerrar, renombrar, aviso, cargando }), [usuario, iniciar, cerrar, renombrar, aviso, cargando]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
 

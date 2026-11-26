@@ -1,43 +1,52 @@
+import { BadgeCheck, Building2, Map, Navigation, Package, PackagePlus, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { NavLink, Outlet } from "react-router";
 import type { Rol } from "../api/tipos";
 import logo from "../assets/logo.svg";
 import { useSesion } from "../sesion/sesion";
 import estilos from "./Layout.module.css";
 
-export const MENUS: Record<Rol, { texto: string; a: string }[]> = {
+export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[]> = {
   CLIENTE: [
-    { texto: "Panel", a: "/empresa" },
-    { texto: "Nuevo pedido", a: "/empresa/pedidos/nuevo" },
-    { texto: "Pedidos de la sucursal", a: "/empresa/pedidos" },
-    { texto: "Perfil", a: "/empresa/perfil" },
+    { texto: "Panel", a: "/empresa", icono: LayoutDashboard },
+    { texto: "Nuevo pedido", a: "/empresa/pedidos/nuevo", icono: PackagePlus },
+    { texto: "Pedidos de la sucursal", a: "/empresa/pedidos", icono: Package },
+    { texto: "Perfil", a: "/empresa/perfil", icono: User },
   ],
   ADMIN_CLIENTE: [
-    { texto: "Panel", a: "/empresa" },
-    { texto: "Nuevo pedido", a: "/empresa/pedidos/nuevo" },
-    { texto: "Pedidos", a: "/empresa/pedidos" },
-    { texto: "Sucursales", a: "/empresa/sucursales" },
-    { texto: "Perfil y empresa", a: "/empresa/perfil" },
+    { texto: "Panel", a: "/empresa", icono: LayoutDashboard },
+    { texto: "Nuevo pedido", a: "/empresa/pedidos/nuevo", icono: PackagePlus },
+    { texto: "Pedidos", a: "/empresa/pedidos", icono: Package },
+    { texto: "Sucursales", a: "/empresa/sucursales", icono: Building2 },
+    { texto: "Perfil y empresa", a: "/empresa/perfil", icono: User },
   ],
   ADMIN_TRANSPORTISTA: [
-    { texto: "Panel", a: "/transportista" },
-    { texto: "Rutas", a: "/transportista/rutas" },
-    { texto: "Flota", a: "/transportista/flota" },
-    { texto: "Conductores", a: "/transportista/conductores" },
-    { texto: "Perfil y empresa", a: "/transportista/perfil" },
+    { texto: "Panel", a: "/transportista", icono: LayoutDashboard },
+    { texto: "Rutas", a: "/transportista/rutas", icono: Route },
+    { texto: "Flota", a: "/transportista/flota", icono: Truck },
+    { texto: "Conductores", a: "/transportista/conductores", icono: Users },
+    { texto: "Perfil y empresa", a: "/transportista/perfil", icono: User },
   ],
   CONDUCTOR: [
-    { texto: "Ruta de hoy", a: "/conductor" },
-    { texto: "Mis rutas", a: "/conductor/rutas" },
-    { texto: "Perfil", a: "/conductor/perfil" },
+    { texto: "Ruta de hoy", a: "/conductor", icono: Navigation },
+    { texto: "Mis rutas", a: "/conductor/rutas", icono: Map },
+    { texto: "Perfil", a: "/conductor/perfil", icono: User },
   ],
   ADMIN_PLATAFORMA: [
-    { texto: "Panel", a: "/plataforma" },
-    { texto: "Aprobaciones", a: "/plataforma/aprobaciones" },
-    { texto: "Pedidos", a: "/plataforma/pedidos" },
-    { texto: "Rutas", a: "/plataforma/rutas" },
-    { texto: "Incidencias", a: "/plataforma/incidencias" },
-    { texto: "Perfil", a: "/plataforma/perfil" },
+    { texto: "Panel", a: "/plataforma", icono: LayoutDashboard },
+    { texto: "Aprobaciones", a: "/plataforma/aprobaciones", icono: BadgeCheck },
+    { texto: "Pedidos", a: "/plataforma/pedidos", icono: Package },
+    { texto: "Rutas", a: "/plataforma/rutas", icono: Route },
+    { texto: "Incidencias", a: "/plataforma/incidencias", icono: TriangleAlert },
+    { texto: "Perfil", a: "/plataforma/perfil", icono: User },
   ],
+};
+
+const ROLES: Record<Rol, string> = {
+  CLIENTE: "Usuario de sucursal",
+  ADMIN_CLIENTE: "Administrador de empresa",
+  ADMIN_TRANSPORTISTA: "Administrador de transportista",
+  CONDUCTOR: "Conductor",
+  ADMIN_PLATAFORMA: "Administrador de la plataforma",
 };
 
 const AVISO = "Tu cuenta está pendiente de aprobación. Puedes registrar tu flota; recibirás rutas cuando la aprobemos.";
@@ -50,6 +59,7 @@ function PieUsuario() {
     <div className={estilos.pie}>
       <strong>{usuario.nombre}</strong>
       {donde && <span>{donde}</span>}
+      <span className={estilos.rol}>{ROLES[usuario.rol]}</span>
       <button type="button" onClick={cerrar}>Cerrar sesión</button>
     </div>
   );
@@ -72,7 +82,7 @@ export function Layout() {
         </div>
         <nav className={estilos.menu}>
           {MENUS[usuario.rol].map((m) => (
-            <NavLink key={m.a} to={m.a} end>{m.texto}</NavLink>
+            <NavLink key={m.a} to={m.a} end><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</NavLink>
           ))}
         </nav>
         <PieUsuario />

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
+import { rutas } from "../rutas";
+import { SesionProvider } from "../sesion/sesion";
+import { jwtFalso, perfilFalso } from "../test/fetch";
+import { vi } from "vitest";
 import { montarConSesion, montarSinSesion } from "../test/montar";
 
 describe("RutaProtegida", () => {
@@ -32,5 +37,25 @@ describe("RutaProtegida", () => {
   it("ruta inexistente muestra la página 404 (E1)", () => {
     montarSinSesion("/no-existe");
     expect(screen.getByText("Esta ruta no lleva a ninguna parte")).toBeTruthy();
+  });
+
+  it("con token guardado y /perfil lento no redirige a /login y muestra la página al llegar", async () => {
+    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
+    let responder: (r: Response) => void = () => undefined;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => { responder = r; })));
+    const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
+    render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
+    expect(screen.getByText("Cargando…")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/conductor");
+    await act(() => { responder(new Response(JSON.stringify(perfilFalso("CONDUCTOR")), { status: 200 })); return Promise.resolve(); });
+    expect(await screen.findByRole("heading", { name: "Ruta de hoy" })).toBeTruthy();
+  });
+
+  it("token inválido: termina de cargar y va a /login", async () => {
+    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 500 }))));
+    const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
+    render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
+    expect(await screen.findByText("Iniciar sesión")).toBeTruthy();
   });
 });
