@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api } from "../api/cliente";
+import { api, ErrorApi } from "../api/cliente";
 import type { PerfilDTO, Rol } from "../api/tipos";
 
 type Usuario = { rol: Rol; nombre: string; organizacion: string | null; sucursal: string | null; estadoTransportista: string | null };
@@ -46,10 +46,14 @@ function useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando }: Accio
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (token) {
-      api<PerfilDTO>("/perfil").then(
-        (perfil) => { setUsuario(aUsuario(token, perfil)); setCargando(false); },
-        () => { localStorage.removeItem("token"); setCargando(false); },
-      );
+      api<PerfilDTO>("/perfil")
+        .then((perfil) => setUsuario(aUsuario(token, perfil)))
+        .catch((e: unknown) => {
+          localStorage.removeItem("token");
+          // un 401 ya avisa con el evento "sesion-expirada"
+          if (!(e instanceof ErrorApi && e.status === 401)) setAviso("No se pudo restaurar la sesión, vuelve a iniciar sesión");
+        })
+        .finally(() => setCargando(false));
     }
     const alExpirar = () => {
       cerrar();
@@ -72,9 +76,14 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   const iniciar = useCallback(async (token: string) => {
     localStorage.setItem("token", token);
-    const perfil = await api<PerfilDTO>("/perfil");
-    setAviso(null);
-    setUsuario(aUsuario(token, perfil));
+    try {
+      const usuario = aUsuario(token, await api<PerfilDTO>("/perfil"));
+      setAviso(null);
+      setUsuario(usuario);
+    } catch (e) {
+      localStorage.removeItem("token");
+      throw e;
+    }
   }, []);
 
   const renombrar = useCallback((nombre: string) => setUsuario((u) => u && { ...u, nombre }), []);

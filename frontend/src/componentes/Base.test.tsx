@@ -36,6 +36,15 @@ describe("Modal", () => {
     expect(document.activeElement).toBe(screen.getByText("abrir"));
   });
 
+  it("Esc cierra aunque el foco esté fuera de la caja", async () => {
+    const alCerrar = vi.fn();
+    render(<ModalDePrueba alCerrar={alCerrar} />);
+    await userEvent.click(screen.getByText("abrir"));
+    (document.activeElement as HTMLElement).blur();
+    await userEvent.keyboard("{Escape}");
+    expect(alCerrar).toHaveBeenCalledTimes(1);
+  });
+
   it("se cierra con clic en el fondo, no dentro de la caja", async () => {
     const alCerrar = vi.fn();
     render(<ModalDePrueba alCerrar={alCerrar} />);

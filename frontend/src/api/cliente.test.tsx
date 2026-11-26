@@ -3,6 +3,11 @@ import { api, ErrorApi } from "./cliente";
 import { simularApi } from "../test/fetch";
 
 describe("api", () => {
+  it("fallo de red lanza ErrorApi 0 en español", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))));
+    await expect(api("/x")).rejects.toMatchObject({ status: 0, message: "No se pudo conectar con el servidor" });
+  });
+
   it("envía el token y devuelve el JSON", async () => {
     localStorage.setItem("token", "abc");
     const mock = simularApi({ "POST /x": { cuerpo: { ok: 1 } } });

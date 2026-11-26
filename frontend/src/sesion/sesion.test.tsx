@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { panelDeRol, SesionProvider, useSesion } from "./sesion";
@@ -32,6 +33,35 @@ describe("sesión", () => {
     });
     montar();
     expect(await screen.findByText("ADMIN_TRANSPORTISTA|Usuario de prueba|TransRD|null|PENDIENTE")).toBeTruthy();
+  });
+
+  it("restaurar con /perfil 500: quita el token, termina de cargar y avisa", async () => {
+    localStorage.setItem("token", jwtFalso("CLIENTE"));
+    simularApi({ "GET /perfil": { status: 500 } });
+    montar();
+    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
+    expect(localStorage.getItem("token")).toBeNull();
+  });
+
+  it("restaurar con token malformado: quita el token y avisa", async () => {
+    localStorage.setItem("token", "basura");
+    simularApi({ "GET /perfil": { cuerpo: perfilFalso("CLIENTE") } });
+    montar();
+    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
+    expect(localStorage.getItem("token")).toBeNull();
+  });
+
+  it("iniciar con /perfil fallando rechaza y quita el token", async () => {
+    simularApi({ "GET /perfil": { status: 500 } });
+    const capturado: { iniciar?: (t: string) => Promise<void> } = {};
+    function Captura() {
+      const { iniciar } = useSesion();
+      useEffect(() => { capturado.iniciar = iniciar; }, [iniciar]);
+      return null;
+    }
+    render(<SesionProvider><Captura /></SesionProvider>);
+    await expect(capturado.iniciar?.(jwtFalso("CLIENTE"))).rejects.toThrow();
+    expect(localStorage.getItem("token")).toBeNull();
   });
 
   it("iniciar con empresa y sucursal, renombrar y cerrar sin tocar dispositivo", async () => {

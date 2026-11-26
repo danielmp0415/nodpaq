@@ -34,6 +34,8 @@ export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 
     method: metodo,
     headers: cabeceras(cuerpo !== undefined),
     body: cuerpo === undefined ? null : JSON.stringify(cuerpo),
+  }).catch(() => {
+    throw new ErrorApi(0, "No se pudo conectar con el servidor");
   });
   if (!res.ok) return lanzarError(res, ignorar401);
   if (res.status === 204) return undefined as T;

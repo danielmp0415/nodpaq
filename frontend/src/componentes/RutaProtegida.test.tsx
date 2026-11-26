@@ -1,10 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { rutas } from "../rutas";
 import { SesionProvider } from "../sesion/sesion";
 import { jwtFalso, perfilFalso } from "../test/fetch";
-import { vi } from "vitest";
 import { montarConSesion, montarSinSesion } from "../test/montar";
 
 describe("RutaProtegida", () => {
@@ -57,5 +56,14 @@ describe("RutaProtegida", () => {
     const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
     render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
     expect(await screen.findByText("Iniciar sesión")).toBeTruthy();
+  });
+
+  it("token malformado: termina en /login con aviso, sin quedarse cargando", async () => {
+    localStorage.setItem("token", "basura");
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(perfilFalso("CONDUCTOR")), { status: 200 }))));
+    const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
+    render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
+    expect(await screen.findByText("Iniciar sesión")).toBeTruthy();
+    expect(localStorage.getItem("token")).toBeNull();
   });
 });
