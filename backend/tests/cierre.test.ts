@@ -80,9 +80,9 @@ describe("cerrarRuta", () => {
     await flota([10000]);
     const a = (await crear()).pedido;
     const primera = new Date();
-    await cerrarRuta(a.rutaId, primera);
+    expect(await cerrarRuta(a.rutaId, primera)).toBe(true);
     const horas = (await paradasDe(a.rutaId)).map((p) => p.horaEstimada);
-    await cerrarRuta(a.rutaId, new Date(primera.getTime() + 3_600_000));
+    expect(await cerrarRuta(a.rutaId, new Date(primera.getTime() + 3_600_000))).toBe(false);
     expect((await paradasDe(a.rutaId)).map((p) => p.horaEstimada)).toEqual(horas);
     const facturas = await prisma.factura.findMany();
     expect(facturas).toHaveLength(1);
@@ -90,7 +90,7 @@ describe("cerrarRuta", () => {
   });
 
   it("ruta inexistente: no hace nada", async () => {
-    await expect(cerrarRuta(999, new Date())).resolves.toBeUndefined();
+    expect(await cerrarRuta(999, new Date())).toBe(false);
   });
 });
 
@@ -135,6 +135,17 @@ describe("cerrarRutasVencidas", () => {
     expect(await cerrarRutasVencidas(corte)).toBe(1);
     expect((await prisma.ruta.findUniqueOrThrow({ where: { id: f.rutaId } })).estado).toBe("PROGRAMADA");
     expect((await prisma.ruta.findUniqueOrThrow({ where: { id: f1.rutaId } })).estado).toBe("ABIERTA");
+  });
+
+  it("una ruta sin pedidos no se cierra ni se cuenta", async () => {
+    await flota([10000]);
+    const a = (await crear()).pedido;
+    await prisma.paradaRuta.deleteMany();
+    await prisma.pedido.update({ where: { id: a.id }, data: { rutaId: null } });
+    const corte = corteDe(parsearFecha(fechaEnDias(2)));
+    expect(await cerrarRutasVencidas(corte)).toBe(0);
+    expect((await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } })).estado).toBe("ABIERTA");
+    expect(await prisma.factura.count()).toBe(0);
   });
 
   it("si una ruta falla, registra el error y sigue con las demás", async () => {

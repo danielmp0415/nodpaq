@@ -1,5 +1,5 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
@@ -28,6 +28,10 @@ beforeEach(async () => {
   cliente = await crearEmpresa(app);
   t1 = await flota();
   t2 = await flota();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 async function crear(extra: Record<string, unknown> = {}): Promise<{ id: number; rutaId: number }> {
@@ -88,6 +92,10 @@ describe("GET /rutas", () => {
     expect(((await get(`/rutas?fecha=${fechaEnDias(3)}`, ap.token)).body as Ruta[]).map((x) => x.id)).toEqual([c.rutaId]);
     expect(((await get(`/rutas?fecha=${fechaEnDias(2)}`, t1.token)).body as Ruta[]).map((x) => x.id)).toEqual([a.rutaId]);
     expect((await get("/rutas?fecha=2027-02-30", ap.token)).status).toBe(400);
+    // Consultas por lote: las paradas de las 3 rutas salen de una sola consulta.
+    const paradas = vi.spyOn(prisma.paradaRuta, "findMany");
+    expect(((await get("/rutas", ap.token)).body as Ruta[])).toHaveLength(3);
+    expect(paradas).toHaveBeenCalledTimes(1);
     expect((await get("/rutas", cliente.token)).status).toBe(403);
   });
 });

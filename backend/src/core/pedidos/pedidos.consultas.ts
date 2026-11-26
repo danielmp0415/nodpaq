@@ -34,6 +34,14 @@ export async function marcarProgramados(tx: Prisma.TransactionClient, ids: numbe
   await tx.pedido.updateMany({ where: { id: { in: ids }, estado: EstadoPedido.ASIGNADO }, data: { estado: EstadoPedido.PROGRAMADO } });
 }
 
+/** Ids de los pedidos de cada ruta, en una sola consulta. */
+export async function pedidosDeRutas(rutaIds: number[]): Promise<Map<number, number[]>> {
+  const filas = await prisma.pedido.findMany({ where: { rutaId: { in: rutaIds } }, select: { id: true, rutaId: true }, orderBy: { id: "asc" } });
+  const porRuta = new Map(rutaIds.map((id): [number, number[]] => [id, []]));
+  for (const f of filas) porRuta.get(f.rutaId!)?.push(f.id);
+  return porRuta;
+}
+
 export async function datosRuteo(ids: number[]): Promise<DatosRuteoPedido[]> {
   const filas = await prisma.pedido.findMany({
     where: { id: { in: ids } },

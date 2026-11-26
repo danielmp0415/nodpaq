@@ -759,14 +759,14 @@ it("GET /pedidos/:id/ruta: paradas ordenadas y sin direcciones ajenas", async ()
 - Modify: `src/core/pedidos/pedidos.service.ts`, `src/core/pedidos/pedidos.routes.ts`, `src/ruteo/rutas.consultas.ts`, `src/app.ts`
 
 **Interfaces:**
-- Consumes: `marcarProgramados`, `datosRuteo`, `obtenerPedidoVisible` (Tasks 9–10); `obtenerCamion`, `contactoDeCamion` (Task 5); `camionesVisibles` (Task 3); `obtenerProveedor` (Task 6); `aHoraLocal`, `corteDe`, `serializar` (Task 9).
+- Consumes: `datosRuteo`, `resumenesDePedidos`, `obtenerPedidoVisible` (Tasks 9–10); `rutasVisibles` (Task 3); `obtenerProveedor` (Task 6); `aHoraLocal`, `corteDe`, `serializar` (Task 9). Core agrega en lote: `marcarProgramados(tx, ids)`, `pedidosDeRutas`, `contactosDePedidos`, `camionesPorPlaca`, `conductoresPorId`, `conductorDelTransportista`.
 - Produces:
-  - `cerrarRuta(rutaId: number, ahora: Date): Promise<void>` — idempotente (si ya está `CERRADA` no hace nada).
-  - `cerrarRutasVencidas(ahora: Date): Promise<number>` — cierra las `ABIERTA` con `corteDe(fechaRecogida) ≤ ahora` y devuelve cuántas cerró. Si falla una ruta, se registra en log y sigue con las demás.
-  - `rutas.consultas.ts`: `facturaDePedido(pedidoId: number): Promise<FacturaDTO>` — 409 `"La factura se emite cuando la ruta cierra"` si `emitidaEn` es null; `rutasDeCamiones(ids: number[] | null, fecha?: Date): Promise<RutaDTO[]>` (`null` = todas; `RutaDTO = { id, estado, fechaRecogida, placa, conductor: { nombre, telefono } | null, distanciaTotalKm, costoPorKm?, costoTotal?, horaSalida: string, capacidadPesoKg, capacidadVolumenM3, paradas: (ParadaPlan & { pesoKg: number; volumenM3: number; estadoPedido: EstadoPedido; contacto: { empresa: string; sucursal: string; telefono: string } })[] }`; el contacto es la sucursal del pedido, o la empresa si la sucursal no tiene teléfono; la pantalla 13 de Figma calcula el orden de carga LIFO a partir de `paradas`).
+  - `cerrarRuta(rutaId: number, ahora: Date): Promise<boolean>` — idempotente: si la ruta no está `ABIERTA` (o no tiene pedidos) no hace nada y devuelve `false`.
+  - `cerrarRutasVencidas(ahora: Date): Promise<number>` — cierra (por la cola de `serializar`) las `ABIERTA` con `corteDe(fechaRecogida) ≤ ahora` y devuelve cuántas cerró de verdad. Si falla una ruta, se registra en log y sigue con las demás.
+  - `rutas.consultas.ts`: `facturaDePedido(pedidoId: number, rutaId: number | null)` — factura y datos de la ruta (core arma el `FacturaDTO`); 409 `"La factura se emite cuando la ruta cierra"` si no hay factura; `listarRutas(filtro: Prisma.RutaWhereInput /* rutasVisibles(u) */, fecha?: "YYYY-MM-DD"): Promise<RutaDTO[]>` (consultas en lote, número fijo sin importar cuántas rutas; `RutaDTO = { id, estado, fechaRecogida, placa, conductor: { nombre, telefono } | null, distanciaTotalKm, costoPorKm?, costoTotal?, horaSalida: string, capacidadPesoKg, capacidadVolumenM3, paradas: (ParadaPlan & { pesoKg: number; volumenM3: number; estadoPedido: EstadoPedido; contacto: { empresa: string; sucursal: string; telefono: string } })[] }`; `contacto` = razón social de la empresa, nombre de la sucursal y teléfono del usuario que creó el pedido (o `""`); `fechaRecogida` = día local de `fechaSalida`, `horaSalida` = ISO de `fechaSalida`; sin `codigoEntrega`; la pantalla 13 de Figma calcula el orden de carga LIFO a partir de `paradas`).
   - `FacturaDTO = { numero: string /* "REC-" + num_factura (id de la factura) con 4 dígitos, p. ej. REC-0142 */; emitidaEn: string; pedido: PedidoDTO; empresa: { nombre, rnc }; ruta: { id, placa, fechaRecogida: "YYYY-MM-DD" }; desglose: { distanciaPedidoKm, tonKm, costoRuta /* costo_total_ruta */, participacion, precio /* subtotal */, precioIndividual, ahorro, itbis, total } }`.
 
-`cerrarRuta`: se pide la matriz de las paradas en orden y se parte de `t = aHoraLocal(fechaRecogida, horaSalida)`. La parada 0 recibe `t`; para cada parada i se hace `t += minutos[i-1][i] + minutosPorParada` (RF-05.4). En una transacción: `horaEstimada` de cada parada, `Ruta.estado = CERRADA`, `cerradaEn = ahora` y `Factura.emitidaEn = ahora` para sus pedidos; después `marcarProgramados(ids)`. El orden de paradas ya es LIFO desde la inserción (RF-05.3) y el camión reservado queda confirmado (RF-05.2).
+`cerrarRuta`: se pide la matriz de las paradas en orden y se parte de `t = aHoraLocal(fechaRecogida, horaSalida)`. La parada 0 recibe `t`; para cada parada i se hace `t += minutos[i-1][i] + minutosPorParada` (RF-05.4). En una transacción: `horaEstimada` de cada parada, `Ruta.estado = PROGRAMADA` (con `updateMany` condicionado a `ABIERTA`), `llegadaEstimada` = última parada + `minutosPorParada`, una `Factura` por pedido (`emitidaEn = ahora`) y `marcarProgramados(tx, ids)`. El orden de paradas ya es LIFO desde la inserción (RF-05.3) y el camión reservado queda confirmado (RF-05.2).
 
 Integración en `crearPedido` (Task 9): si `plan.llena`, después de la transacción y dentro de `serializar` se hace `await cerrarRuta(rutaId, new Date())`. Si falla, `console.error` y el pedido igual responde 201 (el job cerrará la ruta).
 
@@ -786,7 +786,7 @@ it("cerrarRuta asigna horas crecientes desde HORA_SALIDA y programa los pedidos"
 it("pedido que llena ≥ 90% del camión cierra la ruta al crearse", async () => { /* camión de 1000 kg, pedido de 950 kg */ });
 it("ruta cerrada no recibe nuevos pedidos (el siguiente va a otra ruta)", async () => { /* … */ });
 it("cerrarRutasVencidas cierra solo las rutas con corte ≤ ahora", async () => { /* rutas para F y F+1, ahora = corte de F */ });
-it("cerrarRuta es idempotente", async () => { /* dos llamadas, cerradaEn no cambia */ });
+it("cerrarRuta es idempotente", async () => { /* dos llamadas: horas y facturas no cambian */ });
 
 it("factura: 409 antes del cierre; después incluye número y desglose", async () => {
   expect((await getFactura(pedidoId)).status).toBe(409);
@@ -801,7 +801,7 @@ it("GET /rutas?fecha= filtra por fecha; ADMIN_PLATAFORMA ve todas", async () => 
 ```
 
 - [ ] **Step 2: Ejecutar** → FAIL.
-- [ ] **Step 3: Implementar** `cierre.service.ts`, `facturaDePedido`, `rutasDeCamiones`, `GET /pedidos/:id/factura` (Core verifica la pertenencia y luego llama a ruteo), `GET /rutas` (`requireAuth("ADMIN_TRANSPORTISTA", "CONDUCTOR", "ADMIN_PLATAFORMA")`; usa `camionesVisibles` y borra `costoPorKm`/`costoTotal` si el rol es CONDUCTOR) y el cierre por capacidad en `crearPedido`.
+- [ ] **Step 3: Implementar** `cierre.service.ts`, `facturaDePedido`, `listarRutas`, `GET /pedidos/:id/factura` (Core verifica la pertenencia y luego llama a ruteo), `GET /rutas` (`requireAuth("ADMIN_TRANSPORTISTA", "CONDUCTOR", "ADMIN_PLATAFORMA")`; usa `rutasVisibles` y borra `costoPorKm`/`costoTotal` si el rol es CONDUCTOR) y el cierre por capacidad en `crearPedido`.
 - [ ] **Step 4: Ejecutar** → PASS (todas las pruebas, incluidas las de Task 9).
 - [ ] **Step 5: Commit** — `git commit -m "feat(ruteo): cierre de rutas, horarios estimados y facturas"`
 

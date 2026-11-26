@@ -17,29 +17,32 @@ function factura(pedidoId: number, subtotal: number, ahora: Date) {
 }
 
 /** Todo o nada; el `updateMany` con estado ABIERTA evita que dos cierres simultáneos emitan facturas dos veces. */
-async function guardarCierre(tx: Prisma.TransactionClient, c: Cierre): Promise<void> {
+async function guardarCierre(tx: Prisma.TransactionClient, c: Cierre): Promise<boolean> {
   const { count } = await tx.ruta.updateMany({
     where: { id: c.ruta.id, estado: EstadoRuta.ABIERTA },
     data: { estado: EstadoRuta.PROGRAMADA, llegadaEstimada: c.llegada },
   });
-  if (count !== 1) return;
+  if (count !== 1) return false;
   for (const [i, p] of c.secuencia.entries()) {
     await tx.paradaRuta.update({ where: { pedidoId_tipo: { pedidoId: p.pedidoId, tipo: p.tipo } }, data: { horaEstimada: c.horas[i] } });
   }
   const ids = [...c.precios.keys()];
   await tx.factura.createMany({ data: ids.map((id) => factura(id, c.precios.get(id)!, c.ahora)) });
   await marcarProgramados(tx, ids);
+  return true;
 }
 
-/** Cierra la ruta (RF-04.3, RF-05.1–05.4): horas de parada, llegada final, facturas y pedidos PROGRAMADO. Si no está ABIERTA, no hace nada. */
-export async function cerrarRuta(rutaId: number, ahora: Date): Promise<void> {
+/** Cierra la ruta (RF-04.3, RF-05.1–05.4): horas de parada, llegada final, facturas y pedidos PROGRAMADO.
+ * Devuelve si la cerró: no hace nada si no está ABIERTA o no tiene pedidos. */
+export async function cerrarRuta(rutaId: number, ahora: Date): Promise<boolean> {
   const ruta = await prisma.ruta.findUnique({ where: { id: rutaId } });
-  if (ruta?.estado !== EstadoRuta.ABIERTA) return;
+  if (ruta?.estado !== EstadoRuta.ABIERTA) return false;
   const { secuencia, pedidos } = await cargarRuta(ruta);
+  if (pedidos.length === 0) return false;
   const [dist, resumenes] = await Promise.all([medir(pedidos), resumenesDePedidos(pedidos.map((p) => p.id))]);
   const { horas, llegada } = horasDeParadas(secuencia, dist.minutos, ruta.fechaSalida);
   const precios = new Map([...resumenes].map(([id, r]) => [id, r.precioCotizado]));
-  await prisma.$transaction((tx) => guardarCierre(tx, { ruta, secuencia, horas, llegada, precios, ahora }));
+  return prisma.$transaction((tx) => guardarCierre(tx, { ruta, secuencia, horas, llegada, precios, ahora }));
 }
 
 /** Cierra las rutas ABIERTA cuyo corte ya pasó. Pasa por la cola para no cruzarse con un pedido que se está consolidando. */
@@ -49,8 +52,7 @@ export async function cerrarRutasVencidas(ahora: Date): Promise<number> {
   let cerradas = 0;
   for (const r of vencidas) {
     try {
-      await serializar(() => cerrarRuta(r.id, ahora));
-      cerradas++;
+      if (await serializar(() => cerrarRuta(r.id, ahora))) cerradas++;
     } catch (e) {
       console.error(`No se pudo cerrar la ruta ${r.id}:`, e);
     }
