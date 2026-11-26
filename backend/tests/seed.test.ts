@@ -22,6 +22,7 @@ const CUENTAS = [
   ["ramon.duarte@transduarte.do", "ADMIN_TRANSPORTISTA"],
   ["juan.perez@transduarte.do", "CONDUCTOR"],
   ["julio.almonte@transcibao.do", "ADMIN_TRANSPORTISTA"],
+  ["edwin.tavarez@transcibao.do", "CONDUCTOR"],
 ] as const;
 
 type Login = { token: string; rol: string; requiereCodigo?: boolean };
@@ -78,8 +79,6 @@ describe("datos de demostración", () => {
     await prisma.transportista.updateMany({ where: { id: { not: 6 } }, data: { estado: "RECHAZADO" } });
     const cuerpo = { ...haciaSantiago, fechaRecogida: "2026-12-10" };
     expect((await pedir("kelvin.sosa@districaribe.do", cuerpo)).status).toBe(409);
-    // El seed no le da conductores a Transportes del Cibao: sin uno, ni aprobado tendría un camión asignable.
-    await prisma.conductor.create({ data: { transportistaId: 6, nombre: "Chofer", cedula: "031-0000000-0", licencia: "L-1" } });
     await prisma.transportista.update({ where: { id: 6 }, data: { estado: "APROBADO" } });
     const r = await pedir("kelvin.sosa@districaribe.do", cuerpo);
     expect(r.status).toBe(201);

@@ -67,7 +67,8 @@ INSERT INTO conductor (id_conductor, id_transportista_conductor, nombre_conducto
 (3, 2, 'Héctor Santana',    '002-3456789-3', '1982-11-05', 'LIC-C-100203'),
 (4, 3, 'Félix Rosario',     '031-4567890-4', '1988-01-30', 'LIC-C-100204'),
 (5, 4, 'Wilson Batista',    '023-5678901-5', '1979-09-18', 'LIC-C-100205'),
-(6, 5, 'Rafael Núñez',      '047-6789012-6', '1993-05-09', 'LIC-C-100206');
+(6, 5, 'Rafael Núñez',      '047-6789012-6', '1993-05-09', 'LIC-C-100206'),
+(7, 6, 'Edwin Tavárez',     '031-7890123-7', '1991-02-17', 'LIC-C-100207');
 
 INSERT INTO vehiculo (placa_vehiculo, id_transportista_vehiculo, alto_vehiculo, ancho_vehiculo, profundidad_vehiculo, capacidad_peso_kg_vehiculo, capacidad_volumen_m3_vehiculo, poliza_seguro_vehiculo, vencimiento_poliza_vehiculo, costo_km_vehiculo) VALUES
 ('L000101', 1, 2.60, 2.40, 7.20, 10000.00, 44.93, 'POL-SEG-0001', '2027-03-31', 70.00),
@@ -98,7 +99,8 @@ INSERT INTO usuario_conductor (id_usuario_transportista, id_transportista_usuari
 (5, 3, 5, 'Félix Rosario',    'felix.rosario@delnorte.do',    '809-555-0205', 'frosario',  '$2a$10$QgkpLd/eegXO04T4j7XAD.CyGVgLgULkuJXGILDERVCOqhpJiSirC', 'ACTIVO', TRUE,  4),
 (6, 4, 5, 'Wilson Batista',   'wilson.batista@logoriental.do','849-555-0206', 'wbatista',  '$2a$10$QgkpLd/eegXO04T4j7XAD.CyGVgLgULkuJXGILDERVCOqhpJiSirC', 'ACTIVO', FALSE, 5),
 (7, 5, 5, 'Rafael Núñez',     'rafael.nunez@transvega.do',    '809-555-0207', 'rnunez',    '$2a$10$QgkpLd/eegXO04T4j7XAD.CyGVgLgULkuJXGILDERVCOqhpJiSirC', 'ACTIVO', FALSE, 6),
-(8, 6, 4, 'Julio Almonte',    'julio.almonte@transcibao.do',  '809-555-0311', 'jalmonte',  '$2a$10$QgkpLd/eegXO04T4j7XAD.CyGVgLgULkuJXGILDERVCOqhpJiSirC', 'ACTIVO', FALSE, NULL);
+(8, 6, 4, 'Julio Almonte',    'julio.almonte@transcibao.do',  '809-555-0311', 'jalmonte',  '$2a$10$QgkpLd/eegXO04T4j7XAD.CyGVgLgULkuJXGILDERVCOqhpJiSirC', 'ACTIVO', FALSE, NULL),
+(9, 6, 5, 'Edwin Tavárez',    'edwin.tavarez@transcibao.do',  '809-555-0312', 'etavarez',  '$2a$10$QgkpLd/eegXO04T4j7XAD.CyGVgLgULkuJXGILDERVCOqhpJiSirC', 'ACTIVO', FALSE, 7);
 
 INSERT INTO usuario_admin (id_admin_sistema, id_tipo_usuario_admin_sistema, nombre_admin_sistema, correo_admin_sistema, telefono_admin_sistema, usuario_admin_sistema, clave_admin_sistema, estado_admin_sistema, fecha_registro_admin_sistema, dos_pasos_activo_admin_sistema) VALUES
 (1, 1, 'Andrea Cabrera',  'andrea.cabrera@plataformalog.do', '809-555-0301', 'acabrera', '$2a$10$QgkpLd/eegXO04T4j7XAD.CyGVgLgULkuJXGILDERVCOqhpJiSirC', 'ACTIVO',   '2026-01-01 08:00', FALSE),
