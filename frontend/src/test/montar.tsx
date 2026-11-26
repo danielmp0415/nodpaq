@@ -1,3 +1,4 @@
+import { StrictMode } from "react";
 import { expect } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider, type InitialEntry } from "react-router";
@@ -23,11 +24,13 @@ export function montarSinSesion(ruta: string) {
 }
 
 // Como montarConSesion, pero con más rutas de API simuladas desde el primer render.
-type Montaje = { rol: Rol; ruta: InitialEntry; api?: Parameters<typeof simularApi>[0]; perfil?: Partial<PerfilDTO> };
-export function montarConApi({ rol, ruta, api = {}, perfil = {} }: Montaje) {
+// `estricto`: dentro de <StrictMode>, como main.tsx (los efectos corren dos veces).
+type Montaje = { rol: Rol; ruta: InitialEntry; api?: Parameters<typeof simularApi>[0]; perfil?: Partial<PerfilDTO>; estricto?: boolean };
+export function montarConApi({ rol, ruta, api = {}, perfil = {}, estricto = false }: Montaje) {
   localStorage.setItem("token", jwtFalso(rol));
   const fetchMock = simularApi({ "GET /perfil": { cuerpo: perfilFalso(rol, perfil) }, ...api });
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
-  render(<SesionProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></SesionProvider>);
+  const app = <SesionProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></SesionProvider>;
+  render(estricto ? <StrictMode>{app}</StrictMode> : app);
   return { router, fetchMock };
 }

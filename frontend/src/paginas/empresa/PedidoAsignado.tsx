@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { obtenerPedido, obtenerRuta } from "../../api/pedidos";
 import type { PedidoDTO } from "../../api/tipos";
@@ -32,8 +32,10 @@ function useAvisoCreado(id: number) {
   const navegar = useNavigate();
   const { pathname, state } = useLocation() as { pathname: string; state: { nuevo?: boolean } | null };
   const nuevo = state?.nuevo === true;
+  const mostrado = useRef(false); // StrictMode corre el efecto dos veces antes de que se borre el state
   useEffect(() => {
-    if (!nuevo) return;
+    if (!nuevo || mostrado.current) return;
+    mostrado.current = true;
     toast(`Pedido ${codigoPedido(id)} creado`);
     void navegar(pathname, { replace: true, state: null });
   }, [nuevo, id, toast, navegar, pathname]);
