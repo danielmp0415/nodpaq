@@ -84,8 +84,7 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
       const data = { rutaId, precioCotizado, precioIndividual, distanciaCompartidaKm: round2(distanciaPedidoKm) };
       return tx.pedido.update({ where: { id }, data, include: incluir });
     });
-    const { precio, precioIndividual: individual, tonKm, participacion } = plan.cotizacion;
-    return { pedido: aDTO(fila, { precioCotizado: precio, precioIndividual: individual, tonKm, participacion }, null), evaluacion: plan.evaluacion };
+    return { pedido: (await aDTOs([fila]))[0], evaluacion: plan.evaluacion };
   });
 }
 

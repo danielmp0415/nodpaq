@@ -13,7 +13,7 @@ const cercano = {
 };
 
 type Ped = { id: number; estado: string; rutaId: number; precioCotizado: number; precioIndividual: number; ahorro: number; participacion: number; tonKm: number; sucursal: { id: number } };
-type Parada = { orden: number; tipo: string; propia: boolean; direccion?: string; pedidoId?: number; lat: number };
+type Parada = { orden: number; tipo: string; propia: boolean; direccion?: string; pedidoId?: number; lat: number; lng: number };
 type Plan = { rutaId: number; estado: string; distanciaTotalKm: number; paradas: Parada[]; ocupacion: { capacidadPesoKg: number; capacidadVolumenM3: number; cargas: object[] } };
 
 let cedula = 0;
@@ -117,22 +117,36 @@ describe("GET /pedidos/:id/ruta", () => {
     ajenas.forEach((p) => {
       expect(p).not.toHaveProperty("direccion");
       expect(p).not.toHaveProperty("pedidoId");
-      expect(typeof p.lat).toBe("number");
+      expect(p.lat).toBe(Math.round(p.lat * 100) / 100);
+      expect(p.lng).toBe(Math.round(p.lng * 100) / 100);
     });
-    expect(plan.paradas.filter((p) => p.propia).every((p) => p.direccion !== undefined && p.pedidoId === pA.id)).toBe(true);
+    const propias = plan.paradas.filter((p) => p.propia);
+    expect(propias.map((p) => [p.lat, p.lng])).toEqual([[18.48, -69.965], [18.555, -69.9]]);
+    expect(ajenas.map((p) => [p.lat, p.lng])).toEqual([[18.49, -69.95], [18.55, -69.91]]);
+    expect(propias.every((p) => p.direccion !== undefined && p.pedidoId === pA.id)).toBe(true);
     expect(JSON.stringify(plan)).not.toContain(`"pedidoId":${pB.id}`);
   });
 
   it("ocupacion: mi carga etiquetada TÚ y las demás B, C en orden de recogida", async () => {
     const pA = await crear(a.token);
-    await crear(b.token, cercano);
+    const pB = await crear(b.token, cercano);
     const c = await crearEmpresa(app);
-    await crear(c.token, { ...cercano, origen: { ...cercano.origen, lat: 18.495 }, pesoKg: 500, volumenM3: 1 });
+    const pC = await crear(c.token, { ...cercano, origen: { ...cercano.origen, lat: 18.495 }, pesoKg: 500, volumenM3: 1 });
     const planA = (await get(`/pedidos/${pA.id}/ruta`, a.token)).body as Plan;
     expect(planA.ocupacion).toMatchObject({ capacidadPesoKg: 10000, capacidadVolumenM3: 30 });
     expect(planA.ocupacion.cargas.map((x) => (x as { etiqueta: string }).etiqueta)).toEqual(["TÚ", "B", "C"]);
     planA.ocupacion.cargas.forEach((x) => expect(x).not.toHaveProperty("pedidoId"));
-    expect(planA.ocupacion.cargas.map((x) => (x as { pesoKg: number }).pesoKg).sort()).toEqual([1000, 1000, 500]);
+    // Orden de recogida = orden de las paradas RECOGIDA; C (500 kg) es el pedido de la tercera empresa.
+    const pesos = new Map([[pA.id, 1000], [pB.id, 1000], [pC.id, 500]]);
+    const ap = await crearUsuario("ADMIN_PLATAFORMA");
+    const completo = (await get(`/pedidos/${pA.id}/ruta`, ap.token)).body as Plan;
+    const orden = completo.paradas.filter((p) => p.tipo === "RECOGIDA").map((p) => pesos.get(p.pedidoId!));
+    expect(planA.ocupacion.cargas.map((x) => (x as { pesoKg: number }).pesoKg)).toEqual(orden);
+  });
+
+  it("pedido de otra empresa → 404", async () => {
+    const pB = await crear(b.token);
+    expect((await get(`/pedidos/${pB.id}/ruta`, a.token)).status).toBe(404);
   });
 
   it("pedido sin ruta → 404; ADMIN_PLATAFORMA conserva direcciones e ids", async () => {
@@ -154,8 +168,9 @@ describe("enmascararPlan", () => {
     const base = { rutaId: 1, estado: "ABIERTA" as const, distanciaTotalKm: 1, ocupacion: { capacidadPesoKg: 1, capacidadVolumenM3: 1, cargas: [{ pedidoId: 9, pesoKg: 1, volumenM3: 1 }, { pedidoId: 7, pesoKg: 1, volumenM3: 1 }] } };
     const parada = (pedidoId: number) => ({ orden: 0, tipo: "RECOGIDA" as const, pedidoId, lat: 1, lng: 2, direccion: "x", horaEstimada: null });
     const plan = { ...base, paradas: [parada(7), parada(9)] };
-    const c = enmascararPlan(plan, 7, "CLIENTE");
-    expect(c.paradas).toEqual([{ ...parada(7), propia: true }, { orden: 0, tipo: "RECOGIDA", lat: 1, lng: 2, horaEstimada: null, propia: false }]);
+    const ajena = { ...parada(9), lat: 18.4949, lng: -69.9551 };
+    const c = enmascararPlan({ ...plan, paradas: [parada(7), ajena] }, 7, "CLIENTE");
+    expect(c.paradas).toEqual([{ ...parada(7), propia: true }, { orden: 0, tipo: "RECOGIDA", lat: 18.49, lng: -69.96, horaEstimada: null, propia: false }]);
     expect(c.ocupacion.cargas.map((x) => x.etiqueta)).toEqual(["B", "TÚ"]);
     expect(enmascararPlan(plan, 7, "ADMIN_PLATAFORMA").paradas[1]).toMatchObject({ pedidoId: 9, direccion: "x", propia: false });
   });

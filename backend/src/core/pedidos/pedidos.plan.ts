@@ -6,16 +6,18 @@ import { obtenerPedidoVisible } from "./pedidos.service.js";
 type ParadaVista = Omit<ParadaPlan, "direccion" | "pedidoId"> & { direccion?: string; pedidoId?: number; propia: boolean };
 
 // B, C, D… para las cargas ajenas: nunca se expone qué pedido es.
+// ~1 km: suficiente para el mapa, no revela la dirección de otra empresa.
+const aprox = (n: number) => Math.round(n * 100) / 100;
 const etiquetaAjena = (i: number) => String.fromCharCode(66 + i);
 
-/** Los clientes ven lat/lng de las paradas ajenas (el mapa las necesita) pero no su dirección ni su pedido. */
+/** Los clientes ven las paradas ajenas con coordenadas aproximadas, sin dirección ni pedido. */
 export function enmascararPlan(plan: PlanDeRuta, pedidoId: number, rol: UsuarioSesion["rol"]) {
   const verTodo = rol === "ADMIN_PLATAFORMA";
   const paradas = plan.paradas.map((p): ParadaVista => {
     const propia = p.pedidoId === pedidoId;
     if (propia || verTodo) return { ...p, propia };
     const { orden, tipo, lat, lng, horaEstimada } = p;
-    return { orden, tipo, lat, lng, horaEstimada, propia };
+    return { orden, tipo, lat: aprox(lat), lng: aprox(lng), horaEstimada, propia };
   });
   let ajenas = 0;
   const cargas = plan.ocupacion.cargas.map(({ pedidoId: id, pesoKg, volumenM3 }) => ({
