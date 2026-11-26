@@ -4,7 +4,7 @@
 set -uo pipefail
 raiz="$(cd "$(dirname "$0")/../.." && pwd)"
 # Si ya se bloqueó una vez en este turno, no insistir (evita un ciclo infinito); la CI lo atrapa.
-[ "$(jq -r '.stop_hook_active // false')" = "true" ] && exit 0
+[[ "$(jq -r '.stop_hook_active // false')" = "true" ]] && exit 0
 
 cambiados="$(git -C "$raiz" status --porcelain | awk '{print $NF}' | cut -d/ -f1 | sort -u)"
 fallo=0
@@ -16,4 +16,4 @@ for paquete in backend frontend; do
     fallo=1
   fi
 done
-[ "$fallo" = 0 ] || exit 2
+[[ "$fallo" = 0 ]] || exit 2

@@ -4,11 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [ "${1:-}" != "--si" ]; then
+if [[ "${1:-}" != "--si" ]]; then
   echo "Esto BORRA los datos locales de la BD y los reemplaza por los de db/init."
   echo "Si tienes datos que quieres conservar, primero: ./scripts/db-exportar.sh"
   read -r -p "¿Continuar? (s/N) " respuesta
-  [ "$respuesta" = "s" ] || { echo "Cancelado."; exit 0; }
+  [[ "$respuesta" = "s" ]] || { echo "Cancelado."; exit 0; }
 fi
 
 docker compose up --no-start db # asegura que exista el contenedor para leer su volumen

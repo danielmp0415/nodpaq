@@ -25,7 +25,7 @@ for i in $(seq 1 30); do
   if curl -fs http://localhost:3000/health | grep -q '"status":"ok"'; then ok=1; break; fi
   sleep 2
 done
-[ "${ok:-}" = 1 ] || { echo "FALLO: /health no respondió ok"; docker compose logs --tail=30 backend; exit 1; }
+[[ "${ok:-}" = 1 ]] || { echo "FALLO: /health no respondió ok"; docker compose logs --tail=30 backend; exit 1; }
 
 echo "==> Comprobando frontend"
 curl -fs -o /dev/null http://localhost:5173 || { echo "FALLO: frontend no responde"; exit 1; }

@@ -42,8 +42,8 @@ jobs:
 
       - name: Instalar dependencias
         run: |
-          (cd backend && npm ci && npx prisma generate)
-          (cd frontend && npm ci)
+          (cd backend && npm ci --ignore-scripts && ./node_modules/.bin/prisma generate)
+          (cd frontend && npm ci --ignore-scripts)
 
       - name: Verificar
         run: ./scripts/verificar.sh
