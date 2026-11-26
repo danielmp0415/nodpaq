@@ -105,6 +105,15 @@ export async function crearUsuario(rol: Rol, org: Org = {}): Promise<{ token: st
   return { token: firmarToken(sesion), id: sesion.id };
 }
 
+export type NuevoCamion = { placa: string; capacidadVolumenM3: number; capacidadPesoKg: number; costoPorKm: number };
+
+export async function crearCamion(app: Express, token: string, datos: Partial<NuevoCamion> = {}): Promise<{ placa: string }> {
+  const cuerpo = { placa: `P${unico()}`, capacidadVolumenM3: 30, capacidadPesoKg: 10000, costoPorKm: 5000, ...datos };
+  const res = await request(app).post("/camiones").set(auth(token)).send(cuerpo);
+  if (res.status !== 201) throw new Error(`Camión falló (${res.status}): ${JSON.stringify(res.body)}`);
+  return { placa: (res.body as { placa: string }).placa };
+}
+
 export async function crearSucursal(app: Express, token: string, nombre: string): Promise<{ id: number }> {
   const res = await request(app).post("/sucursales").set(auth(token)).send({ nombre, provincia: "Santiago", direccion: "Calle 2" });
   if (res.status !== 201) throw new Error(`Sucursal falló (${res.status}): ${JSON.stringify(res.body)}`);
