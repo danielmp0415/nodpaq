@@ -14,6 +14,7 @@ import { Sucursales } from "./paginas/empresa/Sucursales";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
 import { Perfil } from "./paginas/Perfil";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
+import { Landing } from "./paginas/publico/Landing";
 import { Login } from "./paginas/publico/Login";
 import { Recuperar } from "./paginas/publico/Recuperar";
 import { Registro } from "./paginas/publico/Registro";
@@ -31,7 +32,7 @@ export const rutas: RouteObject[] = [
       { path: "/registro", element: <Registro /> },
       { path: "/recuperar", element: <Recuperar /> },
       { path: "/restablecer", element: <Restablecer /> },
-      { path: "/", element: <RutaProtegida roles={[]} /> }, // sin sesión → /login; con sesión → su panel
+      { path: "/", element: <Landing /> }, // sin sesión → landing; con sesión → su panel
       {
         element: <RutaProtegida roles={["CLIENTE", "ADMIN_CLIENTE"]} />,
         children: [{
