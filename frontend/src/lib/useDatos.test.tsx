@@ -13,6 +13,17 @@ describe("useDatos", () => {
     expect(result.current.cargando).toBe(false);
   });
 
+  it("al cambiar deps oculta lo viejo y marca cargando", async () => {
+    const cargar = vi.fn((n: number) => Promise.resolve(`dato${n}`));
+    const { result, rerender } = renderHook(({ n }) => useDatos<string>(() => cargar(n), [n]), { initialProps: { n: 1 } });
+    await waitFor(() => expect(result.current.datos).toBe("dato1"));
+    rerender({ n: 2 });
+    expect(result.current.cargando).toBe(true);
+    expect(result.current.datos).toBeNull();
+    await waitFor(() => expect(result.current.datos).toBe("dato2"));
+    expect(result.current.cargando).toBe(false);
+  });
+
   it("expone el error", async () => {
     const { result } = renderHook(() => useDatos<string>(() => Promise.reject(new Error("falló")), []));
     await waitFor(() => expect(result.current.error).toBe("falló"));

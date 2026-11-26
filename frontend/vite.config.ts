@@ -2,7 +2,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-
 export default defineConfig({
   plugins: [react()],
   server: {
@@ -11,7 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    env: { TZ: "America/Santo_Domingo" }, // las pruebas de fechas dependen de la zona horaria
+    env: { TZ: "America/Santo_Domingo", NODE_ENV: "test" }, // TZ: fechas; NODE_ENV: React no carga su build de producción
     setupFiles: ["src/test/setup.ts"],
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
