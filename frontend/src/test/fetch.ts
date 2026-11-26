@@ -33,3 +33,9 @@ export function conSesion(rol: Rol, extra: Partial<PerfilDTO> = {}) {
   localStorage.setItem("token", jwtFalso(rol));
   return simularApi({ "GET /perfil": { cuerpo: perfilFalso(rol, extra) } });
 }
+
+// Cuerpos JSON enviados por POST a `ruta`, en orden.
+export const cuerpos = (mock: ReturnType<typeof simularApi>, ruta: string) =>
+  mock.mock.calls
+    .filter(([url]) => url.endsWith(ruta))
+    .map(([, init]) => JSON.parse(init?.body as string) as Record<string, unknown>);

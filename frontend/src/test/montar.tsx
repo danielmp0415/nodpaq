@@ -18,6 +18,6 @@ export async function montarConSesion(rol: Rol, ruta: string, extra: Partial<Per
 
 export function montarSinSesion(ruta: string) {
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
-  render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
+  render(<SesionProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></SesionProvider>);
   return router;
 }

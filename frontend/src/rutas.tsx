@@ -2,6 +2,11 @@ import type { RouteObject } from "react-router";
 import { Layout } from "./componentes/Layout";
 import { RutaProtegida } from "./componentes/RutaProtegida";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
+import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
+import { Login } from "./paginas/publico/Login";
+import { Recuperar } from "./paginas/publico/Recuperar";
+import { Registro } from "./paginas/publico/Registro";
+import { Restablecer } from "./paginas/publico/Restablecer";
 
 const pagina = (titulo: string) => <h1>{titulo}</h1>;
 
@@ -10,7 +15,11 @@ export const rutas: RouteObject[] = [
   {
     errorElement: <ErrorGeneral />,
     children: [
-      { path: "/login", element: pagina("Iniciar sesión") },
+      { path: "/login", element: <Login /> },
+      { path: "/login/codigo", element: <CodigoVerificacion /> },
+      { path: "/registro", element: <Registro /> },
+      { path: "/recuperar", element: <Recuperar /> },
+      { path: "/restablecer", element: <Restablecer /> },
       { path: "/", element: <RutaProtegida roles={[]} /> }, // sin sesión → /login; con sesión → su panel
       {
         element: <RutaProtegida roles={["CLIENTE", "ADMIN_CLIENTE"]} />,

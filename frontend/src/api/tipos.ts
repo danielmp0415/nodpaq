@@ -23,3 +23,32 @@ export type PerfilDTO = {
   sucursal: { id: number; nombre: string } | null;
   conductor: { cedula: string; licencia: string } | null;
 };
+
+export type Camion = { placa: string; capacidadVolumenM3: number; capacidadPesoKg: number; costoPorKm: number };
+export type NuevoCamion = Camion;
+
+export type RegistroEmpresa = {
+  razonSocial: string;
+  nombreComercial?: string;
+  rnc: string;
+  contacto: string;
+  correoEmpresa: string;
+  sucursal: { nombre: string; provincia: string; municipio?: string; direccion: string };
+  nombreUsuario: string;
+  telefono?: string;
+  email: string;
+  password: string;
+};
+
+export type RegistroTransportista = {
+  razonSocial: string;
+  rnc: string;
+  contacto: string;
+  correoEmpresa: string;
+  provincia: string;
+  direccion: string;
+  nombreUsuario: string;
+  telefono?: string;
+  email: string;
+  password: string;
+};

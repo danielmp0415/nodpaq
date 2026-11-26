@@ -10,7 +10,7 @@ describe("RutaProtegida", () => {
   it("sin sesión redirige a /login", () => {
     const router = montarSinSesion("/empresa");
     expect(router.state.location.pathname).toBe("/login");
-    expect(screen.getByText("Iniciar sesión")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Iniciar sesión" })).toBeTruthy();
   });
 
   it("CONDUCTOR en /transportista/flota va a /conductor", async () => {
@@ -55,7 +55,7 @@ describe("RutaProtegida", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response("{}", { status: 500 }))));
     const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
     render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
-    expect(await screen.findByText("Iniciar sesión")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeTruthy();
   });
 
   it("token malformado: termina en /login con aviso, sin quedarse cargando", async () => {
@@ -63,7 +63,7 @@ describe("RutaProtegida", () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify(perfilFalso("CONDUCTOR")), { status: 200 }))));
     const router = createMemoryRouter(rutas, { initialEntries: ["/conductor"] });
     render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
-    expect(await screen.findByText("Iniciar sesión")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeTruthy();
     expect(localStorage.getItem("token")).toBeNull();
   });
 });

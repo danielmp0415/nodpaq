@@ -5,6 +5,6 @@ import App from "./App";
 describe("App", () => {
   it("monta con sesión y rutas: sin sesión cae en /login", () => {
     render(<App />);
-    expect(screen.getByText("Iniciar sesión")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Iniciar sesión" })).toBeTruthy();
   });
 });

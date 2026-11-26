@@ -41,3 +41,5 @@ export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+export const mensajeDeError = (e: unknown) => (e instanceof Error ? e.message : "Ocurrió un error inesperado");
