@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { confirmarRecogida } from "../../api/operacion";
 import { listarRutas, type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
@@ -18,15 +19,17 @@ export const carga = (p: ParadaRutaDTO) => `${kg(p.pesoKg)} · ${m3(p.volumenM3)
 
 function Recoger({ p, alConfirmar }: { p: ParadaRutaDTO; alConfirmar: () => void }) {
   const toast = useToast();
+  const [hecha, setHecha] = useState(false); // sigue desactivado hasta que llegue la ruta recargada
   const { error, cargando, enviar } = useEnvio(async () => {
     await confirmarRecogida(p.pedidoId);
+    setHecha(true);
     toast(`Recogida de ${codigoPedido(p.pedidoId)} confirmada`);
     alConfirmar();
   });
   return (
     <form onSubmit={enviar} className={estilos.confirmar}>
       {error && <p role="alert" className={estilos.error}>{error}</p>}
-      <Boton type="submit" cargando={cargando}>Confirmar recogida</Boton>
+      <Boton type="submit" cargando={cargando} disabled={hecha}>Confirmar recogida</Boton>
     </form>
   );
 }
@@ -46,8 +49,8 @@ function TarjetaActual({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; al
   return (
     <section aria-label="Parada actual" className={estilos.actual}>
       <header>
-        <span className={estilos.rotulo}>PARADA ACTUAL</span>
         <h2>{`Parada ${n} de ${r.paradas.length} · ${tipoParada(p)} en ${p.contacto.empresa}`}</h2>
+        <Insignia tono="secundario" texto="AHORA" />
       </header>
       <p className={estilos.direccion}>{p.direccion}</p>
       <dl className={estilos.datos}>
@@ -59,7 +62,7 @@ function TarjetaActual({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; al
       <div className={estilos.acciones}>
         <a className={estilos.secundaria} target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}>Cómo llegar</a>
         {p.tipo === "RECOGIDA"
-          ? <Recoger p={p} alConfirmar={alConfirmar} />
+          ? <Recoger key={p.orden} p={p} alConfirmar={alConfirmar} />
           : <Link className={estilos.principal} to={`/conductor/rutas/${r.id}/paradas/${p.pedidoId}/entrega`}>Confirmar entrega</Link>}
       </div>
     </section>
@@ -111,6 +114,7 @@ export function RutaDeHoy() {
   const { datos, error, recargar } = useDatos(() => listarRutas(hoy()), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const ruta = datos[0];
+  // La ruta activa del día; si todas están completadas, la última.
+  const ruta = datos.find((r) => r.estadoOperativo !== "COMPLETADA") ?? datos[datos.length - 1];
   return ruta ? <Vista r={ruta} recargar={recargar} /> : <p className={estilos.vacio}>No tienes rutas para hoy</p>;
 }

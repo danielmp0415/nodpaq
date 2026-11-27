@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
@@ -14,15 +14,16 @@ const montar = () => montarConApi({
   rol: "CONDUCTOR", ruta: "/conductor/rutas/26/incidencia",
   api: { "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] }, "GET /tipos-incidencia": { cuerpo: tipos }, "POST /incidencias": { status: 201 } },
 });
-const geo = (getCurrentPosition: unknown) => vi.stubGlobal("navigator", { ...navigator, geolocation: { getCurrentPosition } });
+// Se define solo `geolocation` en el navigator real (reemplazarlo entero rompía otras partes de la app).
+const geo = (getCurrentPosition: unknown) => Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition }, configurable: true });
 const enviar = () => userEvent.click(screen.getByRole("button", { name: "Enviar reporte" }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => Reflect.deleteProperty(navigator, "geolocation"));
 
 describe("Reportar incidencia", () => {
   it("exige detalle y envía tipoId, pedidoId (parada actual por defecto) y requiereReasignacion", async () => {
     const { fetchMock, router } = montar();
-    await userEvent.selectOptions(await screen.findByLabelText("Qué pasó"), "Avería del vehículo");
+    await userEvent.click(await screen.findByLabelText("Avería del vehículo"));
     await enviar();
     expect((await screen.findByRole("alert")).textContent).toBe("Describe qué pasó");
     expect(cuerpos(fetchMock, "/incidencias")).toHaveLength(0);
@@ -59,6 +60,20 @@ describe("Reportar incidencia", () => {
     const { fetchMock } = montar();
     await userEvent.type(await screen.findByLabelText("Detalle"), "Tráfico");
     await enviar();
+    await waitFor(() => expect(cuerpos(fetchMock, "/incidencias")).toHaveLength(1));
+    expect(cuerpos(fetchMock, "/incidencias")[0]).not.toHaveProperty("lat");
+  });
+
+  it("si la ubicación nunca responde, envía igual a los 5 s", async () => {
+    geo(vi.fn());
+    const { fetchMock } = montar();
+    await userEvent.type(await screen.findByLabelText("Detalle"), "Tráfico");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar reporte" }));
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(cuerpos(fetchMock, "/incidencias")).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(200);
+    vi.useRealTimers();
     await waitFor(() => expect(cuerpos(fetchMock, "/incidencias")).toHaveLength(1));
     expect(cuerpos(fetchMock, "/incidencias")[0]).not.toHaveProperty("lat");
   });

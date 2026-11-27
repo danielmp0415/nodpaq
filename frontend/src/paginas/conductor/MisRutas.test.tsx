@@ -20,18 +20,19 @@ describe("Mis rutas", () => {
     montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas", api: { "GET /rutas": { cuerpo: [vieja, hecha, hoy, proxima] } } });
 
     const secHoy = await screen.findByRole("region", { name: "Ruta de hoy" });
-    expect(within(secHoy).getByText("2 de 4 paradas hechas · próxima: Villa Mella")).toBeTruthy();
+    expect(within(secHoy).getByText("Hoy · Ruta R-0026")).toBeTruthy();
+    expect(within(secHoy).getByText("2 de 4 paradas hechas · próxima: Empresa 142, 09:30")).toBeTruthy();
     expect(within(secHoy).getByRole("link", { name: "Continuar ruta" }).getAttribute("href")).toBe("/conductor");
-    expect(within(secHoy).getByRole("link", { name: "Ver paradas" })).toBeTruthy();
+    expect(within(secHoy).queryByRole("link", { name: "Ver paradas" })).toBeNull();
 
     const secProx = screen.getByRole("region", { name: "Próximas" });
     expect(within(secProx).getByText("L-111")).toBeTruthy();
-    expect(within(secProx).getByText("Herrera – Santiago")).toBeTruthy();
-    expect(within(secProx).getByText("2 paradas · 74 km")).toBeTruthy();
+    expect(within(secProx).getByText("Herrera → Santiago")).toBeTruthy();
+    expect(within(secProx).getByText("2 · 74 km")).toBeTruthy();
 
     const secHechas = screen.getByRole("region", { name: "Completadas" });
     expect(within(secHechas).getByText("R-0020")).toBeTruthy();
-    expect(within(secHechas).getByText("1 de 2 entregas")).toBeTruthy();
+    expect(within(secHechas).getByText("1 de 2")).toBeTruthy();
     expect(within(secHechas).getByText("COMPLETADA")).toBeTruthy();
     expect(screen.queryByText("R-0010")).toBeNull();
     expect(screen.queryByText(/RD\$/)).toBeNull();

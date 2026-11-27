@@ -14,11 +14,14 @@ import estilos from "./Formulario.module.css";
 type Tipo = { id: number; nombre: string };
 type Valores = { tipoId: number; orden: number; detalle: string; reasignar: boolean };
 
-// Sin permiso, sin soporte o sin señal la incidencia se envía igual, sin ubicación.
+// Sin permiso, sin soporte o sin respuesta en 5 s la incidencia se envía igual, sin ubicación
+// (el `timeout` de getCurrentPosition no cuenta el tiempo con el aviso de permiso abierto).
 const ubicacion = () =>
   new Promise<{ lat?: number; lng?: number }>((resolver) => {
-    if (!navigator.geolocation) return resolver({});
-    navigator.geolocation.getCurrentPosition((p) => resolver({ lat: p.coords.latitude, lng: p.coords.longitude }), () => resolver({}), { timeout: 5000 });
+    const plazo = setTimeout(() => resolver({}), 5000);
+    const fin = (u: { lat?: number; lng?: number }) => { clearTimeout(plazo); resolver(u); };
+    if (!navigator.geolocation) return fin({});
+    navigator.geolocation.getCurrentPosition((p) => fin({ lat: p.coords.latitude, lng: p.coords.longitude }), () => fin({}));
   });
 
 async function reportar(pendientes: ParadaRutaDTO[], v: Valores) {
@@ -32,12 +35,15 @@ async function reportar(pendientes: ParadaRutaDTO[], v: Valores) {
 function Campos({ v, cambiar, tipos, pendientes }: { v: Valores; cambiar: (c: Partial<Valores>) => void; tipos: Tipo[]; pendientes: ParadaRutaDTO[] }) {
   return (
     <>
-      <div className={estilos.grupo}>
-        <label htmlFor="tipo">Qué pasó</label>
-        <select id="tipo" value={v.tipoId} onChange={(e) => cambiar({ tipoId: Number(e.target.value) })}>
-          {tipos.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}
-        </select>
-      </div>
+      <fieldset className={estilos.opciones}>
+        <legend>Qué pasó</legend>
+        {tipos.map((t) => (
+          <label key={t.id}>
+            <input type="radio" name="tipo" checked={v.tipoId === t.id} onChange={() => cambiar({ tipoId: t.id })} />
+            {t.nombre}
+          </label>
+        ))}
+      </fieldset>
       <div className={estilos.grupo}>
         <label htmlFor="parada">Parada afectada</label>
         <select id="parada" value={v.orden} onChange={(e) => cambiar({ orden: Number(e.target.value) })}>
@@ -77,7 +83,11 @@ function Formulario({ tipos, pendientes }: { tipos: Tipo[]; pendientes: ParadaRu
   );
 }
 
-const DESPUES = "El reporte llega a la plataforma y a tu empresa transportista al instante. Si pides pasar la carga a otro camión, la plataforma te contacta con las instrucciones. Los clientes afectados reciben un aviso por correo.";
+const PASOS = [
+  "El administrador recibe tu reporte al momento.",
+  "Los clientes afectados reciben un correo con la nueva hora estimada.",
+  "Si pediste mover la carga, te avisamos por correo qué camión pasa a buscarla.",
+];
 
 // 13d: reporta un problema de la ruta; la parada actual viene elegida.
 export function ReportarIncidencia() {
@@ -92,10 +102,10 @@ export function ReportarIncidencia() {
   const primera = actual === null ? undefined : ruta.paradas[actual];
   return (
     <div className={estilos.pagina}>
-      <header><h1>Reportar incidencia</h1><p>Cuéntanos qué pasó en la ruta para avisar a quien corresponda.</p></header>
+      <header><h1>Reportar incidencia</h1><p>Cuéntanos qué pasó. Avisamos por correo al administrador y a los clientes afectados.</p></header>
       <div className={estilos.columnas}>
         <Formulario key={primera?.orden} tipos={datos[1]} pendientes={pendientes} />
-        <aside className={estilos.resumen}><h2>Qué pasa después</h2><p className={estilos.nota}>{DESPUES}</p></aside>
+        <aside className={estilos.resumen}><h2>Qué pasa después</h2><ol className={estilos.pasos}>{PASOS.map((t) => <li key={t}>{t}</li>)}</ol></aside>
       </div>
     </div>
   );

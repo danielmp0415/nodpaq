@@ -86,6 +86,19 @@ describe("Confirmar entrega", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("Demasiados intentos con el código de entrega");
   });
 
+  it("si se elige otra foto mientras la anterior se reduce, gana la última", async () => {
+    let soltarVieja: (url: string) => void = () => undefined;
+    vi.mocked(reducirFoto).mockImplementationOnce(() => new Promise<string>((r) => { soltarVieja = r; }));
+    montar();
+    await screen.findByLabelText("Recibido por");
+    await subirFoto();
+    await subirFoto("image/png");
+    expect((await screen.findByAltText("Vista previa de la foto")).getAttribute("src")).toBe("data:image/jpeg;base64,FOTO");
+    soltarVieja("data:image/jpeg;base64,VIEJA");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByAltText("Vista previa de la foto").getAttribute("src")).toBe("data:image/jpeg;base64,FOTO");
+  });
+
   it("si la foto no se puede procesar avisa y sigue sin foto", async () => {
     vi.mocked(reducirFoto).mockRejectedValueOnce(new Error("x"));
     montar();
