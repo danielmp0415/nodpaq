@@ -7,6 +7,7 @@ import cabecera from "../../componentes/Encabezado.module.css";
 import { MapaRuta } from "../../componentes/MapaRuta";
 import { codigoPedido, codigoRuta, fechaLarga, hora, km, kg, m3, moneda, porcentaje } from "../../lib/formato";
 import { ordenCarga } from "../../lib/ordenCarga";
+import { useBases } from "../../lib/bases";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
@@ -82,6 +83,7 @@ function Carga({ r }: { r: RutaDTO }) {
 }
 
 function Vista({ r }: { r: RutaDTO }) {
+  const base = useBases().rutas;
   return (
     <div className={comun.pagina}>
       <header className={cabecera.encabezado}>
@@ -89,7 +91,7 @@ function Vista({ r }: { r: RutaDTO }) {
           <h1>{codigoRuta(r.id)}</h1>
           <p>{`${fechaLarga(r.fechaRecogida)} · salida ${hora(r.horaSalida)} · ${r.placa} · ${r.paradas.length} paradas · ${km(r.distanciaTotalKm)}`}</p>
         </div>
-        <Link to="/transportista/rutas" className={comun.enlace}>Volver a rutas</Link>
+        <Link to={base} className={comun.enlace}>Volver a rutas</Link>
       </header>
       <dl className={`${comun.tarjeta} ${estilos.datos}`}>
         <Dato rotulo="CONDUCTOR">{r.conductor?.nombre ?? "Sin conductor"}</Dato>

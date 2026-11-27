@@ -10,6 +10,7 @@ import { Encabezado, type PropsEncabezado } from "../../componentes/Encabezado";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { PrecioFijo } from "../../componentes/PrecioFijo";
 import { codigoPedido, fechaCorta, kg, m3 } from "../../lib/formato";
+import { useBases } from "../../lib/bases";
 import { trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useSesion } from "../../sesion/sesion";
@@ -50,7 +51,7 @@ function useMenuAbierto() {
 }
 
 function Acciones({ id, menu }: { id: number; menu: Menu }) {
-  const base = `/empresa/pedidos/${id}`;
+  const base = `${useBases().pedidos}/${id}`;
   return (
     <div className={estilos.menu} data-menu={id}>
       <button type="button" aria-label={`Acciones de ${codigoPedido(id)}`} aria-expanded={menu.abierto} onClick={menu.alternar}>
@@ -161,8 +162,12 @@ function useListado(esAdmin: boolean) {
   return { pedidos: lista, sucursales: sucursales.datos ?? [], error: pedidos.error ?? sucursales.error, recargar, sucursal, elegir };
 }
 
-function textos(esAdmin: boolean, vacio: boolean, sucursal: string | null | undefined): PropsEncabezado {
-  const titulo = esAdmin ? "Pedidos" : `Pedidos de la sucursal ${sucursal ?? ""}`;
+const TEXTO_PLATAFORMA: PropsEncabezado = { titulo: "Pedidos", texto: "Todos los pedidos de la plataforma, con su sucursal y quién los creó.", sinNuevo: true };
+
+function textos(usuario: ReturnType<typeof useSesion>["usuario"], vacio: boolean): PropsEncabezado {
+  if (usuario?.rol === "ADMIN_PLATAFORMA") return TEXTO_PLATAFORMA;
+  const esAdmin = usuario?.rol === "ADMIN_CLIENTE";
+  const titulo = esAdmin ? "Pedidos" : `Pedidos de la sucursal ${usuario?.sucursal ?? ""}`;
   if (vacio) return { titulo, texto: "Aquí verás tus pedidos, con su estado y su precio." };
   return { titulo, texto: esAdmin ? "Pedidos de todas las sucursales y quién los creó." : "No ves los de otras sucursales." };
 }
@@ -170,21 +175,22 @@ function textos(esAdmin: boolean, vacio: boolean, sucursal: string | null | unde
 export function Pedidos() {
   const { usuario } = useSesion();
   const esAdmin = usuario?.rol === "ADMIN_CLIENTE";
+  const { plataforma } = useBases();
   const { pedidos, sucursales, error, recargar, sucursal, elegir } = useListado(esAdmin);
   const [filtros, setFiltros] = useState<Filtros>({ estados: ESTADOS.map((e) => e.valor), texto: "" });
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!pedidos) return <p>Cargando…</p>;
-  const vacio = pedidos.length === 0 && !sucursal;
+  const vacio = pedidos.length === 0 && !sucursal && !plataforma;
   return (
     <div className={estilos.pagina}>
-      <Encabezado {...textos(esAdmin, vacio, usuario?.sucursal)} />
+      <Encabezado {...textos(usuario, vacio)} />
       {vacio ? <Vacio /> : (
         <>
           <div className={estilos.filtros}>
             {esAdmin && <FiltroSucursal sucursales={sucursales} valor={sucursal} elegir={elegir} />}
             <FiltrosPedidos filtros={filtros} cambiar={setFiltros} />
           </div>
-          <Tabla pedidos={pedidos.filter((p) => coincide(p, filtros))} conSucursal={esAdmin} />
+          <Tabla pedidos={pedidos.filter((p) => coincide(p, filtros))} conSucursal={esAdmin || plataforma} />
         </>
       )}
     </div>

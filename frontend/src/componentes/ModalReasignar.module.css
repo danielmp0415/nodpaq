@@ -1,0 +1,10 @@
+.formulario { display: flex; flex-direction: column; gap: var(--space-16); }
+.opciones { display: flex; flex-direction: column; gap: var(--space-8); margin: 0; padding: 0; border: 0; }
+.leyenda { padding: 0 0 var(--space-8); font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-700); }
+.opcion { display: flex; gap: var(--space-12); align-items: flex-start; padding: var(--space-12); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-input); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); cursor: pointer; }
+.opcion:has(input:checked) { border-color: var(--color-marca-rojo-700); background: var(--color-neutral-50); }
+.opcion input { margin-top: var(--space-4); accent-color: var(--color-marca-rojo-700); }
+.opcion span { display: flex; flex-direction: column; }
+.opcion strong { font: 600 14px/1.5 var(--font-mono); color: var(--color-neutral-900); }
+.error { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-semantic-error); }
+.botones { display: flex; justify-content: flex-end; gap: var(--space-8); }

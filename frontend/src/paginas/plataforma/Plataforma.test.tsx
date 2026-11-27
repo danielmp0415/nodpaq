@@ -1,0 +1,201 @@
+import { describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { CamionOpcion, PanelPlataformaDTO, TransportistaDTO } from "../../api/admin";
+import type { IncidenciaDTO } from "../../api/incidencias";
+import { cuerpos } from "../../test/fetch";
+import { montarConApi } from "../../test/montar";
+import { pedidoFalso } from "../../test/pedido";
+import { rutaFalsa } from "../../test/ruta";
+
+const hace = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+
+const incidencia = (extra: Partial<IncidenciaDTO> = {}): IncidenciaDTO => ({
+  id: 12, tipo: { id: 1, nombre: "Avería del camión" }, pedidoId: 3, rutaId: 26, placa: "L-256038", transportista: "Transportes Yaque",
+  conductor: { nombre: "Rafael Peña", email: "d.pena@transportesyaque.do" }, paradasPendientes: 5, clientesAfectados: 3,
+  detalle: "Se rompió la manguera del radiador.", requiereReasignacion: true, estado: "ABIERTA", creadaEn: hace(35),
+  resueltaEn: null, notaResolucion: null, ...extra,
+});
+
+const transportista = (extra: Partial<TransportistaDTO> = {}): TransportistaDTO => ({
+  id: 7, razonSocial: "Transportes del Cibao", rnc: "1-31-90012-4", contacto: "Julio Almonte", correo: "contacto@transcibao.do",
+  provincia: "Santiago", direccion: "Av. Circunvalación 10", estado: "PENDIENTE", camiones: 2, creadoEn: hace(2 * 1440), ...extra,
+});
+
+const panel: PanelPlataformaDTO = {
+  pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionPromedio: 0.76,
+  transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
+  rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
+};
+
+const camion: CamionOpcion = { placa: "L-999111", transportista: "Fletes Ozama", capacidadPesoKg: 8000, capacidadVolumenM3: 32, conductorLibre: { id: 5, nombre: "Luis Mejía" } };
+
+describe("Panel de plataforma", () => {
+  it("Panel muestra pendientes, incidencias abiertas, ahorro y rutas de hoy con INCIDENCIA", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
+      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [incidencia()] },
+    } });
+    expect(await screen.findByText("3 transportistas esperan aprobación")).toBeTruthy();
+    expect(screen.getByText("El más antiguo se registró hace 2 d.")).toBeTruthy();
+    expect(screen.getByText("2 incidencias abiertas")).toBeTruthy();
+    expect(screen.getByText("R-0026: Avería del camión.")).toBeTruthy();
+    expect(screen.getByText("RD$ 148,800.00")).toBeTruthy();
+    expect(screen.getByText("76 %")).toBeTruthy();
+    expect(screen.getByText("9 en curso · 3 programadas")).toBeTruthy();
+    expect(screen.getByText("INCIDENCIA")).toBeTruthy();
+    expect(screen.getByText("L-301772")).toBeTruthy();
+    expect(screen.queryByText(/Actividad reciente/)).toBeNull();
+  });
+
+  it("sin pendientes ni incidencias dice que todo está al día", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
+      "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, rutasDeHoy: [] } },
+      "GET /incidencias": { cuerpo: [] },
+    } });
+    expect(await screen.findByText("Todo al día.")).toBeTruthy();
+  });
+});
+
+describe("Aprobaciones", () => {
+  const api = { "GET /admin/transportistas": { cuerpo: [transportista()] } };
+
+  it("Aprobaciones lista pendientes y abre el detalle A3", async () => {
+    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api });
+    expect(await screen.findByText("Transportes del Cibao")).toBeTruthy();
+    expect(screen.getByText("1-31-90012-4")).toBeTruthy();
+    await userEvent.click(screen.getByRole("link", { name: "Revisar" }));
+    expect(router.state.location.pathname).toBe("/plataforma/aprobaciones/7");
+    expect(await screen.findByRole("heading", { name: "Transportes del Cibao" })).toBeTruthy();
+    expect(screen.getByText("Persona de contacto")).toBeTruthy();
+  });
+
+  it("cambiar de pestaña pide ese estado y avisa si no hay filas", async () => {
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: { "GET /admin/transportistas": { cuerpo: [] } } });
+    await userEvent.click(await screen.findByRole("tab", { name: "Rechazados" }));
+    expect(await screen.findByText("No hay transportistas en este estado.")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([u]) => u.endsWith("estado=RECHAZADO"))).toBe(true);
+  });
+
+  it("A3: Aprobar llama a PATCH con APROBADO y vuelve a la lista", async () => {
+    const { router, fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { ...api, "PATCH /admin/transportistas/7": { status: 204 } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuenta" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/plataforma/aprobaciones"));
+    expect(cuerpos(fetchMock, "/admin/transportistas/7")).toEqual([{ estado: "APROBADO" }]);
+    expect(await screen.findByText("Cuenta aprobada")).toBeTruthy();
+  });
+
+  it("A3: Rechazar pide confirmación y luego envía RECHAZADO", async () => {
+    const { router, fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { ...api, "PATCH /admin/transportistas/7": { status: 204 } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Rechazar" }));
+    expect(cuerpos(fetchMock, "/admin/transportistas/7")).toEqual([]);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirmar rechazo" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/plataforma/aprobaciones"));
+    expect(cuerpos(fetchMock, "/admin/transportistas/7")).toEqual([{ estado: "RECHAZADO" }]);
+  });
+
+  it("A3: un 409 se muestra y no se sale de la página; una cuenta ya revisada no tiene botones", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { ...api, "PATCH /admin/transportistas/7": { status: 409, cuerpo: { error: "El transportista ya fue revisado" } } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuenta" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("El transportista ya fue revisado");
+  });
+
+  it("A3: cuenta ya aprobada sin botones y id desconocido avisa", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] } } });
+    expect(await screen.findByText("Cuenta aprobado")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aprobar cuenta" })).toBeNull();
+  });
+
+  it("A3: id inexistente", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/99", api });
+    expect(await screen.findByText("Transportista no encontrado")).toBeTruthy();
+  });
+});
+
+describe("Pedidos y rutas de plataforma", () => {
+  it("Pedidos muestra la sucursal y quién creó, sin '+ Nuevo pedido', y abre el detalle", async () => {
+    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/pedidos", api: {
+      "GET /pedidos": { cuerpo: [pedidoFalso()] }, "GET /pedidos/148": { cuerpo: pedidoFalso() },
+    } });
+    expect(await screen.findByText("Santiago")).toBeTruthy();
+    expect(screen.getByText("Ana")).toBeTruthy();
+    expect(screen.queryByText("+ Nuevo pedido")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Acciones de PED-0148" }));
+    await userEvent.click(screen.getByRole("link", { name: "Ver resumen" }));
+    expect(router.state.location.pathname).toBe("/plataforma/pedidos/148");
+    expect(await screen.findByRole("heading", { name: "PED-0148" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Plan de ruta" }).getAttribute("href")).toBe("/plataforma/pedidos/148/ruta");
+  });
+
+  it("Rutas lista todas y el detalle vuelve a /plataforma/rutas", async () => {
+    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26)] } } });
+    await userEvent.click(await screen.findByRole("link", { name: "Ver ruta" }));
+    expect(router.state.location.pathname).toBe("/plataforma/rutas/26");
+    expect((await screen.findByRole("link", { name: "Volver a rutas" })).getAttribute("href")).toBe("/plataforma/rutas");
+  });
+});
+
+describe("Incidencias de plataforma", () => {
+  const lista = [incidencia(), incidencia({ id: 11, tipo: { id: 2, nombre: "Cliente ausente" }, rutaId: 30, estado: "RESUELTA", resueltaEn: hace(60) })];
+  const api = { "GET /incidencias": { cuerpo: lista } };
+
+  it("Incidencias: al elegir una se ve su detalle; Marcar resuelta la pasa a RESUELTA", async () => {
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: {
+      ...api, "PATCH /incidencias/12": { cuerpo: incidencia({ estado: "RESUELTA", notaResolucion: "Todo bien", resueltaEn: hace(0) }) },
+    } });
+    expect(await screen.findByText("1 abiertas · 1 resueltas este mes")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /INC-0012/ }));
+    expect(screen.getByText("Se rompió la manguera del radiador.")).toBeTruthy();
+    expect(screen.getByText("3 · ya recibieron un correo")).toBeTruthy();
+    expect(screen.getByText(/d\.pena@transportesyaque\.do/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Marcar resuelta" }));
+    await userEvent.type(screen.getByLabelText("Nota de resolución (opcional)"), "Todo bien");
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Marcar resuelta" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(cuerpos(fetchMock, "/incidencias/12")).toEqual([{ resuelta: true, nota: "Todo bien" }]);
+    expect(screen.queryByRole("button", { name: "Reasignar pedidos" })).toBeNull();
+    expect(screen.getByText("0 abiertas · 2 resueltas este mes")).toBeTruthy();
+  });
+
+  it("Reasignar pedidos lista camiones, confirma y muestra la placa nueva en el detalle", async () => {
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: {
+      ...api, "GET /incidencias/12/camiones": { cuerpo: [camion] },
+      "POST /incidencias/12/reasignar": { cuerpo: incidencia({ estado: "EN_PROCESO", placa: "L-999111" }) },
+    } });
+    await userEvent.click(await screen.findByRole("button", { name: /INC-0012/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Reasignar pedidos" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(await within(dialogo).findByText(/Luis Mejía/)).toBeTruthy();
+    expect((within(dialogo).getByRole<HTMLButtonElement>("button", { name: "Confirmar" })).disabled).toBe(true);
+    await userEvent.click(within(dialogo).getByRole("radio"));
+    await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(cuerpos(fetchMock, "/incidencias/12/reasignar")).toEqual([{ placa: "L-999111" }]);
+    expect(screen.getByText(/R-0026 · L-999111/)).toBeTruthy();
+    expect(screen.getAllByText("EN PROCESO").length).toBeGreaterThan(0);
+  });
+
+  it("Reasignar sin camiones disponibles muestra el aviso y no deja confirmar", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: { ...api, "GET /incidencias/12/camiones": { cuerpo: [] } } });
+    await userEvent.click(await screen.findByRole("button", { name: /INC-0012/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Reasignar pedidos" }));
+    expect(await screen.findByText("No hay camiones libres con capacidad para esa fecha")).toBeTruthy();
+    expect((screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar" })).disabled).toBe(true);
+  });
+
+  it("un error de reasignación se muestra tal cual", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: {
+      ...api, "GET /incidencias/12/camiones": { cuerpo: [camion] },
+      "POST /incidencias/12/reasignar": { status: 409, cuerpo: { error: "La incidencia ya fue reasignada o resuelta" } },
+    } });
+    await userEvent.click(await screen.findByRole("button", { name: /INC-0012/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Reasignar pedidos" }));
+    await userEvent.click(await screen.findByRole("radio"));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("La incidencia ya fue reasignada o resuelta");
+  });
+
+  it("sin incidencias muestra el estado vacío", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: { "GET /incidencias": { cuerpo: [] } } });
+    expect(await screen.findByText("No hay incidencias.")).toBeTruthy();
+  });
+});

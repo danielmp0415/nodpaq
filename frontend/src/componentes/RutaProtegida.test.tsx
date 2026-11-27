@@ -41,7 +41,10 @@ describe("RutaProtegida", () => {
   it("con token guardado y /perfil lento no redirige a /login y muestra la página al llegar", async () => {
     localStorage.setItem("token", jwtFalso("ADMIN_PLATAFORMA"));
     let responder: (r: Response) => void = () => undefined;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => { responder = r; })));
+    // /perfil es el lento; el panel de plataforma pide además sus propios datos.
+    const panel = { pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0, pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [] };
+    const otros = (url: string) => Promise.resolve(new Response(JSON.stringify(url.endsWith("/panel/plataforma") ? panel : []), { status: 200 }));
+    vi.stubGlobal("fetch", vi.fn((url: string) => (url.endsWith("/perfil") ? new Promise<Response>((r) => { responder = r; }) : otros(url))));
     const router = createMemoryRouter(rutas, { initialEntries: ["/plataforma"] });
     render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);
     expect(screen.getByText("Cargando…")).toBeTruthy();

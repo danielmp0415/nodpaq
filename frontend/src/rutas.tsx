@@ -28,10 +28,11 @@ import { Login } from "./paginas/publico/Login";
 import { Recuperar } from "./paginas/publico/Recuperar";
 import { Registro } from "./paginas/publico/Registro";
 import { Restablecer } from "./paginas/publico/Restablecer";
+import { Aprobaciones } from "./paginas/plataforma/Aprobaciones";
+import { AprobarTransportista } from "./paginas/plataforma/AprobarTransportista";
+import { Incidencias } from "./paginas/plataforma/Incidencias";
+import { PanelPlataforma } from "./paginas/plataforma/PanelPlataforma";
 
-const pagina = (titulo: string) => <h1>{titulo}</h1>;
-
-// Páginas placeholder: las tareas siguientes las reemplazan.
 export const rutas: RouteObject[] = [
   {
     errorElement: <ErrorGeneral />,
@@ -96,7 +97,22 @@ export const rutas: RouteObject[] = [
       {
         element: <RutaProtegida roles={["ADMIN_PLATAFORMA"]} />,
         children: [{ element: <Layout />, children: [
-          { path: "/plataforma", element: pagina("Panel") },
+          { path: "/plataforma", element: <PanelPlataforma /> },
+          { path: "/plataforma/aprobaciones", element: <Aprobaciones /> },
+          { path: "/plataforma/aprobaciones/:id", element: <AprobarTransportista /> },
+          { path: "/plataforma/pedidos", element: <Pedidos /> },
+          {
+            path: "/plataforma/pedidos/:id",
+            element: <DetallePedido />,
+            children: [
+              { index: true, element: <ResumenPedido /> },
+              { path: "ruta", element: <PlanDeRuta /> },
+              { path: "recibo", element: <Recibo /> },
+            ],
+          },
+          { path: "/plataforma/rutas", element: <RutasAsignadas /> },
+          { path: "/plataforma/rutas/:id", element: <DetalleRuta /> },
+          { path: "/plataforma/incidencias", element: <Incidencias /> },
           { path: "/plataforma/perfil", element: <Perfil /> },
         ] }],
       },

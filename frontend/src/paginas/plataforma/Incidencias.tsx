@@ -1,0 +1,114 @@
+import { useState } from "react";
+import { listarIncidencias, resolverIncidencia, type IncidenciaDTO } from "../../api/incidencias";
+import { Boton } from "../../componentes/Boton";
+import cabecera from "../../componentes/Encabezado.module.css";
+import { Insignia } from "../../componentes/Insignia";
+import { hace, ListaIncidencias } from "../../componentes/ListaIncidencias";
+import { Modal } from "../../componentes/Modal";
+import { ModalReasignar } from "../../componentes/ModalReasignar";
+import { codigoRuta, diaLocal } from "../../lib/formato";
+import { useDatos } from "../../lib/useDatos";
+import { useEnvio } from "../../lib/useEnvio";
+import { ErrorAlCargar } from "../Errores";
+import comun from "../empresa/Pedidos.module.css";
+import propios from "./Plataforma.module.css";
+
+const TONOS = { ABIERTA: "peligro", EN_PROCESO: "secundario", RESUELTA: "exito" } as const;
+
+type Cambio = (i: IncidenciaDTO) => void;
+
+function Resolver({ id, alCerrar, alResolver }: { id: number; alCerrar: () => void; alResolver: Cambio }) {
+  const [nota, setNota] = useState("");
+  const { error, cargando, enviar } = useEnvio(async () => alResolver(await resolverIncidencia(id, nota.trim() || undefined)));
+  return (
+    <Modal titulo="Marcar resuelta" abierto alCerrar={alCerrar}>
+      <form className={propios.formulario} onSubmit={enviar}>
+        <label htmlFor="nota">Nota de resolución (opcional)</label>
+        <textarea id="nota" value={nota} maxLength={255} rows={3} onChange={(e) => setNota(e.target.value)} />
+        {error && <p role="alert" className={propios.error}>{error}</p>}
+        <div className={propios.acciones}>
+          <Boton type="button" variante="secundario" onClick={alCerrar}>Cancelar</Boton>
+          <Boton type="submit" cargando={cargando}>Marcar resuelta</Boton>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+const Dato = ({ rotulo, children }: { rotulo: string; children: string | number }) => <div><dt>{rotulo}</dt><dd>{children}</dd></div>;
+
+function Datos({ i }: { i: IncidenciaDTO }) {
+  return (
+    <dl className={propios.datos}>
+      <Dato rotulo="Ruta">{i.rutaId === null ? "Sin ruta" : `${codigoRuta(i.rutaId)} · ${i.placa ?? "—"}`}</Dato>
+      <Dato rotulo="Transportista">{i.transportista ?? "—"}</Dato>
+      <Dato rotulo="Paradas pendientes">{i.paradasPendientes}</Dato>
+      <Dato rotulo="Clientes afectados">{`${i.clientesAfectados} · ya recibieron un correo`}</Dato>
+      <Dato rotulo="Trasbordo">{i.requiereReasignacion ? "Pidió pasar la carga a otro camión" : "No lo pidió"}</Dato>
+      {i.notaResolucion && <Dato rotulo="Resolución">{i.notaResolucion}</Dato>}
+    </dl>
+  );
+}
+
+type Dialogo = "reasignar" | "resolver" | null;
+
+function Detalle({ i, cambiar }: { i: IncidenciaDTO; cambiar: Cambio }) {
+  const [dialogo, setDialogo] = useState<Dialogo>(null);
+  const hecho: Cambio = (n) => { cambiar(n); setDialogo(null); };
+  return (
+    <section className={`${comun.tarjeta} ${propios.tarjeta}`} aria-label="Detalle de la incidencia">
+      <div className={propios.cabecera}>
+        <div>
+          <h2>{`INC-${String(i.id).padStart(4, "0")} · ${i.tipo.nombre}`}</h2>
+          <p className={propios.nota}>{`Reportada por ${i.conductor?.nombre ?? "—"} ${hace(i.creadaEn)}`}</p>
+        </div>
+        <Insignia tono={TONOS[i.estado]} texto={i.estado.replace("_", " ")} />
+      </div>
+      <Datos i={i} />
+      <p className={propios.mensaje}>{i.detalle}</p>
+      {i.estado !== "RESUELTA" && (
+        <div className={propios.acciones}>
+          {i.estado === "ABIERTA" && <Boton type="button" onClick={() => setDialogo("reasignar")}>Reasignar pedidos</Boton>}
+          <Boton type="button" variante="secundario" onClick={() => setDialogo("resolver")}>Marcar resuelta</Boton>
+        </div>
+      )}
+      {i.conductor && <p className={propios.pie}>{`Para responder, usa el correo del conductor: ${i.conductor.email}`}</p>}
+      {dialogo === "reasignar" && <ModalReasignar incidenciaId={i.id} alCerrar={() => setDialogo(null)} alReasignar={hecho} />}
+      {dialogo === "resolver" && <Resolver id={i.id} alCerrar={() => setDialogo(null)} alResolver={hecho} />}
+    </section>
+  );
+}
+
+const esteMes = (iso: string | null) => iso !== null && diaLocal(iso).slice(0, 7) === diaLocal(new Date().toISOString()).slice(0, 7);
+
+function Vista({ lista }: { lista: IncidenciaDTO[] }) {
+  const [cambios, setCambios] = useState<Record<number, IncidenciaDTO>>({});
+  const [elegida, setElegida] = useState<number | null>(null);
+  const todas = lista.map((i) => cambios[i.id] ?? i);
+  const abiertas = todas.filter((i) => i.estado !== "RESUELTA").length;
+  const resueltas = todas.filter((i) => i.estado === "RESUELTA" && esteMes(i.resueltaEn)).length;
+  const actual = todas.find((i) => i.id === elegida);
+  return (
+    <div className={propios.pagina}>
+      <header className={cabecera.encabezado}><div><h1>Incidencias</h1><p>Problemas que reportan los transportistas durante una ruta.</p></div></header>
+      <div className={propios.columnas}>
+        <section className={`${comun.tarjeta} ${propios.tarjeta} ${propios.principal}`}>
+          <h2>Abiertas y recientes</h2>
+          <p className={propios.nota}>{`${abiertas} abiertas · ${resueltas} resueltas este mes`}</p>
+          <ListaIncidencias incidencias={todas} seleccionada={elegida} alSeleccionar={setElegida} />
+        </section>
+        <div className={propios.lateral}>
+          {actual ? <Detalle key={actual.id} i={actual} cambiar={(n) => setCambios((c) => ({ ...c, [n.id]: n }))} /> : <p className={propios.nota}>Elige una incidencia para ver su detalle.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// A6: lista a la izquierda, detalle y acciones a la derecha.
+export function Incidencias() {
+  const { datos, error, recargar } = useDatos(() => listarIncidencias(), []);
+  if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
+  if (!datos) return <p>Cargando…</p>;
+  return datos.length === 0 ? <p>No hay incidencias.</p> : <Vista lista={datos} />;
+}

@@ -8,6 +8,7 @@ import { Pestanas } from "../../componentes/Pestanas";
 import { PrecioFijo } from "../../componentes/PrecioFijo";
 import { codigoPedido } from "../../lib/formato";
 import { trayecto } from "../../lib/texto";
+import { useBases } from "../../lib/bases";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar, PedidoNoEncontrado } from "../Errores";
 import estilos from "./DetallePedido.module.css";
@@ -22,10 +23,11 @@ export const Fila = ({ rotulo, children, className = "" }: PropsFila) => (
 
 function Encabezado({ pedido }: { pedido: PedidoDTO }) {
   const estado = estadoPedido(pedido.estado);
-  const base = `/empresa/pedidos/${pedido.id}`;
+  const lista = useBases().pedidos;
+  const base = `${lista}/${pedido.id}`;
   return (
     <div className={estilos.cabecera}>
-      <nav className={estilos.migas}><Link to="/empresa/pedidos">Pedidos</Link><span>›</span><span className={estilos.codigo}>{codigoPedido(pedido.id)}</span></nav>
+      <nav className={estilos.migas}><Link to={lista}>Pedidos</Link><span>›</span><span className={estilos.codigo}>{codigoPedido(pedido.id)}</span></nav>
       <header className={estilos.encabezado}>
         <div className={estilos.titulo}>
           <h1>{codigoPedido(pedido.id)}</h1>

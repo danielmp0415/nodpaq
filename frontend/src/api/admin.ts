@@ -1,0 +1,43 @@
+import { api } from "./cliente";
+import type { IncidenciaDTO } from "./incidencias";
+import type { RutaDTO } from "./rutas";
+
+// Copiado de backend/src/core/panel/panel.service.ts (panelPlataforma).
+export type PanelPlataformaDTO = {
+  pedidosActivos: number; enRuta: number;
+  rutasHoy: number; enCursoHoy: number; programadasHoy: number;
+  /** Fracción 0–1. */
+  ocupacionPromedio: number;
+  transportistasPendientes: number;
+  /** Instante ISO de la solicitud pendiente más antigua. */
+  pendienteMasAntiguo: string | null;
+  incidenciasAbiertas: number;
+  ultimaIncidencia: IncidenciaDTO | null;
+  ahorroTotal: number;
+  rutasDeHoy: RutaDTO[];
+};
+
+export type EstadoTransportista = "PENDIENTE" | "APROBADO" | "RECHAZADO";
+
+export type TransportistaDTO = {
+  id: number; razonSocial: string; rnc: string; contacto: string; correo: string; provincia: string; direccion: string;
+  estado: EstadoTransportista; camiones: number; creadoEn: string;
+};
+
+export type CamionOpcion = {
+  placa: string; transportista: string; capacidadPesoKg: number; capacidadVolumenM3: number;
+  conductorLibre: { id: number; nombre: string };
+};
+
+export const obtenerPanelPlataforma = () => api<PanelPlataformaDTO>("/panel/plataforma");
+
+export const listarTransportistas = (estado?: EstadoTransportista) =>
+  api<TransportistaDTO[]>(`/admin/transportistas${estado ? `?estado=${estado}` : ""}`);
+
+export const revisarTransportista = (id: number, estado: "APROBADO" | "RECHAZADO") =>
+  api<void>(`/admin/transportistas/${id}`, { metodo: "PATCH", cuerpo: { estado } });
+
+export const camionesParaReasignar = (incidenciaId: number) => api<CamionOpcion[]>(`/incidencias/${incidenciaId}/camiones`);
+
+export const reasignar = (incidenciaId: number, placa: string) =>
+  api<IncidenciaDTO>(`/incidencias/${incidenciaId}/reasignar`, { metodo: "POST", cuerpo: { placa } });
