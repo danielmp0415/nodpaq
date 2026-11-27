@@ -4,13 +4,13 @@ import { nuloSi } from "../../api/cliente";
 import type { Ocupacion, PedidoDTO } from "../../api/tipos";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import {
-  codigoRuta, decimal1, diaLocal, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2,
+  codigoRuta, decimal1, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2,
 } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { Fila, usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
 
-const cuando = (iso: string) => `${fechaCorta(diaLocal(iso))} ${hora(iso)}`;
+const cuando = (iso: string) => `${fechaCorta(iso)} ${hora(iso)}`;
 const PASO_ACTUAL: Record<PedidoDTO["estado"], number> = { ASIGNADO: 0, PROGRAMADO: 0, EN_TRANSITO: 1, ENTREGADO: 3 }; // ENTREGADO: el último paso ya está hecho
 
 function Estado({ p }: { p: PedidoDTO }) {
@@ -61,7 +61,7 @@ function Entrega({ id, entrega }: { id: number; entrega: NonNullable<PedidoDTO["
   return (
     <section className={estilos.tarjeta}>
       <p className={estilos.rotulo}>ENTREGA</p>
-      <Fila rotulo="Entregado">{`${fechaLarga(diaLocal(entrega.en))} · ${hora(entrega.en)}`}</Fila>
+      <Fila rotulo="Entregado">{`${fechaLarga(entrega.en)} · ${hora(entrega.en)}`}</Fila>
       <Fila rotulo="Recibió">{entrega.recibidoPor}</Fila>
       <Fila rotulo="Bultos">{entrega.bultosCompletos ? "Completos" : "Incompletos"}</Fila>
       {entrega.nota && <Fila rotulo="Nota">{entrega.nota}</Fila>}

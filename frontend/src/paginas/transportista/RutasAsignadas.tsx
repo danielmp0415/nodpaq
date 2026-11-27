@@ -22,6 +22,7 @@ function EstadoRuta({ r, incidente }: { r: RutaDTO; incidente: boolean }) {
 
 function Fila({ r, incidente }: { r: RutaDTO; incidente: boolean }) {
   const base = useBases().rutas;
+  const ocup = ocupacion(r);
   return (
   <tr>
     <td className={comun.mono}>{codigoRuta(r.id)}</td>
@@ -29,19 +30,19 @@ function Fila({ r, incidente }: { r: RutaDTO; incidente: boolean }) {
     <td className={comun.mono}>{r.placa}</td>
     <td>{r.conductor?.nombre ?? "Sin conductor"}</td>
     <td className={comun.mono}>{`${r.progreso.total} paradas · ${km(r.distanciaTotalKm)}`}</td>
-    <td><meter className={estilos.barra} min={0} max={1} value={ocupacion(r)} aria-label={`Ocupación ${porcentaje(ocupacion(r))}`} /></td>
+    <td><meter className={estilos.barra} min={0} max={1} value={ocup} aria-label={`Ocupación ${porcentaje(ocup)}`} /></td>
     <td><EstadoRuta r={r} incidente={incidente} /></td>
     <td className={comun.derecha}><Link to={`${base}/${r.id}`} className={comun.enlace}>Ver ruta</Link></td>
   </tr>
   );
 }
 
-type PropsTabla = { rutas: RutaDTO[]; conIncidencia?: Set<number>; vacio?: string };
+type PropsTabla = { rutas: RutaDTO[]; conIncidencia?: Set<number>; vacio?: string; rotulo?: string };
 
 /** Tabla de rutas; los paneles y las listas la comparten. `conIncidencia`: ids de rutas con incidencia abierta (INCIDENCIA en el estado). */
-export const TablaRutas = ({ rutas, conIncidencia, vacio = "No hay rutas asignadas." }: PropsTabla) =>
+export const TablaRutas = ({ rutas, conIncidencia, vacio = "No hay rutas asignadas.", rotulo = "Rutas asignadas" }: PropsTabla) =>
   rutas.length === 0 ? <p>{vacio}</p> : (
-    <table className={comun.tabla} aria-label="Rutas asignadas">
+    <table className={comun.tabla} aria-label={rotulo}>
       <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
       <tbody>{rutas.map((r) => <Fila key={r.id} r={r} incidente={conIncidencia?.has(r.id) ?? false} />)}</tbody>
     </table>

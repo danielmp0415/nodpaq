@@ -112,6 +112,7 @@ export function MisRutas() {
     <div className={estilos.pagina}>
       <header className={estilos.encabezado}><div><h1>Mis rutas</h1><p>Solo las rutas que te asignaron.</p></div></header>
       <section aria-label="Ruta de hoy" className={estilos.seccion}>
+        <h2>Ruta de hoy</h2>
         {g.hoy.length === 0 ? <p className={estilos.aviso}>No tienes rutas para hoy</p> : g.hoy.map((r) => <Hoy key={r.id} r={r} />)}
       </section>
       <Seccion titulo="Próximas" vacio="No hay rutas próximas" hay={g.proximas.length > 0}><Proximas rutas={g.proximas} /></Seccion>

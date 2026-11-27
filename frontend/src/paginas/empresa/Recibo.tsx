@@ -3,7 +3,7 @@ import { obtenerFactura } from "../../api/pedidos";
 import type { FacturaDTO } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Insignia } from "../../componentes/Insignia";
-import { codigoPedido, codigoRuta, decimal1, diaLocal, fechaLarga, hora, km, moneda, porcentaje2 } from "../../lib/formato";
+import { codigoPedido, codigoRuta, decimal1, fechaLarga, hora, km, moneda, porcentaje2 } from "../../lib/formato";
 import { trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
@@ -24,7 +24,7 @@ function Cabecera({ f }: { f: FacturaDTO }) {
         <Fila rotulo="RUTA">{`${codigoRuta(f.ruta.id)} · ${f.ruta.placa}`}</Fila>
         <Fila rotulo="TRAYECTO">{trayecto(f.pedido)}</Fila>
         <Fila rotulo="RECOGIDA">{recogida}</Fila>
-        <Fila rotulo="EMITIDO">{`${fechaLarga(diaLocal(f.emitidaEn))} · ${hora(f.emitidaEn)}`}</Fila>
+        <Fila rotulo="EMITIDO">{`${fechaLarga(f.emitidaEn)} · ${hora(f.emitidaEn)}`}</Fila>
       </div>
     </>
   );

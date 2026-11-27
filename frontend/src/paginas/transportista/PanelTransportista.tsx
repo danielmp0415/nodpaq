@@ -33,7 +33,8 @@ export function PanelTransportista() {
   const { datos, error, recargar } = useDatos(cargar, []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const r = resumenTransportista(datos[0], datos[1], new Date());
+  const activas = datos[0].filter((x) => x.estadoOperativo !== "COMPLETADA");
+  const r = resumenTransportista(activas, datos[1], new Date());
   return (
     <div className={comun.pagina}>
       <header className={cabecera.encabezado}>
@@ -42,7 +43,7 @@ export function PanelTransportista() {
       <div className={estilos.metricas}>
         <Metrica rotulo="RUTAS ASIGNADAS">
           <p className={estilos.grande}>{r.rutas}</p>
-          <p className={estilos.nota}>{`${r.programadas} programadas · ${r.enCurso} en tránsito`}</p>
+          <p className={estilos.nota}>{`${r.programadas} ${r.programadas === 1 ? "programada" : "programadas"} · ${r.enCurso} en tránsito`}</p>
           <Link to="/transportista/rutas" className={comun.enlace}>Ver rutas</Link>
         </Metrica>
         <ProximaSalida r={r.proximaSalida} />
@@ -52,7 +53,7 @@ export function PanelTransportista() {
           <Link to="/transportista/flota" className={comun.enlace}>Ver flota</Link>
         </Metrica>
       </div>
-      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Rutas asignadas</h2><TablaRutas rutas={datos[0]} /></div>
+      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Rutas asignadas</h2><TablaRutas rutas={activas} /></div>
     </div>
   );
 }

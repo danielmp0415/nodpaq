@@ -4,12 +4,13 @@ const dinero = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximu
 const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-export const moneda = (n: number) => `RD$ ${dinero.format(n)}`;
+export const moneda = (n: number) => `${n < 0 ? "-" : ""}RD$ ${dinero.format(Math.abs(n))}`;
 export const kg = (n: number) => `${num.format(n)} kg`;
 export const m3 = (n: number) => `${num.format(n)} m³`;
 export const km = (n: number) => `${num.format(n)} km`;
 export const segundos = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 export const codigoPedido = (id: number) => `PED-${String(id).padStart(4, "0")}`;
+export const codigoIncidencia = (id: number) => `INC-${String(id).padStart(4, "0")}`;
 export const codigoRuta = (id: number) => `R-${String(id).padStart(4, "0")}`;
 
 // "2026-11-20" se interpreta como día local (no UTC) para no correrse al día anterior.
@@ -18,8 +19,8 @@ export function aFechaLocal(yyyyMmDd: string): Date {
   return new Date(a, m - 1, d);
 }
 
-// Un timestamp completo se lee en la hora local; "YYYY-MM-DD" como día local.
-const aFecha = (iso: string) => (iso.length > 10 ? new Date(iso) : aFechaLocal(iso));
+// Un timestamp completo se lee como su día en Santo Domingo; "YYYY-MM-DD" tal cual.
+const aFecha = (iso: string) => aFechaLocal(iso.length > 10 ? diaLocal(iso) : iso);
 
 export function fechaCorta(iso: string): string {
   const f = aFecha(iso);
@@ -34,7 +35,7 @@ export const hora = (iso: string) =>
 export const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
 export const porcentaje2 = (fraccion: number) => `${(fraccion * 100).toFixed(2)} %`;
 export const decimal1 = (n: number) => n.toFixed(1);
-/** Día local "YYYY-MM-DD" de un instante ISO (para fechaLarga sin correrse de día en UTC). */
+/** Día local "YYYY-MM-DD" de un instante ISO. */
 export const diaLocal = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date(iso));
 /** "noviembre" (mes actual en Santo Domingo). */
 export const nombreMes = (d = new Date()) => new Intl.DateTimeFormat("es", { month: "long", timeZone: ZONA }).format(d);

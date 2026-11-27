@@ -1,9 +1,9 @@
 import type { IncidenciaDTO } from "../api/incidencias";
-import { codigoRuta } from "../lib/formato";
+import { codigoIncidencia, codigoRuta } from "../lib/formato";
 import { Insignia, type Tono } from "./Insignia";
 import estilos from "./ListaIncidencias.module.css";
 
-const ESTADOS: Record<IncidenciaDTO["estado"], { tono: Tono; texto: string }> = {
+export const ESTADOS: Record<IncidenciaDTO["estado"], { tono: Tono; texto: string }> = {
   ABIERTA: { tono: "peligro", texto: "ABIERTA" },
   EN_PROCESO: { tono: "secundario", texto: "EN PROCESO" },
   RESUELTA: { tono: "exito", texto: "RESUELTA" },
@@ -25,7 +25,7 @@ export function ListaIncidencias({ incidencias, seleccionada, alSeleccionar }: P
         <li key={i.id}>
           <button type="button" aria-pressed={i.id === seleccionada} className={estilos.fila} onClick={() => alSeleccionar(i.id)}>
             <span className={estilos.cabecera}>
-              <span className={estilos.codigo}>{`INC-${String(i.id).padStart(4, "0")}`}</span>
+              <span className={estilos.codigo}>{codigoIncidencia(i.id)}</span>
               <Insignia {...ESTADOS[i.estado]} />
             </span>
             <strong>{i.tipo.nombre}</strong>

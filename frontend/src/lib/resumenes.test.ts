@@ -27,6 +27,10 @@ it("resumenTransportista sin rutas futuras no tiene próxima salida", () => {
   expect(r.disponibles).toBe(1);
 });
 
+it("ocupacion con capacidad 0 es 0, no NaN", () => {
+  expect(ocupacion(ruta(1, { capacidadPesoKg: 0, capacidadVolumenM3: 0 }))).toBe(0);
+});
+
 it("ocupacion toma la mayor fracción entre peso y volumen de las recogidas", () => {
   const parada = (tipo: "RECOGIDA" | "ENTREGA", pesoKg: number, volumenM3: number) => ({ tipo, pesoKg, volumenM3 }) as RutaDTO["paradas"][number];
   const paradas = [parada("RECOGIDA", 300, 2), parada("RECOGIDA", 200, 4), parada("ENTREGA", 300, 2)];

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { listarTransportistas, type EstadoTransportista, type TransportistaDTO } from "../../api/admin";
 import cabecera from "../../componentes/Encabezado.module.css";
-import { diaLocal, fechaCorta } from "../../lib/formato";
+import { fechaCorta } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
@@ -21,7 +21,7 @@ const Fila = ({ t }: { t: TransportistaDTO }) => (
     <td>{t.contacto}</td>
     <td>{t.correo}</td>
     <td className={comun.mono}>{t.camiones}</td>
-    <td className={comun.mono}>{fechaCorta(diaLocal(t.creadoEn))}</td>
+    <td className={comun.mono}>{fechaCorta(t.creadoEn)}</td>
     <td className={comun.derecha}><Link to={`/plataforma/aprobaciones/${t.id}`} className={comun.enlace}>Revisar</Link></td>
   </tr>
 );

@@ -1,8 +1,8 @@
 .pantalla { display: flex; flex-direction: column; align-items: center; gap: var(--space-8); max-width: 520px; margin: var(--space-96) auto; text-align: center; color: var(--color-neutral-600); }
 .pantalla h1 { margin: var(--space-8) 0 0; font: 700 25px/1.2 var(--font-sans); color: var(--color-neutral-900); }
 .pantalla p { margin: 0; font: 400 14px/1.5 var(--font-sans); }
-.codigo { font: 700 96px/1 var(--font-mono) !important; color: var(--color-marca-rojo-700); }
-.etiqueta { font: 400 12px/1.4 var(--font-mono) !important; letter-spacing: 0.1em; color: var(--color-neutral-600); }
+.pantalla .codigo { font: 700 96px/1 var(--font-mono); color: var(--color-marca-rojo-700); }
+.pantalla .etiqueta { font: 400 12px/1.4 var(--font-mono); letter-spacing: 0.1em; color: var(--color-neutral-600); }
 .acciones { display: flex; gap: var(--space-12); margin-top: var(--space-16); }
 .inicio { padding: var(--space-8) var(--space-16); border-radius: var(--radius-input); background: var(--color-marca-rojo-600); color: var(--color-base-blanco); font: 600 14px/1.5 var(--font-sans); text-decoration: none; }
 .inicio:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }

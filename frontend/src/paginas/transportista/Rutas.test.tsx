@@ -73,7 +73,8 @@ describe("Detalle de ruta", () => {
     const filas = within(screen.getByRole("table", { name: "Paradas" })).getAllByRole("row").slice(1);
     expect(filas.map((f) => within(f).getAllByRole("cell")[0]?.textContent)).toEqual(["1", "2", "3", "4"]);
     expect(screen.getByText("HECHA")).toBeTruthy();
-    expect(screen.getAllByText("PENDIENTE")).toHaveLength(3);
+    expect(screen.getByText("AHORA")).toBeTruthy(); // la primera sin completar, como en la ruta del conductor
+    expect(screen.getAllByText("PENDIENTE")).toHaveLength(2);
     const carga = screen.getByRole("region", { name: "Carga en orden inverso a la entrega" });
     expect(within(carga).getAllByRole("listitem")[0]?.textContent).toContain("PED-0140");
   });
@@ -107,9 +108,15 @@ describe("Panel del transportista", () => {
     montar("/transportista", [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "EN_CONSOLIDACION", fechaRecogida: dia(5) })]);
     expect(await screen.findByText("PRÓXIMA SALIDA")).toBeTruthy();
     expect(screen.getByText("1 disponible · 1 con ruta")).toBeTruthy();
-    expect(screen.getByText("1 programadas · 0 en tránsito")).toBeTruthy();
+    expect(screen.getByText("1 programada · 0 en tránsito")).toBeTruthy();
     expect(await screen.findByRole("table", { name: "Rutas asignadas" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ver rutas" }).getAttribute("href")).toBe("/transportista/rutas");
+  });
+
+  it("no cuenta ni lista las rutas COMPLETADA", async () => {
+    montar("/transportista", [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "COMPLETADA", fechaRecogida: dia(-2) })]);
+    expect(await screen.findByText("1 programada · 0 en tránsito")).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Rutas asignadas" })).getAllByRole("row")).toHaveLength(2); // cabecera + 1
   });
 
   it("sin rutas: 'Sin salidas programadas'", async () => {

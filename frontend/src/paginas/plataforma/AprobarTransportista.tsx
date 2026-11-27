@@ -5,7 +5,7 @@ import { listarTransportistas, revisarTransportista, type TransportistaDTO } fro
 import { Boton } from "../../componentes/Boton";
 import { Modal } from "../../componentes/Modal";
 import { useToast } from "../../componentes/Toast";
-import { diaLocal, fechaLarga } from "../../lib/formato";
+import { fechaLarga } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
@@ -67,7 +67,7 @@ function Vista({ t }: { t: TransportistaDTO }) {
     <div className={propios.pagina}>
       <nav className={propios.nota}><Link to="/plataforma/aprobaciones" className={comun.enlace}>Aprobaciones</Link>{` › ${t.razonSocial}`}</nav>
       <header className={propios.cabecera}>
-        <div><h1>{t.razonSocial}</h1><p className={propios.nota}>{`Solicitud del ${fechaLarga(diaLocal(t.creadoEn))}. Revisa los datos antes de aprobar.`}</p></div>
+        <div><h1>{t.razonSocial}</h1><p className={propios.nota}>{`Solicitud del ${fechaLarga(t.creadoEn)}. Revisa los datos antes de aprobar.`}</p></div>
         {t.estado === "PENDIENTE" ? <Decision t={t} /> : <p className={propios.nota}>{t.estado === "APROBADO" ? "Cuenta aprobada" : "Cuenta rechazada"}</p>}
       </header>
       <Datos t={t} />

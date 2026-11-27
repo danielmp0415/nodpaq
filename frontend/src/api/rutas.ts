@@ -26,6 +26,4 @@ export type RutaDTO = {
   paradas: ParadaRutaDTO[];
 };
 
-export type RutaResumen = RutaDTO;
-
 export const listarRutas = (fecha?: string) => api<RutaDTO[]>(`/rutas${fecha ? `?fecha=${fecha}` : ""}`);

@@ -20,6 +20,7 @@ describe("Mis rutas", () => {
     montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas", api: { "GET /rutas": { cuerpo: [vieja, hecha, hoy, proxima] } } });
 
     const secHoy = await screen.findByRole("region", { name: "Ruta de hoy" });
+    expect(within(secHoy).getByRole("heading", { level: 2, name: "Ruta de hoy" })).toBeTruthy();
     expect(within(secHoy).getByText("Hoy · Ruta R-0026")).toBeTruthy();
     expect(within(secHoy).getByText("2 de 4 paradas hechas · próxima: Empresa 142, 09:30")).toBeTruthy();
     expect(within(secHoy).getByRole("link", { name: "Continuar ruta" }).getAttribute("href")).toBe("/conductor");

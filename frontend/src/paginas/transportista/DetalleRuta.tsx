@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
 import { CamionCarga } from "../../componentes/CamionCarga";
-import { estadoRuta, Insignia } from "../../componentes/Insignia";
+import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { MapaRuta } from "../../componentes/MapaRuta";
 import { codigoPedido, codigoRuta, fechaLarga, hora, km, kg, m3, moneda, porcentaje } from "../../lib/formato";
+import { paradaActual } from "../../lib/paradaActual";
 import { ordenCarga } from "../../lib/ordenCarga";
 import { useBases } from "../../lib/bases";
 import { cargarRutas } from "../../lib/rutasConIncidencia";
@@ -28,7 +29,9 @@ function Costo({ r }: { r: RutaDTO }) {
   );
 }
 
-function FilaParada({ p, conEstado }: { p: ParadaRutaDTO; conEstado: boolean }) {
+type PropsFila = { p: ParadaRutaDTO; conEstado: boolean; ahora: boolean };
+
+function FilaParada({ p, conEstado, ahora }: PropsFila) {
   return (
     <tr>
       <td className={comun.mono}>{p.orden + 1}</td>
@@ -38,17 +41,18 @@ function FilaParada({ p, conEstado }: { p: ParadaRutaDTO; conEstado: boolean }) 
       <td className={comun.mono}>{kg(p.pesoKg)}</td>
       <td className={comun.mono}>{m3(p.volumenM3)}</td>
       <td className={comun.mono}>{p.horaEstimada ? hora(p.horaEstimada) : "—"}</td>
-      {conEstado && <td className={comun.mono}>{p.completadaEn ? "HECHA" : "PENDIENTE"}</td>}
+      {conEstado && <td><Insignia {...estadoParada({ hecha: p.completadaEn !== null }, ahora)} /></td>}
     </tr>
   );
 }
 
 function Paradas({ r }: { r: RutaDTO }) {
   const conEstado = r.estadoOperativo === "EN_CURSO" || r.estadoOperativo === "COMPLETADA";
+  const actual = r.estadoOperativo === "EN_CURSO" ? paradaActual(r.paradas) : null;
   return (
     <table className={comun.tabla} aria-label="Paradas">
       <thead><tr><th>#</th><th>Tipo</th><th>Pedido</th><th>Empresa</th><th>Peso</th><th>Volumen</th><th>Hora</th>{conEstado && <th>Estado</th>}</tr></thead>
-      <tbody>{r.paradas.map((p) => <FilaParada key={p.orden} p={p} conEstado={conEstado} />)}</tbody>
+      <tbody>{r.paradas.map((p, i) => <FilaParada key={p.orden} p={p} conEstado={conEstado} ahora={i === actual} />)}</tbody>
     </table>
   );
 }

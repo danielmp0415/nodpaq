@@ -75,7 +75,7 @@ export function PanelPlataforma() {
       <RequiereAtencion p={panel} />
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
         <h2>Rutas de hoy</h2>
-        <TablaRutas rutas={panel.rutasDeHoy} conIncidencia={conIncidencia} vacio="No hay rutas hoy." />
+        <TablaRutas rutas={panel.rutasDeHoy} conIncidencia={conIncidencia} vacio="No hay rutas hoy." rotulo="Rutas de hoy" />
       </div>
     </div>
   );

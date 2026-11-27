@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { Info } from "lucide-react";
 import { asignarConductor, listarConductores, type Conductor } from "../../api/conductores";
-import { listarRutas, type RutaResumen } from "../../api/rutas";
+import { listarRutas, type RutaDTO } from "../../api/rutas";
 import { Boton } from "../../componentes/Boton";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Insignia, type Tono } from "../../componentes/Insignia";
@@ -27,7 +27,7 @@ function textoRuta(r: Ruta): string {
   return `${codigoRuta(r.id)} · ${dia === diaLocal(new Date().toISOString()) ? "hoy" : fechaCorta(dia)}`;
 }
 
-type PropsLista = { rutas: RutaResumen[] | undefined; bloqueado: boolean; elegir: (r: RutaResumen) => void };
+type PropsLista = { rutas: RutaDTO[] | undefined; bloqueado: boolean; elegir: (r: RutaDTO) => void };
 
 function ListaRutas({ rutas, bloqueado, elegir }: PropsLista) {
   if (rutas?.length === 0) return <p>No hay rutas por iniciar.</p>;
@@ -52,7 +52,7 @@ function ModalAsignar({ conductor, alAsignar, alCerrar }: PropsModal) {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
   const libres = datos?.filter((r) => r.estadoOperativo === "EN_CONSOLIDACION" || r.estadoOperativo === "PROGRAMADA");
-  const elegir = (r: RutaResumen) => {
+  const elegir = (r: RutaDTO) => {
     setError("");
     setEnviando(true);
     asignarConductor(r.id, conductor.id).then(alAsignar, (e: unknown) => {
