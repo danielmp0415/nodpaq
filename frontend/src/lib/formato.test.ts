@@ -35,3 +35,7 @@ describe("formato", () => {
     expect(decimal1(54)).toBe("54.0");
   });
 });
+
+it("moneda: un negativo que redondea a cero no lleva signo", () => {
+  expect(moneda(-0.001)).toBe("RD$ 0.00");
+});

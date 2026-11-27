@@ -25,6 +25,13 @@ it("Backspace en una casilla vacía mueve el foco a la anterior", async () => {
   expect(document.activeElement).toBe(casilla(3));
 });
 
+it("un segundo Backspace en la casilla que quedó vacía mueve el foco a la anterior", async () => {
+  render(<Prueba inicial="123456" />);
+  await userEvent.click(casilla(3));
+  await userEvent.keyboard("{Backspace}{Backspace}");
+  expect(document.activeElement).toBe(casilla(2));
+});
+
 it("escribir en orden y borrar el último deja solo dígitos", async () => {
   render(<Prueba />);
   await userEvent.keyboard("12");

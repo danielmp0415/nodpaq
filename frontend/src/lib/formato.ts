@@ -4,7 +4,7 @@ const dinero = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximu
 const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
-export const moneda = (n: number) => `${n < 0 ? "-" : ""}RD$ ${dinero.format(Math.abs(n))}`;
+export const moneda = (n: number) => `${Math.round(n * 100) < 0 ? "-" : ""}RD$ ${dinero.format(Math.abs(n))}`;
 export const kg = (n: number) => `${num.format(n)} kg`;
 export const m3 = (n: number) => `${num.format(n)} m³`;
 export const km = (n: number) => `${num.format(n)} km`;

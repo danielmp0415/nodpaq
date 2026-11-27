@@ -40,6 +40,7 @@ function Formulario({ desafio, email }: Desafio) {
   const [recordar, setRecordar] = useState(false);
   const { bloqueado, reenviar } = useReenvio(desafio);
   const { error, cargando, enviar } = useEnvio(async () => {
+    if (!/^\d{6}$/.test(codigo)) return; // un hueco del CampoCodigo no es un código completo
     const r = await verificarCodigo(desafio, codigo, recordar);
     if (r.dispositivo) localStorage.setItem("dispositivo", r.dispositivo);
     await iniciar(r.token);

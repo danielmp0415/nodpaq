@@ -20,7 +20,7 @@ function useCasillas({ valor, alCambiar }: Props) {
     if (digito) refs.current[i + 1]?.focus();
   };
   const atras = (i: number, e: KeyboardEvent) => {
-    if (e.key === "Backspace" && !valor[i]) refs.current[i - 1]?.focus();
+    if (e.key === "Backspace" && !valor[i]?.trim()) refs.current[i - 1]?.focus();
   };
   const pegar = (e: ClipboardEvent) => {
     e.preventDefault();
