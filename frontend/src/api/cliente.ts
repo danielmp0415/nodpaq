@@ -31,6 +31,10 @@ async function lanzarError(res: Response, ignorar401: boolean): Promise<never> {
   throw new ErrorApi(res.status, json.error ?? `Error ${res.status}`, json.detalles);
 }
 
+// Un POST/PATCH que vence pudo haberse guardado igual: no se invita a reintentar a ciegas.
+const mensajeTiempo = (metodo: string) =>
+  metodo === "GET" ? "El servidor tardó demasiado en responder" : "El servidor tardó demasiado en responder. Puede que se haya guardado: revisa antes de reintentar.";
+
 export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 = false, blob = false }: Opciones = {}): Promise<T> {
   const res = await fetch(`${BASE}${ruta}`, {
     method: metodo,
@@ -38,7 +42,7 @@ export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 
     body: cuerpo === undefined ? null : JSON.stringify(cuerpo),
     signal: AbortSignal.timeout(60_000),
   }).catch((e: unknown) => {
-    if (e instanceof DOMException && e.name === "TimeoutError") throw new ErrorApi(0, "El servidor tardó demasiado en responder");
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new ErrorApi(0, mensajeTiempo(metodo));
     throw new ErrorApi(0, "No se pudo conectar con el servidor");
   });
   if (!res.ok) return lanzarError(res, ignorar401);

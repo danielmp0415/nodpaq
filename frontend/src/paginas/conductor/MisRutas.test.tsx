@@ -6,15 +6,15 @@ import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
 describe("Mis rutas", () => {
   it("separa hoy, próximas y completadas de los últimos 7 días", async () => {
     const hoy = rutaFalsa(26, { progreso: { hechas: 2, total: 4 }, paradas: [
-      paradaFalsa(1, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }),
-      paradaFalsa(2, ["RECOGIDA", 142], { completadaEn: "2026-11-12T12:40:00Z", direccion: "Los Alcarrizos, SD" }),
-      paradaFalsa(3, ["ENTREGA", 142], { direccion: "Villa Mella, SDN" }), paradaFalsa(4, ["ENTREGA", 140]),
+      paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }),
+      paradaFalsa(1, ["RECOGIDA", 142], { completadaEn: "2026-11-12T12:40:00Z", direccion: "Los Alcarrizos, SD" }),
+      paradaFalsa(2, ["ENTREGA", 142], { direccion: "Villa Mella, SDN" }), paradaFalsa(3, ["ENTREGA", 140]),
     ] });
     const proxima = rutaFalsa(27, { estadoOperativo: "PROGRAMADA", fechaRecogida: dia(2), placa: "L-111", paradas: [
-      paradaFalsa(1, ["RECOGIDA", 150], { direccion: "Herrera, SD" }), paradaFalsa(2, ["ENTREGA", 150], { direccion: "Santiago, Santiago" }),
+      paradaFalsa(0, ["RECOGIDA", 150], { direccion: "Herrera, SD" }), paradaFalsa(1, ["ENTREGA", 150], { direccion: "Santiago, Santiago" }),
     ] });
     const hecha = rutaFalsa(20, { estadoOperativo: "COMPLETADA", fechaRecogida: dia(-3), paradas: [
-      paradaFalsa(1, ["RECOGIDA", 130], { completadaEn: "x" }), paradaFalsa(2, ["ENTREGA", 130], { completadaEn: "x" }), paradaFalsa(3, ["ENTREGA", 131], { completadaEn: null }),
+      paradaFalsa(0, ["RECOGIDA", 130], { completadaEn: "x" }), paradaFalsa(1, ["ENTREGA", 130], { completadaEn: "x" }), paradaFalsa(2, ["ENTREGA", 131], { completadaEn: null }),
     ] });
     const vieja = rutaFalsa(10, { estadoOperativo: "COMPLETADA", fechaRecogida: dia(-20) });
     montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas", api: { "GET /rutas": { cuerpo: [vieja, hecha, hoy, proxima] } } });

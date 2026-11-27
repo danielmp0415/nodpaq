@@ -8,7 +8,7 @@ import { paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 vi.mock("../../lib/reducirFoto", () => ({ reducirFoto: vi.fn(() => Promise.resolve("data:image/jpeg;base64,FOTO")) }));
 
-const paradas = [paradaFalsa(1, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(2, ["ENTREGA", 140])];
+const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(1, ["ENTREGA", 140])];
 const URL_ENTREGA = "/conductor/rutas/26/paradas/140/entrega";
 const montar = (post: { status?: number; cuerpo?: unknown; espera?: Promise<void> } = { status: 204 }) =>
   montarConApi({ rol: "CONDUCTOR", ruta: URL_ENTREGA, api: { "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] }, "POST /pedidos/140/entrega": post } });
@@ -24,6 +24,11 @@ const subirFoto = (tipo = "image/jpeg") =>
 beforeEach(() => vi.mocked(reducirFoto).mockClear());
 
 describe("Confirmar entrega", () => {
+  it("el grupo del código se llama 'Código de entrega'", async () => {
+    montar();
+    expect(await screen.findByRole("group", { name: "Código de entrega" })).toBeTruthy();
+  });
+
   it("envía código, recibidoPor, bultosCompletos, nota y foto reducida, y vuelve a Ruta de hoy", async () => {
     const { fetchMock, router } = montar();
     await escribirCodigo();

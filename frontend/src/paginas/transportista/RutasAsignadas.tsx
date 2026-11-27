@@ -1,8 +1,9 @@
 import { Link } from "react-router";
-import { listarRutas, type RutaDTO } from "../../api/rutas";
+import type { RutaDTO } from "../../api/rutas";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { estadoRuta, Insignia } from "../../componentes/Insignia";
 import { codigoRuta, fechaCorta, hora, km, porcentaje } from "../../lib/formato";
+import { cargarRutas } from "../../lib/rutasConIncidencia";
 import { ocupacion } from "../../lib/resumenes";
 import { useBases } from "../../lib/bases";
 import { useDatos } from "../../lib/useDatos";
@@ -49,15 +50,16 @@ export const TablaRutas = ({ rutas, conIncidencia, vacio = "No hay rutas asignad
 // RF-05.3: las rutas de la empresa, con su camión y conductor.
 export function RutasAsignadas() {
   const { plataforma } = useBases();
-  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
+  const { datos, error, recargar } = useDatos(() => cargarRutas(plataforma), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
+  const rutas = plataforma ? datos.rutas : datos.rutas.filter((r) => r.estadoOperativo !== "COMPLETADA");
   return (
     <div className={comun.pagina}>
       <header className={cabecera.encabezado}>
         <div><h1>{plataforma ? "Rutas" : "Rutas de la empresa"}</h1><p>{plataforma ? "Todas las rutas de la plataforma, con su camión y su conductor." : "Todas las rutas de la empresa, con su camión y su conductor."}</p></div>
       </header>
-      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>{plataforma ? "Todas las rutas" : "Próximas y en curso"}</h2><TablaRutas rutas={plataforma ? datos : datos.filter((r) => r.estadoOperativo !== "COMPLETADA")} /></div>
+      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>{plataforma ? "Todas las rutas" : "Próximas y en curso"}</h2><TablaRutas rutas={rutas} conIncidencia={datos.conIncidencia} /></div>
     </div>
   );
 }

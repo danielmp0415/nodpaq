@@ -172,6 +172,13 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.getByRole("link", { name: "Ir a Pedidos" }).getAttribute("href")).toBe("/empresa/pedidos");
   });
 
+  it("el 404 de un pedido en plataforma enlaza a Pedidos de plataforma sin hablar de 'tu empresa'", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/pedidos/999/ruta" });
+    expect(await screen.findByText("Pedido no encontrado")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ir a Pedidos" }).getAttribute("href")).toBe("/plataforma/pedidos");
+    expect(screen.queryByText(/tu empresa/)).toBeNull();
+  });
+
   it("si el pedido no carga por otro error, muestra el mensaje con Reintentar", async () => {
     montarConApi({ rol: "CLIENTE", ruta: "/empresa/pedidos/148", api: { "GET /pedidos/148": { status: 500, cuerpo: { error: "Caído" } } } });
     expect(await screen.findByText("Caído")).toBeTruthy();

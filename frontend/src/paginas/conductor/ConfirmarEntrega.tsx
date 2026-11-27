@@ -12,7 +12,7 @@ import { reducirFoto } from "../../lib/reducirFoto";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
-import { carga, hoy } from "./RutaDeHoy";
+import { carga } from "./RutaDeHoy";
 import estilos from "./Formulario.module.css";
 
 type Valores = { recibidoPor: string; codigo: string; bultos: boolean; nota: string };
@@ -83,7 +83,7 @@ function Campos({ v, cambiar, f }: { v: Valores; cambiar: (c: Partial<Valores>) 
       <Campo etiqueta="Recibido por" value={v.recibidoPor} maxLength={100} autoComplete="off" onChange={(e) => cambiar({ recibidoPor: e.target.value })} />
       <div className={estilos.grupo}>
         <span className={estilos.rotulo}>Código de entrega</span>
-        <CampoCodigo valor={v.codigo} alCambiar={(codigo) => cambiar({ codigo })} />
+        <CampoCodigo etiqueta="Código de entrega" valor={v.codigo} alCambiar={(codigo) => cambiar({ codigo })} />
       </div>
       <label className={estilos.casilla}>
         <input type="checkbox" checked={v.bultos} onChange={(e) => cambiar({ bultos: e.target.checked })} />
@@ -123,7 +123,7 @@ function Formulario({ p }: { p: ParadaRutaDTO }) {
 // 13c: el conductor confirma la entrega con el código que le da quien recibe.
 export function ConfirmarEntrega() {
   const { rutaId, pedidoId } = useParams();
-  const { datos, error, recargar } = useDatos(() => listarRutas(hoy()), []);
+  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const parada = datos.find((r) => String(r.id) === rutaId)?.paradas.find((p) => p.tipo === "ENTREGA" && String(p.pedidoId) === pedidoId);

@@ -31,6 +31,12 @@ describe("Rutas asignadas", () => {
     expect(screen.getAllByRole("link", { name: "Ver ruta" })[0]?.getAttribute("href")).toBe("/transportista/rutas/1");
   });
 
+  it("el transportista no pide incidencias", async () => {
+    const { fetchMock } = montar("/transportista/rutas", [ruta(1, { estadoOperativo: "EN_CURSO" })]);
+    expect(await screen.findByText("EN CURSO")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([u]) => u.includes("/incidencias"))).toBe(false);
+  });
+
   it("muestra EN CURSO con el progreso 'x de y paradas'", async () => {
     montar("/transportista/rutas", [ruta(1, { estadoOperativo: "EN_CURSO", progreso: { hechas: 2, total: 4 } })]);
     expect(await screen.findByText("EN CURSO")).toBeTruthy();

@@ -14,6 +14,6 @@ export const rutaFalsa = (id: number, extra: Partial<RutaDTO> = {}): RutaDTO => 
   id, estado: "PLANIFICADA", estadoOperativo: "EN_CURSO", progreso: { hechas: 0, total: 4 }, fechaRecogida: dia(), placa: "L-256038",
   conductor: { nombre: "Pedro Gómez", telefono: null }, distanciaTotalKm: 74, horaSalida: "2026-11-12T12:04:00.000Z",
   capacidadPesoKg: 5000, capacidadVolumenM3: 24,
-  paradas: [paradaFalsa(1, ["RECOGIDA", 140]), paradaFalsa(2, ["RECOGIDA", 142]), paradaFalsa(3, ["ENTREGA", 142]), paradaFalsa(4, ["ENTREGA", 140])],
+  paradas: [paradaFalsa(0, ["RECOGIDA", 140]), paradaFalsa(1, ["RECOGIDA", 142]), paradaFalsa(2, ["ENTREGA", 142]), paradaFalsa(3, ["ENTREGA", 140])],
   ...extra,
 });

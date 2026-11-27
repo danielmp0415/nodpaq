@@ -50,6 +50,13 @@ describe("api", () => {
     await expect(api("/x")).rejects.toMatchObject({ status: 0, message: "El servidor tardó demasiado en responder" });
   });
 
+  it("si vence el tiempo en un POST avisa que puede haberse guardado", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new DOMException("timeout", "TimeoutError"))));
+    await expect(api("/x", { metodo: "POST", cuerpo: {} })).rejects.toMatchObject({
+      status: 0, message: "El servidor tardó demasiado en responder. Puede que se haya guardado: revisa antes de reintentar.",
+    });
+  });
+
   it("401 con ignorar401 → lanza ErrorApi sin cerrar la sesión", async () => {
     localStorage.setItem("token", "abc");
     const alerta = vi.fn();

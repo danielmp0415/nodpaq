@@ -12,6 +12,23 @@ describe("Layout", () => {
     expect(enlaces.map((e) => [e.textContent, e.getAttribute("href")])).toEqual(MENUS[rol].map((m) => [m.texto, m.a]));
   });
 
+  it.each([
+    ["ADMIN_PLATAFORMA", "/plataforma/pedidos/12", "Pedidos"],
+    ["ADMIN_TRANSPORTISTA", "/transportista/rutas/5", "Rutas"],
+    ["CONDUCTOR", "/conductor/rutas", "Mis rutas"],
+  ] as const)("en %s %s resalta '%s' y no el primer ítem (Panel / Ruta de hoy)", async (rol, ruta, activo) => {
+    const inactivo = MENUS[rol][0].texto;
+    await montarConSesion(rol, ruta);
+    const menu = within(screen.getByRole("navigation"));
+    expect(menu.getByRole("link", { name: activo }).getAttribute("aria-current")).toBe("page");
+    expect(menu.getByRole("link", { name: inactivo }).getAttribute("aria-current")).toBeNull();
+  });
+
+  it("el Panel se resalta solo en su ruta exacta", async () => {
+    await montarConSesion("ADMIN_PLATAFORMA", "/plataforma");
+    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Panel" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("muestra nombre, organización y sucursal del CLIENTE", async () => {
     await montarConSesion("CLIENTE", "/empresa", {
       nombre: "Ana", organizacion: { tipo: "EMPRESA", id: 1, nombre: "Ozama", rnc: "1", contacto: null, correo: null, estado: "ACTIVA" },

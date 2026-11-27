@@ -1,21 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { diaLocal } from "../../lib/formato";
 import { montarConApi } from "../../test/montar";
-import { paradaFalsa, rutaFalsa } from "../../test/ruta";
+import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 const montar = (api: Parameters<typeof montarConApi>[0]["api"]) => montarConApi({ rol: "CONDUCTOR", ruta: "/conductor", api });
 
 describe("Ruta de hoy", () => {
-  it("pide /rutas?fecha=hoy, marca la parada actual con AHORA y no muestra montos", async () => {
+  it("pide /rutas, marca la parada actual con AHORA y no muestra montos", async () => {
     const paradas = [
-      paradaFalsa(1, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }),
-      paradaFalsa(2, ["RECOGIDA", 142]), paradaFalsa(3, ["ENTREGA", 142]), paradaFalsa(4, ["ENTREGA", 140]),
+      paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }),
+      paradaFalsa(1, ["RECOGIDA", 142]), paradaFalsa(2, ["ENTREGA", 142]), paradaFalsa(3, ["ENTREGA", 140]),
     ];
     const { fetchMock } = montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { progreso: { hechas: 1, total: 4 }, paradas })] } });
     expect(await screen.findByRole("heading", { name: "Ruta R-0026 · en curso" })).toBeTruthy();
-    expect(fetchMock.mock.calls.some(([u]) => u.endsWith(`/rutas?fecha=${diaLocal(new Date().toISOString())}`))).toBe(true);
+    expect(fetchMock.mock.calls.some(([u]) => u.endsWith("/rutas"))).toBe(true);
     expect(screen.getByText(/L-256038 · 4 paradas · 74 km/)).toBeTruthy();
     expect(screen.getAllByText("AHORA")).toHaveLength(2); // tarjeta y lista
     expect(screen.getAllByText("HECHA")).toHaveLength(1);
@@ -53,7 +52,7 @@ describe("Ruta de hoy", () => {
   });
 
   it("en una entrega 'Confirmar entrega' abre la pantalla de entrega", async () => {
-    const paradas = [paradaFalsa(1, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(2, ["ENTREGA", 140])];
+    const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(1, ["ENTREGA", 140])];
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] } });
     const enlace = await screen.findByRole("link", { name: "Confirmar entrega" });
     expect(enlace.getAttribute("href")).toBe("/conductor/rutas/26/paradas/140/entrega");
@@ -61,7 +60,7 @@ describe("Ruta de hoy", () => {
   });
 
   it("con todas las paradas hechas no hay botón de confirmar", async () => {
-    const paradas = [paradaFalsa(1, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" })];
+    const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" })];
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "COMPLETADA", paradas })] } });
     expect(await screen.findByText("Todas las paradas de la ruta están hechas")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("button", { name: /Confirmar/ })).toBeNull());
@@ -74,9 +73,20 @@ describe("Ruta de hoy", () => {
   });
 
   it("si todas las de hoy están completadas muestra la última", async () => {
-    const paradas = [paradaFalsa(1, ["RECOGIDA", 140], { completadaEn: "x" })];
+    const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "x" })];
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(25, { estadoOperativo: "COMPLETADA", paradas }), rutaFalsa(27, { estadoOperativo: "COMPLETADA", paradas })] } });
     expect(await screen.findByRole("heading", { name: "Ruta R-0027 · completada" })).toBeTruthy();
+  });
+
+  it("después de medianoche sigue mostrando la ruta EN_CURSO de ayer", async () => {
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(25, { fechaRecogida: dia(-1) }), rutaFalsa(26, { estadoOperativo: "PROGRAMADA" })] } });
+    expect(await screen.findByRole("heading", { name: "Ruta R-0025 · en curso" })).toBeTruthy();
+  });
+
+  it("en consolidación no hay botón de recogida, solo el aviso", async () => {
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "EN_CONSOLIDACION" })] } });
+    expect(await screen.findByText("La ruta aún no está cerrada; podrás confirmar cuando salga la hora de recogida.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirmar recogida" })).toBeNull();
   });
 
   it("sin rutas hoy muestra el estado vacío", async () => {

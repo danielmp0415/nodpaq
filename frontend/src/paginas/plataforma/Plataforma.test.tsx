@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CamionOpcion, PanelPlataformaDTO, TransportistaDTO } from "../../api/admin";
 import type { IncidenciaDTO } from "../../api/incidencias";
@@ -145,14 +145,25 @@ describe("Pedidos y rutas de plataforma", () => {
   });
 
   it("Rutas lista todas y el detalle vuelve a /plataforma/rutas", async () => {
-    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26)] } } });
+    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "GET /incidencias": { cuerpo: [] } } });
     await userEvent.click(await screen.findByRole("link", { name: "Ver ruta" }));
     expect(router.state.location.pathname).toBe("/plataforma/rutas/26");
     expect((await screen.findByRole("link", { name: "Volver a rutas" })).getAttribute("href")).toBe("/plataforma/rutas");
   });
 
+  it("Rutas y detalle de plataforma muestran INCIDENCIA en la ruta con incidencia abierta", async () => {
+    const api = { "GET /rutas": { cuerpo: [rutaFalsa(26), rutaFalsa(27)] }, "GET /incidencias": { cuerpo: [incidencia()] } };
+    const lista = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api });
+    expect(await screen.findByText("INCIDENCIA")).toBeTruthy();
+    expect(screen.getAllByText("EN CURSO")).toHaveLength(1);
+    expect(lista.fetchMock.mock.calls.some(([u]) => u.endsWith("/incidencias?abiertas=true"))).toBe(true);
+    cleanup();
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas/26", api });
+    expect(await screen.findByText("INCIDENCIA")).toBeTruthy();
+  });
+
   it("Rutas de plataforma también lista las COMPLETADA", async () => {
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26), { ...rutaFalsa(27), estadoOperativo: "COMPLETADA" }] } } });
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26), { ...rutaFalsa(27), estadoOperativo: "COMPLETADA" }] }, "GET /incidencias": { cuerpo: [] } } });
     expect(await screen.findByText("R-0027")).toBeTruthy();
   });
 });

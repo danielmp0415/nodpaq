@@ -6,8 +6,8 @@ import { montarConApi } from "../../test/montar";
 import { paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 const paradas = [
-  paradaFalsa(1, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(2, ["RECOGIDA", 142]),
-  paradaFalsa(3, ["ENTREGA", 142]), paradaFalsa(4, ["ENTREGA", 140]),
+  paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(1, ["RECOGIDA", 142]),
+  paradaFalsa(2, ["ENTREGA", 142]), paradaFalsa(3, ["ENTREGA", 140]),
 ];
 const tipos = [{ id: 1, nombre: "Retraso" }, { id: 2, nombre: "Avería del vehículo" }, { id: 4, nombre: "Carga dañada" }];
 const montar = () => montarConApi({

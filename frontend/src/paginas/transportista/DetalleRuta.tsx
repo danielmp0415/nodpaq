@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router";
-import { listarRutas, type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
+import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import { estadoRuta, Insignia } from "../../componentes/Insignia";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -8,6 +8,7 @@ import { MapaRuta } from "../../componentes/MapaRuta";
 import { codigoPedido, codigoRuta, fechaLarga, hora, km, kg, m3, moneda, porcentaje } from "../../lib/formato";
 import { ordenCarga } from "../../lib/ordenCarga";
 import { useBases } from "../../lib/bases";
+import { cargarRutas } from "../../lib/rutasConIncidencia";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
@@ -82,7 +83,7 @@ function Carga({ r }: { r: RutaDTO }) {
   );
 }
 
-function Vista({ r }: { r: RutaDTO }) {
+function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
   const base = useBases().rutas;
   return (
     <div className={comun.pagina}>
@@ -95,7 +96,7 @@ function Vista({ r }: { r: RutaDTO }) {
       </header>
       <dl className={`${comun.tarjeta} ${estilos.datos}`}>
         <Dato rotulo="CONDUCTOR">{r.conductor?.nombre ?? "Sin conductor"}</Dato>
-        <Dato rotulo="ESTADO"><span><Insignia {...estadoRuta(r)} /></span><span>{`${r.progreso.hechas} de ${r.progreso.total} paradas`}</span></Dato>
+        <Dato rotulo="ESTADO"><span><Insignia {...estadoRuta({ ...r, incidenciaAbierta: incidencia })} /></span><span>{`${r.progreso.hechas} de ${r.progreso.total} paradas`}</span></Dato>
         <Costo r={r} />
       </dl>
       {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
@@ -111,9 +112,10 @@ function Vista({ r }: { r: RutaDTO }) {
 // RF-05.4: detalle de una ruta (sin endpoint por id: se busca en la lista).
 export function DetalleRuta() {
   const { id } = useParams();
-  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
+  const { plataforma } = useBases();
+  const { datos, error, recargar } = useDatos(() => cargarRutas(plataforma), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const ruta = datos.find((r) => String(r.id) === id);
-  return ruta ? <Vista r={ruta} /> : <p>Ruta no encontrada</p>;
+  const ruta = datos.rutas.find((r) => String(r.id) === id);
+  return ruta ? <Vista r={ruta} incidencia={datos.conIncidencia.has(ruta.id)} /> : <p>Ruta no encontrada</p>;
 }

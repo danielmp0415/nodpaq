@@ -8,7 +8,7 @@ import { paradaActual } from "../../lib/paradaActual";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
-import { tipoParada, hoy } from "./RutaDeHoy";
+import { tipoParada } from "./RutaDeHoy";
 import estilos from "./Formulario.module.css";
 
 type Tipo = { id: number; nombre: string };
@@ -32,7 +32,9 @@ async function reportar(pendientes: ParadaRutaDTO[], v: Valores) {
   await reportarIncidencia({ pedidoId: parada.pedidoId, tipoId: v.tipoId, detalle, requiereReasignacion: v.reasignar, ...(await ubicacion()) });
 }
 
-function Campos({ v, cambiar, tipos, pendientes }: { v: Valores; cambiar: (c: Partial<Valores>) => void; tipos: Tipo[]; pendientes: ParadaRutaDTO[] }) {
+type PropsCampos = { v: Valores; cambiar: (c: Partial<Valores>) => void; tipos: Tipo[]; pendientes: ParadaRutaDTO[]; todas: ParadaRutaDTO[] };
+
+function Campos({ v, cambiar, tipos, pendientes, todas }: PropsCampos) {
   return (
     <>
       <fieldset className={estilos.opciones}>
@@ -47,7 +49,7 @@ function Campos({ v, cambiar, tipos, pendientes }: { v: Valores; cambiar: (c: Pa
       <div className={estilos.grupo}>
         <label htmlFor="parada">Parada afectada</label>
         <select id="parada" value={v.orden} onChange={(e) => cambiar({ orden: Number(e.target.value) })}>
-          {pendientes.map((p) => <option key={p.orden} value={p.orden}>{`${p.orden} · ${tipoParada(p)} · ${p.contacto.empresa}`}</option>)}
+          {pendientes.map((p) => <option key={p.orden} value={p.orden}>{`${todas.indexOf(p) + 1} · ${tipoParada(p)} · ${p.contacto.empresa}`}</option>)}
         </select>
       </div>
       <div className={estilos.grupo}>
@@ -62,7 +64,7 @@ function Campos({ v, cambiar, tipos, pendientes }: { v: Valores; cambiar: (c: Pa
   );
 }
 
-function Formulario({ tipos, pendientes }: { tipos: Tipo[]; pendientes: ParadaRutaDTO[] }) {
+function Formulario({ tipos, pendientes, todas }: { tipos: Tipo[]; pendientes: ParadaRutaDTO[]; todas: ParadaRutaDTO[] }) {
   const navegar = useNavigate();
   const toast = useToast();
   const [v, setV] = useState<Valores>({ tipoId: tipos[0]?.id ?? 0, orden: pendientes[0]?.orden ?? 0, detalle: "", reasignar: false });
@@ -73,7 +75,7 @@ function Formulario({ tipos, pendientes }: { tipos: Tipo[]; pendientes: ParadaRu
   });
   return (
     <form className={estilos.formulario} onSubmit={enviar} noValidate>
-      <Campos v={v} cambiar={(c) => setV((a) => ({ ...a, ...c }))} tipos={tipos} pendientes={pendientes} />
+      <Campos v={v} cambiar={(c) => setV((a) => ({ ...a, ...c }))} tipos={tipos} pendientes={pendientes} todas={todas} />
       {error && <p role="alert" className={estilos.error}>{error}</p>}
       <div className={estilos.botones}>
         <Link className={estilos.cancelar} to="/conductor">Cancelar</Link>
@@ -92,7 +94,7 @@ const PASOS = [
 // 13d: reporta un problema de la ruta; la parada actual viene elegida.
 export function ReportarIncidencia() {
   const { rutaId } = useParams();
-  const { datos, error, recargar } = useDatos(() => Promise.all([listarRutas(hoy()), listarTiposIncidencia()]), []);
+  const { datos, error, recargar } = useDatos(() => Promise.all([listarRutas(), listarTiposIncidencia()]), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const ruta = datos[0].find((r) => String(r.id) === rutaId);
@@ -104,7 +106,7 @@ export function ReportarIncidencia() {
     <div className={estilos.pagina}>
       <header><h1>Reportar incidencia</h1><p>Cuéntanos qué pasó. Avisamos por correo al administrador y a los clientes afectados.</p></header>
       <div className={estilos.columnas}>
-        <Formulario key={primera?.orden} tipos={datos[1]} pendientes={pendientes} />
+        <Formulario key={primera?.orden} tipos={datos[1]} pendientes={pendientes} todas={ruta.paradas} />
         <aside className={estilos.resumen}><h2>Qué pasa después</h2><ol className={estilos.pasos}>{PASOS.map((t) => <li key={t}>{t}</li>)}</ol></aside>
       </div>
     </div>

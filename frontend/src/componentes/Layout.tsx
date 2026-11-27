@@ -41,6 +41,9 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
   ],
 };
 
+// Los demás ítems quedan resaltados también en sus páginas de detalle (/…/pedidos/12).
+const SOLO_EXACTA = new Set(["Panel", "Ruta de hoy", "Nuevo pedido"]);
+
 const ROLES: Record<Rol, string> = {
   CLIENTE: "Usuario de sucursal",
   ADMIN_CLIENTE: "Administrador de empresa",
@@ -82,7 +85,7 @@ export function Layout() {
         </div>
         <nav className={estilos.menu}>
           {MENUS[usuario.rol].map((m) => (
-            <NavLink key={m.a} to={m.a} end><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</NavLink>
+            <NavLink key={m.a} to={m.a} end={SOLO_EXACTA.has(m.texto)}><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</NavLink>
           ))}
         </nav>
         <PieUsuario />

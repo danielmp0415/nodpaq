@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router";
 import { Boton } from "../componentes/Boton";
+import { useBases } from "../lib/bases";
 import estilos from "./Errores.module.css";
 
 type Props = { codigo?: string; etiqueta: string; titulo: string; texto: string; children?: React.ReactNode };
@@ -54,9 +55,12 @@ export const ErrorAlCargar = ({ mensaje, reintentar }: { mensaje: string; reinte
 );
 
 // 404 de un pedido ajeno: el backend no distingue "no existe" de "no es tuyo".
-export const PedidoNoEncontrado = () => (
-  <Pantalla codigo="404" etiqueta="PEDIDO NO ENCONTRADO" titulo="Pedido no encontrado"
-    texto="El pedido no existe o no pertenece a tu empresa o sucursal.">
-    <Link to="/empresa/pedidos" className={estilos.inicio}>Ir a Pedidos</Link>
-  </Pantalla>
-);
+export function PedidoNoEncontrado() {
+  const { plataforma, pedidos } = useBases();
+  return (
+    <Pantalla codigo="404" etiqueta="PEDIDO NO ENCONTRADO" titulo="Pedido no encontrado"
+      texto={plataforma ? "El pedido no existe." : "El pedido no existe o no pertenece a tu empresa o sucursal."}>
+      <Link to={pedidos} className={estilos.inicio}>Ir a Pedidos</Link>
+    </Pantalla>
+  );
+}

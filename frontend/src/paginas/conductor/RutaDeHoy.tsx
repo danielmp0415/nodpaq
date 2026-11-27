@@ -8,6 +8,7 @@ import { MapaRuta } from "../../componentes/MapaRuta";
 import { useToast } from "../../componentes/Toast";
 import { codigoPedido, codigoRuta, diaLocal, fechaCorta, hora, km, kg, m3 } from "../../lib/formato";
 import { paradaActual } from "../../lib/paradaActual";
+import { rutaDelConductor } from "../../lib/rutaDelConductor";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
@@ -32,6 +33,11 @@ function Recoger({ p, alConfirmar }: { p: ParadaRutaDTO; alConfirmar: () => void
       <Boton type="submit" cargando={cargando} disabled={hecha}>Confirmar recogida</Boton>
     </form>
   );
+}
+
+function Recogida({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
+  if (r.estadoOperativo === "EN_CONSOLIDACION") return <p className={estilos.aviso}>La ruta aún no está cerrada; podrás confirmar cuando salga la hora de recogida.</p>;
+  return <Recoger key={p.orden} p={p} alConfirmar={alConfirmar} />;
 }
 
 function Contacto({ p }: { p: ParadaRutaDTO }) {
@@ -62,7 +68,7 @@ function TarjetaActual({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; al
       <div className={estilos.acciones}>
         <a className={estilos.secundaria} target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}>Cómo llegar</a>
         {p.tipo === "RECOGIDA"
-          ? <Recoger key={p.orden} p={p} alConfirmar={alConfirmar} />
+          ? <Recogida r={r} p={p} alConfirmar={alConfirmar} />
           : <Link className={estilos.principal} to={`/conductor/rutas/${r.id}/paradas/${p.pedidoId}/entrega`}>Confirmar entrega</Link>}
       </div>
     </section>
@@ -111,10 +117,9 @@ function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
 
 // Ruta del día del conductor (RF-06): la parada actual arriba, con su acción.
 export function RutaDeHoy() {
-  const { datos, error, recargar } = useDatos(() => listarRutas(hoy()), []);
+  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  // La ruta activa del día; si todas están completadas, la última.
-  const ruta = datos.find((r) => r.estadoOperativo !== "COMPLETADA") ?? datos[datos.length - 1];
+  const ruta = rutaDelConductor(datos, hoy());
   return ruta ? <Vista r={ruta} recargar={recargar} /> : <p className={estilos.vacio}>No tienes rutas para hoy</p>;
 }

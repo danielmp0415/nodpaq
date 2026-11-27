@@ -1,7 +1,7 @@
 import { Fragment, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
 import estilos from "./CampoCodigo.module.css";
 
-type Props = { valor: string; alCambiar: (valor: string) => void };
+type Props = { valor: string; alCambiar: (valor: string) => void; etiqueta?: string };
 
 // shortcut: borrar una casilla intermedia corre los dígitos siguientes; basta mientras se escribe en orden.
 function useCasillas({ valor, alCambiar }: Props) {
@@ -31,7 +31,7 @@ function useCasillas({ valor, alCambiar }: Props) {
 export function CampoCodigo(props: Props) {
   const { refs, escribir, atras, pegar } = useCasillas(props);
   return (
-    <div className={estilos.codigo} onPaste={pegar} role="group" aria-label="Código de verificación">
+    <div className={estilos.codigo} onPaste={pegar} role="group" aria-label={props.etiqueta ?? "Código de verificación"}>
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <Fragment key={i}>
           {i === 3 && <span className={estilos.guion} aria-hidden="true">–</span>}
