@@ -22,7 +22,8 @@ function cabeceras(conCuerpo: boolean): Headers {
 }
 
 async function lanzarError(res: Response, ignorar401: boolean): Promise<never> {
-  if (res.status === 401 && !ignorar401 && localStorage.getItem("token")) {
+  // Aunque el token ya no exista (p. ej. lo borró el usuario) un 401 sigue siendo sesión expirada.
+  if (res.status === 401 && !ignorar401) {
     localStorage.removeItem("token");
     window.dispatchEvent(new Event("sesion-expirada"));
   }
@@ -35,7 +36,9 @@ export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 
     method: metodo,
     headers: cabeceras(cuerpo !== undefined),
     body: cuerpo === undefined ? null : JSON.stringify(cuerpo),
-  }).catch(() => {
+    signal: AbortSignal.timeout(60_000),
+  }).catch((e: unknown) => {
+    if (e instanceof DOMException && e.name === "TimeoutError") throw new ErrorApi(0, "El servidor tardó demasiado en responder");
     throw new ErrorApi(0, "No se pudo conectar con el servidor");
   });
   if (!res.ok) return lanzarError(res, ignorar401);

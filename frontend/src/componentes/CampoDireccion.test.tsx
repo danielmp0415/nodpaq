@@ -64,6 +64,17 @@ describe("CampoDireccion", () => {
     expect(alCambiar).not.toHaveBeenCalled();
   });
 
+  it("si Places falla al buscar avisa y ofrece las zonas de demo", async () => {
+    vi.stubGlobal("google", {});
+    const g = { maps: { places: { PlaceAutocompleteElement: AutocompletadoFalso } } } as unknown as typeof google;
+    vi.mocked(cargarGoogle).mockResolvedValueOnce(g);
+    const { container } = render(<Prueba alCambiar={vi.fn()} />);
+    await waitFor(() => expect(container.querySelector("autocompletado-falso")).not.toBeNull());
+    container.querySelector("autocompletado-falso")?.dispatchEvent(new Event("gmp-error"));
+    expect(await screen.findByText(/No se pudo buscar direcciones con Google/)).toBeTruthy();
+    expect(screen.getByLabelText("Destino").tagName).toBe("SELECT");
+  });
+
   it("si Google no carga avisa y ofrece las zonas de demo", async () => {
     vi.mocked(cargarGoogle).mockRejectedValueOnce(new Error("red"));
     render(<Prueba alCambiar={vi.fn()} />);

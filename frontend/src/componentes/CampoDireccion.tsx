@@ -17,17 +17,19 @@ async function aPunto(prediccion: google.maps.places.PlacePrediction): Promise<P
   return { direccion, provincia, lat: location.lat(), lng: location.lng() };
 }
 
-type PropsGoogle = { g: Google; id: string; alCambiar: (p: Punto) => void; alFallar: (m: string) => void };
+type PropsGoogle = { g: Google; id: string; alCambiar: (p: Punto) => void; alFallar: (m: string) => void; alFallarPlaces: () => void };
 
-function AutocompletadoGoogle({ g, id, alCambiar, alFallar }: PropsGoogle) {
+function AutocompletadoGoogle({ g, id, alCambiar, alFallar, alFallarPlaces }: PropsGoogle) {
   const contenedor = useRef<HTMLDivElement>(null);
   const elegir = useEffectEvent((e: google.maps.places.PlacePredictionSelectEvent) => {
     aPunto(e.placePrediction).then(alCambiar, () => alFallar("No se pudo obtener la dirección, intenta de nuevo"));
   });
+  const fallarPlaces = useEffectEvent(() => alFallarPlaces());
   useEffect(() => {
     const el = new g.maps.places.PlaceAutocompleteElement({ includedRegionCodes: ["do"] });
     el.id = id;
     el.addEventListener("gmp-select", (e) => elegir(e));
+    el.addEventListener("gmp-error", () => fallarPlaces()); // Places rechazó la búsqueda (clave sin permiso, 403…)
     contenedor.current?.append(el);
     return () => el.remove();
   }, [g, id]);
@@ -53,6 +55,10 @@ export function CampoDireccion({ etiqueta, valor, alCambiar, error }: Props) {
   const id = useId();
   const [g, setG] = useState<Google | null | undefined>(undefined);
   const [aviso, setAviso] = useState("");
+  const sinPlaces = () => {
+    setG(null);
+    setAviso("No se pudo buscar direcciones con Google; elige una zona de demo");
+  };
   useEffect(() => {
     cargarGoogle().then(setG, () => {
       setG(null);
@@ -64,7 +70,7 @@ export function CampoDireccion({ etiqueta, valor, alCambiar, error }: Props) {
     <div className={estilos.campo}>
       <label htmlFor={id}>{etiqueta}</label>
       {g === null && <SelectorDemo id={id} valor={valor} alCambiar={alCambiar} invalido={Boolean(error)} />}
-      {g && <AutocompletadoGoogle g={g} id={id} alCambiar={alCambiar} alFallar={setAviso} />}
+      {g && <AutocompletadoGoogle g={g} id={id} alCambiar={alCambiar} alFallar={setAviso} alFallarPlaces={sinPlaces} />}
       {g && valor && <span className={estilos.ayuda}>{valor.direccion}</span>}
       {mensaje && <span role="alert" className={estilos.error}>{mensaje}</span>}
     </div>

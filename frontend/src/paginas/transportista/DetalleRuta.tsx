@@ -30,7 +30,7 @@ function Costo({ r }: { r: RutaDTO }) {
 function FilaParada({ p, conEstado }: { p: ParadaRutaDTO; conEstado: boolean }) {
   return (
     <tr>
-      <td className={comun.mono}>{p.orden}</td>
+      <td className={comun.mono}>{p.orden + 1}</td>
       <td>{p.tipo === "RECOGIDA" ? "Recogida" : "Entrega"}</td>
       <td className={comun.mono}>{codigoPedido(p.pedidoId)}</td>
       <td><strong>{p.contacto.empresa}</strong><span className={comun.tenue}>{p.direccion}</span></td>

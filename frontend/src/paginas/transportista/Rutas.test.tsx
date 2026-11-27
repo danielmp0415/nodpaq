@@ -37,6 +37,12 @@ describe("Rutas asignadas", () => {
     expect(screen.getByText("2 de 4 paradas")).toBeTruthy();
   });
 
+  it("no lista las rutas COMPLETADA", async () => {
+    montar("/transportista/rutas", [ruta(1), ruta(2, { estadoOperativo: "COMPLETADA" })]);
+    await screen.findByText("PROGRAMADA");
+    expect(screen.getAllByRole("link", { name: "Ver ruta" })).toHaveLength(1);
+  });
+
   it("sin rutas avisa que no hay", async () => {
     montar("/transportista/rutas", []);
     expect(await screen.findByText("No hay rutas asignadas.")).toBeTruthy();
@@ -46,8 +52,8 @@ describe("Rutas asignadas", () => {
 describe("Detalle de ruta", () => {
   it("muestra costo, paradas con kg/m³ y el orden de carga", async () => {
     const paradas = [
-      parada(1, ["RECOGIDA", 140], { completadaEn: "2026-11-18T12:00:00Z", horaEstimada: "2026-11-18T12:00:00Z" }),
-      parada(2, ["RECOGIDA", 142]), parada(3, ["ENTREGA", 142]), parada(4, ["ENTREGA", 140]),
+      parada(0, ["RECOGIDA", 140], { completadaEn: "2026-11-18T12:00:00Z", horaEstimada: "2026-11-18T12:00:00Z" }),
+      parada(1, ["RECOGIDA", 142]), parada(2, ["ENTREGA", 142]), parada(3, ["ENTREGA", 140]),
     ];
     montar("/transportista/rutas/5", [ruta(5, { estadoOperativo: "EN_CURSO", progreso: { hechas: 1, total: 4 }, paradas })]);
     expect(await screen.findByText("96 km × RD$ 64.00")).toBeTruthy();
@@ -58,6 +64,8 @@ describe("Detalle de ruta", () => {
     expect(screen.getByText("1 de 4 paradas")).toBeTruthy();
     expect(screen.getAllByText("1,200 kg").length).toBeGreaterThan(0);
     expect(screen.getAllByText("4.5 m³").length).toBeGreaterThan(0);
+    const filas = within(screen.getByRole("table", { name: "Paradas" })).getAllByRole("row").slice(1);
+    expect(filas.map((f) => within(f).getAllByRole("cell")[0]?.textContent)).toEqual(["1", "2", "3", "4"]);
     expect(screen.getByText("HECHA")).toBeTruthy();
     expect(screen.getAllByText("PENDIENTE")).toHaveLength(3);
     const carga = screen.getByRole("region", { name: "Carga en orden inverso a la entrega" });
