@@ -12,7 +12,7 @@ describe("cargarGoogle", () => {
     vi.unstubAllEnvs();
   });
 
-  it("con clave carga places una sola vez", async () => {
+  it("con clave carga places, maps y marker una sola vez", async () => {
     vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "clave");
     const g = { maps: {} };
     vi.stubGlobal("google", g);
@@ -20,8 +20,7 @@ describe("cargarGoogle", () => {
     expect(await cargarGoogle()).toBe(g);
     await cargarGoogle();
     expect(setOptions).toHaveBeenCalledWith({ key: "clave", v: "weekly" });
-    expect(importLibrary).toHaveBeenCalledTimes(1);
-    expect(importLibrary).toHaveBeenCalledWith("places");
+    expect(vi.mocked(importLibrary).mock.calls.map((c) => c[0])).toEqual(["places", "maps", "marker"]);
     vi.unstubAllEnvs();
   });
 });
