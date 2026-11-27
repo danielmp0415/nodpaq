@@ -45,6 +45,11 @@ describe("Evaluación de rutas (07a)", () => {
     expect(screen.getByText("Evaluación completada en 0.3 s")).toBeTruthy();
   });
 
+  it("una sola candidata se escribe en singular", async () => {
+    montar({ candidatas: [{ opcion: 1, resultado: "GANADORA", motivo: null, deltaKm: 1, costoInsercion: 50, libreVolumenM3: 9, librePesoKg: 500 }], rutaNueva: false, duracionMs: 100 });
+    expect(await screen.findByText(/· 1 RUTA CANDIDATA$/)).toBeTruthy();
+  });
+
   it("07a sin state (recarga) redirige a 07b", async () => {
     const { router } = montarConApi({ rol: "CLIENTE", ruta, api });
     await waitFor(() => expect(router.state.location.pathname).toBe("/empresa/pedidos/148/asignado"));

@@ -25,7 +25,7 @@ function textos(c: Candidata, p: PedidoDTO): Textos {
 type PropsEncabezado = { fecha: string; candidatas?: number; codigo?: string };
 
 function Encabezado({ fecha, candidatas, codigo = "tu pedido" }: PropsEncabezado) {
-  const cuantas = candidatas === undefined ? "" : ` · ${candidatas} RUTAS CANDIDATAS`;
+  const cuantas = candidatas === undefined ? "" : ` · ${candidatas} ${candidatas === 1 ? "RUTA CANDIDATA" : "RUTAS CANDIDATAS"}`;
   return (
     <div className={estilos.motor}>
       <img src={linea} alt="" width={120} height={40} />
