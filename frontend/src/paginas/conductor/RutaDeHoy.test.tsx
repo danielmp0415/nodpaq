@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { montarConApi } from "../../test/montar";
+import { urlRutaEnMaps } from "../../lib/mapaRuta";
 import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 const montar = (api: Parameters<typeof montarConApi>[0]["api"]) => montarConApi({ rol: "CONDUCTOR", ruta: "/conductor", api });
@@ -92,5 +93,23 @@ describe("Ruta de hoy", () => {
   it("sin rutas hoy muestra el estado vacío", async () => {
     montar({ "GET /rutas": { cuerpo: [] } });
     expect(await screen.findByText("No tienes rutas para hoy")).toBeTruthy();
+  });
+});
+
+describe("Ruta de hoy: ruta completa en Maps", () => {
+  it("ofrece abrir la ruta completa en Maps con las paradas pendientes", async () => {
+    const r = rutaFalsa(26);
+    montar({ "GET /rutas": { cuerpo: [r] } });
+    const a = await screen.findByRole("link", { name: "Abrir ruta completa en Maps" });
+    expect(a.getAttribute("href")).toBe(urlRutaEnMaps(r.paradas));
+    expect(a.getAttribute("target")).toBe("_blank");
+    expect(a.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("sin paradas pendientes no muestra el botón de Maps", async () => {
+    const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" })];
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "COMPLETADA", paradas })] } });
+    expect(await screen.findByText("Todas las paradas de la ruta están hechas")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Abrir ruta completa en Maps" })).toBeNull();
   });
 });
