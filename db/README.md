@@ -13,6 +13,13 @@ Docker ejecuta los dos archivos, en orden, **solo la primera vez**, cuando el vo
 No. `docker compose stop`, `down` o reiniciar la computadora los conservan.
 Solo se borran con `docker compose down -v` o con `./scripts/db-reiniciar.sh`.
 
+## Levantar la app y ver la BD
+
+```bash
+./scripts/levantar.sh             # BD + backend + frontend (http://localhost:5173)
+./scripts/db-ui.sh                # Prisma Studio en http://localhost:5555
+```
+
 ## Compartir mis datos
 
 ```bash
