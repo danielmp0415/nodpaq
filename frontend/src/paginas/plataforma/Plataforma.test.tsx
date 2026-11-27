@@ -150,6 +150,11 @@ describe("Pedidos y rutas de plataforma", () => {
     expect(router.state.location.pathname).toBe("/plataforma/rutas/26");
     expect((await screen.findByRole("link", { name: "Volver a rutas" })).getAttribute("href")).toBe("/plataforma/rutas");
   });
+
+  it("Rutas de plataforma también lista las COMPLETADA", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26), { ...rutaFalsa(27), estadoOperativo: "COMPLETADA" }] } } });
+    expect(await screen.findByText("R-0027")).toBeTruthy();
+  });
 });
 
 describe("Incidencias de plataforma", () => {

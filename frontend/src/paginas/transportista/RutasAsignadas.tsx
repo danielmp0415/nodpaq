@@ -57,7 +57,7 @@ export function RutasAsignadas() {
       <header className={cabecera.encabezado}>
         <div><h1>{plataforma ? "Rutas" : "Rutas de la empresa"}</h1><p>{plataforma ? "Todas las rutas de la plataforma, con su camión y su conductor." : "Todas las rutas de la empresa, con su camión y su conductor."}</p></div>
       </header>
-      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Próximas y en curso</h2><TablaRutas rutas={datos.filter((r) => r.estadoOperativo !== "COMPLETADA")} /></div>
+      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>{plataforma ? "Todas las rutas" : "Próximas y en curso"}</h2><TablaRutas rutas={plataforma ? datos : datos.filter((r) => r.estadoOperativo !== "COMPLETADA")} /></div>
     </div>
   );
 }
