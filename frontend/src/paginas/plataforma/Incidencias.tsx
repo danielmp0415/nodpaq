@@ -83,7 +83,7 @@ const esteMes = (iso: string | null) => iso !== null && diaLocal(iso).slice(0, 7
 
 function Vista({ lista }: { lista: IncidenciaDTO[] }) {
   const [cambios, setCambios] = useState<Record<number, IncidenciaDTO>>({});
-  const [elegida, setElegida] = useState<number | null>(null);
+  const [elegida, setElegida] = useState<number | null>(lista[0]?.id ?? null);
   const todas = lista.map((i) => cambios[i.id] ?? i);
   const abiertas = todas.filter((i) => i.estado !== "RESUELTA").length;
   const resueltas = todas.filter((i) => i.estado === "RESUELTA" && esteMes(i.resueltaEn)).length;
@@ -92,6 +92,7 @@ function Vista({ lista }: { lista: IncidenciaDTO[] }) {
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Incidencias</h1><p>Problemas que reportan los transportistas durante una ruta.</p></div></header>
       <div className={propios.columnas}>
+        {lista.length === 0 ? <p>No hay incidencias.</p> : <>
         <section className={`${comun.tarjeta} ${propios.tarjeta} ${propios.principal}`}>
           <h2>Abiertas y recientes</h2>
           <p className={propios.nota}>{`${abiertas} abiertas · ${resueltas} resueltas este mes`}</p>
@@ -100,6 +101,7 @@ function Vista({ lista }: { lista: IncidenciaDTO[] }) {
         <div className={propios.lateral}>
           {actual ? <Detalle key={actual.id} i={actual} cambiar={(n) => setCambios((c) => ({ ...c, [n.id]: n }))} /> : <p className={propios.nota}>Elige una incidencia para ver su detalle.</p>}
         </div>
+        </>}
       </div>
     </div>
   );
@@ -110,5 +112,5 @@ export function Incidencias() {
   const { datos, error, recargar } = useDatos(() => listarIncidencias(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  return datos.length === 0 ? <p>No hay incidencias.</p> : <Vista lista={datos} />;
+  return <Vista lista={datos} />;
 }

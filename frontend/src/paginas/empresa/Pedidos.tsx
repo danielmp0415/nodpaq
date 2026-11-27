@@ -9,7 +9,7 @@ import { Campo } from "../../componentes/Campo";
 import { Encabezado, type PropsEncabezado } from "../../componentes/Encabezado";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { PrecioFijo } from "../../componentes/PrecioFijo";
-import { codigoPedido, fechaCorta, kg, m3 } from "../../lib/formato";
+import { codigoPedido, codigoRuta, fechaCorta, kg, m3 } from "../../lib/formato";
 import { useBases } from "../../lib/bases";
 import { trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
@@ -68,9 +68,9 @@ function Acciones({ id, menu }: { id: number; menu: Menu }) {
   );
 }
 
-type PropsFila = { p: PedidoDTO; conSucursal: boolean; menu: Menu };
+type PropsFila = { p: PedidoDTO; conSucursal: boolean; conRuta: boolean; menu: Menu };
 
-function Fila({ p, conSucursal, menu }: PropsFila) {
+function Fila({ p, conSucursal, conRuta, menu }: PropsFila) {
   const estado = estadoPedido(p.estado);
   return (
     <tr>
@@ -79,6 +79,7 @@ function Fila({ p, conSucursal, menu }: PropsFila) {
       <td>{trayecto(p)}</td>
       <td className={estilos.tenue}>{`${kg(p.pesoKg)} · ${m3(p.volumenM3)}`}</td>
       <td className={estilos.mono}>{fechaCorta(p.fechaRecogida)}</td>
+      {conRuta && <td className={estilos.mono}>{p.rutaId === null ? "—" : codigoRuta(p.rutaId)}</td>}
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
       <td className={estilos.derecha}><PrecioFijo precio={p.precioCotizado} /></td>
       <td><Acciones id={p.id} menu={menu} /></td>
@@ -88,13 +89,14 @@ function Fila({ p, conSucursal, menu }: PropsFila) {
 
 function Tabla({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal: boolean }) {
   const menu = useMenuAbierto();
-  const columnas = ["Pedido", ...(conSucursal ? ["Sucursal"] : []), "Trayecto", "Carga", "Recogida", "Estado"];
+  const conRuta = useBases().plataforma;
+  const columnas = ["Pedido", ...(conSucursal ? ["Sucursal"] : []), "Trayecto", "Carga", "Recogida", ...(conRuta ? ["Ruta"] : []), "Estado"];
   return (
     <div className={estilos.tarjeta}>
       <table className={estilos.tabla}>
         <thead><tr>{columnas.map((c) => <th key={c}>{c}</th>)}<th className={estilos.derecha}>Precio</th><th><span hidden>Acciones</span></th></tr></thead>
         <tbody>
-          {pedidos.map((p) => <Fila key={p.id} p={p} conSucursal={conSucursal} menu={menu(p.id)} />)}
+          {pedidos.map((p) => <Fila key={p.id} p={p} conSucursal={conSucursal} conRuta={conRuta} menu={menu(p.id)} />)}
           {pedidos.length === 0 && <tr><td colSpan={columnas.length + 2} className={estilos.vacioFiltros}>Ningún pedido coincide con los filtros.</td></tr>}
         </tbody>
       </table>

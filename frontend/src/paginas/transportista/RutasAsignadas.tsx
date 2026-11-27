@@ -35,10 +35,11 @@ function Fila({ r, incidente }: { r: RutaDTO; incidente: boolean }) {
   );
 }
 
-/** Tabla de rutas del transportista; el panel (11) y las rutas (11b) la comparten. */
-/** `conIncidencia`: ids de rutas con una incidencia abierta (INCIDENCIA en el estado). */
-export const TablaRutas = ({ rutas, conIncidencia }: { rutas: RutaDTO[]; conIncidencia?: Set<number> }) =>
-  rutas.length === 0 ? <p>No hay rutas asignadas.</p> : (
+type PropsTabla = { rutas: RutaDTO[]; conIncidencia?: Set<number>; vacio?: string };
+
+/** Tabla de rutas; los paneles y las listas la comparten. `conIncidencia`: ids de rutas con incidencia abierta (INCIDENCIA en el estado). */
+export const TablaRutas = ({ rutas, conIncidencia, vacio = "No hay rutas asignadas." }: PropsTabla) =>
+  rutas.length === 0 ? <p>{vacio}</p> : (
     <table className={comun.tabla} aria-label="Rutas asignadas">
       <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
       <tbody>{rutas.map((r) => <Fila key={r.id} r={r} incidente={conIncidencia?.has(r.id) ?? false} />)}</tbody>

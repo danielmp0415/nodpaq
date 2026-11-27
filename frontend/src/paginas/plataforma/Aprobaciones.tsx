@@ -42,9 +42,9 @@ export function Aprobaciones() {
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Aprobaciones</h1><p>Transportistas que se registraron y esperan tu revisión.</p></div></header>
-      <div role="tablist" className={propios.pestanas}>
+      <div role="group" aria-label="Estado de la solicitud" className={propios.pestanas}>
         {PESTANAS.map((p) => (
-          <button key={p.estado} type="button" role="tab" aria-selected={p.estado === estado} onClick={() => setEstado(p.estado)}>{p.texto}</button>
+          <button key={p.estado} type="button" aria-pressed={p.estado === estado} onClick={() => setEstado(p.estado)}>{p.texto}</button>
         ))}
       </div>
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <div className={comun.tarjeta}><Tabla lista={datos} /></div>}

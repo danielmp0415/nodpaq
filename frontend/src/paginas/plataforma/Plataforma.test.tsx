@@ -53,6 +53,7 @@ describe("Panel de plataforma", () => {
       "GET /incidencias": { cuerpo: [] },
     } });
     expect(await screen.findByText("Todo al día.")).toBeTruthy();
+    expect(screen.getByText("No hay rutas hoy.")).toBeTruthy();
   });
 });
 
@@ -71,8 +72,9 @@ describe("Aprobaciones", () => {
 
   it("cambiar de pestaña pide ese estado y avisa si no hay filas", async () => {
     const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: { "GET /admin/transportistas": { cuerpo: [] } } });
-    await userEvent.click(await screen.findByRole("tab", { name: "Rechazados" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Rechazados" }));
     expect(await screen.findByText("No hay transportistas en este estado.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rechazados" }).getAttribute("aria-pressed")).toBe("true");
     expect(fetchMock.mock.calls.some(([u]) => u.endsWith("estado=RECHAZADO"))).toBe(true);
   });
 
@@ -101,8 +103,19 @@ describe("Aprobaciones", () => {
 
   it("A3: cuenta ya aprobada sin botones y id desconocido avisa", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] } } });
-    expect(await screen.findByText("Cuenta aprobado")).toBeTruthy();
+    expect(await screen.findByText("Cuenta aprobada")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Aprobar cuenta" })).toBeNull();
+  });
+
+  it("A3: mientras se envía, Aprobar y Rechazar quedan deshabilitados", async () => {
+    let soltar: () => void = () => undefined;
+    const espera = new Promise<void>((res) => { soltar = res; });
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { ...api, "PATCH /admin/transportistas/7": { status: 204, espera } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuenta" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Rechazar" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Enviando…" }).disabled).toBe(true);
+    soltar();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Enviando…" })).toBeNull());
   });
 
   it("A3: id inexistente", async () => {
@@ -126,6 +139,11 @@ describe("Pedidos y rutas de plataforma", () => {
     expect(screen.getByRole("link", { name: "Plan de ruta" }).getAttribute("href")).toBe("/plataforma/pedidos/148/ruta");
   });
 
+  it("Pedidos de plataforma muestra la columna Ruta", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/pedidos", api: { "GET /pedidos": { cuerpo: [pedidoFalso()] } } });
+    expect(await screen.findByText("R-0034")).toBeTruthy();
+  });
+
   it("Rutas lista todas y el detalle vuelve a /plataforma/rutas", async () => {
     const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26)] } } });
     await userEvent.click(await screen.findByRole("link", { name: "Ver ruta" }));
@@ -143,6 +161,9 @@ describe("Incidencias de plataforma", () => {
       ...api, "PATCH /incidencias/12": { cuerpo: incidencia({ estado: "RESUELTA", notaResolucion: "Todo bien", resueltaEn: hace(0) }) },
     } });
     expect(await screen.findByText("1 abiertas · 1 resueltas este mes")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "INC-0012 · Avería del camión" })).toBeTruthy(); // la primera ya viene elegida
+    await userEvent.click(screen.getByRole("button", { name: /INC-0011/ }));
+    expect(screen.getByRole("heading", { name: "INC-0011 · Cliente ausente" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /INC-0012/ }));
     expect(screen.getByText("Se rompió la manguera del radiador.")).toBeTruthy();
     expect(screen.getByText("3 · ya recibieron un correo")).toBeTruthy();
@@ -197,5 +218,6 @@ describe("Incidencias de plataforma", () => {
   it("sin incidencias muestra el estado vacío", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: { "GET /incidencias": { cuerpo: [] } } });
     expect(await screen.findByText("No hay incidencias.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Incidencias" })).toBeTruthy();
   });
 });

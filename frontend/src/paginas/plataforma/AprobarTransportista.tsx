@@ -40,11 +40,12 @@ function Decision({ t }: { t: TransportistaDTO }) {
   const [confirmar, setConfirmar] = useState(false);
   const aprobar = useDecision(t.id, "APROBADO", "Cuenta aprobada");
   const rechazar = useDecision(t.id, "RECHAZADO", "Cuenta rechazada");
+  const ocupado = aprobar.cargando || rechazar.cargando;
   return (
     <>
       <form className={propios.acciones} onSubmit={aprobar.enviar}>
-        <Boton type="button" className={propios.peligro} onClick={() => setConfirmar(true)}>Rechazar</Boton>
-        <Boton type="submit" cargando={aprobar.cargando}>Aprobar cuenta</Boton>
+        <Boton type="button" className={propios.peligro} disabled={ocupado} onClick={() => setConfirmar(true)}>Rechazar</Boton>
+        <Boton type="submit" disabled={ocupado} cargando={aprobar.cargando}>Aprobar cuenta</Boton>
       </form>
       {aprobar.error && <p role="alert" className={propios.error}>{aprobar.error}</p>}
       <Modal titulo="Rechazar cuenta" abierto={confirmar} alCerrar={() => setConfirmar(false)}>
@@ -53,7 +54,7 @@ function Decision({ t }: { t: TransportistaDTO }) {
           {rechazar.error && <p role="alert" className={propios.error}>{rechazar.error}</p>}
           <div className={propios.acciones}>
             <Boton type="button" variante="secundario" onClick={() => setConfirmar(false)}>Cancelar</Boton>
-            <Boton type="submit" className={propios.peligro} cargando={rechazar.cargando}>Confirmar rechazo</Boton>
+            <Boton type="submit" className={propios.peligro} disabled={ocupado} cargando={rechazar.cargando}>Confirmar rechazo</Boton>
           </div>
         </form>
       </Modal>
@@ -67,7 +68,7 @@ function Vista({ t }: { t: TransportistaDTO }) {
       <nav className={propios.nota}><Link to="/plataforma/aprobaciones" className={comun.enlace}>Aprobaciones</Link>{` › ${t.razonSocial}`}</nav>
       <header className={propios.cabecera}>
         <div><h1>{t.razonSocial}</h1><p className={propios.nota}>{`Solicitud del ${fechaLarga(diaLocal(t.creadoEn))}. Revisa los datos antes de aprobar.`}</p></div>
-        {t.estado === "PENDIENTE" ? <Decision t={t} /> : <p className={propios.nota}>{`Cuenta ${t.estado.toLowerCase()}`}</p>}
+        {t.estado === "PENDIENTE" ? <Decision t={t} /> : <p className={propios.nota}>{t.estado === "APROBADO" ? "Cuenta aprobada" : "Cuenta rechazada"}</p>}
       </header>
       <Datos t={t} />
       <p className={propios.aviso}><Mail size={16} strokeWidth={1.5} aria-hidden="true" />{`Al aprobar, enviamos un correo de bienvenida a ${t.correo}. Si rechazas, le pedimos por correo que corrija los datos.`}</p>
