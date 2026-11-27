@@ -3,7 +3,7 @@ import estilos from "./CampoCodigo.module.css";
 
 type Props = { valor: string; alCambiar: (valor: string) => void; etiqueta?: string };
 
-// shortcut: borrar una casilla intermedia corre los dígitos siguientes; basta mientras se escribe en orden.
+// Una casilla borrada queda como hueco (" ") sin mover las demás; por eso el código es válido solo con /^\d{6}$/.
 function useCasillas({ valor, alCambiar }: Props) {
   const refs = useRef<(HTMLInputElement | null)[]>([]);
   const repartir = (texto: string) => {
@@ -14,7 +14,9 @@ function useCasillas({ valor, alCambiar }: Props) {
   const escribir = (i: number, texto: string) => {
     if (texto.length > 2) return repartir(texto); // autocompletado one-time-code: igual que pegar
     const digito = texto.replace(/\D/g, "").slice(-1);
-    alCambiar(valor.slice(0, i) + digito + valor.slice(i + 1));
+    const casillas = [...valor.padEnd(6, " ")];
+    casillas[i] = digito || " ";
+    alCambiar(casillas.join("").trimEnd());
     if (digito) refs.current[i + 1]?.focus();
   };
   const atras = (i: number, e: KeyboardEvent) => {
@@ -27,7 +29,7 @@ function useCasillas({ valor, alCambiar }: Props) {
   return { refs, escribir, atras, pegar };
 }
 
-// Seis casillas de un dígito (3 + 3). `valor` son los dígitos escritos (0 a 6).
+// Seis casillas de un dígito (3 + 3). `valor` son los dígitos escritos (0 a 6; un hueco es " ").
 export function CampoCodigo(props: Props) {
   const { refs, escribir, atras, pegar } = useCasillas(props);
   return (
@@ -41,7 +43,7 @@ export function CampoCodigo(props: Props) {
             inputMode="numeric"
             autoComplete={i === 0 ? "one-time-code" : "off"}
             aria-label={`Dígito ${i + 1}`}
-            value={props.valor[i] ?? ""}
+            value={props.valor[i]?.trim() ?? ""}
             onChange={(e) => escribir(i, e.target.value)}
             onKeyDown={(e) => atras(i, e)}
           />

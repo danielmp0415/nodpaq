@@ -47,6 +47,15 @@ describe("Modal", () => {
     expect(alCerrar).toHaveBeenCalledTimes(1);
   });
 
+  it("con dos modales abiertos, Esc cierra solo el de arriba", async () => {
+    const abajo = vi.fn();
+    const arriba = vi.fn();
+    render(<><Modal titulo="Abajo" abierto alCerrar={abajo}><p>a</p></Modal><Modal titulo="Arriba" abierto alCerrar={arriba}><p>b</p></Modal></>);
+    await userEvent.keyboard("{Escape}");
+    expect(arriba).toHaveBeenCalledTimes(1);
+    expect(abajo).not.toHaveBeenCalled();
+  });
+
   it("se cierra con clic en el fondo, no dentro de la caja", async () => {
     const alCerrar = vi.fn();
     render(<ModalDePrueba alCerrar={alCerrar} />);
@@ -110,6 +119,11 @@ describe("Boton, Campo, Insignia, Tarjeta, Pestanas", () => {
     const b = screen.getByRole("button");
     expect(b.textContent).toBe("Enviando…");
     expect((b as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("Boton sin clase extra no deja espacio final en className", () => {
+    render(<Boton>Ok</Boton>);
+    expect(screen.getByRole("button").className).not.toMatch(/\s$/);
   });
 
   it("Campo asocia etiqueta y muestra el error", () => {

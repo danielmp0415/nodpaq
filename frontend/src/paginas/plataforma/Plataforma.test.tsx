@@ -43,6 +43,7 @@ describe("Panel de plataforma", () => {
     expect(screen.getByText("76 %")).toBeTruthy();
     expect(screen.getByText("9 en curso · 3 programadas")).toBeTruthy();
     expect(screen.getByText("INCIDENCIA")).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Rutas de hoy" })).toBeTruthy();
     expect(screen.getByText("L-301772")).toBeTruthy();
     expect(screen.queryByText(/Actividad reciente/)).toBeNull();
   });
@@ -191,6 +192,7 @@ describe("Incidencias de plataforma", () => {
     expect(cuerpos(fetchMock, "/incidencias/12")).toEqual([{ resuelta: true, nota: "Todo bien" }]);
     expect(screen.queryByRole("button", { name: "Reasignar pedidos" })).toBeNull();
     expect(screen.getByText("0 abiertas · 2 resueltas este mes")).toBeTruthy();
+    expect(screen.getByText("Incidencia resuelta")).toBeTruthy();
   });
 
   it("Reasignar pedidos lista camiones, confirma y muestra la placa nueva en el detalle", async () => {
@@ -209,6 +211,19 @@ describe("Incidencias de plataforma", () => {
     expect(cuerpos(fetchMock, "/incidencias/12/reasignar")).toEqual([{ placa: "L-999111" }]);
     expect(screen.getByText(/R-0026 · L-999111/)).toBeTruthy();
     expect(screen.getAllByText("EN PROCESO").length).toBeGreaterThan(0);
+    expect(screen.getByText("Pedidos reasignados")).toBeTruthy();
+  });
+
+  it("si falla la carga de camiones se puede reintentar", async () => {
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: {
+      ...api, "GET /incidencias/12/camiones": { status: 500, cuerpo: { error: "Sin conexión" } },
+    } });
+    await userEvent.click(await screen.findByRole("button", { name: /INC-0012/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Reasignar pedidos" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Sin conexión");
+    const antes = fetchMock.mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await waitFor(() => expect(fetchMock.mock.calls.length).toBeGreaterThan(antes));
   });
 
   it("Reasignar sin camiones disponibles muestra el aviso y no deja confirmar", async () => {

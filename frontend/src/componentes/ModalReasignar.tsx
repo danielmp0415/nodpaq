@@ -25,7 +25,7 @@ function Opcion({ c, elegida, elegir }: { c: CamionOpcion; elegida: boolean; ele
 
 /** Elige el camión al que pasa la carga de la ruta (los pedidos conservan su precio). */
 export function ModalReasignar({ incidenciaId, alCerrar, alReasignar }: Props) {
-  const { datos, error: errorCarga } = useDatos(() => camionesParaReasignar(incidenciaId), [incidenciaId]);
+  const { datos, error: errorCarga, recargar } = useDatos(() => camionesParaReasignar(incidenciaId), [incidenciaId]);
   const [placa, setPlaca] = useState("");
   const { error, cargando, enviar } = useEnvio(async () => alReasignar(await reasignar(incidenciaId, placa)));
   return (
@@ -38,6 +38,7 @@ export function ModalReasignar({ incidenciaId, alCerrar, alReasignar }: Props) {
           {datos?.map((c) => <Opcion key={c.placa} c={c} elegida={placa === c.placa} elegir={() => setPlaca(c.placa)} />)}
         </fieldset>
         {(error || errorCarga) && <p role="alert" className={estilos.error}>{error || errorCarga}</p>}
+        {errorCarga && <Boton type="button" variante="secundario" onClick={recargar}>Reintentar</Boton>}
         <div className={estilos.botones}>
           <Boton type="button" variante="secundario" onClick={alCerrar}>Cancelar</Boton>
           <Boton type="submit" disabled={!placa} cargando={cargando}>Confirmar</Boton>

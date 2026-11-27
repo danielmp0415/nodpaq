@@ -20,7 +20,7 @@ const INICIAL: Valores = { recibidoPor: "", codigo: "", bultos: true, nota: "" }
 
 async function entregar(pedidoId: number, v: Valores, foto: string | null) {
   if (!v.recibidoPor.trim()) throw new Error("Indica quién recibió");
-  if (v.codigo.length !== 6) throw new Error("Escribe el código de 6 dígitos");
+  if (!/^\d{6}$/.test(v.codigo)) throw new Error("Escribe el código de 6 dígitos");
   const nota = v.nota.trim();
   try {
     await confirmarEntrega(pedidoId, { codigo: v.codigo, recibidoPor: v.recibidoPor.trim(), bultosCompletos: v.bultos, ...(nota && { nota }), ...(foto && { foto }) });

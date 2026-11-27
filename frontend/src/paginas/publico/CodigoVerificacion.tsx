@@ -55,7 +55,7 @@ function Formulario({ desafio, email }: Desafio) {
         <p className={estilos.texto}>El código vence en 10 minutos.</p>
         <label className={estilos.casilla}><input type="checkbox" checked={recordar} onChange={(e) => setRecordar(e.target.checked)} />Recordar este dispositivo durante 30 días</label>
         {error && <p role="alert" className={estilos.error}>{error}</p>}
-        <Boton type="submit" cargando={cargando} disabled={codigo.length !== 6}>Verificar</Boton>
+        <Boton type="submit" cargando={cargando} disabled={!/^\d{6}$/.test(codigo)}>Verificar</Boton>
       </form>
       <button type="button" className={estilos.accion} disabled={bloqueado} onClick={() => void reenviar()}>Reenviar código</button>
       <Link to="/login" className={estilos.secundario}>Volver a iniciar sesión</Link>

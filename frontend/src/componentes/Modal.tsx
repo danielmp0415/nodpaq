@@ -15,6 +15,9 @@ function atraparTab(e: KeyboardEvent, caja: HTMLElement | null) {
   (e.shiftKey ? ultimo : primero)?.focus();
 }
 
+// Modales abiertos, el último es el de arriba: Esc solo cierra ese.
+const abiertos: object[] = [];
+
 // jsdom no soporta showModal(), por eso el diálogo es un div con role="dialog".
 export function Modal({ titulo, abierto, alCerrar, children }: Props) {
   const caja = useRef<HTMLDivElement>(null);
@@ -25,9 +28,12 @@ export function Modal({ titulo, abierto, alCerrar, children }: Props) {
     if (!abierto) return;
     const previo = document.activeElement as HTMLElement | null;
     caja.current?.focus();
-    const esc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && cerrar.current();
+    const yo = {};
+    abiertos.push(yo);
+    const esc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && abiertos[abiertos.length - 1] === yo && cerrar.current();
     document.addEventListener("keydown", esc);
     return () => {
+      abiertos.splice(abiertos.indexOf(yo), 1);
       document.removeEventListener("keydown", esc);
       previo?.focus();
     };

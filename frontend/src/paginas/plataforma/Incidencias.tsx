@@ -3,17 +3,16 @@ import { listarIncidencias, resolverIncidencia, type IncidenciaDTO } from "../..
 import { Boton } from "../../componentes/Boton";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Insignia } from "../../componentes/Insignia";
-import { hace, ListaIncidencias } from "../../componentes/ListaIncidencias";
+import { ESTADOS, hace, ListaIncidencias } from "../../componentes/ListaIncidencias";
 import { Modal } from "../../componentes/Modal";
 import { ModalReasignar } from "../../componentes/ModalReasignar";
-import { codigoRuta, diaLocal } from "../../lib/formato";
+import { codigoIncidencia, codigoRuta, diaLocal } from "../../lib/formato";
+import { useToast } from "../../componentes/Toast";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import propios from "./Plataforma.module.css";
-
-const TONOS = { ABIERTA: "peligro", EN_PROCESO: "secundario", RESUELTA: "exito" } as const;
 
 type Cambio = (i: IncidenciaDTO) => void;
 
@@ -54,15 +53,16 @@ type Dialogo = "reasignar" | "resolver" | null;
 
 function Detalle({ i, cambiar }: { i: IncidenciaDTO; cambiar: Cambio }) {
   const [dialogo, setDialogo] = useState<Dialogo>(null);
-  const hecho: Cambio = (n) => { cambiar(n); setDialogo(null); };
+  const avisar = useToast();
+  const hecho = (mensaje: string): Cambio => (n) => { cambiar(n); setDialogo(null); avisar(mensaje); };
   return (
     <section className={`${comun.tarjeta} ${propios.tarjeta}`} aria-label="Detalle de la incidencia">
       <div className={propios.cabecera}>
         <div>
-          <h2>{`INC-${String(i.id).padStart(4, "0")} · ${i.tipo.nombre}`}</h2>
+          <h2>{`${codigoIncidencia(i.id)} · ${i.tipo.nombre}`}</h2>
           <p className={propios.nota}>{`Reportada por ${i.conductor?.nombre ?? "—"} ${hace(i.creadaEn)}`}</p>
         </div>
-        <Insignia tono={TONOS[i.estado]} texto={i.estado.replace("_", " ")} />
+        <Insignia {...ESTADOS[i.estado]} />
       </div>
       <Datos i={i} />
       <p className={propios.mensaje}>{i.detalle}</p>
@@ -73,8 +73,8 @@ function Detalle({ i, cambiar }: { i: IncidenciaDTO; cambiar: Cambio }) {
         </div>
       )}
       {i.conductor && <p className={propios.pie}>{`Para responder, usa el correo del conductor: ${i.conductor.email}`}</p>}
-      {dialogo === "reasignar" && <ModalReasignar incidenciaId={i.id} alCerrar={() => setDialogo(null)} alReasignar={hecho} />}
-      {dialogo === "resolver" && <Resolver id={i.id} alCerrar={() => setDialogo(null)} alResolver={hecho} />}
+      {dialogo === "reasignar" && <ModalReasignar incidenciaId={i.id} alCerrar={() => setDialogo(null)} alReasignar={hecho("Pedidos reasignados")} />}
+      {dialogo === "resolver" && <Resolver id={i.id} alCerrar={() => setDialogo(null)} alResolver={hecho("Incidencia resuelta")} />}
     </section>
   );
 }
