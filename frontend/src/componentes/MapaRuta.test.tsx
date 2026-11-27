@@ -1,47 +1,91 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import type { ParadaPlan } from "../api/tipos";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { cargarGoogle } from "../lib/google";
+import { googleFalso } from "../test/googleFalso";
 import { paradasFalsas } from "../test/pedido";
-import { MapaRuta, urlMapaEstatico } from "./MapaRuta";
+import { MapaRuta } from "./MapaRuta";
 
-const paradas = paradasFalsas;
+vi.mock("../lib/google", () => ({ cargarGoogle: vi.fn() }));
+const cargar = vi.mocked(cargarGoogle);
 
-describe("MapaRuta", () => {
-  afterEach(() => vi.unstubAllEnvs());
+const conGoogle = () => {
+  const falso = googleFalso();
+  cargar.mockResolvedValue(falso.g);
+  return falso.creados;
+};
 
-  it("urlMapaEstatico pone las paradas en orden con colores propio/ajeno", () => {
-    const url = new URL(urlMapaEstatico(paradas, "K"));
-    expect(url.origin + url.pathname).toBe("https://maps.googleapis.com/maps/api/staticmap");
-    expect(url.searchParams.get("key")).toBe("K");
-    expect(url.searchParams.get("size")).toBe("640x400");
-    expect(url.searchParams.getAll("markers")[0]).toBe("color:0xffab1a|label:1|18.4,-70.1");
-    expect(url.searchParams.getAll("markers")[1]).toBe("color:0x09535d|label:2|18.47,-69.9");
-    expect(url.searchParams.get("path")).toMatch(/^color:0x0d7482ff\|weight:4\|18\.4,-70\.1\|/);
-  });
+describe("MapaRuta: carga", () => {
+  beforeEach(() => vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K"));
+  afterEach(() => { vi.unstubAllEnvs(); cargar.mockReset(); });
 
-  it("con más de 9 paradas las etiquetas siguen con letras", () => {
-    const muchas: ParadaPlan[] = Array.from({ length: 11 }, (_, i) => ({ ...paradas[0], orden: i }));
-    const etiquetas = new URL(urlMapaEstatico(muchas, "K")).searchParams.getAll("markers").map((m) => m.split("|")[1]);
-    expect(etiquetas.slice(8)).toEqual(["label:9", "label:A", "label:B"]);
-  });
-
-  it("sin clave avisa que falta VITE_GOOGLE_MAPS_API_KEY", () => {
+  it("sin clave avisa y no carga Google", () => {
     vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "");
-    render(<MapaRuta paradas={paradas} />);
+    render(<MapaRuta paradas={paradasFalsas} />);
     expect(screen.getByText("Mapa no disponible: falta VITE_GOOGLE_MAPS_API_KEY")).toBeTruthy();
+    expect(cargar).not.toHaveBeenCalled();
   });
 
-  it("con clave muestra la imagen del mapa", () => {
-    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K");
-    render(<MapaRuta paradas={paradas} />);
-    expect(screen.getByRole("img", { name: "Mapa de la ruta" }).getAttribute("src")).toContain("key=K");
+  it("si Google no carga muestra el aviso", async () => {
+    cargar.mockRejectedValue(new Error("red"));
+    render(<MapaRuta paradas={paradasFalsas} />);
+    expect(await screen.findByText("Mapa no disponible: no se pudo cargar el mapa")).toBeTruthy();
   });
 
-  it("si la imagen falla (clave inválida) muestra el aviso en lugar de una imagen rota", () => {
-    vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "MALA");
-    render(<MapaRuta paradas={paradas} />);
-    fireEvent.error(screen.getByRole("img", { name: "Mapa de la ruta" }));
-    expect(screen.getByText("Mapa no disponible: no se pudo cargar la imagen")).toBeTruthy();
-    expect(screen.queryByRole("img")).toBeNull();
+  it("con Google crea el mapa cooperativo con el map ID de demo", async () => {
+    const creados = conGoogle();
+    render(<MapaRuta paradas={paradasFalsas} />);
+    await screen.findByRole("button", { name: "Pantalla completa" });
+    expect(creados.mapas[0].opciones).toMatchObject({ mapId: "DEMO_MAP_ID", gestureHandling: "cooperative", fullscreenControl: false });
+    expect(creados.marcadores).toHaveLength(4);
+  });
+
+  it("si se desmonta antes de que cargue Google no crea el mapa", async () => {
+    const { g, creados } = googleFalso();
+    let resolver: (v: typeof google) => void = () => undefined;
+    cargar.mockReturnValue(new Promise((r) => { resolver = r; }));
+    const { unmount } = render(<MapaRuta paradas={paradasFalsas} />);
+    unmount();
+    await act(async () => { resolver(g); await Promise.resolve(); });
+    expect(creados.mapas).toHaveLength(0);
+  });
+});
+
+describe("MapaRuta: interacción", () => {
+  beforeEach(() => vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K"));
+  afterEach(() => { vi.unstubAllEnvs(); cargar.mockReset(); });
+
+  it("al cambiar las paradas redibuja sin crear otro mapa ni duplicar marcadores", async () => {
+    const creados = conGoogle();
+    const { rerender } = render(<MapaRuta paradas={paradasFalsas} />);
+    await screen.findByRole("button", { name: "Pantalla completa" });
+    rerender(<MapaRuta paradas={paradasFalsas.slice(0, 3)} />);
+    expect(creados.mapas).toHaveLength(1);
+    expect(creados.marcadores.filter((m) => m.map !== null)).toHaveLength(3);
+  });
+
+  it("pantalla completa se activa con el botón y se sale con Esc", async () => {
+    const creados = conGoogle();
+    render(<MapaRuta paradas={paradasFalsas} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pantalla completa" }));
+    const region = screen.getByRole("region", { name: "Mapa de la ruta" });
+    expect(region.className).toMatch(/completo/);
+    expect(screen.getByRole("button", { name: "Salir de pantalla completa" }).getAttribute("aria-pressed")).toBe("true");
+    expect(creados.mapas[0].fitBounds).toHaveBeenCalledTimes(2);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(region.className).not.toMatch(/completo/);
+  });
+});
+
+describe("MapaRuta: renders de la página", () => {
+  beforeEach(() => vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K"));
+  afterEach(() => { vi.unstubAllEnvs(); cargar.mockReset(); });
+
+  it("un arreglo nuevo con las mismas paradas no redibuja (no pierde el zoom del usuario)", async () => {
+    const creados = conGoogle();
+    const { rerender } = render(<MapaRuta paradas={paradasFalsas} />);
+    await screen.findByRole("button", { name: "Pantalla completa" });
+    rerender(<MapaRuta paradas={paradasFalsas.map((p) => ({ ...p }))} />);
+    expect(creados.marcadores).toHaveLength(4);
+    expect(creados.mapas[0].fitBounds).toHaveBeenCalledTimes(1);
   });
 });
