@@ -71,8 +71,10 @@ describe("MapaRuta: interacción", () => {
     expect(region.className).toMatch(/completo/);
     expect(screen.getByRole("button", { name: "Salir de pantalla completa" }).getAttribute("aria-pressed")).toBe("true");
     expect(creados.mapas[0].fitBounds).toHaveBeenCalledTimes(2);
+    expect(creados.mapas[0].setOptions).toHaveBeenLastCalledWith({ gestureHandling: "greedy" }); // un dedo mueve el mapa
     fireEvent.keyDown(document, { key: "Escape" });
     expect(region.className).not.toMatch(/completo/);
+    expect(creados.mapas[0].setOptions).toHaveBeenLastCalledWith({ gestureHandling: "cooperative" });
   });
 });
 

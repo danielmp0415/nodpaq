@@ -47,7 +47,12 @@ function MapaInteractivo({ paradas }: { paradas: ParadaPlan[] }) {
   // Se compara por contenido: las páginas crean un arreglo nuevo en cada render y redibujar perdería el zoom del usuario.
   const clave = JSON.stringify(paradas);
   // `completo` también redibuja: así se vuelve a encuadrar al cambiar de tamaño.
-  useEffect(() => (typeof estado === "object" ? dibujarRuta(estado.g, estado.mapa, JSON.parse(clave) as ParadaPlan[]) : undefined), [estado, clave, completo]);
+  useEffect(() => {
+    if (typeof estado !== "object") return;
+    // en pantalla completa no hay página que desplazar: un dedo mueve el mapa
+    estado.mapa.setOptions({ gestureHandling: completo ? "greedy" : "cooperative" });
+    return dibujarRuta(estado.g, estado.mapa, JSON.parse(clave) as ParadaPlan[]);
+  }, [estado, clave, completo]);
   if (estado === "fallo") return <p className={estilos.mapa}>Mapa no disponible: no se pudo cargar el mapa</p>;
   return (
     <div role="region" aria-label="Mapa de la ruta" className={`${estilos.marco}${completo ? ` ${estilos.completo}` : ""}`}>

@@ -7,7 +7,7 @@ export function googleFalso() {
     lineas: [] as LineaFalsa[], info: [] as InfoFalsa[],
   };
   class MapaFalso {
-    fitBounds = vi.fn(); setCenter = vi.fn(); setZoom = vi.fn();
+    fitBounds = vi.fn(); setCenter = vi.fn(); setZoom = vi.fn(); setOptions = vi.fn();
     constructor(public div: HTMLElement, public opciones?: object) { creados.mapas.push(this); }
   }
   class PinFalso {
