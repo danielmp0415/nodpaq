@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { confirmarRecogida } from "../../api/operacion";
 import { listarRutas, type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
@@ -99,6 +99,7 @@ function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
   const parada = actual === null ? null : r.paradas[actual];
   const salida = r.estadoOperativo === "EN_CURSO" ? "salió" : "salida";
   const rutaEnMaps = urlRutaEnMaps(r.paradas);
+  const paradasMapa = useMemo(() => r.paradas.map((p) => ({ ...p, propia: true })), [r.paradas]); // estable: el mapa no se redibuja
   return (
     <div className={estilos.pagina}>
       <header className={estilos.encabezado}>
@@ -113,7 +114,7 @@ function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
         <div className={estilos.tarjeta}><h2>Paradas</h2><p className={estilos.conteo}>{`${r.progreso.hechas} hechas · ${r.progreso.total - r.progreso.hechas} por hacer`}</p><ListaParadas paradas={r.paradas} actual={actual} /></div>
         <div className={estilos.mapaYEnlace}>
           {rutaEnMaps && <a className={estilos.secundaria} target="_blank" rel="noopener noreferrer" href={rutaEnMaps}>Abrir ruta completa en Maps</a>}
-          <MapaRuta paradas={r.paradas.map((p) => ({ ...p, propia: true }))} />
+          <MapaRuta paradas={paradasMapa} />
         </div>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { ParadaPlan } from "../api/tipos";
-import { dibujarRuta } from "../lib/dibujarRuta";
+import { dibujarRuta, encuadrar } from "../lib/dibujarRuta";
 import { cargarGoogle } from "../lib/google";
 import { Boton } from "./Boton";
 import estilos from "./MapaRuta.module.css";
@@ -30,32 +30,31 @@ function useMapa(div: RefObject<HTMLDivElement | null>): Cargado | "cargando" | 
   return estado;
 }
 
-function useEscape(activo: boolean, salir: () => void) {
+function usePantallaCompleta() {
+  const [completo, setCompleto] = useState(false);
   useEffect(() => {
-    if (!activo) return;
-    const alTeclear = (e: KeyboardEvent) => { if (e.key === "Escape") salir(); };
+    if (!completo) return;
+    const alTeclear = (e: KeyboardEvent) => { if (e.key === "Escape") setCompleto(false); };
     document.addEventListener("keydown", alTeclear);
     return () => document.removeEventListener("keydown", alTeclear);
-  }, [activo, salir]);
+  }, [completo]);
+  return [completo, setCompleto] as const;
 }
 
 function MapaInteractivo({ paradas }: { paradas: ParadaPlan[] }) {
   const div = useRef<HTMLDivElement>(null);
   const estado = useMapa(div);
-  const [completo, setCompleto] = useState(false);
-  useEscape(completo, () => setCompleto(false));
-  // Se compara por contenido: las páginas crean un arreglo nuevo en cada render y redibujar perdería el zoom del usuario.
-  const clave = JSON.stringify(paradas);
-  // `completo` también redibuja: así se vuelve a encuadrar al cambiar de tamaño.
+  const [completo, setCompleto] = usePantallaCompleta();
+  useEffect(() => (typeof estado === "object" ? dibujarRuta(estado.g, estado.mapa, paradas) : undefined), [estado, paradas]);
   useEffect(() => {
     if (typeof estado !== "object") return;
     // en pantalla completa no hay página que desplazar: un dedo mueve el mapa
     estado.mapa.setOptions({ gestureHandling: completo ? "greedy" : "cooperative" });
-    return dibujarRuta(estado.g, estado.mapa, JSON.parse(clave) as ParadaPlan[]);
-  }, [estado, clave, completo]);
+    encuadrar(estado.mapa, paradas);
+  }, [estado, paradas, completo]);
   if (estado === "fallo") return <p className={estilos.mapa}>Mapa no disponible: no se pudo cargar el mapa</p>;
   return (
-    <div role="region" aria-label="Mapa de la ruta" className={`${estilos.marco}${completo ? ` ${estilos.completo}` : ""}`}>
+    <div role="region" aria-label="Mapa de la ruta" className={`${estilos.mapa}${completo ? ` ${estilos.completo}` : ""}`}>
       <div ref={div} className={estilos.lienzo} />
       {typeof estado === "object" && (
         <Boton variante="secundario" className={estilos.boton} aria-pressed={completo} onClick={() => setCompleto(!completo)}>
@@ -66,7 +65,11 @@ function MapaInteractivo({ paradas }: { paradas: ParadaPlan[] }) {
   );
 }
 
-/** Mapa de Google interactivo: un marcador por parada (propias ámbar, ajenas verde) y el recorrido en orden. */
+/**
+ * Mapa de Google interactivo: un marcador por parada (propias ámbar, ajenas verde) y el recorrido en orden.
+ * `paradas` debe ser estable entre renders (useMemo si se deriva): un arreglo nuevo redibuja y reencuadra,
+ * y el usuario pierde su zoom.
+ */
 export function MapaRuta({ paradas }: { paradas: ParadaPlan[] }) {
   if (!import.meta.env.VITE_GOOGLE_MAPS_API_KEY) return <p className={estilos.mapa}>Mapa no disponible: falta VITE_GOOGLE_MAPS_API_KEY</p>;
   return <MapaInteractivo paradas={paradas} />;

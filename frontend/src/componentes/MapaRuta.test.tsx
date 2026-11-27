@@ -13,11 +13,16 @@ const conGoogle = () => {
   cargar.mockResolvedValue(falso.g);
   return falso.creados;
 };
+const montarListo = async (paradas = paradasFalsas) => {
+  const vista = render(<MapaRuta paradas={paradas} />);
+  await screen.findByRole("button", { name: "Pantalla completa" });
+  return vista;
+};
+
+beforeEach(() => vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K"));
+afterEach(() => { vi.unstubAllEnvs(); cargar.mockReset(); });
 
 describe("MapaRuta: carga", () => {
-  beforeEach(() => vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K"));
-  afterEach(() => { vi.unstubAllEnvs(); cargar.mockReset(); });
-
   it("sin clave avisa y no carga Google", () => {
     vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "");
     render(<MapaRuta paradas={paradasFalsas} />);
@@ -31,12 +36,12 @@ describe("MapaRuta: carga", () => {
     expect(await screen.findByText("Mapa no disponible: no se pudo cargar el mapa")).toBeTruthy();
   });
 
-  it("con Google crea el mapa cooperativo con el map ID de demo", async () => {
+  it("con Google crea el mapa cooperativo con el map ID de demo y lo encuadra", async () => {
     const creados = conGoogle();
-    render(<MapaRuta paradas={paradasFalsas} />);
-    await screen.findByRole("button", { name: "Pantalla completa" });
+    await montarListo();
     expect(creados.mapas[0].opciones).toMatchObject({ mapId: "DEMO_MAP_ID", gestureHandling: "cooperative", fullscreenControl: false });
     expect(creados.marcadores).toHaveLength(4);
+    expect(creados.mapas[0].fitBounds).toHaveBeenCalledTimes(1);
   });
 
   it("si se desmonta antes de que cargue Google no crea el mapa", async () => {
@@ -51,43 +56,26 @@ describe("MapaRuta: carga", () => {
 });
 
 describe("MapaRuta: interacción", () => {
-  beforeEach(() => vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K"));
-  afterEach(() => { vi.unstubAllEnvs(); cargar.mockReset(); });
-
   it("al cambiar las paradas redibuja sin crear otro mapa ni duplicar marcadores", async () => {
     const creados = conGoogle();
-    const { rerender } = render(<MapaRuta paradas={paradasFalsas} />);
-    await screen.findByRole("button", { name: "Pantalla completa" });
+    const { rerender } = await montarListo();
     rerender(<MapaRuta paradas={paradasFalsas.slice(0, 3)} />);
     expect(creados.mapas).toHaveLength(1);
     expect(creados.marcadores.filter((m) => m.map !== null)).toHaveLength(3);
   });
 
-  it("pantalla completa se activa con el botón y se sale con Esc", async () => {
+  it("pantalla completa: un dedo mueve el mapa, reencuadra sin recrear marcadores y Esc sale", async () => {
     const creados = conGoogle();
-    render(<MapaRuta paradas={paradasFalsas} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Pantalla completa" }));
+    await montarListo();
+    fireEvent.click(screen.getByRole("button", { name: "Pantalla completa" }));
     const region = screen.getByRole("region", { name: "Mapa de la ruta" });
     expect(region.className).toMatch(/completo/);
     expect(screen.getByRole("button", { name: "Salir de pantalla completa" }).getAttribute("aria-pressed")).toBe("true");
+    expect(creados.mapas[0].setOptions).toHaveBeenLastCalledWith({ gestureHandling: "greedy" });
     expect(creados.mapas[0].fitBounds).toHaveBeenCalledTimes(2);
-    expect(creados.mapas[0].setOptions).toHaveBeenLastCalledWith({ gestureHandling: "greedy" }); // un dedo mueve el mapa
+    expect(creados.marcadores).toHaveLength(4); // no se recrearon
     fireEvent.keyDown(document, { key: "Escape" });
     expect(region.className).not.toMatch(/completo/);
     expect(creados.mapas[0].setOptions).toHaveBeenLastCalledWith({ gestureHandling: "cooperative" });
-  });
-});
-
-describe("MapaRuta: renders de la página", () => {
-  beforeEach(() => vi.stubEnv("VITE_GOOGLE_MAPS_API_KEY", "K"));
-  afterEach(() => { vi.unstubAllEnvs(); cargar.mockReset(); });
-
-  it("un arreglo nuevo con las mismas paradas no redibuja (no pierde el zoom del usuario)", async () => {
-    const creados = conGoogle();
-    const { rerender } = render(<MapaRuta paradas={paradasFalsas} />);
-    await screen.findByRole("button", { name: "Pantalla completa" });
-    rerender(<MapaRuta paradas={paradasFalsas.map((p) => ({ ...p }))} />);
-    expect(creados.marcadores).toHaveLength(4);
-    expect(creados.mapas[0].fitBounds).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
 import { CamionCarga } from "../../componentes/CamionCarga";
@@ -88,6 +88,7 @@ function Carga({ r }: { r: RutaDTO }) {
 }
 
 function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
+  const paradasMapa = useMemo(() => r.paradas.map((p) => ({ ...p, propia: true })), [r.paradas]); // estable: el mapa no se redibuja
   const base = useBases().rutas;
   return (
     <div className={comun.pagina}>
@@ -105,7 +106,7 @@ function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
       </dl>
       {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
-        <MapaRuta paradas={r.paradas.map((p) => ({ ...p, propia: true }))} />
+        <MapaRuta paradas={paradasMapa} />
       </div>
       <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Paradas</h2><Paradas r={r} /></div>
       <Carga r={r} />

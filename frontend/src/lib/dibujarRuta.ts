@@ -42,12 +42,11 @@ export function encuadrar(mapa: google.maps.Map, paradas: ParadaPlan[]): void {
   mapa.fitBounds({ north: Math.max(...lats), south: Math.min(...lats), east: Math.max(...lngs), west: Math.min(...lngs) });
 }
 
-/** Dibuja marcadores, recorrido recto y detalle al tocar. Devuelve la función que los quita. */
+/** Dibuja marcadores, recorrido recto y detalle al tocar (sin encuadrar). Devuelve la función que los quita. */
 export function dibujarRuta(g: typeof google, mapa: google.maps.Map, paradas: ParadaPlan[]): () => void {
   const c: Contexto = { g, mapa, info: new g.maps.InfoWindow(), actual: paradaActual(paradas) };
   const marcadores = paradas.map((p, i) => crearMarcador(c, p, i));
   const linea = new g.maps.Polyline({ map: mapa, path: paradas.map(punto), strokeColor: COLOR_RECORRIDO, strokeWeight: 4 });
-  encuadrar(mapa, paradas);
   return () => {
     for (const m of marcadores) m.map = null;
     linea.setMap(null);

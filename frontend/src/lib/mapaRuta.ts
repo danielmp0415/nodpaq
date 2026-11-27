@@ -1,6 +1,7 @@
 import type { ParadaPlan } from "../api/tipos";
 import { hora } from "./formato";
 
+// Copias de tokens.css (--color-primary-600, --color-secondary-500, --color-primary-700): Google pide strings en JS.
 export const COLOR_RECORRIDO = "#0d7482";
 const COLOR_PROPIA = "#ffab1a";
 const COLOR_AJENA = "#09535d";

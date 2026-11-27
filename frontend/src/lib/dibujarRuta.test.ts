@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { googleFalso, mapaFalso } from "../test/googleFalso";
 import { paradasFalsas } from "../test/pedido";
-import { dibujarRuta } from "./dibujarRuta";
+import { dibujarRuta, encuadrar } from "./dibujarRuta";
 
 describe("dibujarRuta: marcadores y detalle", () => {
   it("crea un marcador por parada y una línea en orden", () => {
@@ -30,10 +30,10 @@ describe("dibujarRuta: marcadores y detalle", () => {
   });
 });
 
-describe("dibujarRuta: encuadre y limpieza", () => {
+describe("encuadrar y limpieza", () => {
   it("una sola parada centra con zoom 14 en vez de fitBounds", () => {
     const { g, creados } = googleFalso();
-    dibujarRuta(g, mapaFalso(g), [paradasFalsas[0]]);
+    encuadrar(mapaFalso(g), [paradasFalsas[0]]);
     expect(creados.mapas[0].setCenter).toHaveBeenCalledWith({ lat: 18.4, lng: -70.1 });
     expect(creados.mapas[0].setZoom).toHaveBeenCalledWith(14);
     expect(creados.mapas[0].fitBounds).not.toHaveBeenCalled();
@@ -41,13 +41,13 @@ describe("dibujarRuta: encuadre y limpieza", () => {
 
   it("varias paradas usan fitBounds con los extremos", () => {
     const { g, creados } = googleFalso();
-    dibujarRuta(g, mapaFalso(g), paradasFalsas);
+    encuadrar(mapaFalso(g), paradasFalsas);
     expect(creados.mapas[0].fitBounds).toHaveBeenCalledWith({ north: 18.5, south: 18.4, east: -69.67, west: -70.1 });
   });
 
   it("sin paradas no encuadra", () => {
     const { g, creados } = googleFalso();
-    dibujarRuta(g, mapaFalso(g), []);
+    encuadrar(mapaFalso(g), []);
     expect(creados.mapas[0].fitBounds).not.toHaveBeenCalled();
     expect(creados.mapas[0].setZoom).not.toHaveBeenCalled();
   });
