@@ -29,8 +29,10 @@ describe("reducirFoto", () => {
 
   it("falla con un mensaje claro si no hay contexto 2D", async () => {
     const lienzo = { width: 0, height: 0, getContext: () => null };
-    vi.stubGlobal("createImageBitmap", vi.fn(() => Promise.resolve({ width: 10, height: 10, close: vi.fn() })));
+    const cerrar = vi.fn();
+    vi.stubGlobal("createImageBitmap", vi.fn(() => Promise.resolve({ width: 10, height: 10, close: cerrar })));
     vi.spyOn(document, "createElement").mockReturnValue(lienzo as unknown as HTMLCanvasElement);
     await expect(reducirFoto(new File(["x"], "f.png", { type: "image/png" }))).rejects.toThrow("No se pudo preparar la foto");
+    expect(cerrar).toHaveBeenCalledOnce();
   });
 });

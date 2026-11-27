@@ -34,14 +34,7 @@
 /* Mis rutas */
 .seccion { display: flex; flex-direction: column; gap: var(--space-12); }
 .seccion > h2 { margin: 0; font: 600 20px/1.3 var(--font-sans); color: var(--color-neutral-900); }
-.fila { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-8) var(--space-16); padding: var(--space-16); background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); }
-.fila strong { font: 600 16px/1.4 var(--font-mono); color: var(--color-neutral-900); }
-.fila span { font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
-.fila > div { display: flex; flex-direction: column; gap: var(--space-4); }
 .progreso { width: 100%; height: 12px; accent-color: var(--color-primary-700); }
-.botones { display: flex; flex-wrap: wrap; gap: var(--space-12); width: 100%; }
-.botones a { flex: 1; min-width: 140px; }
-.rotulo { font: 700 12px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-marca-rojo-700); }
 .paradasYMapa { display: flex; flex-wrap: wrap; gap: var(--space-16); align-items: flex-start; }
 .paradasYMapa > * { flex: 1 1 320px; min-width: 0; }
 .conteo { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }

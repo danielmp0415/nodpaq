@@ -1,11 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Conductor } from "../../api/conductores";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 
-const ahora = new Date().toISOString();
+const ahora = "2026-11-20T15:00:00.000Z"; // mediodía en Santo Domingo: "hoy" no depende de la hora real
 const conductor = (extra: Partial<Conductor>): Conductor => ({
   id: 1, nombre: "Rafael Peña", cedula: "001-1234567-8", licencia: "LIC-001", usuario: { email: "rafael@ejemplo.com", telefono: null }, rutaActual: null, ...extra,
 });
@@ -30,6 +30,9 @@ const montar = (api: Api = {}) =>
 const fila = (nombre: string) => screen.findByRole("row", { name: new RegExp(nombre) });
 
 describe("Conductores (RF-01.2)", () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date(ahora) }); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it("muestra EN RUTA, PROGRAMADO o DISPONIBLE según rutaActual", async () => {
     montar();
     const r = within(await fila("Rafael"));

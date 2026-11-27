@@ -27,21 +27,27 @@ describe("api", () => {
     localStorage.setItem("token", "abc");
     const alerta = vi.fn();
     window.addEventListener("sesion-expirada", alerta);
-    simularApi({ "GET /x": { status: 401, cuerpo: { error: "Sesión inválida" } } });
-    await expect(api("/x")).rejects.toMatchObject({ status: 401 });
-    expect(localStorage.getItem("token")).toBeNull();
-    expect(alerta).toHaveBeenCalledOnce();
-    window.removeEventListener("sesion-expirada", alerta);
+    try {
+      simularApi({ "GET /x": { status: 401, cuerpo: { error: "Sesión inválida" } } });
+      await expect(api("/x")).rejects.toMatchObject({ status: 401 });
+      expect(localStorage.getItem("token")).toBeNull();
+      expect(alerta).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener("sesion-expirada", alerta);
+    }
   });
 
   it("401 aunque el usuario ya borró el token → emite sesion-expirada", async () => {
     localStorage.removeItem("token");
     const alerta = vi.fn();
     window.addEventListener("sesion-expirada", alerta);
-    simularApi({ "GET /x": { status: 401, cuerpo: { error: "Sesión inválida" } } });
-    await expect(api("/x")).rejects.toMatchObject({ status: 401 });
-    expect(alerta).toHaveBeenCalledOnce();
-    window.removeEventListener("sesion-expirada", alerta);
+    try {
+      simularApi({ "GET /x": { status: 401, cuerpo: { error: "Sesión inválida" } } });
+      await expect(api("/x")).rejects.toMatchObject({ status: 401 });
+      expect(alerta).toHaveBeenCalledOnce();
+    } finally {
+      window.removeEventListener("sesion-expirada", alerta);
+    }
   });
 
   it("si la petición tarda más de 60 s lanza ErrorApi 0 con aviso", async () => {
@@ -61,11 +67,14 @@ describe("api", () => {
     localStorage.setItem("token", "abc");
     const alerta = vi.fn();
     window.addEventListener("sesion-expirada", alerta);
-    simularApi({ "GET /x": { status: 401, cuerpo: { error: "Credenciales" } } });
-    await expect(api("/x", { ignorar401: true })).rejects.toMatchObject({ status: 401, message: "Credenciales" });
-    expect(localStorage.getItem("token")).toBe("abc");
-    expect(alerta).not.toHaveBeenCalled();
-    window.removeEventListener("sesion-expirada", alerta);
+    try {
+      simularApi({ "GET /x": { status: 401, cuerpo: { error: "Credenciales" } } });
+      await expect(api("/x", { ignorar401: true })).rejects.toMatchObject({ status: 401, message: "Credenciales" });
+      expect(localStorage.getItem("token")).toBe("abc");
+      expect(alerta).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener("sesion-expirada", alerta);
+    }
   });
 
   it("204 → undefined", async () => {

@@ -6,7 +6,10 @@ export async function reducirFoto(archivo: File, maxLado = 1600): Promise<string
   lienzo.width = Math.round(imagen.width * escala);
   lienzo.height = Math.round(imagen.height * escala);
   const ctx = lienzo.getContext("2d");
-  if (!ctx) throw new Error("No se pudo preparar la foto");
+  if (!ctx) {
+    imagen.close();
+    throw new Error("No se pudo preparar la foto");
+  }
   ctx.fillStyle = "#fff"; // un PNG transparente no debe quedar negro en el JPEG
   ctx.fillRect(0, 0, lienzo.width, lienzo.height);
   ctx.drawImage(imagen, 0, 0, lienzo.width, lienzo.height);
