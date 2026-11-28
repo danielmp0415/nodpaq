@@ -24,6 +24,13 @@ describe("Layout", () => {
     expect(menu.getByRole("link", { name: inactivo }).getAttribute("aria-current")).toBeNull();
   });
 
+  it("en Nuevo pedido solo se resalta 'Nuevo pedido', no también 'Pedidos'", async () => {
+    await montarConSesion("ADMIN_CLIENTE", "/empresa/pedidos/nuevo");
+    const menu = screen.getAllByRole("navigation")[0]; // la página trae además sus migas
+    const actuales = within(menu).getAllByRole("link").filter((e) => e.getAttribute("aria-current"));
+    expect(actuales.map((e) => e.textContent)).toEqual(["Nuevo pedido"]);
+  });
+
   it("el Panel se resalta solo en su ruta exacta", async () => {
     await montarConSesion("ADMIN_PLATAFORMA", "/plataforma");
     expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Panel" }).getAttribute("aria-current")).toBe("page");

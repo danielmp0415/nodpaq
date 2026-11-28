@@ -1,5 +1,5 @@
 import { BadgeCheck, Building2, Map, Navigation, Package, PackagePlus, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
-import { NavLink, Outlet } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
 import logo from "../assets/logo.svg";
 import { useSesion } from "../sesion/sesion";
@@ -44,6 +44,12 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
 // Los demás ítems quedan resaltados también en sus páginas de detalle (/…/pedidos/12).
 const SOLO_EXACTA = new Set(["Panel", "Ruta de hoy", "Nuevo pedido"]);
 
+// Solo el ítem más específico: /empresa/pedidos/nuevo resalta "Nuevo pedido" y no también "Pedidos".
+function itemActivo(menu: { texto: string; a: string }[], ruta: string): string | undefined {
+  const coincide = (m: { texto: string; a: string }) => ruta === m.a || (!SOLO_EXACTA.has(m.texto) && ruta.startsWith(`${m.a}/`));
+  return menu.filter(coincide).sort((x, y) => y.a.length - x.a.length)[0]?.a;
+}
+
 const ROLES: Record<Rol, string> = {
   CLIENTE: "Usuario de sucursal",
   ADMIN_CLIENTE: "Administrador de empresa",
@@ -70,7 +76,9 @@ function PieUsuario() {
 
 export function Layout() {
   const { usuario } = useSesion();
+  const { pathname } = useLocation();
   if (!usuario) return null;
+  const activo = itemActivo(MENUS[usuario.rol], pathname);
   const pendiente = usuario.rol === "ADMIN_TRANSPORTISTA" && usuario.estadoTransportista === "PENDIENTE";
 
   return (
@@ -85,7 +93,7 @@ export function Layout() {
         </div>
         <nav className={estilos.menu}>
           {MENUS[usuario.rol].map((m) => (
-            <NavLink key={m.a} to={m.a} end={SOLO_EXACTA.has(m.texto)}><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</NavLink>
+            <Link key={m.a} to={m.a} aria-current={m.a === activo ? "page" : undefined}><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</Link>
           ))}
         </nav>
         <PieUsuario />

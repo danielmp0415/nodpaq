@@ -8,3 +8,6 @@
 .campo select:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 1px; }
 .campo select[aria-invalid] { border-color: var(--color-semantic-error); }
 .ayuda { font: 400 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
+/* Buscador de Google: sin esto toma el tema oscuro del sistema y se ve negro. */
+.campo gmp-place-autocomplete { color-scheme: light; width: 100%; background-color: var(--color-base-blanco); border: 1px solid var(--color-neutral-300); border-radius: var(--radius-input); }
+.campo input { min-width: 0; width: 100%; }
