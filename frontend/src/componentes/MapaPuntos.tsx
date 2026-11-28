@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import type { Punto } from "../api/tipos";
 import { encuadrar } from "../lib/dibujarRuta";
 import { useMapa } from "./MapaRuta";
+import propios from "./MapaPuntos.module.css";
 import estilos from "./MapaRuta.module.css";
 
 export type PuntoMapa = { texto: string; punto: Punto; alMover: (p: Punto) => void };
@@ -27,7 +28,7 @@ function useMarcadores(estado: Cargado | "cargando" | "fallo", puntos: PuntoMapa
 }
 
 /** Mapa para confirmar origen y destino: encuadra al elegir otra dirección, no al arrastrar un pin. */
-export function MapaPuntos({ puntos }: { puntos: PuntoMapa[] }) {
+export function MapaPuntos({ puntos, ayuda }: { puntos: PuntoMapa[]; ayuda: string }) {
   const div = useRef<HTMLDivElement>(null);
   const estado = useMapa(div);
   useMarcadores(estado, puntos);
@@ -35,5 +36,10 @@ export function MapaPuntos({ puntos }: { puntos: PuntoMapa[] }) {
   const direcciones = puntos.map((p) => p.punto.direccion).join("|");
   useEffect(() => { if (typeof estado === "object") reencuadrar(estado.mapa); }, [estado, direcciones]);
   if (estado === "fallo") return null; // sin mapa siguen valiendo las coordenadas del buscador
-  return <div role="region" aria-label="Mapa de origen y destino" className={estilos.mapa}><div ref={div} className={estilos.lienzo} /></div>;
+  return (
+    <div className={propios.ubicacion}>
+      <div role="region" aria-label="Mapa de origen y destino" className={`${estilos.mapa} ${propios.mapa}`}><div ref={div} className={estilos.lienzo} /></div>
+      {estado !== "cargando" && <p className={propios.ayuda}>{ayuda}</p>}
+    </div>
+  );
 }

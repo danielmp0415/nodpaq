@@ -5,6 +5,7 @@ import type { Punto, Sucursal } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { CampoDireccion } from "../../componentes/CampoDireccion";
+import { MapaPuntos } from "../../componentes/MapaPuntos";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Modal } from "../../componentes/Modal";
 import { useDatos } from "../../lib/useDatos";
@@ -41,6 +42,7 @@ function ModalSucursal({ sucursal, alGuardar, alCerrar }: PropsModal) {
       <form className={estilos.formulario} onSubmit={enviar} noValidate>
         <Campo etiqueta="Nombre" maxLength={100} value={nombre} onChange={(e) => setNombre(e.target.value)} error={errores.nombre} />
         <CampoDireccion etiqueta="Dirección de recogida" valor={punto} alCambiar={setPunto} error={errores.punto} />
+        {punto && <MapaPuntos puntos={[{ texto: "A", punto, alMover: setPunto }]} ayuda="Si el pin no está en el lugar exacto de recogida, arrástralo: es el origen de los pedidos de esta sucursal." />}
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <div className={estilos.acciones}>
           <Boton type="button" variante="secundario" onClick={alCerrar}>Cancelar</Boton>

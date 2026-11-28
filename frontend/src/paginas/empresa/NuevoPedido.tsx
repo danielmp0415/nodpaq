@@ -107,12 +107,7 @@ function Ubicacion({ formulario: { f, setOrigen, setDestino } }: { formulario: R
     ...(f.destino ? [{ texto: "B", punto: f.destino, alMover: setDestino }] : []),
   ];
   if (puntos.length === 0) return null;
-  return (
-    <div className={estilos.ubicacion}>
-      <MapaPuntos puntos={puntos} />
-      <p className={estilos.ayuda}>Revisa los pines A (recogida) y B (entrega). Si no están en el lugar exacto, arrástralos: la ruta se arma con esas coordenadas.</p>
-    </div>
-  );
+  return <MapaPuntos puntos={puntos} ayuda="Revisa los pines A (recogida) y B (entrega). Si no están en el lugar exacto, arrástralos: la ruta se arma con esas coordenadas." />;
 }
 
 type PropsCampos = { formulario: ReturnType<typeof useFormulario>; errores: Errores };

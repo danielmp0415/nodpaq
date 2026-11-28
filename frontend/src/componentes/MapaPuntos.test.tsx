@@ -17,10 +17,11 @@ describe("MapaPuntos", () => {
     const { g, creados } = googleFalso();
     cargar.mockResolvedValue(g);
     const alMover = vi.fn();
-    render(<MapaPuntos puntos={[{ texto: "A", punto: origen, alMover }, { texto: "B", punto: destino, alMover: vi.fn() }]} />);
+    render(<MapaPuntos ayuda="Arrastra el pin" puntos={[{ texto: "A", punto: origen, alMover }, { texto: "B", punto: destino, alMover: vi.fn() }]} />);
     await waitFor(() => expect(creados.marcadores).toHaveLength(2));
     expect(creados.marcadores[0].opciones).toMatchObject({ gmpDraggable: true, position: { lat: 18.5, lng: -69.9 } });
     expect(creados.mapas[0].fitBounds).toHaveBeenCalledOnce();
+    expect(screen.getByText("Arrastra el pin")).toBeTruthy();
     act(() => creados.marcadores[0].oyentes.dragend({ latLng: { lat: () => 18.51, lng: () => -69.91 } }));
     expect(alMover).toHaveBeenCalledWith({ ...origen, lat: 18.51, lng: -69.91 });
   });
@@ -29,19 +30,20 @@ describe("MapaPuntos", () => {
     const { g, creados } = googleFalso();
     cargar.mockResolvedValue(g);
     const puntos = (p: Punto) => [{ texto: "A", punto: p, alMover: vi.fn() }];
-    const { rerender } = render(<MapaPuntos puntos={puntos(origen)} />);
+    const { rerender } = render(<MapaPuntos ayuda="Arrastra el pin" puntos={puntos(origen)} />);
     await waitFor(() => expect(creados.mapas[0]?.setCenter).toHaveBeenCalledOnce());
-    rerender(<MapaPuntos puntos={puntos({ ...origen, lat: 18.6 })} />);
+    rerender(<MapaPuntos ayuda="Arrastra el pin" puntos={puntos({ ...origen, lat: 18.6 })} />);
     expect(creados.mapas[0].setCenter).toHaveBeenCalledOnce();
     expect(creados.marcadores.filter((m) => m.map)).toHaveLength(1);
-    rerender(<MapaPuntos puntos={puntos(destino)} />);
+    rerender(<MapaPuntos ayuda="Arrastra el pin" puntos={puntos(destino)} />);
     expect(creados.mapas[0].setCenter).toHaveBeenCalledTimes(2);
   });
 
   it("si Google no carga no muestra nada", async () => {
     cargar.mockResolvedValue(null);
-    const { container } = render(<MapaPuntos puntos={[{ texto: "A", punto: origen, alMover: vi.fn() }]} />);
+    const { container } = render(<MapaPuntos ayuda="Arrastra el pin" puntos={[{ texto: "A", punto: origen, alMover: vi.fn() }]} />);
     await waitFor(() => expect(container.innerHTML).toBe(""));
     expect(screen.queryByRole("region")).toBeNull();
+    expect(screen.queryByText("Arrastra el pin")).toBeNull(); // sin mapa no hay pines que arrastrar
   });
 });
