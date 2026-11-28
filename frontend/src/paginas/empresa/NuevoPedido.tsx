@@ -8,6 +8,7 @@ import type { NuevoPedido as Pedido, Punto } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { CampoDireccion } from "../../componentes/CampoDireccion";
+import { MapaPuntos, type PuntoMapa } from "../../componentes/MapaPuntos";
 import { fechaLarga, kg, m3 } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { EvaluandoRutas } from "./EvaluacionRutas";
@@ -100,20 +101,36 @@ function VistaPrevia({ f }: { f: Formulario }) {
   );
 }
 
+function Ubicacion({ formulario: { f, setOrigen, setDestino } }: { formulario: ReturnType<typeof useFormulario> }) {
+  const puntos: PuntoMapa[] = [
+    ...(f.origen ? [{ texto: "A", punto: f.origen, alMover: setOrigen }] : []),
+    ...(f.destino ? [{ texto: "B", punto: f.destino, alMover: setDestino }] : []),
+  ];
+  if (puntos.length === 0) return null;
+  return (
+    <div className={estilos.ubicacion}>
+      <MapaPuntos puntos={puntos} />
+      <p className={estilos.ayuda}>Revisa los pines A (recogida) y B (entrega). Si no están en el lugar exacto, arrástralos: la ruta se arma con esas coordenadas.</p>
+    </div>
+  );
+}
+
 type PropsCampos = { formulario: ReturnType<typeof useFormulario>; errores: Errores };
 
-function Campos({ formulario: { f, sucursal, setOrigen, setDestino, enlazar }, errores }: PropsCampos) {
+function Campos({ formulario, errores }: PropsCampos) {
+  const { f, sucursal, setOrigen, setDestino, enlazar } = formulario;
   return (
     <>
       {sucursal.error && <p role="alert" className={estilos.error}>{sucursal.error}</p>}
       {sucursal.datos && <p className={estilos.sucursal}>Sucursal {sucursal.datos.nombre}</p>}
       <CampoDireccion etiqueta="Origen (recogida)" valor={f.origen} alCambiar={setOrigen} error={errores.origen} />
       <CampoDireccion etiqueta="Destino (entrega)" valor={f.destino} alCambiar={setDestino} error={errores.destino} />
+      <Ubicacion formulario={formulario} />
       <div className={estilos.fila}>
         <Campo etiqueta="Peso (kg)" type="number" step="any" error={errores.peso} {...enlazar("peso")} />
         <Campo etiqueta="Volumen (m³)" type="number" step="any" error={errores.volumen} {...enlazar("volumen")} />
         <Campo etiqueta="Bultos" type="number" step="1" error={errores.bultos} {...enlazar("bultos")} />
-        <Campo etiqueta="Fecha deseada de recogida" type="date" min={fechaMinima()} error={errores.fecha} {...enlazar("fecha")} />
+        <Campo etiqueta="Fecha de recogida" type="date" min={fechaMinima()} error={errores.fecha} {...enlazar("fecha")} />
       </div>
       <Campo etiqueta="Descripción de la carga (opcional)" maxLength={255} {...enlazar("descripcion")} />
     </>

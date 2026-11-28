@@ -4,7 +4,7 @@ import { paradaActual } from "./paradaActual";
 
 type Contexto = { g: typeof google; mapa: google.maps.Map; info: google.maps.InfoWindow; actual: number | null };
 
-const punto = ({ lat, lng }: ParadaPlan) => ({ lat, lng });
+const punto = ({ lat, lng }: { lat: number; lng: number }) => ({ lat, lng });
 
 /** Detalle como nodos DOM con textContent: una dirección con "<b>" se ve literal, nunca se interpreta. */
 function contenidoDetalle(lineas: string[]): HTMLElement {
@@ -30,7 +30,7 @@ function crearMarcador(c: Contexto, p: ParadaPlan, i: number) {
 }
 
 /** Encuadra las paradas; con una sola centra con zoom 14 (fitBounds acercaría al máximo). */
-export function encuadrar(mapa: google.maps.Map, paradas: ParadaPlan[]): void {
+export function encuadrar(mapa: google.maps.Map, paradas: { lat: number; lng: number }[]): void {
   if (paradas.length === 1) {
     mapa.setCenter(punto(paradas[0]));
     mapa.setZoom(14);

@@ -15,7 +15,7 @@ export function googleFalso() {
     constructor(public opciones: object) { creados.pines.push(this); }
   }
   class MarcadorFalso extends EventTarget {
-    map: unknown;
+    map: unknown; oyentes: Record<string, (e: unknown) => void> = {}; addListener = (t: string, fn: (e: unknown) => void) => { this.oyentes[t] = fn; };
     constructor(public opciones: { map?: unknown }) { super(); this.map = opciones.map; creados.marcadores.push(this); }
   }
   class LineaFalsa {

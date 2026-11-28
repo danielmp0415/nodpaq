@@ -16,7 +16,7 @@ const OPCIONES: google.maps.MapOptions = {
 
 type Cargado = { g: typeof google; mapa: google.maps.Map };
 
-function useMapa(div: RefObject<HTMLDivElement | null>): Cargado | "cargando" | "fallo" {
+export function useMapa(div: RefObject<HTMLDivElement | null>): Cargado | "cargando" | "fallo" {
   const [estado, setEstado] = useState<Cargado | "cargando" | "fallo">("cargando");
   useEffect(() => {
     let vivo = true; // si se desmonta mientras carga, no se crea el mapa

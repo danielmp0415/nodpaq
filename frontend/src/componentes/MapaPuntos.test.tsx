@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor } from "@testing-library/react";
+import type { Punto } from "../api/tipos";
+import { cargarGoogle } from "../lib/google";
+import { googleFalso } from "../test/googleFalso";
+import { MapaPuntos } from "./MapaPuntos";
+
+vi.mock("../lib/google", () => ({ cargarGoogle: vi.fn() }));
+const cargar = vi.mocked(cargarGoogle);
+afterEach(() => cargar.mockReset());
+
+const origen: Punto = { direccion: "Av. Duarte 10", provincia: "Santo Domingo", lat: 18.5, lng: -69.9 };
+const destino: Punto = { direccion: "Calle 1, Santiago", provincia: "Santiago", lat: 19.4, lng: -70.7 };
+
+describe("MapaPuntos", () => {
+  it("pone un pin arrastrable por punto y al soltarlo corrige solo las coordenadas", async () => {
+    const { g, creados } = googleFalso();
+    cargar.mockResolvedValue(g);
+    const alMover = vi.fn();
+    render(<MapaPuntos puntos={[{ texto: "A", punto: origen, alMover }, { texto: "B", punto: destino, alMover: vi.fn() }]} />);
+    await waitFor(() => expect(creados.marcadores).toHaveLength(2));
+    expect(creados.marcadores[0].opciones).toMatchObject({ gmpDraggable: true, position: { lat: 18.5, lng: -69.9 } });
+    expect(creados.mapas[0].fitBounds).toHaveBeenCalledOnce();
+    act(() => creados.marcadores[0].oyentes.dragend({ latLng: { lat: () => 18.51, lng: () => -69.91 } }));
+    expect(alMover).toHaveBeenCalledWith({ ...origen, lat: 18.51, lng: -69.91 });
+  });
+
+  it("arrastrar un pin no reencuadra el mapa; elegir otra dirección sí", async () => {
+    const { g, creados } = googleFalso();
+    cargar.mockResolvedValue(g);
+    const puntos = (p: Punto) => [{ texto: "A", punto: p, alMover: vi.fn() }];
+    const { rerender } = render(<MapaPuntos puntos={puntos(origen)} />);
+    await waitFor(() => expect(creados.mapas[0]?.setCenter).toHaveBeenCalledOnce());
+    rerender(<MapaPuntos puntos={puntos({ ...origen, lat: 18.6 })} />);
+    expect(creados.mapas[0].setCenter).toHaveBeenCalledOnce();
+    expect(creados.marcadores.filter((m) => m.map)).toHaveLength(1);
+    rerender(<MapaPuntos puntos={puntos(destino)} />);
+    expect(creados.mapas[0].setCenter).toHaveBeenCalledTimes(2);
+  });
+
+  it("si Google no carga no muestra nada", async () => {
+    cargar.mockResolvedValue(null);
+    const { container } = render(<MapaPuntos puntos={[{ texto: "A", punto: origen, alMover: vi.fn() }]} />);
+    await waitFor(() => expect(container.innerHTML).toBe(""));
+    expect(screen.queryByRole("region")).toBeNull();
+  });
+});
