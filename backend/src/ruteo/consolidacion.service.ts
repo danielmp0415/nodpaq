@@ -8,7 +8,7 @@ import { AppError } from "../http/errores.js";
 import { aHoraLocal, diaLocal } from "../lib/fechas.js";
 import { MAX_PUNTOS, obtenerProveedor } from "./distancias.js";
 import { costoSecuencia, mejorInsercion, type FnDistancia, type Parada } from "./insercion.js";
-import { cotizar, round2, type Cotizacion } from "./pricing.js";
+import { cotizar, pesoCobrable, round2, type Cotizacion } from "./pricing.js";
 
 /** Id provisional del pedido nuevo mientras se planifica (aún no existe en BD). */
 export const PEDIDO_NUEVO = -1;
@@ -152,7 +152,7 @@ function provincias(o: Opcion): { origenProvincia: string; destinoProvincia: str
 
 function armarPlan(o: Opcion, fechaSalida: Date, evaluacion: Evaluacion): PlanInsercion {
   const carga = sumar(o.pedidos);
-  const pesosKg = new Map(o.pedidos.map((p) => [p.id, p.pesoKg]));
+  const pesosKg = new Map(o.pedidos.map((p) => [p.id, pesoCobrable(p)]));
   return {
     rutaId: o.rutaId, conductorId: o.conductorId, camion: o.camion, secuencia: o.secuencia, evaluacion, carga, fechaSalida,
     cotizacion: cotizar(o.secuencia, PEDIDO_NUEVO, { pesosKg, dist: o.dist.km, costoPorKm: o.camion.costoPorKm }),

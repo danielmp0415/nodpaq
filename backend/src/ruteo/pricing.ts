@@ -1,3 +1,4 @@
+import { config } from "../config.js";
 import { costoSecuencia } from "./insercion.js";
 import type { FnDistancia, Parada } from "./insercion.js";
 
@@ -10,9 +11,14 @@ export type Cotizacion = {
   participacion: number;
 };
 
+/** Pesos en kg cobrables (ver `pesoCobrable`). */
 type Datos = { pesosKg: Map<number, number>; dist: FnDistancia; costoPorKm: number };
 
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** Como los couriers: se cobra el mayor entre el peso real y el volumétrico (m³ × factor). */
+export const pesoCobrable = (c: { pesoKg: number; volumenM3: number }): number =>
+  Math.max(c.pesoKg, c.volumenM3 * config.ruteo.factorVolumetrico);
 
 function pesoDe(pesosKg: Map<number, number>, id: number): number {
   const peso = pesosKg.get(id);
@@ -44,7 +50,7 @@ function participacionDe(sec: Parada[], pedidoId: number, datos: Datos): { part:
   return { part, tonKm: yo.tonKm, km: yo.km };
 }
 
-/** Prorratea el costo de la ruta entre sus pedidos según ton-km (carga real, no capacidad del camión). */
+/** Prorratea el costo de la ruta entre sus pedidos según ton-km cobrables (carga real, no capacidad del camión). */
 export function cotizar(sec: Parada[], pedidoId: number, datos: Datos): Cotizacion {
   const { part, tonKm, km } = participacionDe(sec, pedidoId, datos);
   const costoRuta = costoSecuencia(sec, datos.dist) * datos.costoPorKm;

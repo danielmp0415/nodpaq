@@ -18,6 +18,7 @@ const esquema = z.object({
   HORA_SALIDA: z.coerce.number().default(7),
   MINUTOS_POR_PARADA: z.coerce.number().default(20),
   MINUTOS_TRASBORDO: z.coerce.number().default(60),
+  FACTOR_VOLUMETRICO: z.coerce.number().positive().default(250),
   ITBIS: z.coerce.number().min(0).max(1).default(0.18),
 });
 
@@ -39,6 +40,7 @@ export function cargarConfig(env: NodeJS.ProcessEnv) {
       horaSalida: e.HORA_SALIDA,
       minutosPorParada: e.MINUTOS_POR_PARADA,
       minutosTrasbordo: e.MINUTOS_TRASBORDO,
+      factorVolumetrico: e.FACTOR_VOLUMETRICO,
     },
   };
 }

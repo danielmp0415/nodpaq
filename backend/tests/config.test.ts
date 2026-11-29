@@ -12,6 +12,7 @@ describe("cargarConfig", () => {
       horaSalida: 7,
       minutosPorParada: 20,
       minutosTrasbordo: 60,
+      factorVolumetrico: 250,
     });
   });
 

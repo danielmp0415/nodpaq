@@ -4,6 +4,7 @@ import { AppError } from "../../http/errores.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { EstadoPedido } from "../estados.js";
 import type { Coordenada } from "../../ruteo/distancias.js";
+import { pesoCobrable } from "../../ruteo/pricing.js";
 
 // Lo que el módulo de ruteo puede leer de los pedidos (frontera RNF-05).
 export type Punto = Coordenada & { direccion: string; provincia: string };
@@ -76,26 +77,27 @@ export async function datosRuteo(ids: number[]): Promise<DatosRuteoPedido[]> {
 
 export type ResumenPedido = { precioCotizado: number; precioIndividual: number; tonKm: number; participacion: number };
 
-const tonKmDe = (p: { pesoKg: Prisma.Decimal; distanciaCompartidaKm: Prisma.Decimal | null }) =>
-  (p.pesoKg.toNumber() / 1000) * (p.distanciaCompartidaKm?.toNumber() ?? 0);
+type CargaFila = { pesoKg: Prisma.Decimal; volumenM3: Prisma.Decimal; distanciaCompartidaKm: Prisma.Decimal | null };
+const kgDe = (p: CargaFila) => pesoCobrable({ pesoKg: p.pesoKg.toNumber(), volumenM3: p.volumenM3.toNumber() });
+const tonKmDe = (p: CargaFila) => (kgDe(p) / 1000) * (p.distanciaCompartidaKm?.toNumber() ?? 0);
 
-/** Precios, ton-km y participación (ton-km ÷ Σ ton-km de la ruta; si Σ = 0, por peso, como `cotizar`). */
+/** Precios, ton-km cobrables y participación (ton-km ÷ Σ ton-km de la ruta; si Σ = 0, por peso cobrable, como `cotizar`). */
 export async function resumenesDePedidos(ids: number[]): Promise<Map<number, ResumenPedido>> {
   const propios = await prisma.pedido.findMany({ where: { id: { in: ids } } });
   const rutaIds = [...new Set(propios.flatMap((p) => (p.rutaId === null ? [] : [p.rutaId])))];
   const deRutas = await prisma.pedido.findMany({
     where: { rutaId: { in: rutaIds } },
-    select: { rutaId: true, pesoKg: true, distanciaCompartidaKm: true },
+    select: { rutaId: true, pesoKg: true, volumenM3: true, distanciaCompartidaKm: true },
   });
   const totales = new Map<number, { tonKm: number; kg: number }>();
   for (const p of deRutas) {
     const t = totales.get(p.rutaId!) ?? { tonKm: 0, kg: 0 };
-    totales.set(p.rutaId!, { tonKm: t.tonKm + tonKmDe(p), kg: t.kg + p.pesoKg.toNumber() });
+    totales.set(p.rutaId!, { tonKm: t.tonKm + tonKmDe(p), kg: t.kg + kgDe(p) });
   }
   return new Map(propios.map((p) => {
     const t = p.rutaId === null ? undefined : totales.get(p.rutaId);
     const tonKm = p.rutaId === null ? 0 : tonKmDe(p);
-    const participacion = !t ? 0 : t.tonKm > 0 ? tonKm / t.tonKm : p.pesoKg.toNumber() / t.kg;
+    const participacion = !t ? 0 : t.tonKm > 0 ? tonKm / t.tonKm : kgDe(p) / t.kg;
     return [p.id, { precioCotizado: p.precioCotizado?.toNumber() ?? 0, precioIndividual: p.precioIndividual?.toNumber() ?? 0, tonKm, participacion }];
   }));
 }

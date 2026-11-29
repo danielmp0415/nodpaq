@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cotizar } from "../src/ruteo/pricing.js";
+import { cotizar, pesoCobrable } from "../src/ruteo/pricing.js";
 import type { FnDistancia, Parada } from "../src/ruteo/insercion.js";
 
 const pos: Record<string, number> = {};
@@ -45,5 +45,15 @@ describe("cotizar", () => {
     Object.assign(pos, { "1RECOGIDA": 0, "1ENTREGA": 10 });
     expect(() => cotizar([R(1), E(1)], 9, datos([[1, 1000], [9, 1]]))).toThrow();
     expect(() => cotizar([R(1), E(1)], 1, datos([]))).toThrow();
+  });
+});
+
+describe("pesoCobrable", () => {
+  it("carga densa: manda el peso real", () => {
+    expect(pesoCobrable({ pesoKg: 2000, volumenM3: 1 })).toBe(2000);
+  });
+
+  it("carga liviana y voluminosa: manda el peso volumétrico (250 kg/m³)", () => {
+    expect(pesoCobrable({ pesoKg: 100, volumenM3: 4 })).toBe(1000);
   });
 });
