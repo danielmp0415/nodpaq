@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { googleFalso, mapaFalso } from "../test/googleFalso";
 import { paradasFalsas } from "../test/pedido";
 import { dibujarRuta, encuadrar } from "./dibujarRuta";
@@ -59,5 +59,34 @@ describe("encuadrar y limpieza", () => {
     expect(creados.marcadores.every((m) => m.map === null)).toBe(true);
     expect(creados.lineas[0].setMap).toHaveBeenCalledWith(null);
     expect(creados.info[0].close).toHaveBeenCalled();
+  });
+});
+
+describe("recorrido por calles", () => {
+  it("pide la ruta en orden y reemplaza la recta por el camino de Google", async () => {
+    const { g, creados, computeRoutes } = googleFalso();
+    computeRoutes.mockResolvedValue({ routes: [{ path: [{ lat: 1, lng: 2, altitude: 0 }, { lat: 3, lng: 4, altitude: 0 }] }] });
+    dibujarRuta(g, mapaFalso(g), paradasFalsas);
+    const p = paradasFalsas.map(({ lat, lng }) => ({ location: { lat, lng } }));
+    expect(computeRoutes).toHaveBeenCalledWith({
+      origin: p[0], destination: p[3], intermediates: p.slice(1, 3), travelMode: "DRIVING", fields: ["path"],
+    });
+    await vi.waitFor(() => expect(creados.lineas[0].setPath).toHaveBeenCalledWith([{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }]));
+  });
+
+  it("si Google falla o no devuelve ruta, queda la recta", async () => {
+    const { g, creados, computeRoutes } = googleFalso();
+    dibujarRuta(g, mapaFalso(g), paradasFalsas);
+    computeRoutes.mockResolvedValueOnce({ routes: [] });
+    dibujarRuta(g, mapaFalso(g), paradasFalsas);
+    await vi.waitFor(() => expect(computeRoutes).toHaveBeenCalledTimes(2));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(creados.lineas.every((l) => l.setPath.mock.calls.length === 0)).toBe(true);
+  });
+
+  it("con una sola parada no pide ruta", () => {
+    const { g, computeRoutes } = googleFalso();
+    dibujarRuta(g, mapaFalso(g), [paradasFalsas[0]]);
+    expect(computeRoutes).not.toHaveBeenCalled();
   });
 });

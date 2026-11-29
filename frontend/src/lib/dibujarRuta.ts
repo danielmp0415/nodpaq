@@ -42,11 +42,24 @@ export function encuadrar(mapa: google.maps.Map, paradas: { lat: number; lng: nu
   mapa.fitBounds({ north: Math.max(...lats), south: Math.min(...lats), east: Math.max(...lngs), west: Math.min(...lngs) });
 }
 
-/** Dibuja marcadores, recorrido recto y detalle al tocar (sin encuadrar). Devuelve la función que los quita. */
+/** Pide a la Routes API el recorrido por calles en el orden de las paradas; undefined si no hay ruta. */
+async function recorridoPorCalles(g: typeof google, paradas: ParadaPlan[]) {
+  const [origen, ...resto] = paradas.map((p) => ({ location: punto(p) }));
+  const destino = resto.pop();
+  if (!origen || !destino) return undefined;
+  const { routes } = await g.maps.routes.Route.computeRoutes({
+    origin: origen, destination: destino, intermediates: resto, travelMode: "DRIVING", fields: ["path"],
+  });
+  return routes?.[0]?.path?.map(punto);
+}
+
+/** Dibuja marcadores, recorrido y detalle al tocar (sin encuadrar). Devuelve la función que los quita. */
 export function dibujarRuta(g: typeof google, mapa: google.maps.Map, paradas: ParadaPlan[]): () => void {
   const c: Contexto = { g, mapa, info: new g.maps.InfoWindow(), actual: paradaActual(paradas) };
   const marcadores = paradas.map((p, i) => crearMarcador(c, p, i));
   const linea = new g.maps.Polyline({ map: mapa, path: paradas.map(punto), strokeColor: COLOR_RECORRIDO, strokeWeight: 4 });
+  // La recta se ve al instante; si Google responde, se reemplaza por el recorrido por calles. Si falla, queda la recta.
+  recorridoPorCalles(g, paradas).then((camino) => camino && linea.setPath(camino)).catch(() => undefined);
   return () => {
     for (const m of marcadores) m.map = null;
     linea.setMap(null);
