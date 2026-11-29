@@ -7,7 +7,7 @@
 .contenido { display: flex; flex-direction: column; justify-content: center; gap: var(--space-16); width: 400px; margin: 0 0 0 calc(2 * var(--space-96)); padding: var(--space-48) 0; }
 .cabecera { display: flex; align-items: center; justify-content: space-between; height: 80px; padding: 0 calc(var(--space-64) + var(--space-16) + var(--space-4)); background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
 .cabecera a { color: var(--color-base-blanco); font: 600 14px/1.5 var(--font-sans); text-decoration: none; }
-.marca { display: flex; align-items: center; gap: var(--space-12); }
+.marca { color: inherit; text-decoration: none; display: flex; align-items: center; gap: var(--space-12); }
 .marca img { width: 32px; height: 32px; }
 .marca span { display: flex; flex-direction: column; font: 600 14px/1.3 var(--font-sans); }
 .marca small { font: 400 9px/1.4 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-neutral-200); }

@@ -4,7 +4,7 @@ import { login } from "../../api/auth";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
-import { MarcoDividido } from "./Marcos";
+import { MarcoDividido, useMostrarClave } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import { useEnvio } from "../../lib/useEnvio";
 
@@ -13,6 +13,7 @@ export function Login() {
   const navegar = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const clave = useMostrarClave();
   const { error, cargando, enviar } = useEnvio(async () => {
     const r = await login(email, password);
     if (!("requiereCodigo" in r)) return iniciar(r.token);
@@ -28,7 +29,8 @@ export function Login() {
       <h1 className={estilos.titulo}>Iniciar sesión</h1>
       <form className={estilos.formulario} onSubmit={enviar}>
         <Campo etiqueta="Correo" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Campo etiqueta="Contraseña" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Campo etiqueta="Contraseña" type={clave.tipo} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        {clave.casilla}
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <Link to="/recuperar" className={estilos.enlace}>¿Olvidaste tu contraseña?</Link>
         <Boton type="submit" cargando={cargando}>Iniciar sesión</Boton>

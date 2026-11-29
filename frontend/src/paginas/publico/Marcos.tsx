@@ -1,14 +1,14 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import logo from "../../assets/logo.svg";
 import estilos from "./Marcos.module.css";
 
 function Marca() {
   return (
-    <div className={estilos.marca}>
+    <Link to="/" className={estilos.marca}>
       <img src={logo} alt="" />
       <span><small>Plataforma digital de</small>Optimización Logística</span>
-    </div>
+    </Link>
   );
 }
 
@@ -40,4 +40,15 @@ export function MarcoTarjeta({ ancho, children }: { ancho: "angosta" | "ancha"; 
       <main className={`${estilos.tarjeta} ${estilos[ancho]}`}>{children}</main>
     </>
   );
+}
+
+// Casilla que alterna los campos de contraseña entre texto oculto y visible.
+export function useMostrarClave() {
+  const [mostrar, setMostrar] = useState(false);
+  const casilla = (
+    <label className={estilos.casilla}>
+      <input type="checkbox" checked={mostrar} onChange={(e) => setMostrar(e.target.checked)} />Mostrar contraseña
+    </label>
+  );
+  return { tipo: mostrar ? "text" : "password", casilla };
 }

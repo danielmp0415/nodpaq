@@ -10,7 +10,7 @@ import { Campo } from "../../componentes/Campo";
 import { validarPassword } from "../../lib/password";
 import { useToast } from "../../componentes/Toast";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
-import { MarcoTarjeta } from "./Marcos";
+import { MarcoTarjeta, useMostrarClave } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import registro from "./Registro.module.css";
 import { useEnvio } from "../../lib/useEnvio";
@@ -106,6 +106,7 @@ function Camiones({ camiones, cambiar, agregar }: PropsCamiones) {
 }
 
 function Acceso({ enlazar }: { enlazar: Enlazar }) {
+  const clave = useMostrarClave();
   return (
     <>
       <p className={registro.seccion}>Acceso</p>
@@ -114,9 +115,10 @@ function Acceso({ enlazar }: { enlazar: Enlazar }) {
         <Campo etiqueta="Teléfono (opcional)" maxLength={15} {...enlazar("telefono")} />
         <Campo etiqueta="Correo" type="email" autoComplete="username" {...enlazar("email")} />
         <span />
-        <Campo etiqueta="Contraseña" type="password" autoComplete="new-password" {...enlazar("password")} />
-        <Campo etiqueta="Confirmar contraseña" type="password" autoComplete="new-password" {...enlazar("confirmar")} />
+        <Campo etiqueta="Contraseña" type={clave.tipo} autoComplete="new-password" {...enlazar("password")} />
+        <Campo etiqueta="Confirmar contraseña" type={clave.tipo} autoComplete="new-password" {...enlazar("confirmar")} />
       </div>
+      {clave.casilla}
     </>
   );
 }

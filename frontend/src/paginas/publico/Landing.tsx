@@ -31,10 +31,10 @@ const PERFILES = [
 
 function Marca() {
   return (
-    <div className={estilos.marca}>
+    <Link to="/" className={estilos.marca}>
       <img src={logo} alt="" />
       <span><small>Plataforma digital de</small>Optimización Logística</span>
-    </div>
+    </Link>
   );
 }
 

@@ -48,6 +48,17 @@ describe("Registro", () => {
     expect(screen.getByRole("link", { name: "términos y condiciones" }).getAttribute("href")).toBe("/terminos");
   });
 
+  it("Mostrar contraseña revela ambos campos; el logo lleva a la página principal", async () => {
+    simularApi({});
+    const router = montarSinSesion("/registro");
+    const campos = ["Contraseña", "Confirmar contraseña"].map((e) => screen.getByLabelText<HTMLInputElement>(e));
+    expect(campos.map((c) => c.type)).toEqual(["password", "password"]);
+    await userEvent.click(screen.getByLabelText("Mostrar contraseña"));
+    expect(campos.map((c) => c.type)).toEqual(["text", "text"]);
+    await userEvent.click(screen.getByRole("link", { name: /Optimización Logística/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
   it("error 409 muestra el mensaje del backend", async () => {
     simularApi({ "POST /auth/registro/empresa": { status: 409, cuerpo: { error: "El email ya está registrado" } } });
     montarSinSesion("/registro");

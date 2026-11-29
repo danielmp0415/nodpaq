@@ -25,6 +25,23 @@ describe("Login", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/empresa"));
   });
 
+  it("Mostrar contraseña alterna el campo entre oculto y visible", async () => {
+    montarSinSesion("/login");
+    const campo = screen.getByLabelText<HTMLInputElement>("Contraseña");
+    expect(campo.type).toBe("password");
+    await userEvent.click(screen.getByLabelText("Mostrar contraseña"));
+    expect(campo.type).toBe("text");
+    await userEvent.click(screen.getByLabelText("Mostrar contraseña"));
+    expect(campo.type).toBe("password");
+  });
+
+  it("el logo lleva a la página principal", async () => {
+    simularApi({});
+    const router = montarSinSesion("/login");
+    await userEvent.click(screen.getByRole("link", { name: /Optimización Logística/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+
   it("correo y contraseña son obligatorios", () => {
     montarSinSesion("/login");
     expect(screen.getByLabelText<HTMLInputElement>("Correo").required).toBe(true);
