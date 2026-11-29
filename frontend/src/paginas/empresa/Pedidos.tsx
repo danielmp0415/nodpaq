@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { EllipsisVertical, Package, Printer, Route } from "lucide-react";
+import { EllipsisVertical, Package, Printer, Route, XCircle } from "lucide-react";
 import { Link, useSearchParams } from "react-router";
 import { listarPedidos } from "../../api/pedidos";
 import { listarSucursales } from "../../api/sucursales";
@@ -7,6 +7,7 @@ import type { EstadoPedido, PedidoDTO, Sucursal } from "../../api/tipos";
 import campo from "../../componentes/Campo.module.css";
 import { Campo } from "../../componentes/Campo";
 import { Encabezado, type PropsEncabezado } from "../../componentes/Encabezado";
+import { Paginacion } from "../../componentes/Paginacion";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { Precio } from "../../componentes/Precio";
 import { codigoPedido, codigoRuta, fechaCorta, kg, m3 } from "../../lib/formato";
@@ -15,6 +16,7 @@ import { trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
+import { ConfirmarCancelacion } from "./CancelarPedido";
 import estilos from "./Pedidos.module.css";
 
 const ESTADOS: { valor: EstadoPedido; texto: string }[] = [
@@ -31,7 +33,7 @@ function coincide(p: PedidoDTO, { estados, texto }: Filtros) {
   return estados.includes(p.estado) && [codigoPedido(p.id), p.origen.direccion, p.destino.direccion].some((s) => s.toLowerCase().includes(t));
 }
 
-type Menu = { abierto: boolean; alternar: () => void };
+type Menu = { abierto: boolean; alternar: () => void; cerrar: () => void };
 
 // Un solo menú abierto a la vez; se cierra con Escape o con un clic fuera de él.
 function useMenuAbierto() {
@@ -47,10 +49,11 @@ function useMenuAbierto() {
       document.removeEventListener("keydown", esc);
     };
   }, [abierto]);
-  return (id: number): Menu => ({ abierto: abierto === id, alternar: () => setAbierto((a) => (a === id ? null : id)) });
+  return (id: number): Menu => ({ abierto: abierto === id, alternar: () => setAbierto((a) => (a === id ? null : id)), cerrar: () => setAbierto(null) });
 }
 
-function Acciones({ id, menu }: { id: number; menu: Menu }) {
+// `cancelar` solo llega si el pedido aún se puede cancelar y quien mira es el cliente.
+function Acciones({ id, menu, cancelar }: { id: number; menu: Menu; cancelar?: () => void }) {
   const base = `${useBases().pedidos}/${id}`;
   return (
     <div className={estilos.menu} data-menu={id}>
@@ -62,15 +65,17 @@ function Acciones({ id, menu }: { id: number; menu: Menu }) {
           <li><Link to={base}><Package size={16} aria-hidden="true" />Ver resumen</Link></li>
           <li><Link to={`${base}/ruta`}><Route size={16} aria-hidden="true" />Ver plan de ruta</Link></li>
           <li><Link to={`${base}/recibo`}><Printer size={16} aria-hidden="true" />Ver recibo</Link></li>
+          {cancelar && <li><button type="button" onClick={() => { menu.cerrar(); cancelar(); }}><XCircle size={16} aria-hidden="true" />Cancelar pedido</button></li>}
         </ul>
       )}
     </div>
   );
 }
 
-type PropsFila = { p: PedidoDTO; conSucursal: boolean; conRuta: boolean; menu: Menu };
+type Columnas = { conSucursal: boolean; conRuta: boolean };
+type PropsFila = { p: PedidoDTO; columnas: Columnas; menu: Menu; cancelar?: () => void };
 
-function Fila({ p, conSucursal, conRuta, menu }: PropsFila) {
+function Fila({ p, columnas: { conSucursal, conRuta }, menu, cancelar }: PropsFila) {
   const estado = estadoPedido(p.estado);
   return (
     <tr>
@@ -82,24 +87,38 @@ function Fila({ p, conSucursal, conRuta, menu }: PropsFila) {
       {conRuta && <td className={estilos.mono}>{p.rutaId === null ? "—" : codigoRuta(p.rutaId)}</td>}
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
       <td className={estilos.derecha}><Precio precio={p.precioCotizado} estado={p.estado} /></td>
-      <td><Acciones id={p.id} menu={menu} /></td>
+      <td><Acciones id={p.id} menu={menu} cancelar={cancelar} /></td>
     </tr>
   );
 }
 
-function Tabla({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal: boolean }) {
+const POR_PAGINA = 10;
+
+type PropsTabla = { pedidos: PedidoDTO[]; conSucursal: boolean; pagina: number; ir: (pagina: number) => void; alCancelar: () => void };
+
+// shortcut: pagina en el navegador sobre la lista completa; si los pedidos llegan a miles, paginar y filtrar en el backend
+function Tabla({ pedidos, conSucursal, pagina, ir, alCancelar }: PropsTabla) {
   const menu = useMenuAbierto();
   const conRuta = useBases().plataforma;
-  const columnas = ["Pedido", ...(conSucursal ? ["Sucursal"] : []), "Trayecto", "Carga", "Recogida", ...(conRuta ? ["Ruta"] : []), "Estado"];
+  const [cancelando, setCancelando] = useState<PedidoDTO | null>(null);
+  const titulos = ["Pedido", ...(conSucursal ? ["Sucursal"] : []), "Trayecto", "Carga", "Recogida", ...(conRuta ? ["Ruta"] : []), "Estado"];
+  const actual = Math.min(pagina, Math.max(1, Math.ceil(pedidos.length / POR_PAGINA))); // p. ej. tras cancelar el último de la página
+  const visibles = pedidos.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA);
+  const cancelable = (p: PedidoDTO) => (!conRuta && p.cargoCancelacion ? () => setCancelando(p) : undefined);
   return (
     <div className={estilos.tarjeta}>
       <table className={estilos.tabla}>
-        <thead><tr>{columnas.map((c) => <th key={c}>{c}</th>)}<th className={estilos.derecha}>Precio</th><th><span hidden>Acciones</span></th></tr></thead>
+        <thead><tr>{titulos.map((c) => <th key={c}>{c}</th>)}<th className={estilos.derecha}>Precio</th><th><span hidden>Acciones</span></th></tr></thead>
         <tbody>
-          {pedidos.map((p) => <Fila key={p.id} p={p} conSucursal={conSucursal} conRuta={conRuta} menu={menu(p.id)} />)}
-          {pedidos.length === 0 && <tr><td colSpan={columnas.length + 2} className={estilos.vacioFiltros}>Ningún pedido coincide con los filtros.</td></tr>}
+          {visibles.map((p) => <Fila key={p.id} p={p} columnas={{ conSucursal, conRuta }} menu={menu(p.id)} cancelar={cancelable(p)} />)}
+          {pedidos.length === 0 && <tr><td colSpan={titulos.length + 2} className={estilos.vacioFiltros}>Ningún pedido coincide con los filtros.</td></tr>}
         </tbody>
       </table>
+      <Paginacion pagina={actual} total={pedidos.length} porPagina={POR_PAGINA} ir={ir} />
+      {cancelando?.cargoCancelacion && (
+        <ConfirmarCancelacion pedido={cancelando} cargo={cancelando.cargoCancelacion} alCerrar={() => setCancelando(null)}
+          alCancelar={() => { setCancelando(null); alCancelar(); }} />
+      )}
     </div>
   );
 }
@@ -180,6 +199,8 @@ export function Pedidos() {
   const { plataforma } = useBases();
   const { pedidos, sucursales, error, recargar, sucursal, elegir } = useListado(esAdmin);
   const [filtros, setFiltros] = useState<Filtros>({ estados: ESTADOS.map((e) => e.valor), texto: "" });
+  const [pagina, setPagina] = useState(1);
+  const filtrar = (f: Filtros) => { setFiltros(f); setPagina(1); };
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!pedidos) return <p>Cargando…</p>;
   const vacio = pedidos.length === 0 && !sucursal && !plataforma;
@@ -189,10 +210,10 @@ export function Pedidos() {
       {vacio ? <Vacio /> : (
         <>
           <div className={estilos.filtros}>
-            {esAdmin && <FiltroSucursal sucursales={sucursales} valor={sucursal} elegir={elegir} />}
-            <FiltrosPedidos filtros={filtros} cambiar={setFiltros} />
+            {esAdmin && <FiltroSucursal sucursales={sucursales} valor={sucursal} elegir={(id) => { elegir(id); setPagina(1); }} />}
+            <FiltrosPedidos filtros={filtros} cambiar={filtrar} />
           </div>
-          <Tabla pedidos={pedidos.filter((p) => coincide(p, filtros))} conSucursal={esAdmin || plataforma} />
+          <Tabla pedidos={pedidos.filter((p) => coincide(p, filtros))} conSucursal={esAdmin || plataforma} pagina={pagina} ir={setPagina} alCancelar={recargar} />
         </>
       )}
     </div>

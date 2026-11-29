@@ -122,4 +122,56 @@ describe("Pedidos (08, CA2, 08b)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("PED-0148")).toBeTruthy();
   });
+
+  it("pagina de 10 en 10 y al filtrar vuelve a la primera página", async () => {
+    const muchos = Array.from({ length: 23 }, (_, i) => pedidoFalso({ id: 200 + i, estado: i < 3 ? "ENTREGADO" : "ASIGNADO" }));
+    montar("CLIENTE", "/empresa/pedidos", muchos);
+    expect(await screen.findByText("Mostrando 1–10 de 23")).toBeTruthy();
+    expect(filas()).toHaveLength(10);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Anterior" }).disabled).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByText("Página 3 de 3")).toBeTruthy();
+    expect(filas()).toHaveLength(3);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Siguiente" }).disabled).toBe(true);
+    await userEvent.click(screen.getByLabelText("Entregado"));
+    expect(screen.getByText("Mostrando 1–10 de 20")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByText("Mostrando 11–20 de 20")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Buscar por código o dirección"), "PED-022");
+    expect(filas().map((f) => f.querySelector("td")?.textContent)).toEqual(["PED-0220", "PED-0221", "PED-0222"]);
+    expect(screen.queryByRole("navigation", { name: "Paginación" })).toBeNull(); // cabe en una página
+  });
+
+  it("cancela desde el menú de la fila pidiendo confirmación y recarga la lista", async () => {
+    const { fetchMock } = montarConApi({
+      rol: "CLIENTE", ruta: "/empresa/pedidos", perfil: { sucursal: { id: 2, nombre: "Santiago" } },
+      api: {
+        "GET /pedidos": { cuerpo: [pedidoFalso(), pedidoFalso({ id: 117, estado: "EN_TRANSITO", cargoCancelacion: null })] },
+        "POST /pedidos/148/cancelar": { cuerpo: { pedido: pedidoFalso({ estado: "CANCELADO" }), cargo: { porcentaje: 0.2, monto: 322.56 } } },
+      },
+    });
+    await screen.findByLabelText("Acciones de PED-0117");
+    await abrir("PED-0117");
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull(); // ya recogido
+    await abrir("PED-0148");
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar pedido" }));
+    const modal = screen.getByRole("dialog", { name: "Cancelar pedido" });
+    expect(within(modal).getByText("Se cobrará un cargo de RD$ 322.56 (20 % del precio vigente) en este momento.")).toBeTruthy();
+    await userEvent.click(within(modal).getByRole("button", { name: "Volver" }));
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+    await abrir("PED-0148");
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar pedido" }));
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
+    expect(await screen.findByText("Pedido PED-0148 cancelado")).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/pedidos")).length).toBe(2));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("la plataforma no puede cancelar desde la lista", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/pedidos", api: { "GET /pedidos": { cuerpo: [pedidoFalso()] } } });
+    await userEvent.click(await screen.findByLabelText("Acciones de PED-0148"));
+    expect(screen.getByRole("link", { name: "Ver resumen" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+  });
 });

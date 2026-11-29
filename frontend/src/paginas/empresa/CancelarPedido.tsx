@@ -12,7 +12,8 @@ const TABLA = "Más de 72 h: gratis · 72–48 h: 10 % · 48–24 h: 20 % · 24�
 
 type Props = { pedido: PedidoDTO; cargo: NonNullable<PedidoDTO["cargoCancelacion"]>; alCancelar: () => void };
 
-function Confirmar({ pedido, cargo, alCancelar, alCerrar }: Props & { alCerrar: () => void }) {
+/** Modal de confirmación con el cargo vigente; lo usan el detalle y el menú de la lista de pedidos. */
+export function ConfirmarCancelacion({ pedido, cargo, alCancelar, alCerrar }: Props & { alCerrar: () => void }) {
   const toast = useToast();
   const [estado, setEstado] = useState({ cargando: false, error: "" });
   const confirmar = () => {
@@ -47,7 +48,7 @@ export function CancelarPedido({ pedido, alCancelar }: { pedido: PedidoDTO; alCa
   return (
     <>
       <Boton variante="secundario" onClick={() => setAbierto(true)}>Cancelar pedido</Boton>
-      {abierto && <Confirmar pedido={pedido} cargo={pedido.cargoCancelacion} alCancelar={alCancelar} alCerrar={() => setAbierto(false)} />}
+      {abierto && <ConfirmarCancelacion pedido={pedido} cargo={pedido.cargoCancelacion} alCancelar={alCancelar} alCerrar={() => setAbierto(false)} />}
     </>
   );
 }
