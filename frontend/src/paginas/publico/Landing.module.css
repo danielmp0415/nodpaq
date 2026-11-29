@@ -73,3 +73,4 @@
 .cta p { margin: 0; font: 400 20px/1.45 var(--font-sans); color: var(--color-neutral-600); }
 .pie { display: flex; align-items: center; justify-content: space-between; padding: var(--space-32) 80px; background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
 .pie p { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-100); }
+.pie a { color: inherit; }

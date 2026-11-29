@@ -35,6 +35,18 @@ describe("registro", () => {
     expect(l.body).toMatchObject({ rol: "ADMIN_CLIENTE", token: expect.any(String) as string });
   });
 
+  it.each([
+    ["empresa", datosEmpresa],
+    ["transportista", datosTransportista],
+  ] as const)("%s: sin aceptar los términos responde 400 y no crea la cuenta", async (ruta, datos) => {
+    for (const aceptaTerminos of [false, undefined]) {
+      const d = datos({ aceptaTerminos });
+      expect((await registrar(ruta, d)).status).toBe(400);
+      expect(await prisma.usuarioCliente.count({ where: { correo: d.email } })).toBe(0);
+      expect(await prisma.usuarioTransportista.count({ where: { correo: d.email } })).toBe(0);
+    }
+  });
+
   it("transportista: 201 ADMIN_TRANSPORTISTA y queda PENDIENTE", async () => {
     const d = datosTransportista();
     const r = await registrar("transportista", d);

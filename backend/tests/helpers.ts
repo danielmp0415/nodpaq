@@ -23,6 +23,7 @@ export const datosEmpresa = (extra: Record<string, unknown> = {}) => {
     nombreUsuario: "Ana Pérez",
     email: `admin${k}@ozama.do`,
     password: "secreta123",
+    aceptaTerminos: true,
     ...extra,
   };
 };
@@ -39,6 +40,7 @@ export const datosTransportista = (extra: Record<string, unknown> = {}) => {
     nombreUsuario: "Luis Gómez",
     email: `luis${k}@carga.do`,
     password: "secreta123",
+    aceptaTerminos: true,
     ...extra,
   };
 };

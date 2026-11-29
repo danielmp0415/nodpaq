@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { Plus } from "lucide-react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { registrarEmpresa, registrarTransportista } from "../../api/auth";
 import { crearCamion } from "../../api/camiones";
 import { mensajeDeError } from "../../api/cliente";
@@ -40,6 +40,7 @@ function datosComunes(v: Valores) {
   return {
     razonSocial: v.razonSocial ?? "", rnc: v.rnc ?? "", contacto: v.contacto ?? "", correoEmpresa: v.correoEmpresa ?? "",
     nombreUsuario: v.nombreUsuario ?? "", telefono: opcional(v.telefono), email: v.email ?? "", password: v.password ?? "",
+    aceptaTerminos: true as const,
   };
 }
 
@@ -138,9 +139,9 @@ async function crearCamiones(camiones: NuevoCamion[]) {
   return fallo;
 }
 
-type DatosRegistro = { valores: Valores; esEmpresa: boolean; camiones: Valores[] };
+type DatosRegistro = { valores: Valores; esEmpresa: boolean; camiones: Valores[]; acepta: boolean };
 
-function useRegistrar({ valores, esEmpresa, camiones }: DatosRegistro) {
+function useRegistrar({ valores, esEmpresa, camiones, acepta }: DatosRegistro) {
   const { iniciar } = useSesion();
   const navegar = useNavigate();
   const toast = useToast();
@@ -148,6 +149,7 @@ function useRegistrar({ valores, esEmpresa, camiones }: DatosRegistro) {
     validarPassword(valores.password ?? "", valores.confirmar ?? "");
     const nuevos = camiones.map(aCamion);
     if (!esEmpresa) validarCamiones(nuevos);
+    if (!acepta) throw new Error("Debes aceptar los términos y condiciones para crear la cuenta");
     const r = esEmpresa ? await registrarEmpresa(aEmpresa(valores)) : await registrarTransportista(aTransportista(valores));
     await iniciar(r.token);
     if (esEmpresa) return void navegar(panelDeRol(r.rol));
@@ -170,7 +172,8 @@ export function Registro() {
   const { valores, enlazar } = useValores();
   const [esEmpresa, setEsEmpresa] = useState(true);
   const [camiones, setCamiones] = useState<Valores[]>([{}]);
-  const { error, cargando, enviar } = useEnvio(useRegistrar({ valores, esEmpresa, camiones }));
+  const [acepta, setAcepta] = useState(false);
+  const { error, cargando, enviar } = useEnvio(useRegistrar({ valores, esEmpresa, camiones, acepta }));
   const cambiar = (i: number, campo: string, valor: string) =>
     setCamiones((cs) => cs.map((c, k) => (k === i ? { ...c, [campo]: valor } : c)));
 
@@ -183,6 +186,10 @@ export function Registro() {
         <Organizacion enlazar={enlazar} esEmpresa={esEmpresa} />
         {!esEmpresa && <Camiones camiones={camiones} cambiar={cambiar} agregar={() => setCamiones((cs) => [...cs, {}])} />}
         <Acceso enlazar={enlazar} />
+        <label className={estilos.casilla}>
+          <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
+          <span>Acepto los <Link to="/terminos" target="_blank" className={estilos.enlace}>términos y condiciones</Link></span>
+        </label>
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <Boton type="submit" cargando={cargando}>Crear cuenta</Boton>
         <p className={estilos.texto}>¿Eres conductor o usuario de una sucursal? Pide tu acceso al administrador de tu empresa.</p>

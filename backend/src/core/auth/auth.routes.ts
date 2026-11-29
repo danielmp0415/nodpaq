@@ -17,6 +17,7 @@ const organizacion = {
   rnc: z.string().min(1).max(11),
   contacto: z.string().min(1).max(100),
   correoEmpresa: z.email().max(120),
+  aceptaTerminos: z.literal(true), // sin aceptar los términos no se crea la cuenta
 };
 const empresa = z.object({
   ...organizacion,

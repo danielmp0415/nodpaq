@@ -38,6 +38,7 @@ export type RegistroEmpresa = {
   telefono?: string;
   email: string;
   password: string;
+  aceptaTerminos: true;
 };
 
 export type RegistroTransportista = {
@@ -51,6 +52,7 @@ export type RegistroTransportista = {
   telefono?: string;
   email: string;
   password: string;
+  aceptaTerminos: true;
 };
 
 export type Punto = { direccion: string; provincia: string; lat: number; lng: number };

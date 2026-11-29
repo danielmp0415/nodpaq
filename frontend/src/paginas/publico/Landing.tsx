@@ -172,7 +172,7 @@ function Cierre() {
       </section>
       <footer className={estilos.pie}>
         <Marca />
-        <p>Proyecto de grado · INTEC · 2026. Prototipo académico con datos de prueba.</p>
+        <p>Proyecto de grado · INTEC · 2026. Prototipo académico con datos de prueba. <Link to="/terminos">Términos y condiciones</Link></p>
       </footer>
     </>
   );

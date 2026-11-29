@@ -8,6 +8,7 @@ const escribir = async (campos: Record<string, string>) => {
   for (const [etiqueta, valor] of Object.entries(campos)) await userEvent.type(screen.getByLabelText(etiqueta), valor);
 };
 
+const aceptar = () => userEvent.click(screen.getByLabelText(/Acepto los/));
 const acceso = { "Tu nombre": "Carla", Correo: "c@d.com", Contraseña: "secreta123", "Confirmar contraseña": "secreta123" };
 const empresa = { "Razón social": "Ozama, SRL", RNC: "101010101", "Persona de contacto": "Carla", "Correo de la empresa": "e@o.com" };
 
@@ -19,11 +20,12 @@ describe("Registro", () => {
     });
     const router = montarSinSesion("/registro");
     await escribir({ ...empresa, "Nombre de la sucursal": "Principal", Provincia: "Santo Domingo", Dirección: "Calle 1", ...acceso });
+    await aceptar();
     await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/empresa"));
     expect(cuerpos(mock, "/auth/registro/empresa")[0]).toMatchObject({
       razonSocial: "Ozama, SRL", rnc: "101010101", correoEmpresa: "e@o.com", nombreUsuario: "Carla", email: "c@d.com",
-      sucursal: { nombre: "Principal", provincia: "Santo Domingo", direccion: "Calle 1" },
+      sucursal: { nombre: "Principal", provincia: "Santo Domingo", direccion: "Calle 1" }, aceptaTerminos: true,
     });
   });
 
@@ -36,10 +38,21 @@ describe("Registro", () => {
     expect(mock).not.toHaveBeenCalled();
   });
 
+  it("sin aceptar los términos no se envía y lo explica; el enlace abre los términos", async () => {
+    const mock = simularApi({});
+    montarSinSesion("/registro");
+    await escribir(acceso);
+    await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
+    expect(await screen.findByText("Debes aceptar los términos y condiciones para crear la cuenta")).toBeTruthy();
+    expect(mock).not.toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "términos y condiciones" }).getAttribute("href")).toBe("/terminos");
+  });
+
   it("error 409 muestra el mensaje del backend", async () => {
     simularApi({ "POST /auth/registro/empresa": { status: 409, cuerpo: { error: "El email ya está registrado" } } });
     montarSinSesion("/registro");
     await escribir(acceso);
+    await aceptar();
     await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
     expect(await screen.findByText("El email ya está registrado")).toBeTruthy();
   });
@@ -53,6 +66,7 @@ describe("Registro", () => {
     await userEvent.type(screen.getAllByLabelText("Capacidad de peso (kg)")[1], "3000");
     await userEvent.type(screen.getAllByLabelText("Capacidad de volumen (m³)")[1], "10");
     await userEvent.type(screen.getAllByLabelText("Costo por km (RD$)")[1], "25");
+    await aceptar();
   }
 
   it("registro de transportista con dos camiones llama dos veces a POST /camiones", async () => {
