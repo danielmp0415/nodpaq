@@ -98,7 +98,10 @@ export type PedidoDTO = {
   recogidoEn: string | null;
   entrega: { en: string; recibidoPor: string; bultosCompletos: boolean; nota: string | null; tieneFoto: boolean } | null;
   creadoEn: string;
+  calificacion: Calificacion | null; // solo en pedidos entregados y ya calificados
 };
+
+export type Calificacion = { notaConductor: number; notaServicio: number; comentario: string | null };
 
 export type Candidata = {
   opcion: number;

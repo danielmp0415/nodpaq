@@ -19,7 +19,7 @@ const incidencia = (extra: Partial<IncidenciaDTO> = {}): IncidenciaDTO => ({
 
 const transportista = (extra: Partial<TransportistaDTO> = {}): TransportistaDTO => ({
   id: 7, razonSocial: "Transportes del Cibao", rnc: "1-31-90012-4", contacto: "Julio Almonte", correo: "contacto@transcibao.do",
-  provincia: "Santiago", direccion: "Av. Circunvalación 10", estado: "PENDIENTE", camiones: 2, creadoEn: hace(2 * 1440), ...extra,
+  provincia: "Santiago", direccion: "Av. Circunvalación 10", estado: "PENDIENTE", camiones: 2, creadoEn: hace(2 * 1440), calificacion: null, ...extra,
 });
 
 const panel: PanelPlataformaDTO = {
@@ -48,6 +48,18 @@ describe("Panel de plataforma", () => {
     expect(screen.queryByText(/Actividad reciente/)).toBeNull();
   });
 
+  it("Panel lista las calificaciones con la empresa y el transportista", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
+      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [] },
+      "GET /calificaciones": { cuerpo: [{ id: 1, pedidoId: 148, fecha: hace(60), conductor: "Rafael Peña", notaConductor: 2, notaServicio: 3, comentario: null, empresa: "Ferretería Sur", transportista: "Transportes Yaque" }] },
+    } });
+    const tabla = within(await screen.findByRole("table", { name: "Calificaciones de clientes" }));
+    expect(tabla.getByText("Empresa")).toBeTruthy();
+    expect(tabla.getByText("Ferretería Sur")).toBeTruthy();
+    expect(tabla.getByText("Transportes Yaque")).toBeTruthy();
+    expect(tabla.getByRole("img", { name: "2 de 5" })).toBeTruthy();
+  });
+
   it("sin pendientes ni incidencias dice que todo está al día", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
       "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, rutasDeHoy: [] } },
@@ -65,10 +77,16 @@ describe("Aprobaciones", () => {
     const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api });
     expect(await screen.findByText("Transportes del Cibao")).toBeTruthy();
     expect(screen.getByText("1-31-90012-4")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy(); // sin calificaciones
     await userEvent.click(screen.getByRole("link", { name: "Revisar" }));
     expect(router.state.location.pathname).toBe("/plataforma/aprobaciones/7");
     expect(await screen.findByRole("heading", { name: "Transportes del Cibao" })).toBeTruthy();
     expect(screen.getByText("Persona de contacto")).toBeTruthy();
+  });
+
+  it("Aprobaciones muestra la calificación promedio del transportista", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: { "GET /admin/transportistas": { cuerpo: [transportista({ calificacion: 4.25 })] } } });
+    expect(await screen.findByText("★ 4.3")).toBeTruthy();
   });
 
   it("cambiar de pestaña pide ese estado y avisa si no hay filas", async () => {

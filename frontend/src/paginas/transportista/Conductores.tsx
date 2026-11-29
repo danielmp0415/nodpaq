@@ -5,7 +5,9 @@ import { asignarConductor, listarConductores, type Conductor } from "../../api/c
 import { listarRutas, type RutaDTO } from "../../api/rutas";
 import { Boton } from "../../componentes/Boton";
 import cabecera from "../../componentes/Encabezado.module.css";
+import { Estrellas } from "../../componentes/Estrellas";
 import { Insignia, type Tono } from "../../componentes/Insignia";
+import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { Modal } from "../../componentes/Modal";
 import { useToast } from "../../componentes/Toast";
 import { codigoRuta, diaLocal, fechaCorta } from "../../lib/formato";
@@ -76,6 +78,11 @@ function Accion({ c, asignar }: { c: Conductor; asignar: () => void }) {
   return <button type="button" className={estilos.accion} onClick={asignar}>{c.rutaActual ? "Cambiar" : "Asignar ruta"}</button>;
 }
 
+function Promedio({ c }: { c: Conductor["calificacion"] }) {
+  if (!c?.conductor) return <span className={tablas.tenue}>Sin calificar</span>;
+  return <><Estrellas valor={c.conductor} /><span className={tablas.tenue}>{`${c.conductor.toFixed(1)} · ${c.total} ${c.total === 1 ? "calificación" : "calificaciones"}`}</span></>;
+}
+
 function Fila({ c, asignar }: { c: Conductor; asignar: () => void }) {
   const e = estado(c.rutaActual);
   return (
@@ -85,6 +92,7 @@ function Fila({ c, asignar }: { c: Conductor; asignar: () => void }) {
       <td className={tablas.mono}>{c.licencia}</td>
       <td className={tablas.mono}>{c.rutaActual ? textoRuta(c.rutaActual) : "—"}</td>
       <td className={tablas.mono}>{c.rutaActual?.placa ?? "—"}</td>
+      <td><Promedio c={c.calificacion} /></td>
       <td><Insignia {...e} /></td>
       <td className={tablas.derecha}><Accion c={c} asignar={asignar} /></td>
     </tr>
@@ -95,7 +103,7 @@ function Tabla({ conductores, asignar }: { conductores: Conductor[]; asignar: (c
   return (
     <div className={tablas.tarjeta}>
       <table className={tablas.tabla}>
-        <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Ruta actual</th><th>Camión</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
+        <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Ruta actual</th><th>Camión</th><th>Calificación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
         <tbody>{conductores.map((c) => <Fila key={c.id} c={c} asignar={() => asignar(c)} />)}</tbody>
       </table>
     </div>
@@ -125,6 +133,7 @@ export function Conductores() {
         <Info size={16} strokeWidth={1.5} aria-hidden="true" />
         Cada conductor solo ve las rutas que le asignas: paradas, carga y contactos. No ve ganancias, ni la flota, ni las rutas de otros conductores.
       </p>
+      <ListaCalificaciones />
       {elegido && <ModalAsignar conductor={elegido} alAsignar={asignado} alCerrar={() => setElegido(null)} />}
     </div>
   );

@@ -21,6 +21,7 @@ const Fila = ({ t }: { t: TransportistaDTO }) => (
     <td>{t.contacto}</td>
     <td>{t.correo}</td>
     <td className={comun.mono}>{t.camiones}</td>
+    <td className={comun.mono}>{t.calificacion === null ? "—" : `★ ${t.calificacion.toFixed(1)}`}</td>
     <td className={comun.mono}>{fechaCorta(t.creadoEn)}</td>
     <td className={comun.derecha}><Link to={`/plataforma/aprobaciones/${t.id}`} className={comun.enlace}>Revisar</Link></td>
   </tr>
@@ -30,7 +31,7 @@ function Tabla({ lista }: { lista: TransportistaDTO[] }) {
   if (lista.length === 0) return <p className={propios.nota}>No hay transportistas en este estado.</p>;
   return (
     <table className={comun.tabla} aria-label="Transportistas">
-      <thead><tr><th>Nombre</th><th>RNC</th><th>Contacto</th><th>Correo</th><th>Camiones</th><th>Solicitud</th><th><span hidden>Acciones</span></th></tr></thead>
+      <thead><tr><th>Nombre</th><th>RNC</th><th>Contacto</th><th>Correo</th><th>Camiones</th><th>Calificación</th><th>Solicitud</th><th><span hidden>Acciones</span></th></tr></thead>
       <tbody>{lista.map((t) => <Fila key={t.id} t={t} />)}</tbody>
     </table>
   );

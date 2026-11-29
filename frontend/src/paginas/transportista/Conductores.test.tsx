@@ -7,7 +7,7 @@ import { montarConApi } from "../../test/montar";
 
 const ahora = "2026-11-20T15:00:00.000Z"; // mediodía en Santo Domingo: "hoy" no depende de la hora real
 const conductor = (extra: Partial<Conductor>): Conductor => ({
-  id: 1, nombre: "Rafael Peña", cedula: "001-1234567-8", licencia: "LIC-001", usuario: { email: "rafael@ejemplo.com", telefono: null }, rutaActual: null, ...extra,
+  id: 1, nombre: "Rafael Peña", cedula: "001-1234567-8", licencia: "LIC-001", usuario: { email: "rafael@ejemplo.com", telefono: null }, rutaActual: null, calificacion: null, ...extra,
 });
 const conductores = [
   conductor({ rutaActual: { id: 26, placa: "L-256038", fechaSalida: ahora, estadoOperativo: "EN_CURSO" } }),
@@ -89,6 +89,24 @@ describe("Conductores (RF-01.2)", () => {
     expect(await within(modal).findByText("El conductor ya tiene otra ruta ese día")).toBeTruthy();
     expect(within(await fila("Luis")).getByText("DISPONIBLE")).toBeTruthy();
     expect(screen.queryByText("Conductor asignado")).toBeNull();
+  });
+
+  it("muestra el promedio de cada conductor y los comentarios de clientes sin la empresa", async () => {
+    montar({
+      "GET /conductores": { cuerpo: [conductor({ calificacion: { conductor: 4.5, servicio: 4, total: 2 } }), conductor({ id: 3, nombre: "Luis Mercedes" })] },
+      "GET /calificaciones": { cuerpo: [{ id: 1, pedidoId: 148, fecha: ahora, conductor: "Rafael Peña", notaConductor: 4, notaServicio: 5, comentario: "Muy amable" }] },
+    });
+    expect(within(await fila("Rafael")).getByText("4.5 · 2 calificaciones")).toBeTruthy();
+    expect(within(await fila("Luis")).getByText("Sin calificar")).toBeTruthy();
+    const tabla = within(await screen.findByRole("table", { name: "Calificaciones de clientes" }));
+    expect(tabla.getByText("Muy amable")).toBeTruthy();
+    expect(tabla.getByText("PED-0148")).toBeTruthy();
+    expect(tabla.queryByText("Empresa")).toBeNull();
+  });
+
+  it("sin calificaciones lo dice", async () => {
+    montar({ "GET /calificaciones": { cuerpo: [] } });
+    expect(await screen.findByText("Todavía no hay calificaciones.")).toBeTruthy();
   });
 
   it("si la lista no carga muestra el error", async () => {

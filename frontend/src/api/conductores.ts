@@ -7,6 +7,7 @@ export type Conductor = {
   licencia: string;
   usuario: { email: string; telefono: string | null } | null;
   rutaActual: { id: number; placa: string; fechaSalida: string; estadoOperativo: string } | null;
+  calificacion: { conductor: number | null; servicio: number | null; total: number } | null; // null: sin calificaciones
 };
 
 export const listarConductores = () => api<Conductor[]>("/conductores");

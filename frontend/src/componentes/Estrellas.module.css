@@ -1,0 +1,10 @@
+/* Notas de 1 a 5: radios ocultos (accesibles con teclado) y estrellas visibles. */
+.grupo { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; border: 0; }
+.grupo legend { padding: 0; font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-700); }
+.opciones { display: flex; gap: var(--space-4); }
+.opciones label { position: relative; cursor: pointer; font-size: 28px; line-height: 1; color: var(--color-neutral-300); }
+.opciones label.llena { color: var(--color-secondary-500); }
+.opciones input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.opciones label:focus-within { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; border-radius: 4px; }
+.lectura { white-space: nowrap; letter-spacing: 0.1em; color: var(--color-secondary-500); }
+.vacia { color: var(--color-neutral-300); }

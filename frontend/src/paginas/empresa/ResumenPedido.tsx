@@ -7,6 +7,7 @@ import {
   codigoRuta, decimal1, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2, ventana,
 } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
+import { CalificarPedido } from "./CalificarPedido";
 import { Fila, usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
 
@@ -111,13 +112,14 @@ function Datos({ p }: { p: PedidoDTO }) {
   );
 }
 
-// 09a: estado, código de entrega (o la entrega ya hecha), capacidad de la ruta, datos y precio.
+// 09a: estado, código de entrega (o la entrega ya hecha), calificación, capacidad de la ruta, datos y precio.
 export function ResumenPedido() {
   const p = usePedido();
   return (
     <>
       <Estado p={p} />
       {p.entrega ? <Entrega id={p.id} entrega={p.entrega} /> : p.estado !== "ENTREGADO" && p.codigoEntrega && <CodigoEntrega codigo={p.codigoEntrega} />}
+      <CalificarPedido pedido={p} />
       <Capacidad id={p.id} />
       <Datos p={p} />
     </>

@@ -21,7 +21,7 @@ export type EstadoTransportista = "PENDIENTE" | "APROBADO" | "RECHAZADO";
 
 export type TransportistaDTO = {
   id: number; razonSocial: string; rnc: string; contacto: string; correo: string; provincia: string; direccion: string;
-  estado: EstadoTransportista; camiones: number; creadoEn: string;
+  estado: EstadoTransportista; camiones: number; creadoEn: string; calificacion: number | null;
 };
 
 export type CamionOpcion = {

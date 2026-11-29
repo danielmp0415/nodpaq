@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { obtenerPanelPlataforma, type PanelPlataformaDTO } from "../../api/admin";
 import { listarIncidencias } from "../../api/incidencias";
 import cabecera from "../../componentes/Encabezado.module.css";
+import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
 import { codigoRuta, moneda, porcentaje } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
@@ -77,6 +78,7 @@ export function PanelPlataforma() {
         <h2>Rutas de hoy</h2>
         <TablaRutas rutas={panel.rutasDeHoy} conIncidencia={conIncidencia} vacio="No hay rutas hoy." rotulo="Rutas de hoy" />
       </div>
+      <ListaCalificaciones />
     </div>
   );
 }
