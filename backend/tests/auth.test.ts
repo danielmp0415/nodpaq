@@ -121,6 +121,13 @@ describe("login", () => {
     expect(bloqueado.body).toEqual({ error: "Demasiados intentos fallidos; espera 15 minutos" });
   });
 
+  it("10 claves erróneas en paralelo no se saltan el tope de 5", async () => {
+    const d = datosEmpresa();
+    await registrar("empresa", d);
+    const r = await Promise.all(Array.from({ length: 10 }, () => login(d.email, "incorrecta1")));
+    expect(r.map((x) => x.status).sort()).toEqual([401, 401, 401, 401, 401, 429, 429, 429, 429, 429]);
+  });
+
   it("usuario creado como por SQL (hash bcrypt insertado directo) puede iniciar sesión", async () => {
     // pgcrypto no está habilitado en el esquema: se inserta un hash de bcryptjs por SQL.
     const hash = await bcrypt.hash("demo1234", 10);
