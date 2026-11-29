@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
+import { fechaLocal } from "../../lib/fechas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { EstadoPedido } from "../estados.js";
 import { obtenerPedidoVisible, type PedidoDTO } from "../pedidos/pedidos.service.js";
@@ -74,4 +75,37 @@ export async function listarCalificaciones(u: UsuarioSesion) {
   const where: Prisma.CalificacionWhereInput = verTodo ? {} : { conductor: { transportistaId: u.transportistaId ?? -1 } };
   const filas = await prisma.calificacion.findMany({ where, include: incluirLista, orderBy: [{ creadaEn: "desc" }, { id: "desc" }], take: 50 });
   return filas.map((c) => aLista(c, verTodo));
+}
+
+const MESES = 6;
+const claveMes = (d: Date) => fechaLocal(d).slice(0, 7);
+const promedio = (xs: number[]) => (xs.length ? redondear(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+type Nota = { creadaEn: Date; notaConductor: number; notaServicio: number };
+
+function resumir([id, { nombre, notas }]: [number, { nombre: string; notas: Nota[] }], meses: string[]) {
+  return {
+    id, nombre, total: notas.length,
+    conductor: promedio(notas.map((n) => n.notaConductor)), servicio: promedio(notas.map((n) => n.notaServicio)),
+    // Por mes, la nota combinada (conductor y servicio por igual, como el promedio del transportista).
+    porMes: meses.map((m) => promedio(notas.filter((n) => claveMes(n.creadaEn) === m).map((n) => (n.notaConductor + n.notaServicio) / 2))),
+  };
+}
+
+// shortcut: agrupa en memoria 6 meses de calificaciones; con decenas de miles, pasar a GROUP BY date_trunc en SQL
+/** Plataforma: promedios por transportista de los últimos 6 meses y su evolución mes a mes (meses del más viejo al actual). */
+export async function evolucionCalificaciones(ahora = new Date()) {
+  const inicios = Array.from({ length: MESES }, (_, i) => new Date(ahora.getFullYear(), ahora.getMonth() - (MESES - 1 - i), 1));
+  const meses = inicios.map(claveMes);
+  const filas = await prisma.calificacion.findMany({
+    where: { creadaEn: { gte: inicios[0] } },
+    select: { creadaEn: true, notaConductor: true, notaServicio: true, conductor: { select: { transportista: { select: { id: true, nombre: true } } } } },
+  });
+  const grupos = new Map<number, { nombre: string; notas: Nota[] }>();
+  for (const { conductor: { transportista: t }, ...nota } of filas) {
+    const g = grupos.get(t.id) ?? { nombre: t.nombre, notas: [] };
+    g.notas.push(nota);
+    grupos.set(t.id, g);
+  }
+  const transportistas = [...grupos].map((g) => resumir(g, meses));
+  return { meses, transportistas: transportistas.sort((a, b) => a.nombre.localeCompare(b.nombre)) };
 }

@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -21,13 +21,13 @@ beforeEach(async () => {
   conductor = (await crearUsuario("CONDUCTOR", { transportistaId: transportista.transportistaId })).token;
 });
 
-async function creado(): Promise<Pedido> {
-  const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
+async function creado(dias = 2): Promise<Pedido> {
+  const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido({ fechaRecogida: fechaEnDias(dias) }));
   if (r.status !== 201) throw new Error(`POST falló (${r.status}): ${JSON.stringify(r.body)}`);
   return (r.body as { pedido: Pedido }).pedido;
 }
-async function entregado(): Promise<Pedido> {
-  const p = await creado();
+async function entregado(dias = 2): Promise<Pedido> {
+  const p = await creado(dias);
   await cerrarRuta(p.rutaId, new Date());
   await request(app).post(`/pedidos/${p.id}/recogida`).set(auth(conductor)).expect(204);
   await request(app).post(`/pedidos/${p.id}/entrega`).set(auth(conductor))
@@ -98,5 +98,25 @@ describe("ver calificaciones", () => {
     const otro = await crearTransportista(app);
     expect((await request(app).get("/calificaciones").set(auth(otro.token))).body).toEqual([]);
     expect((await request(app).get("/calificaciones").set(auth(cliente.token))).status).toBe(403);
+  });
+
+  it("la plataforma ve la evolución mensual por transportista de los últimos 6 meses; nadie más", async () => {
+    const hoy = new Date();
+    const mesAtras = (n: number) => new Date(hoy.getFullYear(), hoy.getMonth() - n, 15);
+    const [a, b, c] = [await entregado(2), await entregado(3), await entregado(4)];
+    await calificar(a.id, { notaConductor: 5, notaServicio: 4 }).expect(200);
+    await calificar(b.id, { notaConductor: 3, notaServicio: 2 }).expect(200);
+    await calificar(c.id, { notaConductor: 1, notaServicio: 1 }).expect(200);
+    await prisma.calificacion.update({ where: { pedidoId: b.id }, data: { creadaEn: mesAtras(2) } });
+    await prisma.calificacion.update({ where: { pedidoId: c.id }, data: { creadaEn: mesAtras(6) } }); // fuera de la ventana
+
+    const admin = await crearUsuario("ADMIN_PLATAFORMA");
+    const r = await request(app).get("/calificaciones/evolucion").set(auth(admin.token));
+    const mes = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    expect(r.body).toEqual({
+      meses: [5, 4, 3, 2, 1, 0].map((n) => mes(mesAtras(n))),
+      transportistas: [{ id: transportista.transportistaId, nombre: expect.any(String) as string, total: 2, conductor: 4, servicio: 3, porMes: [null, null, null, 2.5, null, 4.5] }],
+    });
+    expect((await request(app).get("/calificaciones/evolucion").set(auth(transportista.token))).status).toBe(403);
   });
 });
