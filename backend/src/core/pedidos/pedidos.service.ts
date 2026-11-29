@@ -26,6 +26,8 @@ const medida = z.number().min(0.01).lt(100_000_000);
 export const esquemaNuevoPedido = z.object({
   origen: punto, destino: punto, volumenM3: medida, pesoKg: medida,
   bultos: z.number().int().min(1).max(32767), fechaRecogida: esquemaFecha, descripcion: z.string().trim().max(255).optional(),
+  // Sin hora: el sistema sugiere la mejor dentro de JORNADA_INICIO–JORNADA_FIN.
+  horaRecogida: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (HH:MM)").optional(),
 });
 export type NuevoPedido = z.infer<typeof esquemaNuevoPedido>;
 
@@ -43,6 +45,8 @@ const entregaDTO = (e: FilaEntrega) => ({
   en: e.confirmadaEn.toISOString(), recibidoPor: e.recibidoPor, bultosCompletos: e.bultosCompletos, nota: e.nota, tieneFoto: e._count.fotos > 0,
 });
 
+const ventanaDTO = (p: Fila) => (p.ventanaInicio && p.ventanaFin ? { inicio: p.ventanaInicio.toISOString(), fin: p.ventanaFin.toISOString() } : null);
+
 // La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
 function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
   const s = p.creadoPor.sucursal;
@@ -56,6 +60,7 @@ function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId,
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
     tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: recogida?.estimada?.toISOString() ?? null,
+    ventanaRecogida: ventanaDTO(p),
     codigoEntrega: codigoEntrega(p.id), recogidoEn: recogida?.real?.toISOString() ?? null,
     entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn,
   };
@@ -93,18 +98,36 @@ async function cerrarSiLlena(plan: PlanInsercion, fila: Fila, ahora: Date): Prom
   return prisma.pedido.findUniqueOrThrow({ where: { id: fila.id }, include: incluir });
 }
 
-/** Planifica (lecturas + Google Maps) fuera de la transacción y luego guarda pedido, ruta y paradas juntos. */
-export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = new Date()): Promise<{ pedido: PedidoDTO; evaluacion: Evaluacion }> {
+function planDe(u: UsuarioSesion, input: NuevoPedido, ahora: Date): Promise<PlanInsercion> {
   const fechaRecogida = validarFechaYLugares(input, ahora);
   if (u.sucursalId === null) throw new AppError(409, "El usuario no tiene sucursal");
+  const { origen, destino, pesoKg, volumenM3, horaRecogida } = input;
+  return planificar({ origen, destino, pesoKg, volumenM3, fechaRecogida, horaRecogida });
+}
+
+/** Vista previa sin guardar: precio estimado, hora sugerida y ventana garantizada. Si el cliente elige una hora
+ * que ninguna ruta compartida cumple, `rutaNueva` avisa que pagará el envío individual. */
+export async function cotizarPedido(u: UsuarioSesion, input: NuevoPedido, ahora = new Date()) {
+  const plan = await planDe(u, input, ahora);
+  return {
+    precio: plan.cotizacion.precio, precioIndividual: plan.cotizacion.precioIndividual, rutaNueva: plan.evaluacion.rutaNueva,
+    horaRecogida: plan.horaRecogida.toISOString(), ventana: { inicio: plan.ventana.inicio.toISOString(), fin: plan.ventana.fin.toISOString() },
+  };
+}
+
+/** Planifica (lecturas + Google Maps) fuera de la transacción y luego guarda pedido, ruta y paradas juntos. */
+export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = new Date()): Promise<{ pedido: PedidoDTO; evaluacion: Evaluacion }> {
+  validarFechaYLugares(input, ahora); // falla antes de entrar a la cola
   return serializar(async () => {
-    const { origen, destino, pesoKg, volumenM3 } = input;
-    const plan = await planificar({ origen, destino, pesoKg, volumenM3, fechaRecogida });
+    const plan = await planDe(u, input, ahora);
     const fila = await prisma.$transaction(async (tx) => {
-      const { id } = await tx.pedido.create({ data: datosPedido(u.id, input, fechaRecogida) });
+      const { id } = await tx.pedido.create({ data: datosPedido(u.id, input, parsearFecha(input.fechaRecogida)) });
       const { rutaId, precioCotizado } = await aplicarPlan(tx, plan, id);
       const { precioIndividual, distanciaPedidoKm } = plan.cotizacion;
-      const data = { rutaId, precioCotizado, precioIndividual, distanciaCompartidaKm: round2(distanciaPedidoKm) };
+      const data = {
+        rutaId, precioCotizado, precioIndividual, distanciaCompartidaKm: round2(distanciaPedidoKm),
+        ventanaInicio: plan.ventana.inicio, ventanaFin: plan.ventana.fin,
+      };
       return tx.pedido.update({ where: { id }, data, include: incluir });
     });
     const final = await cerrarSiLlena(plan, fila, ahora);

@@ -41,7 +41,7 @@ describe("enviarNotificacionesPendientes", () => {
     expect(await enviarNotificacionesPendientes(diaAntes)).toEqual({ enviadas: 1, fallidas: 0 });
     const llamada = vi.mocked(enviarCorreo).mock.calls[0][0];
     expect(llamada.para).toBe((await prisma.usuarioCliente.findFirstOrThrow()).correo);
-    expect(llamada.asunto).toBe(`Mañana recogemos tu pedido PED-000${id} · hora estimada 07:00`);
+    expect(llamada.asunto).toBe(`Mañana recogemos tu pedido PED-000${id} · hora estimada 09:00`);
     expect(await prisma.notificacion.count({ where: { pedidoId: id, tipo: "RECORDATORIO_RECOGIDA" } })).toBe(1);
     expect(await enviarNotificacionesPendientes(diaAntes)).toEqual({ enviadas: 0, fallidas: 0 });
   });

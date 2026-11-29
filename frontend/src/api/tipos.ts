@@ -62,7 +62,13 @@ export type Sucursal = {
 
 export type NuevoPedido = {
   origen: Punto; destino: Punto; volumenM3: number; pesoKg: number; bultos: number; fechaRecogida: string; descripcion?: string;
+  horaRecogida?: string; // "HH:MM"; sin ella el sistema sugiere una
 };
+
+export type Ventana = { inicio: string; fin: string };
+
+/** Vista previa de POST /pedidos/cotizacion: no guarda nada. */
+export type Cotizacion = { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: Ventana };
 
 export type EstadoPedido = "ASIGNADO" | "PROGRAMADO" | "EN_TRANSITO" | "ENTREGADO";
 
@@ -84,6 +90,7 @@ export type PedidoDTO = {
   tonKm: number;
   participacion: number;
   horaRecogidaEstimada: string | null;
+  ventanaRecogida: Ventana | null;
   codigoEntrega?: string;
   recogidoEn: string | null;
   entrega: { en: string; recibidoPor: string; bultosCompletos: boolean; nota: string | null; tieneFoto: boolean } | null;
@@ -93,7 +100,7 @@ export type PedidoDTO = {
 export type Candidata = {
   opcion: number;
   resultado: "GANADORA" | "VALIDA" | "DESCARTADA";
-  motivo: "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "PARADAS" | "DESVIO" | null;
+  motivo: "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "PARADAS" | "DESVIO" | "HORARIO" | null;
   deltaKm: number | null;
   costoInsercion: number | null;
   libreVolumenM3: number;

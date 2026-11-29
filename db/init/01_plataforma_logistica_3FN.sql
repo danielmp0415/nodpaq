@@ -212,6 +212,8 @@ CREATE TABLE solicitud (
     distancia_compartida_km_solicitud   DECIMAL(10,2) NULL,
     precio_cotizado_solicitud           DECIMAL(12,2) NULL,   -- congelado al asignar la ruta (RF-04.2)
     precio_individual_solicitud         DECIMAL(12,2) NULL,   -- nuevo: costo de enviarlo solo, para el ahorro
+    ventana_inicio_solicitud            TIMESTAMP     NULL,   -- ventana garantizada de recogida (hora elegida ± VENTANA_HORAS)
+    ventana_fin_solicitud               TIMESTAMP     NULL,
     estado_solicitud                    VARCHAR(20)   NOT NULL,   -- ASIGNADO, PROGRAMADO, EN_TRANSITO, ENTREGADO
     CONSTRAINT fk_solicitud_usuario_cliente
         FOREIGN KEY (id_usuario_cliente_solicitud) REFERENCES usuario_cliente (id_usuario_cliente),

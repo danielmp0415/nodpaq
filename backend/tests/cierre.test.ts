@@ -43,7 +43,7 @@ const paradasDe = (rutaId: number) => prisma.paradaRuta.findMany({ where: { pedi
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 describe("cerrarRuta", () => {
-  it("asigna horas crecientes desde HORA_SALIDA, emite facturas y programa los pedidos", async () => {
+  it("asigna horas crecientes desde la primera recogida, emite facturas y programa los pedidos", async () => {
     await flota([10000]);
     const a = (await crear()).pedido;
     const b = (await crear(cercano)).pedido;
@@ -51,7 +51,7 @@ describe("cerrarRuta", () => {
 
     const paradas = await paradasDe(a.rutaId);
     expect(paradas).toHaveLength(4);
-    expect(paradas[0].horaEstimada!.getHours()).toBe(7);
+    expect(paradas[0].horaEstimada!.getHours()).toBe(9); // inicio de la franja sugerida
     expect(paradas[0].horaEstimada!.getMinutes()).toBe(0);
     for (let i = 1; i < paradas.length; i++) expect(paradas[i].horaEstimada!.getTime()).toBeGreaterThan(paradas[i - 1].horaEstimada!.getTime());
     // RF-05.4: viaje de la matriz + MINUTOS_POR_PARADA entre la primera y la segunda parada.

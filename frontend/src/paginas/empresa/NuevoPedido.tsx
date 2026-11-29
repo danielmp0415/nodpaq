@@ -1,20 +1,20 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { mensajeDeError } from "../../api/cliente";
-import { crearPedido } from "../../api/pedidos";
+import { cotizarPedido, crearPedido } from "../../api/pedidos";
 import { obtenerPerfil } from "../../api/perfil";
 import { listarSucursales, puntoDe } from "../../api/sucursales";
-import type { NuevoPedido as Pedido, Punto } from "../../api/tipos";
+import type { Cotizacion, NuevoPedido as Pedido, Punto } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { CampoDireccion } from "../../componentes/CampoDireccion";
 import { MapaPuntos, type PuntoMapa } from "../../componentes/MapaPuntos";
-import { fechaLarga, kg, m3 } from "../../lib/formato";
+import { fechaLarga, hora, kg, m3, moneda, ventana } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { EvaluandoRutas } from "./EvaluacionRutas";
 import estilos from "./NuevoPedido.module.css";
 
-type Valores = { peso: string; volumen: string; bultos: string; fecha: string; descripcion: string };
+type Valores = { peso: string; volumen: string; bultos: string; fecha: string; hora: string; descripcion: string };
 type Formulario = { origen: Punto | null; destino: Punto | null; valores: Valores };
 type Errores = Partial<Record<"origen" | "destino" | "peso" | "volumen" | "bultos" | "fecha", string>>;
 
@@ -39,7 +39,12 @@ function validar({ origen, destino, valores: v }: Formulario, minima: string): E
 const aPedido = ({ origen, destino, valores: v }: Formulario): Pedido => ({
   origen: origen as Punto, destino: destino as Punto, pesoKg: Number(v.peso), volumenM3: Number(v.volumen),
   bultos: Number(v.bultos), fechaRecogida: v.fecha, ...(v.descripcion.trim() && { descripcion: v.descripcion.trim() }),
+  ...(v.hora && { horaRecogida: v.hora }),
 });
+
+/** Una cotización vale mientras el formulario no cambie. */
+type Cotizada = { clave: string; datos: Cotizacion };
+const claveDe = (f: Formulario) => JSON.stringify(aPedido(f));
 
 // La sucursal del usuario (fija); su dirección precarga el origen hasta que el usuario lo cambie.
 function useFormulario() {
@@ -49,7 +54,7 @@ function useFormulario() {
   }, []);
   const [origen, setOrigen] = useState<Punto | null | undefined>(undefined);
   const [destino, setDestino] = useState<Punto | null>(null);
-  const [valores, setValores] = useState<Valores>({ peso: "", volumen: "", bultos: "", fecha: fechaMinima(), descripcion: "" });
+  const [valores, setValores] = useState<Valores>({ peso: "", volumen: "", bultos: "", fecha: fechaMinima(), hora: "", descripcion: "" });
   const f: Formulario = { origen: origen === undefined ? puntoDe(sucursal.datos) : origen, destino, valores };
   const enlazar = (nombre: keyof Valores) => ({
     value: valores[nombre],
@@ -58,11 +63,34 @@ function useFormulario() {
   return { f, sucursal, setOrigen, setDestino, enlazar };
 }
 
+// Vista previa: precio estimado, hora sugerida y ventana; si el cliente no eligió hora, al crear se usa la sugerida.
+function useCotizar(f: Formulario, setErrores: (e: Errores) => void) {
+  const [cotizada, setCotizada] = useState<Cotizada | null>(null);
+  const [estado, setEstado] = useState({ cotizando: false, errorCotizar: "" });
+  const cotizar = () => {
+    const nuevos = validar(f, fechaMinima());
+    setErrores(nuevos);
+    if (Object.keys(nuevos).length > 0) return;
+    const clave = claveDe(f);
+    setEstado({ cotizando: true, errorCotizar: "" });
+    cotizarPedido(aPedido(f)).then(
+      (datos) => { setCotizada({ clave, datos }); setEstado({ cotizando: false, errorCotizar: "" }); },
+      (err: unknown) => setEstado({ cotizando: false, errorCotizar: mensajeDeError(err) }),
+    );
+  };
+  const vigente = cotizada?.clave === claveDe(f) ? cotizada.datos : null;
+  return { cotizacion: vigente, cotizar, ...estado };
+}
+
+const conHoraSugerida = (f: Formulario, c: Cotizacion | null): Pedido =>
+  f.valores.hora || !c ? aPedido(f) : { ...aPedido(f), horaRecogida: hora(c.horaRecogida) };
+
 function useCrear(f: Formulario) {
   const navegar = useNavigate();
   const [errores, setErrores] = useState<Errores>({});
   const [estado, setEstado] = useState({ enviando: false, error: "" });
   const enCurso = useRef(false); // evita pedidos duplicados por doble clic
+  const cotizar = useCotizar(f, setErrores);
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     const nuevos = validar(f, fechaMinima());
@@ -70,7 +98,7 @@ function useCrear(f: Formulario) {
     if (enCurso.current || Object.keys(nuevos).length > 0) return;
     enCurso.current = true;
     setEstado({ enviando: true, error: "" });
-    crearPedido(aPedido(f)).then(
+    crearPedido(conHoraSugerida(f, cotizar.cotizacion)).then(
       ({ pedido, evaluacion }) => void navegar(`/empresa/pedidos/${pedido.id}/evaluacion`, { state: { evaluacion, pedido } }),
       (err: unknown) => {
         enCurso.current = false;
@@ -78,12 +106,27 @@ function useCrear(f: Formulario) {
       },
     );
   };
-  return { errores, ...estado, enviar };
+  return { errores, ...estado, enviar, cotizar };
 }
 
 const corto = (p: Punto | null) => p?.direccion.split(",")[0] ?? "—";
 
-function VistaPrevia({ f }: { f: Formulario }) {
+function Cotizado({ c, horaElegida }: { c: Cotizacion; horaElegida: boolean }) {
+  const aviso = horaElegida
+    ? "Ninguna ruta compartida pasa a esa hora: irá en una ruta nueva y pagará el envío individual. Borra la hora para usar la sugerida."
+    : "Por ahora va solo en el camión: el precio baja si otros pedidos se suman a la ruta.";
+  return (
+    <>
+      <div className={estilos.dato}><span>Precio estimado</span><span>{moneda(c.precio)}</span></div>
+      <div className={estilos.dato}><span>Envío individual</span><span>{moneda(c.precioIndividual)}</span></div>
+      <div className={estilos.dato}><span>{horaElegida ? "Recogida" : "Recogida sugerida"}</span><span>{hora(c.horaRecogida)}</span></div>
+      <div className={estilos.dato}><span>Ventana garantizada</span><span>{ventana(c.ventana)}</span></div>
+      {c.rutaNueva && <p className={estilos.nota}>{aviso}</p>}
+    </>
+  );
+}
+
+function VistaPrevia({ f, cotizacion }: { f: Formulario; cotizacion: Cotizacion | null }) {
   const { peso, volumen, bultos, fecha } = f.valores;
   const filas: [string, string][] = [
     ["Peso", Number(peso) > 0 ? kg(Number(peso)) : "—"],
@@ -96,7 +139,9 @@ function VistaPrevia({ f }: { f: Formulario }) {
       <p className={estilos.rotulo}>VISTA PREVIA EN VIVO</p>
       <p className={estilos.subtitulo}>{`${corto(f.origen)} – ${corto(f.destino)}`}</p>
       {filas.map(([k, v]) => <div key={k} className={estilos.dato}><span>{k}</span><span>{v}</span></div>)}
-      <p className={estilos.nota}>El precio se calcula al asignar tu pedido a una ruta, en menos de 3 s.</p>
+      {cotizacion
+        ? <Cotizado c={cotizacion} horaElegida={f.valores.hora !== ""} />
+        : <p className={estilos.nota}>Pulsa «Ver precio y horario» para conocer el precio estimado y la hora de recogida sugerida.</p>}
     </aside>
   );
 }
@@ -127,6 +172,8 @@ function Campos({ formulario, errores }: PropsCampos) {
         <Campo etiqueta="Bultos" type="number" step="1" error={errores.bultos} {...enlazar("bultos")} />
         <Campo etiqueta="Fecha de recogida" type="date" min={fechaMinima()} error={errores.fecha} {...enlazar("fecha")} />
       </div>
+      <Campo etiqueta="Hora de recogida (opcional)" type="time" {...enlazar("hora")} />
+      <p className={estilos.ayuda}>Déjala vacía y te sugerimos la mejor entre las 9:00 y las 17:00. Tu recogida queda garantizada ± 1.5 h.</p>
       <Campo etiqueta="Descripción de la carga (opcional)" maxLength={255} {...enlazar("descripcion")} />
     </>
   );
@@ -134,7 +181,7 @@ function Campos({ formulario, errores }: PropsCampos) {
 
 export function NuevoPedido() {
   const formulario = useFormulario();
-  const { errores, enviando, error, enviar } = useCrear(formulario.f);
+  const { errores, enviando, error, enviar, cotizar } = useCrear(formulario.f);
   if (enviando) return <EvaluandoRutas fecha={formulario.f.valores.fecha} />;
   return (
     <div className={estilos.pagina}>
@@ -144,13 +191,14 @@ export function NuevoPedido() {
         <form className={`${estilos.tarjeta} ${estilos.formulario}`} onSubmit={enviar} noValidate>
           <Campos formulario={formulario} errores={errores} />
           <p className={estilos.ayuda}>Validamos cada campo antes de enviar. Solo juntamos pedidos con fecha compatible.</p>
-          {error && <p role="alert" className={estilos.error}>{error}</p>}
+          {(error || cotizar.errorCotizar) && <p role="alert" className={estilos.error}>{error || cotizar.errorCotizar}</p>}
           <div className={estilos.acciones}>
+            <Boton type="button" variante="secundario" cargando={cotizar.cotizando} onClick={cotizar.cotizar}>Ver precio y horario</Boton>
             <Boton type="submit">Crear pedido</Boton>
             <Link to="/empresa" className={estilos.cancelar}>Cancelar</Link>
           </div>
         </form>
-        <VistaPrevia f={formulario.f} />
+        <VistaPrevia f={formulario.f} cotizacion={cotizar.cotizacion} />
       </div>
     </div>
   );

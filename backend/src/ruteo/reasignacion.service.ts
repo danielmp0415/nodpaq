@@ -9,7 +9,8 @@ import { AppError } from "../http/errores.js";
 import { enviarCorreo } from "../lib/correo.js";
 import { serializar } from "../lib/serializar.js";
 import { horaLocal, mensajeDe, pad4, registrarNotificacion } from "../notificaciones/notificaciones.service.js";
-import { horasDeParadas, medir } from "./consolidacion.service.js";
+import { medir } from "./consolidacion.service.js";
+import { simularHorario, ventanasDe } from "./horario.js";
 import { obtenerIncidencia, type IncidenciaDTO } from "./incidencias.service.js";
 import type { Parada } from "./insercion.js";
 
@@ -62,7 +63,8 @@ async function nuevoHorario(pedidos: PedidoRuta[], salida: Date): Promise<Horari
   const previa = paradas.filter((p) => p.horaReal !== null).at(-1);
   const pendientes = paradas.filter((p) => p.horaReal === null).map(aParada);
   const secuencia = previa ? [aParada(previa), ...pendientes] : pendientes;
-  const { horas, llegada } = horasDeParadas(secuencia, (await medir(pedidos)).minutos, salida);
+  // Sin fin de jornada: la ruta ya salió y no se puede descartar; el camión sí espera la ventana de cada recogida.
+  const { horas, llegada } = simularHorario(secuencia, { minutos: (await medir(pedidos)).minutos, salida, ventanas: ventanasDe(pedidos) });
   return { pendientes, horas: previa ? horas.slice(1) : horas, llegada };
 }
 

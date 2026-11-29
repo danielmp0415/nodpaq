@@ -1,5 +1,7 @@
 export type Parada = { pedidoId: number; tipo: "RECOGIDA" | "ENTREGA" };
 export type FnDistancia = (a: Parada, b: Parada) => number;
+/** `factible` agrega reglas a la de recoger antes de entregar (p. ej. ventanas horarias). */
+export type Contexto = { km: FnDistancia; factible?: (sec: Parada[]) => boolean };
 type Insercion = { secuencia: Parada[]; deltaKm: number };
 
 /** Tope de pasadas de `optimizar`; en la práctica converge en 2 o 3. */
@@ -22,31 +24,31 @@ function conPedido(sec: Parada[], pedidoId: number, pos: { i: number; j: number 
 
 /** Fuerza bruta O(n³): con ≤ 25 paradas es instantánea. La única regla es recoger antes de entregar (i < j);
  * sin LIFO, la carga puede tener que moverse para descargar, a cambio de rutas más cortas.
- * Empates: gana la primera (menor i, luego menor j). */
-export function mejorInsercion(sec: Parada[], pedidoId: number, dist: FnDistancia): Insercion {
-  const base = costoSecuencia(sec, dist);
+ * Empates: gana la primera (menor i, luego menor j). Si ninguna es factible, deltaKm = Infinity. */
+export function mejorInsercion(sec: Parada[], pedidoId: number, ctx: Contexto): Insercion {
+  const base = costoSecuencia(sec, ctx.km);
   let mejor: Insercion = { secuencia: [...sec, { pedidoId, tipo: "RECOGIDA" }, { pedidoId, tipo: "ENTREGA" }], deltaKm: Infinity };
   for (let i = 0; i <= sec.length; i++) {
     for (let j = i + 1; j <= sec.length + 1; j++) {
       const nueva = conPedido(sec, pedidoId, { i, j });
-      const deltaKm = costoSecuencia(nueva, dist) - base;
-      if (deltaKm < mejor.deltaKm) mejor = { secuencia: nueva, deltaKm };
+      const deltaKm = costoSecuencia(nueva, ctx.km) - base;
+      if (deltaKm < mejor.deltaKm && (ctx.factible?.(nueva) ?? true)) mejor = { secuencia: nueva, deltaKm };
     }
   }
   return mejor;
 }
 
 /** Búsqueda local "sacar y volver a meter": cada pedido se saca y se reinserta en su mejor lugar
- * mientras la ruta se acorte. Nunca devuelve una ruta más larga que la recibida. */
-export function optimizar(sec: Parada[], dist: FnDistancia): Parada[] {
+ * mientras la ruta se acorte y siga siendo factible. Nunca devuelve una ruta más larga que la recibida. */
+export function optimizar(sec: Parada[], ctx: Contexto): Parada[] {
   let actual = sec;
-  let costo = costoSecuencia(sec, dist);
+  let costo = costoSecuencia(sec, ctx.km);
   for (let pasada = 0; pasada < MAX_PASADAS; pasada++) {
     let mejoro = false;
     for (const id of new Set(actual.map((p) => p.pedidoId))) {
-      const { secuencia } = mejorInsercion(actual.filter((p) => p.pedidoId !== id), id, dist);
-      const c = costoSecuencia(secuencia, dist);
-      if (c < costo - EPSILON) [actual, costo, mejoro] = [secuencia, c, true];
+      const { secuencia, deltaKm } = mejorInsercion(actual.filter((p) => p.pedidoId !== id), id, ctx);
+      const c = costoSecuencia(secuencia, ctx.km);
+      if (Number.isFinite(deltaKm) && c < costo - EPSILON) [actual, costo, mejoro] = [secuencia, c, true];
     }
     if (!mejoro) break;
   }

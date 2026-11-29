@@ -4,6 +4,7 @@ import { AppError } from "../../http/errores.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { EstadoPedido } from "../estados.js";
 import type { Coordenada } from "../../ruteo/distancias.js";
+import { ventanaGuardada, type Ventana } from "../../ruteo/horario.js";
 import { pesoCobrable } from "../../ruteo/pricing.js";
 
 // Lo que el módulo de ruteo puede leer de los pedidos (frontera RNF-05).
@@ -16,6 +17,7 @@ export type DatosRuteoPedido = {
   pesoKg: number;
   volumenM3: number;
   fechaRecogida: Date;
+  ventana: Ventana | null; // null: pedidos anteriores a las ventanas (sin restricción)
 };
 
 type Decimales = { id: number; lat: Prisma.Decimal | null; lng: Prisma.Decimal | null };
@@ -72,6 +74,7 @@ export async function datosRuteo(ids: number[]): Promise<DatosRuteoPedido[]> {
     pesoKg: p.pesoKg.toNumber(),
     volumenM3: p.volumenM3.toNumber(),
     fechaRecogida: p.fechaRecogida,
+    ventana: p.ventanaInicio && p.ventanaFin ? ventanaGuardada(p.ventanaInicio, p.ventanaFin) : null,
   }));
 }
 

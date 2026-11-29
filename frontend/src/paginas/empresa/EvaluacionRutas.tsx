@@ -13,6 +13,7 @@ const MOTIVOS: Record<Motivo, (c: Candidata, p: PedidoDTO) => Textos> = {
   CAPACIDAD_PESO: (c, p) => ["Excede peso disponible", `Libre: ${kg(c.librePesoKg)} · tu pedido: ${kg(p.pesoKg)}`],
   PARADAS: () => ["La ruta ya tiene el máximo de paradas"],
   DESVIO: (c) => ["Desvío mayor al umbral", `Insertarlo añade +${km(c.deltaKm ?? 0)}`],
+  HORARIO: () => ["No cumple el horario", "Rompería la ventana de recogida de otro pedido o terminaría después de las 22:00"],
 };
 
 function textos(c: Candidata, p: PedidoDTO): Textos {

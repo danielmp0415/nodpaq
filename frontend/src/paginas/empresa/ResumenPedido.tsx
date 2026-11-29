@@ -4,7 +4,7 @@ import { nuloSi } from "../../api/cliente";
 import type { Ocupacion, PedidoDTO } from "../../api/tipos";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import {
-  codigoRuta, decimal1, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2,
+  codigoRuta, decimal1, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2, ventana,
 } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { Fila, usePedido } from "./DetallePedido";
@@ -32,6 +32,7 @@ function Estado({ p }: { p: PedidoDTO }) {
         ))}
       </ol>
       {p.estado === "EN_TRANSITO" && p.recogidoEn && <p className={estilos.ayuda}>{`Recogido a las ${hora(p.recogidoEn)}`}</p>}
+      {!p.recogidoEn && p.ventanaRecogida && <p className={estilos.ayuda}>{`Ventana garantizada de recogida: ${ventana(p.ventanaRecogida)}`}</p>}
     </section>
   );
 }

@@ -5,7 +5,7 @@ import { EstadoRuta } from "../core/estados.js";
 import { marcarProgramados, resumenesDePedidos } from "../core/pedidos/pedidos.consultas.js";
 import { corteDe, fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { serializar } from "../lib/serializar.js";
-import { cargarRuta, horasDeParadas, medir } from "./consolidacion.service.js";
+import { cargarRuta, horarioDe, medir } from "./consolidacion.service.js";
 import type { Parada } from "./insercion.js";
 import { round2 } from "./pricing.js";
 
@@ -20,7 +20,7 @@ function factura(pedidoId: number, subtotal: number, ahora: Date) {
 async function guardarCierre(tx: Prisma.TransactionClient, c: Cierre): Promise<boolean> {
   const { count } = await tx.ruta.updateMany({
     where: { id: c.ruta.id, estado: EstadoRuta.ABIERTA },
-    data: { estado: EstadoRuta.PROGRAMADA, llegadaEstimada: c.llegada },
+    data: { estado: EstadoRuta.PROGRAMADA, fechaSalida: c.horas[0], llegadaEstimada: c.llegada },
   });
   if (count !== 1) return false;
   for (const [i, p] of c.secuencia.entries()) {
@@ -40,7 +40,7 @@ export async function cerrarRuta(rutaId: number, ahora: Date): Promise<boolean> 
   const { secuencia, pedidos } = await cargarRuta(ruta);
   if (pedidos.length === 0) return false;
   const [dist, resumenes] = await Promise.all([medir(pedidos), resumenesDePedidos(pedidos.map((p) => p.id))]);
-  const { horas, llegada } = horasDeParadas(secuencia, dist.minutos, ruta.fechaSalida);
+  const { horas, llegada } = horarioDe({ secuencia, pedidos, minutos: dist.minutos });
   const precios = new Map([...resumenes].map(([id, r]) => [id, r.precioCotizado]));
   return prisma.$transaction((tx) => guardarCierre(tx, { ruta, secuencia, horas, llegada, precios, ahora }));
 }

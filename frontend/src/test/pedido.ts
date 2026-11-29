@@ -6,7 +6,7 @@ export const pedidoFalso = (extra: Partial<PedidoDTO> = {}): PedidoDTO => ({
   destino: { direccion: "Villa Mella, Santo Domingo Norte", provincia: "Santo Domingo", lat: 18.553, lng: -69.905 },
   volumenM3: 3, pesoKg: 800, bultos: 12, fechaRecogida: "2026-11-20", rutaId: 34,
   precioCotizado: 1612.8, precioIndividual: 2176, ahorro: 563.2, tonKm: 10, participacion: 0.3,
-  horaRecogidaEstimada: null, codigoEntrega: "123456", recogidoEn: null, entrega: null, creadoEn: "2026-11-19T12:00:00Z",
+  horaRecogidaEstimada: null, ventanaRecogida: null, codigoEntrega: "123456", recogidoEn: null, entrega: null, creadoEn: "2026-11-19T12:00:00Z",
   ...extra,
 });
 

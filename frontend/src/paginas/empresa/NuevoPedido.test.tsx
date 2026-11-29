@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { Rol, Sucursal } from "../../api/tipos";
+import type { Cotizacion, Rol, Sucursal } from "../../api/tipos";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 import { evaluacionFalsa, pedidoFalso, sucursalesFalsas } from "../../test/pedido";
@@ -10,6 +10,11 @@ import { fechaMinima } from "./NuevoPedido";
 type Api = Parameters<typeof montarConApi>[0]["api"];
 
 const creado = { status: 201, cuerpo: { pedido: pedidoFalso(), evaluacion: evaluacionFalsa() } };
+// Horas en UTC: la app las muestra en America/Santo_Domingo (UTC-4).
+const cotizacion = (extra: Partial<Cotizacion> = {}): Cotizacion => ({
+  precio: 1200, precioIndividual: 2176, rutaNueva: false, horaRecogida: "2026-11-20T13:00:00Z",
+  ventana: { inicio: "2026-11-20T11:30:00Z", fin: "2026-11-20T14:30:00Z" }, ...extra,
+});
 
 type Opciones = { rol?: Rol; sucursalId?: number; sucursales?: Sucursal[]; api?: Api };
 
@@ -119,6 +124,48 @@ describe("Nuevo pedido", () => {
     expect(screen.getByText("Calle del Sol 5 – Villa Mella")).toBeTruthy();
     expect(screen.getByText("800 kg")).toBeTruthy();
     expect(screen.getByText("3 m³")).toBeTruthy();
+  });
+
+  it("Ver precio y horario muestra la cotización y al crear se envía la hora sugerida", async () => {
+    const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion() } } });
+    await llenar();
+    await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
+    expect(await screen.findByText("RD$ 1,200.00")).toBeTruthy();
+    expect(screen.getByText("Recogida sugerida")).toBeTruthy();
+    expect(screen.getByText("09:00")).toBeTruthy();
+    expect(screen.getByText("07:30–10:30")).toBeTruthy();
+    expect(screen.queryByText(/ruta nueva|va solo en el camión/)).toBeNull(); // comparte ruta: sin aviso
+    await crear();
+    await waitFor(() => expect(cuerpos(fetchMock, "/pedidos")).toHaveLength(1));
+    expect(cuerpos(fetchMock, "/pedidos")[0]).toMatchObject({ horaRecogida: "09:00" });
+  });
+
+  it("con hora elegida que ninguna ruta cumple avisa que irá en una ruta nueva; cambiar datos invalida la cotización", async () => {
+    const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion({ rutaNueva: true, precio: 2176 }) } } });
+    await llenar();
+    await userEvent.type(screen.getByLabelText("Hora de recogida (opcional)"), "15:00");
+    await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
+    expect(await screen.findByText(/irá en una ruta nueva y pagará el envío individual/)).toBeTruthy();
+    expect(cuerpos(fetchMock, "/pedidos/cotizacion")[0]).toMatchObject({ horaRecogida: "15:00" });
+    await userEvent.type(screen.getByLabelText("Bultos"), "3");
+    expect(screen.queryByText(/irá en una ruta nueva/)).toBeNull();
+    expect(screen.getByText(/Pulsa «Ver precio y horario»/)).toBeTruthy();
+  });
+
+  it("sin hora elegida y en ruta nueva explica que el precio puede bajar", async () => {
+    await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion({ rutaNueva: true }) } } });
+    await llenar();
+    await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
+    expect(await screen.findByText(/el precio baja si otros pedidos se suman/)).toBeTruthy();
+  });
+
+  it("si la cotización falla se muestra el error; con datos inválidos no cotiza", async () => {
+    const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { status: 422, cuerpo: { error: "Con esa hora de recogida la entrega terminaría después de las 22:00" } } } });
+    await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
+    expect(cuerpos(fetchMock, "/pedidos/cotizacion")).toHaveLength(0);
+    await llenar();
+    await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
+    expect(await screen.findByText("Con esa hora de recogida la entrega terminaría después de las 22:00")).toBeTruthy();
   });
 
   it("si falla la carga de la sucursal se muestra el error", async () => {

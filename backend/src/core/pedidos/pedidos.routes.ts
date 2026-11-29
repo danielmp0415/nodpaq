@@ -5,7 +5,7 @@ import { requireAuth } from "../../http/autenticacion.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, fotoDeEntrega } from "./operacion.service.js";
 import { facturaDelPedido } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
-import { crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
+import { cotizarPedido, crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
 
 export const pedidosRouter = Router();
 
@@ -17,6 +17,10 @@ const conductor = requireAuth("CONDUCTOR");
 
 pedidosRouter.post("/", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res) => {
   res.status(201).json(await crearPedido(req.usuario, esquemaNuevoPedido.parse(req.body)));
+});
+
+pedidosRouter.post("/cotizacion", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res) => {
+  res.json(await cotizarPedido(req.usuario, esquemaNuevoPedido.parse(req.body)));
 });
 
 pedidosRouter.get("/", lectores, async (req, res) => {

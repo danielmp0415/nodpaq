@@ -5,15 +5,16 @@ import { buscarCamionDisponible, obtenerCamion, type CamionRuteo } from "../core
 import { EstadoRuta } from "../core/estados.js";
 import { datosRuteo, pedidosDeRuta, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
-import { aHoraLocal, diaLocal } from "../lib/fechas.js";
+import { diaLocal } from "../lib/fechas.js";
 import { MAX_PUNTOS, obtenerProveedor } from "./distancias.js";
-import { costoSecuencia, mejorInsercion, optimizar, type FnDistancia, type Parada } from "./insercion.js";
+import { franjaSugerida, horaDelDia, jornada, simularHorario, ventanaAlrededor, ventanasDe, type Horario, type Ventana } from "./horario.js";
+import { costoSecuencia, mejorInsercion, optimizar, type Contexto, type FnDistancia, type Parada } from "./insercion.js";
 import { cotizarRuta, pesoCobrable, round2, type Cotizacion } from "./pricing.js";
 
 /** Id provisional del pedido nuevo mientras se planifica (aún no existe en BD). */
 export const PEDIDO_NUEVO = -1;
 
-type Motivo = "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "PARADAS" | "DESVIO";
+type Motivo = "CAPACIDAD_PESO" | "CAPACIDAD_VOLUMEN" | "PARADAS" | "DESVIO" | "HORARIO";
 // `opcion` es el ordinal (1, 2, …) de la ruta evaluada: no se exponen ids de rutas ajenas al cliente.
 export type CandidataEvaluada = {
   opcion: number;
@@ -41,8 +42,11 @@ export type PlanInsercion = {
   llena: boolean;
   evaluacion: Evaluacion;
   carga: Carga;
-  fechaSalida: Date;
+  fechaSalida: Date; // = hora de la primera parada
   llegadaEstimada: Date;
+  horas: Date[]; // hora estimada de cada parada de `secuencia`
+  horaRecogida: Date; // la del pedido nuevo (la sugerida si el cliente no eligió)
+  ventana: Ventana; // ventana garantizada del pedido nuevo
   origenProvincia: string;
   destinoProvincia: string;
 };
@@ -90,17 +94,35 @@ function motivoCapacidad(nuevo: Carga, libre: Carga): Motivo | null {
   return null;
 }
 
+/** Horas de cada parada con las ventanas de sus pedidos, desde HORA_MIN_SALIDA del día (todos son del mismo día). */
+export function horarioDe(r: { secuencia: Parada[]; pedidos: PedidoPlan[]; minutos: FnDistancia }): Horario {
+  const { salida, fin } = jornada(r.pedidos[0].fechaRecogida);
+  return simularHorario(r.secuencia, { minutos: r.minutos, salida, fin, ventanas: ventanasDe(r.pedidos) });
+}
+
+/** Distancias y reglas de la ruta: recoger antes de entregar (por construcción), ventanas de recogida y fin de jornada. */
+function contexto(pedidos: PedidoPlan[], dist: Distancias): Contexto {
+  return { km: dist.km, factible: (secuencia) => horarioDe({ secuencia, pedidos, minutos: dist.minutos }).factible };
+}
+
+type Base = Pick<CandidataEvaluada, "opcion" | "librePesoKg" | "libreVolumenM3">;
+const descartada = (base: Base, motivo: Motivo): Evaluada =>
+  ({ entrada: { ...base, resultado: "DESCARTADA", motivo, deltaKm: null, costoInsercion: null }, opcion: null, deltaKm: Infinity });
+
 async function evaluarRuta(ruta: RutaAbierta, nuevo: PedidoPlan, opcion: number): Promise<Evaluada> {
   const carga = sumar(ruta.pedidos);
   const libre = { pesoKg: round2(ruta.camion.capacidadPesoKg - carga.pesoKg), volumenM3: round2(ruta.camion.capacidadVolumenM3 - carga.volumenM3) };
   const base = { opcion, librePesoKg: libre.pesoKg, libreVolumenM3: libre.volumenM3 };
   // Google admite MAX_PUNTOS puntos (2 por pedido): una ruta más larga se descarta en vez de fallar toda la planificación.
   const capacidad = motivoCapacidad(nuevo, libre) ?? (2 * (ruta.pedidos.length + 1) > MAX_PUNTOS ? "PARADAS" : null);
-  if (capacidad) return { entrada: { ...base, resultado: "DESCARTADA", motivo: capacidad, deltaKm: null, costoInsercion: null }, opcion: null, deltaKm: Infinity };
+  if (capacidad) return descartada(base, capacidad);
   const pedidos = [...ruta.pedidos, nuevo];
   const dist = await medir(pedidos);
+  const ctx = contexto(pedidos, dist);
+  const insertada = mejorInsercion(ruta.secuencia, PEDIDO_NUEVO, ctx);
+  if (!Number.isFinite(insertada.deltaKm)) return descartada(base, "HORARIO"); // rompería una ventana o pasaría de HORA_FIN_RUTA
   // Se reoptimiza la ruta completa con el pedido nuevo; deltaKm es contra la ruta tal como está hoy.
-  const secuencia = optimizar(mejorInsercion(ruta.secuencia, PEDIDO_NUEVO, dist.km).secuencia, dist.km);
+  const secuencia = optimizar(insertada.secuencia, ctx);
   const deltaKm = costoSecuencia(secuencia, dist.km) - costoSecuencia(ruta.secuencia, dist.km);
   const valida = deltaKm <= config.ruteo.maxDesvioKm;
   const entrada: CandidataEvaluada = {
@@ -122,22 +144,15 @@ function elegir(evaluadas: Evaluada[]): Opcion | null {
   return mejor.opcion;
 }
 
-async function rutaNueva(nuevo: PedidoPlan, dia: { fechaSalida: Date; placas: string[] }): Promise<Opcion> {
-  const libre = await buscarCamionDisponible({ carga: nuevo, excluirPlacas: dia.placas, fecha: dia.fechaSalida });
-  if (!libre) throw new AppError(409, "No hay un camión disponible con capacidad para este pedido en esa fecha");
+async function rutaNueva(nuevo: PedidoPlan, placas: string[]): Promise<Opcion> {
   const secuencia: Parada[] = [{ pedidoId: PEDIDO_NUEVO, tipo: "RECOGIDA" }, { pedidoId: PEDIDO_NUEVO, tipo: "ENTREGA" }];
-  return { rutaId: null, conductorId: libre.conductorId, camion: libre.camion, secuencia, pedidos: [nuevo], dist: await medir([nuevo]) };
-}
-
-/** RF-05.4: la primera parada a `salida`; cada una suma el viaje desde la anterior más MINUTOS_POR_PARADA; se llega tras la última parada. */
-export function horasDeParadas(secuencia: Parada[], minutos: FnDistancia, salida: Date): { horas: Date[]; llegada: Date } {
-  const parada = config.ruteo.minutosPorParada * 60_000;
-  let t = salida.getTime();
-  const horas = secuencia.map((p, i) => {
-    if (i > 0) t += minutos(secuencia[i - 1], p) * 60_000 + parada;
-    return new Date(t);
-  });
-  return { horas, llegada: new Date(t + parada) };
+  const dist = await medir([nuevo]);
+  if (!horarioDe({ secuencia, pedidos: [nuevo], minutos: dist.minutos }).factible) {
+    throw new AppError(422, `Con esa hora de recogida la entrega terminaría después de las ${config.ruteo.horaFinRuta}:00`);
+  }
+  const libre = await buscarCamionDisponible({ carga: nuevo, excluirPlacas: placas, fecha: jornada(nuevo.fechaRecogida).salida });
+  if (!libre) throw new AppError(409, "No hay un camión disponible con capacidad para este pedido en esa fecha");
+  return { rutaId: null, conductorId: libre.conductorId, camion: libre.camion, secuencia, pedidos: [nuevo], dist };
 }
 
 const estaLlena = (carga: Carga, camion: CamionRuteo): boolean =>
@@ -153,31 +168,39 @@ function provincias(o: Opcion): { origenProvincia: string; destinoProvincia: str
   return { origenProvincia: primero.origen.provincia, destinoProvincia: ultimo.destino.provincia };
 }
 
-function armarPlan(o: Opcion, fechaSalida: Date, evaluacion: Evaluacion): PlanInsercion {
+function armarPlan(o: Opcion, evaluacion: Evaluacion): Omit<PlanInsercion, "ventana"> {
   const carga = sumar(o.pedidos);
   const pesosKg = new Map(o.pedidos.map((p) => [p.id, pesoCobrable(p)]));
   const cotizaciones = cotizarRuta(o.secuencia, { pesosKg, dist: o.dist.km, costoPorKm: o.camion.costoPorKm });
+  const { horas, llegada } = horarioDe({ secuencia: o.secuencia, pedidos: o.pedidos, minutos: o.dist.minutos });
+  const recogida = o.secuencia.findIndex((p) => p.pedidoId === PEDIDO_NUEVO && p.tipo === "RECOGIDA");
   return {
-    rutaId: o.rutaId, conductorId: o.conductorId, camion: o.camion, secuencia: o.secuencia, evaluacion, carga, fechaSalida,
+    rutaId: o.rutaId, conductorId: o.conductorId, camion: o.camion, secuencia: o.secuencia, evaluacion, carga,
     cotizacion: cotizaciones.get(PEDIDO_NUEVO)!, cotizaciones,
     distanciaTotalKm: costoSecuencia(o.secuencia, o.dist.km),
     llena: estaLlena(carga, o.camion),
-    llegadaEstimada: horasDeParadas(o.secuencia, o.dist.minutos, fechaSalida).llegada,
+    horas, fechaSalida: horas[0], llegadaEstimada: llegada, horaRecogida: horas[recogida],
     ...provincias(o),
   };
 }
 
-/** Solo lecturas y Google Maps: no escribe nada, así un fallo no deja datos a medias. */
-export async function planificar(datos: Omit<DatosRuteoPedido, "id" | "empresaId">): Promise<PlanInsercion> {
+/** Datos del pedido a planificar; `horaRecogida` ("HH:MM") es la que eligió el cliente, si eligió. */
+export type DatosPlanificar = Omit<DatosRuteoPedido, "id" | "empresaId" | "ventana"> & { horaRecogida?: string };
+
+/** Solo lecturas y Google Maps: no escribe nada, así un fallo no deja datos a medias. Sin hora elegida se busca
+ * la mejor recogida dentro de la franja sugerida y la ventana garantizada queda alrededor de esa hora. */
+export async function planificar(datos: DatosPlanificar): Promise<PlanInsercion> {
   const inicio = performance.now();
-  const nuevo: PedidoPlan = { ...datos, id: PEDIDO_NUEVO };
-  const fechaSalida = aHoraLocal(nuevo.fechaRecogida, config.ruteo.horaSalida);
-  const { abiertas, placas } = await rutasDelDia(fechaSalida);
+  const { horaRecogida, ...pedido } = datos;
+  const pedida = horaRecogida === undefined ? null : ventanaAlrededor(horaDelDia(datos.fechaRecogida, horaRecogida));
+  const nuevo: PedidoPlan = { ...pedido, id: PEDIDO_NUEVO, ventana: pedida ?? franjaSugerida(datos.fechaRecogida) };
+  const { abiertas, placas } = await rutasDelDia(jornada(datos.fechaRecogida).salida);
   const evaluadas = await Promise.all(abiertas.map((r, i) => evaluarRuta(r, nuevo, i + 1)));
   const elegida = elegir(evaluadas);
-  const opcion = elegida ?? (await rutaNueva(nuevo, { fechaSalida, placas }));
+  const opcion = elegida ?? (await rutaNueva(nuevo, placas));
   const evaluacion: Evaluacion = { candidatas: evaluadas.map((e) => e.entrada), rutaNueva: elegida === null, duracionMs: 0 };
-  const plan = armarPlan(opcion, fechaSalida, evaluacion);
+  const parcial = armarPlan(opcion, evaluacion);
+  const plan = { ...parcial, ventana: pedida ?? ventanaAlrededor(parcial.horaRecogida) };
   evaluacion.duracionMs = Math.round(performance.now() - inicio);
   return plan;
 }
@@ -217,7 +240,9 @@ export async function aplicarPlan(tx: Prisma.TransactionClient, plan: PlanInserc
   const rutaId = plan.rutaId === null
     ? (await tx.ruta.create({ data: { ...datos, camionPlaca: plan.camion.placa, conductorId: plan.conductorId } })).id
     : await actualizarAbierta(tx, plan.rutaId, datos);
-  const paradas = plan.secuencia.map((p, orden) => ({ pedidoId: p.pedidoId === PEDIDO_NUEVO ? pedidoId : p.pedidoId, tipo: p.tipo, orden }));
+  const paradas = plan.secuencia.map((p, orden) => ({
+    pedidoId: p.pedidoId === PEDIDO_NUEVO ? pedidoId : p.pedidoId, tipo: p.tipo, orden, horaEstimada: plan.horas[orden],
+  }));
   await tx.paradaRuta.deleteMany({ where: { pedidoId: { in: paradas.map((p) => p.pedidoId) } } });
   await tx.paradaRuta.createMany({ data: paradas });
   await recotizarAnteriores(tx, plan);

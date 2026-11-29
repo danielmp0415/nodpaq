@@ -6,9 +6,20 @@ import { CamionCarga } from "../../componentes/CamionCarga";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { insigniaPrecio, textoPrecio } from "../../componentes/Precio";
 import { useToast } from "../../componentes/Toast";
-import { codigoPedido, codigoRuta, fechaLarga, moneda } from "../../lib/formato";
+import { codigoPedido, codigoRuta, fechaLarga, hora, moneda, ventana } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import estilos from "./NuevoPedido.module.css";
+
+function Horario({ pedido: { horaRecogidaEstimada: estimada, ventanaRecogida: v } }: { pedido: PedidoDTO }) {
+  if (!estimada || !v) return <p className={estilos.ayuda}>La hora se calcula al cerrar la ruta. Te la enviamos por correo un día antes.</p>;
+  return (
+    <>
+      <div className={estilos.dato}><span>Hora estimada</span><span>{hora(estimada)}</span></div>
+      <div className={estilos.dato}><span>Ventana garantizada</span><span>{ventana(v)}</span></div>
+      <p className={estilos.ayuda}>La hora puede moverse dentro de la ventana si otros pedidos se suman a la ruta. Te la confirmamos por correo un día antes.</p>
+    </>
+  );
+}
 
 function Precio({ pedido }: { pedido: PedidoDTO }) {
   return (
@@ -19,7 +30,7 @@ function Precio({ pedido }: { pedido: PedidoDTO }) {
       <div className={estilos.dato}><span>Envío individual</span><span>{moneda(pedido.precioIndividual)}</span></div>
       <div className={`${estilos.dato} ${estilos.ahorro}`}><span>Ahorro</span><span>{moneda(pedido.ahorro)}</span></div>
       <div className={estilos.dato}><span>Recogida</span><span>{fechaLarga(pedido.fechaRecogida)}</span></div>
-      <p className={estilos.ayuda}>La hora se calcula al cerrar la ruta. Te la enviamos por correo un día antes.</p>
+      <Horario pedido={pedido} />
     </aside>
   );
 }

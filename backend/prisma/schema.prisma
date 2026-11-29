@@ -227,6 +227,8 @@ model Pedido {
   distanciaCompartidaKm Decimal?       @map("distancia_compartida_km_solicitud") @db.Decimal(10, 2)
   precioCotizado        Decimal?       @map("precio_cotizado_solicitud") @db.Decimal(12, 2)
   precioIndividual      Decimal?       @map("precio_individual_solicitud") @db.Decimal(12, 2)
+  ventanaInicio         DateTime?      @map("ventana_inicio_solicitud") @db.Timestamp(6)
+  ventanaFin            DateTime?      @map("ventana_fin_solicitud") @db.Timestamp(6)
   estado                String         @map("estado_solicitud") @db.VarChar(20)
   creadoPor             UsuarioCliente @relation(fields: [creadoPorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_usuario_cliente")
   ruta                  Ruta?          @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_ruta")

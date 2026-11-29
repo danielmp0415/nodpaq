@@ -32,6 +32,8 @@ export const fechaLarga = (iso: string) => `${fechaCorta(iso)} ${aFecha(iso).get
 export const hora = (iso: string) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: ZONA, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
 
+export const ventana = (v: { inicio: string; fin: string }) => `${hora(v.inicio)}–${hora(v.fin)}`;
+
 export const porcentaje = (fraccion: number) => `${Math.round(fraccion * 100)} %`;
 export const porcentaje2 = (fraccion: number) => `${(fraccion * 100).toFixed(2)} %`;
 export const decimal1 = (n: number) => n.toFixed(1);
