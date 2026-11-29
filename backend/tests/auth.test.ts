@@ -110,6 +110,17 @@ describe("login", () => {
     }
   });
 
+  it("tras 5 claves erróneas el correo queda bloqueado (429) aunque la sexta sea la buena; un acierto antes reinicia la cuenta", async () => {
+    const d = datosEmpresa();
+    await registrar("empresa", d);
+    for (let i = 0; i < 4; i++) expect((await login(d.email, "incorrecta1")).status).toBe(401);
+    expect((await login(d.email, d.password)).status).toBe(200);
+    for (let i = 0; i < 5; i++) expect((await login(d.email, "incorrecta1")).status).toBe(401);
+    const bloqueado = await login(d.email, d.password);
+    expect(bloqueado.status).toBe(429);
+    expect(bloqueado.body).toEqual({ error: "Demasiados intentos fallidos; espera 15 minutos" });
+  });
+
   it("usuario creado como por SQL (hash bcrypt insertado directo) puede iniciar sesión", async () => {
     // pgcrypto no está habilitado en el esquema: se inserta un hash de bcryptjs por SQL.
     const hash = await bcrypt.hash("demo1234", 10);

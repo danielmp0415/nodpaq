@@ -10,6 +10,8 @@ describe("app base", () => {
     const res = await request(app).get("/health");
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ status: "ok", database: "connected" });
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.headers["x-powered-by"]).toBeUndefined();
   });
 
   it("GET /health responde 503 cuando la BD falla", async () => {

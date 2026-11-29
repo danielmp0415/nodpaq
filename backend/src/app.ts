@@ -1,5 +1,6 @@
 import express, { type Express, type RequestHandler } from "express";
 import cors from "cors";
+import helmet from "helmet";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { authRouter } from "./core/auth/auth.routes.js";
@@ -34,6 +35,7 @@ const salud: RequestHandler = async (_req, res) => {
 export function createApp(): Express {
   const app = express();
 
+  app.use(helmet()); // headers de seguridad (nosniff, HSTS, frameguard, sin X-Powered-By)
   app.use(cors({ origin: config.frontendUrl }));
   app.use(jsonSalvoEntrega);
 

@@ -5,6 +5,7 @@ import { AppError } from "../../http/errores.js";
 import { EstadoSucursal, EstadoTransportista, EstadoUsuario } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
 import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
+import { anotarResultado, exigirSinBloqueo } from "./fallosLogin.js";
 import { datosUsuario, type UsuarioRef } from "./usuarios.js";
 import { firmarDesafio, firmarToken, type UsuarioSesion } from "./sesion.js";
 
@@ -57,9 +58,11 @@ export async function buscarPorEmail(email: string): Promise<Encontrado | null> 
 export type ResultadoLogin = Resultado | { requiereCodigo: true; desafio: string };
 
 export async function iniciarSesion(email: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
+  exigirSinBloqueo(email);
   const u = await buscarPorEmail(email);
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si el correo existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
+  anotarResultado(email, ok);
   if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw credencialesInvalidas();
   if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
     await enviarCodigo(u.sesion);
