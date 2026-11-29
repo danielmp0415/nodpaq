@@ -5,7 +5,7 @@ import { obtenerPedido } from "../../api/pedidos";
 import type { PedidoDTO } from "../../api/tipos";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { Pestanas } from "../../componentes/Pestanas";
-import { PrecioFijo } from "../../componentes/PrecioFijo";
+import { Precio } from "../../componentes/Precio";
 import { codigoPedido } from "../../lib/formato";
 import { trayecto } from "../../lib/texto";
 import { useBases } from "../../lib/bases";
@@ -34,7 +34,7 @@ function Encabezado({ pedido }: { pedido: PedidoDTO }) {
           <Insignia tono={estado.tono} texto={estado.texto} />
           <p>{trayecto(pedido)}</p>
         </div>
-        <PrecioFijo precio={pedido.precioCotizado} />
+        <Precio precio={pedido.precioCotizado} estado={pedido.estado} />
       </header>
       <Pestanas items={[{ texto: "Resumen", a: base }, { texto: "Plan de ruta", a: `${base}/ruta` }, { texto: "Recibo", a: `${base}/recibo` }]} />
     </div>

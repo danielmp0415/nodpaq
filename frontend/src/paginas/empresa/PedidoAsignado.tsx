@@ -4,6 +4,7 @@ import { obtenerPedido, obtenerRuta } from "../../api/pedidos";
 import type { PedidoDTO } from "../../api/tipos";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
+import { insigniaPrecio, textoPrecio } from "../../componentes/Precio";
 import { useToast } from "../../componentes/Toast";
 import { codigoPedido, codigoRuta, fechaLarga, moneda } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
@@ -13,8 +14,8 @@ function Precio({ pedido }: { pedido: PedidoDTO }) {
   return (
     <aside className={`${estilos.tarjeta} ${estilos.lateral}`}>
       <p className={estilos.rotulo}>PRECIO</p>
-      <div className={estilos.precio}><span>{moneda(pedido.precioCotizado)}</span><Insignia tono="secundario" texto="FIJO" /></div>
-      <p className={estilos.fijo}>Precio fijo: se calculó al asignar tu pedido a la ruta y no cambia aunque se sumen más pedidos.</p>
+      <div className={estilos.precio}><span>{moneda(pedido.precioCotizado)}</span><Insignia tono="secundario" texto={insigniaPrecio(pedido.estado)} /></div>
+      <p className={estilos.fijo}>{textoPrecio(pedido.estado)}</p>
       <div className={estilos.dato}><span>Envío individual</span><span>{moneda(pedido.precioIndividual)}</span></div>
       <div className={`${estilos.dato} ${estilos.ahorro}`}><span>Ahorro</span><span>{moneda(pedido.ahorro)}</span></div>
       <div className={estilos.dato}><span>Recogida</span><span>{fechaLarga(pedido.fechaRecogida)}</span></div>

@@ -1,15 +1,11 @@
 export type Parada = { pedidoId: number; tipo: "RECOGIDA" | "ENTREGA" };
 export type FnDistancia = (a: Parada, b: Parada) => number;
+type Insercion = { secuencia: Parada[]; deltaKm: number };
 
-/** Cada RECOGIDA apila su pedido; cada ENTREGA debe desapilar exactamente el tope. */
-export function esLifo(sec: Parada[]): boolean {
-  const pila: number[] = [];
-  for (const p of sec) {
-    if (p.tipo === "RECOGIDA") pila.push(p.pedidoId);
-    else if (pila.pop() !== p.pedidoId) return false;
-  }
-  return true;
-}
+/** Tope de pasadas de `optimizar`; en la práctica converge en 2 o 3. */
+const MAX_PASADAS = 10;
+// Evita ciclos por diferencias de redondeo entre secuencias de igual costo.
+const EPSILON = 1e-9;
 
 export function costoSecuencia(sec: Parada[], dist: FnDistancia): number {
   let total = 0;
@@ -24,22 +20,35 @@ function conPedido(sec: Parada[], pedidoId: number, pos: { i: number; j: number 
   return nueva;
 }
 
-/** Fuerza bruta O(n³): con ≤ 25 paradas es instantánea. Empates: gana la primera (menor i, luego menor j). */
-export function mejorInsercion(
-  sec: Parada[],
-  pedidoId: number,
-  dist: FnDistancia,
-): { secuencia: Parada[]; deltaKm: number } {
+/** Fuerza bruta O(n³): con ≤ 25 paradas es instantánea. La única regla es recoger antes de entregar (i < j);
+ * sin LIFO, la carga puede tener que moverse para descargar, a cambio de rutas más cortas.
+ * Empates: gana la primera (menor i, luego menor j). */
+export function mejorInsercion(sec: Parada[], pedidoId: number, dist: FnDistancia): Insercion {
   const base = costoSecuencia(sec, dist);
-  let mejor: { secuencia: Parada[]; deltaKm: number } | null = null;
+  let mejor: Insercion = { secuencia: [...sec, { pedidoId, tipo: "RECOGIDA" }, { pedidoId, tipo: "ENTREGA" }], deltaKm: Infinity };
   for (let i = 0; i <= sec.length; i++) {
     for (let j = i + 1; j <= sec.length + 1; j++) {
       const nueva = conPedido(sec, pedidoId, { i, j });
-      if (!esLifo(nueva)) continue;
       const deltaKm = costoSecuencia(nueva, dist) - base;
-      if (mejor === null || deltaKm < mejor.deltaKm) mejor = { secuencia: nueva, deltaKm };
+      if (deltaKm < mejor.deltaKm) mejor = { secuencia: nueva, deltaKm };
     }
   }
-  if (mejor === null) throw new Error("secuencia base no es LIFO");
   return mejor;
+}
+
+/** Búsqueda local "sacar y volver a meter": cada pedido se saca y se reinserta en su mejor lugar
+ * mientras la ruta se acorte. Nunca devuelve una ruta más larga que la recibida. */
+export function optimizar(sec: Parada[], dist: FnDistancia): Parada[] {
+  let actual = sec;
+  let costo = costoSecuencia(sec, dist);
+  for (let pasada = 0; pasada < MAX_PASADAS; pasada++) {
+    let mejoro = false;
+    for (const id of new Set(actual.map((p) => p.pedidoId))) {
+      const { secuencia } = mejorInsercion(actual.filter((p) => p.pedidoId !== id), id, dist);
+      const c = costoSecuencia(secuencia, dist);
+      if (c < costo - EPSILON) [actual, costo, mejoro] = [secuencia, c, true];
+    }
+    if (!mejoro) break;
+  }
+  return actual;
 }

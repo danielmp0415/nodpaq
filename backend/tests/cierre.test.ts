@@ -67,8 +67,10 @@ describe("cerrarRuta", () => {
 
     const facturas = await prisma.factura.findMany({ orderBy: { pedidoId: "asc" } });
     expect(facturas.map((f) => f.pedidoId)).toEqual([a.id, b.id]);
+    // La factura sale con el precio vigente al cierre (a se recotizó cuando entró b).
+    const vigentes = await prisma.pedido.findMany({ orderBy: { id: "asc" } });
     facturas.forEach((f, i) => {
-      const subtotal = [a, b][i].precioCotizado;
+      const subtotal = vigentes[i].precioCotizado!.toNumber();
       expect(f.estado).toBe("EMITIDA");
       expect(f.subtotal.toNumber()).toBe(subtotal);
       expect(f.itbis.toNumber()).toBe(round2(subtotal * 0.18));

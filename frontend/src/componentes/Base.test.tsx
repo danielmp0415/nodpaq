@@ -9,7 +9,7 @@ import { Encabezado } from "./Encabezado";
 import { Insignia } from "./Insignia";
 import { Modal } from "./Modal";
 import { Pestanas } from "./Pestanas";
-import { PrecioFijo, TEXTO_FIJO } from "./PrecioFijo";
+import { Precio, TEXTO_ESTIMADO, TEXTO_FINAL } from "./Precio";
 import { Tarjeta } from "./Tarjeta";
 import { ToastProvider, useToast } from "./Toast";
 
@@ -153,12 +153,18 @@ describe("Boton, Campo, Insignia, Tarjeta, Pestanas", () => {
   });
 });
 
-describe("PrecioFijo y Encabezado", () => {
-  it("PrecioFijo muestra el monto, la insignia FIJO y explica el precio fijo", () => {
-    render(<PrecioFijo precio={1612.8} />);
+describe("Precio y Encabezado", () => {
+  it("con la ruta abierta el precio es ESTIMADO y lo explica", () => {
+    render(<Precio precio={1612.8} estado="ASIGNADO" />);
     expect(screen.getByText("RD$ 1,612.80")).toBeTruthy();
-    expect(screen.getByText("FIJO")).toBeTruthy();
-    expect(screen.getByRole("img", { name: TEXTO_FIJO })).toBeTruthy();
+    expect(screen.getByText("ESTIMADO")).toBeTruthy();
+    expect(screen.getByRole("img", { name: TEXTO_ESTIMADO })).toBeTruthy();
+  });
+
+  it("con la ruta cerrada el precio es FINAL", () => {
+    render(<Precio precio={1612.8} estado="PROGRAMADO" />);
+    expect(screen.getByText("FINAL")).toBeTruthy();
+    expect(screen.getByRole("img", { name: TEXTO_FINAL })).toBeTruthy();
   });
 
   it("Encabezado muestra título, texto y '+ Nuevo pedido'", () => {

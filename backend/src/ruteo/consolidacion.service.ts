@@ -7,8 +7,8 @@ import { datosRuteo, pedidosDeRuta, type DatosRuteoPedido } from "../core/pedido
 import { AppError } from "../http/errores.js";
 import { aHoraLocal, diaLocal } from "../lib/fechas.js";
 import { MAX_PUNTOS, obtenerProveedor } from "./distancias.js";
-import { costoSecuencia, mejorInsercion, type FnDistancia, type Parada } from "./insercion.js";
-import { cotizar, pesoCobrable, round2, type Cotizacion } from "./pricing.js";
+import { costoSecuencia, mejorInsercion, optimizar, type FnDistancia, type Parada } from "./insercion.js";
+import { cotizarRuta, pesoCobrable, round2, type Cotizacion } from "./pricing.js";
 
 /** Id provisional del pedido nuevo mientras se planifica (aún no existe en BD). */
 export const PEDIDO_NUEVO = -1;
@@ -35,7 +35,8 @@ export type PlanInsercion = {
   conductorId: number;
   camion: CamionRuteo;
   secuencia: Parada[];
-  cotizacion: Cotizacion;
+  cotizacion: Cotizacion; // la del pedido nuevo
+  cotizaciones: Map<number, Cotizacion>; // todos los de la ruta (precio vigente), incluido el nuevo
   distanciaTotalKm: number;
   llena: boolean;
   evaluacion: Evaluacion;
@@ -98,7 +99,9 @@ async function evaluarRuta(ruta: RutaAbierta, nuevo: PedidoPlan, opcion: number)
   if (capacidad) return { entrada: { ...base, resultado: "DESCARTADA", motivo: capacidad, deltaKm: null, costoInsercion: null }, opcion: null, deltaKm: Infinity };
   const pedidos = [...ruta.pedidos, nuevo];
   const dist = await medir(pedidos);
-  const { secuencia, deltaKm } = mejorInsercion(ruta.secuencia, PEDIDO_NUEVO, dist.km);
+  // Se reoptimiza la ruta completa con el pedido nuevo; deltaKm es contra la ruta tal como está hoy.
+  const secuencia = optimizar(mejorInsercion(ruta.secuencia, PEDIDO_NUEVO, dist.km).secuencia, dist.km);
+  const deltaKm = costoSecuencia(secuencia, dist.km) - costoSecuencia(ruta.secuencia, dist.km);
   const valida = deltaKm <= config.ruteo.maxDesvioKm;
   const entrada: CandidataEvaluada = {
     ...base, resultado: valida ? "VALIDA" : "DESCARTADA", motivo: valida ? null : "DESVIO",
@@ -153,9 +156,10 @@ function provincias(o: Opcion): { origenProvincia: string; destinoProvincia: str
 function armarPlan(o: Opcion, fechaSalida: Date, evaluacion: Evaluacion): PlanInsercion {
   const carga = sumar(o.pedidos);
   const pesosKg = new Map(o.pedidos.map((p) => [p.id, pesoCobrable(p)]));
+  const cotizaciones = cotizarRuta(o.secuencia, { pesosKg, dist: o.dist.km, costoPorKm: o.camion.costoPorKm });
   return {
     rutaId: o.rutaId, conductorId: o.conductorId, camion: o.camion, secuencia: o.secuencia, evaluacion, carga, fechaSalida,
-    cotizacion: cotizar(o.secuencia, PEDIDO_NUEVO, { pesosKg, dist: o.dist.km, costoPorKm: o.camion.costoPorKm }),
+    cotizacion: cotizaciones.get(PEDIDO_NUEVO)!, cotizaciones,
     distanciaTotalKm: costoSecuencia(o.secuencia, o.dist.km),
     llena: estaLlena(carga, o.camion),
     llegadaEstimada: horasDeParadas(o.secuencia, o.dist.minutos, fechaSalida).llegada,
@@ -198,7 +202,16 @@ async function actualizarAbierta(tx: Prisma.TransactionClient, rutaId: number, d
   return rutaId;
 }
 
-/** Crea o actualiza la ruta y reemplaza las paradas de sus pedidos. Los precios de los pedidos anteriores quedan congelados. */
+/** Precio vigente y km dentro del camión de los pedidos que ya estaban en la ruta (el nuevo lo guarda quien llama). */
+async function recotizarAnteriores(tx: Prisma.TransactionClient, plan: PlanInsercion): Promise<void> {
+  for (const [id, c] of plan.cotizaciones) {
+    if (id === PEDIDO_NUEVO) continue;
+    const data = { precioCotizado: c.precio, precioIndividual: c.precioIndividual, distanciaCompartidaKm: round2(c.distanciaPedidoKm) };
+    await tx.pedido.update({ where: { id }, data });
+  }
+}
+
+/** Crea o actualiza la ruta, reemplaza las paradas de sus pedidos y recotiza los que ya estaban (el precio es de referencia hasta el cierre). */
 export async function aplicarPlan(tx: Prisma.TransactionClient, plan: PlanInsercion, pedidoId: number): Promise<{ rutaId: number; precioCotizado: number }> {
   const datos = datosRuta(plan);
   const rutaId = plan.rutaId === null
@@ -207,5 +220,6 @@ export async function aplicarPlan(tx: Prisma.TransactionClient, plan: PlanInserc
   const paradas = plan.secuencia.map((p, orden) => ({ pedidoId: p.pedidoId === PEDIDO_NUEVO ? pedidoId : p.pedidoId, tipo: p.tipo, orden }));
   await tx.paradaRuta.deleteMany({ where: { pedidoId: { in: paradas.map((p) => p.pedidoId) } } });
   await tx.paradaRuta.createMany({ data: paradas });
+  await recotizarAnteriores(tx, plan);
   return { rutaId, precioCotizado: plan.cotizacion.precio };
 }

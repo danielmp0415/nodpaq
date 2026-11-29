@@ -48,7 +48,7 @@ describe("Panel de la empresa (05, CA1)", () => {
     const recientes = screen.getByRole("table", { name: "Pedidos recientes" });
     expect(within(recientes).getByText("PED-0148")).toBeTruthy();
     expect(within(recientes).getByText("Calle del Sol 5 – Villa Mella")).toBeTruthy();
-    expect(within(recientes).getAllByText("FIJO")).toHaveLength(2);
+    expect(within(recientes).getAllByText("ESTIMADO")).toHaveLength(2);
     expect(within(recientes).queryByText("Sucursal")).toBeNull();
     expect(screen.queryByText("Por sucursal")).toBeNull();
     expect(screen.queryByText("Usuarios")).toBeNull();

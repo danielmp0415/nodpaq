@@ -114,8 +114,12 @@ describe("POST /pedidos", () => {
     ]);
     const ruta = await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } });
     expect(ruta.pesoOcupadoKg.toNumber()).toBe(2000);
-    // El precio del primer pedido queda congelado.
-    expect((await prisma.pedido.findUniqueOrThrow({ where: { id: a.id } })).precioCotizado?.toNumber()).toBe(a.precioCotizado);
+    // El primer pedido se recotiza: ahora comparte la ruta, así que paga menos y nunca más que solo.
+    const primero = await prisma.pedido.findUniqueOrThrow({ where: { id: a.id } });
+    expect(primero.precioCotizado!.toNumber()).toBeLessThan(a.precioCotizado);
+    expect(primero.precioCotizado!.toNumber()).toBeLessThanOrEqual(primero.precioIndividual!.toNumber());
+    // Los precios vigentes reparten el costo completo de la ruta.
+    expect(primero.precioCotizado!.toNumber() + b.precioCotizado).toBeCloseTo(ruta.costoTotal.toNumber(), 1);
   });
 
   it("misma zona pero otra fecha → otra ruta", async () => {

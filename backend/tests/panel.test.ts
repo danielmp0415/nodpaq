@@ -67,7 +67,9 @@ describe("GET /panel/empresa", () => {
     expect(a.body).not.toHaveProperty("usuarios");
     expect(e.body.usuarios).toBe(3);
     expect(e.body.porSucursal!.map((s) => [s.id, s.usuarios, s.pedidosActivos])).toEqual([[empresa.sucursalId, 2, 2], [b.id, 1, 1]]);
-    const cotizado = pedidos.reduce((s, p) => s + p.precioCotizado, 0);
+    // Precio vigente: los primeros pedidos se recotizaron al entrar los siguientes.
+    const vigentes = await prisma.pedido.findMany({ where: { id: { in: ids(pedidos) } } });
+    const cotizado = vigentes.reduce((s, p) => s + p.precioCotizado!.toNumber(), 0);
     expect(e.body.gastoMes).toBeCloseTo(cotizado, 2);
     expect(e.body.ahorroTotal).toBeCloseTo(e.body.individualTotal - e.body.gastoMes, 2); // todos son de este mes
     expect(e.body.ahorroMes).toBeCloseTo(e.body.ahorroTotal, 2);

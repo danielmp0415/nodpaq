@@ -5,7 +5,7 @@ import { listarPedidos } from "../../api/pedidos";
 import type { PanelEmpresaDTO, PedidoDTO, SucursalPanel } from "../../api/tipos";
 import { Encabezado } from "../../componentes/Encabezado";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
-import { PrecioFijo } from "../../componentes/PrecioFijo";
+import { Precio } from "../../componentes/Precio";
 import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { nombreCorto, trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
@@ -107,7 +107,7 @@ function FilaReciente({ p, conSucursal }: { p: PedidoDTO; conSucursal: boolean }
       <td>{trayecto(p)}</td>
       <td className={comun.mono}>{fechaCorta(p.fechaRecogida)}</td>
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
-      <td className={comun.derecha}><PrecioFijo precio={p.precioCotizado} /></td>
+      <td className={comun.derecha}><Precio precio={p.precioCotizado} estado={p.estado} /></td>
     </tr>
   );
 }

@@ -29,13 +29,13 @@ const fila = (rotulo: string) => screen.getByText(rotulo).parentElement!;
 describe("Detalle del pedido (09a–09c)", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("encabezado común: código, estado, trayecto, precio FIJO y pestañas", async () => {
+  it("encabezado común: código, estado, trayecto, precio ESTIMADO y pestañas", async () => {
     montar("/empresa/pedidos/148", { pedido: { precioCotizado: 2369.83 } });
     expect(await screen.findByRole("heading", { name: "PED-0148" })).toBeTruthy();
     expect(screen.getAllByText("ASIGNADO A RUTA").length).toBeGreaterThan(0);
     expect(screen.getByText("Calle del Sol 5 – Villa Mella")).toBeTruthy();
     expect(screen.getByText("RD$ 2,369.83")).toBeTruthy();
-    expect(screen.getByText("FIJO")).toBeTruthy();
+    expect(screen.getByText("ESTIMADO")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Plan de ruta" }).getAttribute("href")).toBe("/empresa/pedidos/148/ruta");
     expect(screen.getByRole("link", { name: "Recibo" }).getAttribute("href")).toBe("/empresa/pedidos/148/recibo");
   });

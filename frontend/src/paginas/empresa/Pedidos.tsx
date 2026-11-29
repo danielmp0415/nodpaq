@@ -8,7 +8,7 @@ import campo from "../../componentes/Campo.module.css";
 import { Campo } from "../../componentes/Campo";
 import { Encabezado, type PropsEncabezado } from "../../componentes/Encabezado";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
-import { PrecioFijo } from "../../componentes/PrecioFijo";
+import { Precio } from "../../componentes/Precio";
 import { codigoPedido, codigoRuta, fechaCorta, kg, m3 } from "../../lib/formato";
 import { useBases } from "../../lib/bases";
 import { trayecto } from "../../lib/texto";
@@ -81,7 +81,7 @@ function Fila({ p, conSucursal, conRuta, menu }: PropsFila) {
       <td className={estilos.mono}>{fechaCorta(p.fechaRecogida)}</td>
       {conRuta && <td className={estilos.mono}>{p.rutaId === null ? "—" : codigoRuta(p.rutaId)}</td>}
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
-      <td className={estilos.derecha}><PrecioFijo precio={p.precioCotizado} /></td>
+      <td className={estilos.derecha}><Precio precio={p.precioCotizado} estado={p.estado} /></td>
       <td><Acciones id={p.id} menu={menu} /></td>
     </tr>
   );

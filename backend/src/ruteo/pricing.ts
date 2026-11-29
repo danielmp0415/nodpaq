@@ -50,17 +50,25 @@ function participacionDe(sec: Parada[], pedidoId: number, datos: Datos): { part:
   return { part, tonKm: yo.tonKm, km: yo.km };
 }
 
-/** Prorratea el costo de la ruta entre sus pedidos según ton-km cobrables (carga real, no capacidad del camión). */
+/** Prorratea el costo de la ruta entre sus pedidos según ton-km cobrables (carga real, no capacidad del camión).
+ * Tope: nunca más que el envío solo, aunque la consolidación le alargue el recorrido dentro del camión. */
 export function cotizar(sec: Parada[], pedidoId: number, datos: Datos): Cotizacion {
   const { part, tonKm, km } = participacionDe(sec, pedidoId, datos);
   const costoRuta = costoSecuencia(sec, datos.dist) * datos.costoPorKm;
   const directo = datos.dist({ pedidoId, tipo: "RECOGIDA" }, { pedidoId, tipo: "ENTREGA" });
+  const precioIndividual = round2(directo * datos.costoPorKm);
   return {
-    precio: round2(costoRuta * part),
-    precioIndividual: round2(directo * datos.costoPorKm),
+    precio: Math.min(round2(costoRuta * part), precioIndividual),
+    precioIndividual,
     distanciaPedidoKm: km,
     tonKm,
     costoRutaAlCotizar: round2(costoRuta),
     participacion: part,
   };
+}
+
+/** Precio vigente de todos los pedidos de la ruta: se recalcula cada vez que la ruta cambia. */
+export function cotizarRuta(sec: Parada[], datos: Datos): Map<number, Cotizacion> {
+  const ids = [...new Set(sec.map((p) => p.pedidoId))];
+  return new Map(ids.map((id) => [id, cotizar(sec, id, datos)]));
 }

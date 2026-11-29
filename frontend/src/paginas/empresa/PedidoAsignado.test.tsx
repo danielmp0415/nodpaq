@@ -6,11 +6,11 @@ import { pedidoFalso, planFalso } from "../../test/pedido";
 const api = { "GET /pedidos/148": { cuerpo: pedidoFalso() }, "GET /pedidos/148/ruta": { cuerpo: planFalso } };
 
 describe("Pedido asignado (07b)", () => {
-  it("07b muestra precio con insignia FIJO, envío individual y ahorro", async () => {
+  it("07b muestra precio con insignia ESTIMADO, envío individual y ahorro", async () => {
     const { router } = montarConApi({ rol: "CLIENTE", ruta: { pathname: "/empresa/pedidos/148/asignado", state: { nuevo: true } }, api });
     expect(await screen.findByText("RD$ 1,612.80")).toBeTruthy();
-    expect(screen.getByText("FIJO")).toBeTruthy();
-    expect(screen.getByText(/Precio fijo: se calculó al asignar tu pedido a la ruta/)).toBeTruthy();
+    expect(screen.getByText("ESTIMADO")).toBeTruthy();
+    expect(screen.getByText(/Precio estimado: se recalcula cuando otros pedidos entran o salen/)).toBeTruthy();
     expect(screen.getByText("RD$ 2,176.00")).toBeTruthy();
     expect(screen.getByText("RD$ 563.20")).toBeTruthy();
     expect(screen.getByText("Vie 20 nov 2026")).toBeTruthy();

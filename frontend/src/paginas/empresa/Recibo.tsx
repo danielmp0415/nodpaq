@@ -42,7 +42,7 @@ function Desglose({ d }: { d: FacturaDTO["desglose"] }) {
       <div className={estilos.bloque}>
         <Fila rotulo="Subtotal">{moneda(d.precio)}</Fila>
         <Fila rotulo="ITBIS">{moneda(d.itbis)}</Fila>
-        <div className={estilos.total}><span>TOTAL</span><span>{moneda(d.total)}</span><Insignia tono="secundario" texto="FIJO" /></div>
+        <div className={estilos.total}><span>TOTAL</span><span>{moneda(d.total)}</span><Insignia tono="secundario" texto="FINAL" /></div>
         <Fila rotulo="Ahorro vs. envío individual" className={comun.ahorro}>{moneda(d.ahorro)}</Fila>
       </div>
       <p className={estilos.tenue}>Prototipo académico. No procesa pagos reales.</p>
