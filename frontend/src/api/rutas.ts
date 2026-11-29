@@ -5,6 +5,7 @@ export type ParadaRutaDTO = {
   orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string;
   horaEstimada: string | null; completadaEn: string | null; pesoKg: number; volumenM3: number; estadoPedido: string;
   contacto: { empresa: string; sucursal: string; telefono: string | null };
+  recibidoPor: string | null; // solo en entregas hechas
 };
 
 export type RutaDTO = {

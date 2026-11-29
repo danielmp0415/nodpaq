@@ -5,7 +5,7 @@ import { diaLocal } from "../lib/formato";
 export const dia = (d = 0) => diaLocal(new Date(Date.now() + d * 864e5).toISOString());
 
 export const paradaFalsa = (orden: number, [tipo, pedidoId]: [ParadaRutaDTO["tipo"], number], extra: Partial<ParadaRutaDTO> = {}): ParadaRutaDTO => ({
-  orden, tipo, pedidoId, lat: 18.5, lng: -69.9, direccion: `Calle ${pedidoId}, Santo Domingo`, horaEstimada: "2026-11-12T13:30:00Z", completadaEn: null,
+  orden, tipo, pedidoId, lat: 18.5, lng: -69.9, direccion: `Calle ${pedidoId}, Santo Domingo`, horaEstimada: "2026-11-12T13:30:00Z", completadaEn: null, recibidoPor: null,
   pesoKg: 1200, volumenM3: 4.5, estadoPedido: "ASIGNADO",
   contacto: { empresa: `Empresa ${pedidoId}`, sucursal: "Central", telefono: "809-555-0101" }, ...extra,
 });

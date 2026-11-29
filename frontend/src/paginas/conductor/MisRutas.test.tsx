@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { screen, within } from "@testing-library/react";
 import { montarConApi } from "../../test/montar";
 import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 describe("Mis rutas", () => {
-  it("separa hoy, próximas y completadas de los últimos 7 días", async () => {
+  it("separa hoy, próximas y todo el historial de completadas, la más reciente primero", async () => {
     const hoy = rutaFalsa(26, { progreso: { hechas: 2, total: 4 }, paradas: [
       paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }),
       paradaFalsa(1, ["RECOGIDA", 142], { completadaEn: "2026-11-12T12:40:00Z", direccion: "Los Alcarrizos, SD" }),
@@ -32,10 +33,11 @@ describe("Mis rutas", () => {
     expect(within(secProx).getByText("2 · 74 km")).toBeTruthy();
 
     const secHechas = screen.getByRole("region", { name: "Completadas" });
-    expect(within(secHechas).getByText("R-0020")).toBeTruthy();
+    expect(within(secHechas).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["R-0020", "/conductor/rutas/20"], ["R-0010", "/conductor/rutas/10"],
+    ]);
     expect(within(secHechas).getByText("1 de 2")).toBeTruthy();
-    expect(within(secHechas).getByText("COMPLETADA")).toBeTruthy();
-    expect(screen.queryByText("R-0010")).toBeNull();
+    expect(within(secHechas).getAllByText("COMPLETADA")).toHaveLength(2);
     expect(screen.queryByText(/RD\$/)).toBeNull();
   });
 
@@ -43,6 +45,21 @@ describe("Mis rutas", () => {
     montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas", api: { "GET /rutas": { cuerpo: [] } } });
     expect(await screen.findByText("No tienes rutas para hoy")).toBeTruthy();
     expect(screen.getByText("No hay rutas próximas")).toBeTruthy();
-    expect(screen.getByText("No hay rutas completadas en los últimos 7 días")).toBeTruthy();
+    expect(screen.getByText("Todavía no has completado rutas")).toBeTruthy();
+  });
+
+  it("abre una ruta completada: paradas con hora real y quién recibió, sin costos, y vuelve a Mis rutas", async () => {
+    const hecha = rutaFalsa(20, { estadoOperativo: "COMPLETADA", fechaRecogida: dia(-30), progreso: { hechas: 2, total: 2 }, paradas: [
+      paradaFalsa(0, ["RECOGIDA", 130], { completadaEn: "2026-10-30T13:10:00Z" }),
+      paradaFalsa(1, ["ENTREGA", 130], { completadaEn: "2026-10-30T15:45:00Z", recibidoPor: "María Rosario" }),
+    ] });
+    const { router } = montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas", api: { "GET /rutas": { cuerpo: [hecha] } } });
+    await userEvent.click(await screen.findByRole("link", { name: "R-0020" }));
+    expect(router.state.location.pathname).toBe("/conductor/rutas/20");
+    const paradas = within(await screen.findByRole("table", { name: "Paradas" }));
+    expect(paradas.getByText("09:10")).toBeTruthy();
+    expect(paradas.getByText("11:45 · recibió María Rosario")).toBeTruthy();
+    expect(screen.queryByText("COSTO DE LA RUTA")).toBeNull();
+    expect(screen.getByRole("link", { name: "Volver a rutas" }).getAttribute("href")).toBe("/conductor/rutas");
   });
 });

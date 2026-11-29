@@ -29,6 +29,12 @@ function Costo({ r }: { r: RutaDTO }) {
   );
 }
 
+/** Hora real y, en las entregas, quién recibió. */
+function Hecha({ p }: { p: ParadaRutaDTO }) {
+  if (!p.completadaEn) return null;
+  return <span className={comun.tenue}>{`${hora(p.completadaEn)}${p.recibidoPor ? ` · recibió ${p.recibidoPor}` : ""}`}</span>;
+}
+
 type PropsFila = { p: ParadaRutaDTO; conEstado: boolean; ahora: boolean };
 
 function FilaParada({ p, conEstado, ahora }: PropsFila) {
@@ -41,7 +47,7 @@ function FilaParada({ p, conEstado, ahora }: PropsFila) {
       <td className={comun.mono}>{kg(p.pesoKg)}</td>
       <td className={comun.mono}>{m3(p.volumenM3)}</td>
       <td className={comun.mono}>{p.horaEstimada ? hora(p.horaEstimada) : "—"}</td>
-      {conEstado && <td><Insignia {...estadoParada({ hecha: p.completadaEn !== null }, ahora)} /></td>}
+      {conEstado && <td><Insignia {...estadoParada({ hecha: p.completadaEn !== null }, ahora)} /><Hecha p={p} /></td>}
     </tr>
   );
 }

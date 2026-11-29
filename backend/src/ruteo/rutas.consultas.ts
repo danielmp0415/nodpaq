@@ -76,13 +76,14 @@ export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
   return (await cargarPlanes([ruta]))[0].plan;
 }
 
-export type ParadaRutaDTO = ParadaPlan & { pesoKg: number; volumenM3: number; estadoPedido: EstadoPedido; contacto: ContactoPedido["contacto"] };
+// recibidoPor: quién firmó la entrega (solo en paradas ENTREGA ya hechas).
+export type ParadaRutaDTO = ParadaPlan & { pesoKg: number; volumenM3: number; estadoPedido: EstadoPedido; contacto: ContactoPedido["contacto"]; recibidoPor: string | null };
 export type RutaDTO = Progreso & {
   id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null;
   distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; horaSalida: string;
   capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
 };
-type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta> };
+type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string> };
 const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? { nombre: c.nombre, telefono: c.telefono } : null);
 
 function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
@@ -90,7 +91,8 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
   const paradas = plan.paradas.map((p): ParadaRutaDTO => {
     const { estado, contacto } = extras.contactos.get(p.pedidoId)!;
     const { pesoKg, volumenM3 } = cargas.get(p.pedidoId)!;
-    return { ...p, pesoKg, volumenM3, estadoPedido: estado, contacto };
+    const recibidoPor = p.tipo === "ENTREGA" ? extras.recibidos.get(p.pedidoId) ?? null : null;
+    return { ...p, pesoKg, volumenM3, estadoPedido: estado, contacto, recibidoPor };
   });
   return {
     id: ruta.id, estado: plan.estado, estadoOperativo: plan.estadoOperativo, progreso: plan.progreso, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
@@ -103,8 +105,12 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
 export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
   const planes = await cargarPlanes(rutas);
   const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
-  const [contactos, conductores] = await Promise.all([contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId))]);
-  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores }));
+  const [contactos, conductores, entregas] = await Promise.all([
+    contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)),
+    prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, select: { pedidoId: true, recibidoPor: true } }),
+  ]);
+  const recibidos = new Map(entregas.map((e) => [e.pedidoId, e.recibidoPor]));
+  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos }));
 }
 
 /** Rutas que deja ver `filtro` (de `rutasVisibles`), opcionalmente solo las del día local `fecha` (YYYY-MM-DD). */

@@ -91,6 +91,7 @@ export const rutas: RouteObject[] = [
         children: [{ element: <Layout />, children: [
           { path: "/conductor", element: <RutaDeHoy /> },
           { path: "/conductor/rutas", element: <MisRutas /> },
+          { path: "/conductor/rutas/:id", element: <DetalleRuta /> },
           { path: "/conductor/rutas/:rutaId/paradas/:pedidoId/entrega", element: <ConfirmarEntrega /> },
           { path: "/conductor/rutas/:rutaId/incidencia", element: <ReportarIncidencia /> },
           { path: "/conductor/perfil", element: <Perfil /> },

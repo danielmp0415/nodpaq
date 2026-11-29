@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { listarRutas, type RutaDTO } from "../../api/rutas";
 import { estadoRuta, Insignia } from "../../componentes/Insignia";
-import { codigoRuta, diaLocal, fechaCorta, hora, km } from "../../lib/formato";
+import { codigoRuta, fechaCorta, hora, km } from "../../lib/formato";
 import { paradaActual } from "../../lib/paradaActual";
 import { nombreCorto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
@@ -10,8 +10,6 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { hoy } from "./RutaDeHoy";
 import estilos from "./RutaDeHoy.module.css";
-
-const DIA_MS = 864e5;
 
 const recorrido = (r: RutaDTO) =>
   `${nombreCorto(r.paradas[0]?.direccion ?? "")} → ${nombreCorto(r.paradas[r.paradas.length - 1]?.direccion ?? "")}`;
@@ -67,7 +65,7 @@ function Completadas({ rutas }: { rutas: RutaDTO[] }) {
           const entregas = r.paradas.filter((p) => p.tipo === "ENTREGA");
           return (
             <tr key={r.id}>
-              <td className={comun.mono}>{codigoRuta(r.id)}</td>
+              <td className={comun.mono}><Link className={comun.enlace} to={`/conductor/rutas/${r.id}`}>{codigoRuta(r.id)}</Link></td>
               <td className={comun.mono}>{fechaCorta(r.fechaRecogida)}</td>
               <td className={comun.mono}>{r.placa}</td>
               <td>{recorrido(r)}</td>
@@ -91,18 +89,17 @@ function Seccion({ titulo, nota, vacio, hay, children }: { titulo: string; nota?
   );
 }
 
-// Las fechas "YYYY-MM-DD" se comparan como texto.
+// Las fechas "YYYY-MM-DD" se comparan como texto. Completadas: todo el historial, la más reciente primero.
 function separar(rutas: RutaDTO[]) {
-  const desde = diaLocal(new Date(Date.now() - 7 * DIA_MS).toISOString());
   const completada = (r: RutaDTO) => r.estadoOperativo === "COMPLETADA";
   return {
     hoy: rutas.filter((r) => r.fechaRecogida === hoy() && !completada(r)),
     proximas: rutas.filter((r) => r.fechaRecogida > hoy()),
-    completadas: rutas.filter((r) => completada(r) && r.fechaRecogida >= desde && r.fechaRecogida <= hoy()),
+    completadas: rutas.filter(completada).reverse(),
   };
 }
 
-// C1: mi ruta de hoy, las próximas y las completadas de la última semana.
+// C1: mi ruta de hoy, las próximas y el historial de completadas (cada una abre su detalle).
 export function MisRutas() {
   const { datos, error, recargar } = useDatos(() => listarRutas(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
@@ -116,7 +113,7 @@ export function MisRutas() {
         {g.hoy.length === 0 ? <p className={estilos.aviso}>No tienes rutas para hoy</p> : g.hoy.map((r) => <Hoy key={r.id} r={r} />)}
       </section>
       <Seccion titulo="Próximas" vacio="No hay rutas próximas" hay={g.proximas.length > 0}><Proximas rutas={g.proximas} /></Seccion>
-      <Seccion titulo="Completadas" nota="Últimos 7 días." vacio="No hay rutas completadas en los últimos 7 días" hay={g.completadas.length > 0}><Completadas rutas={g.completadas} /></Seccion>
+      <Seccion titulo="Completadas" nota="Toca una ruta para ver sus paradas y entregas." vacio="Todavía no has completado rutas" hay={g.completadas.length > 0}><Completadas rutas={g.completadas} /></Seccion>
     </div>
   );
 }

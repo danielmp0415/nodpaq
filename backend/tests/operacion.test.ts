@@ -86,6 +86,18 @@ describe("recogida y entrega", () => {
     expect(tipos).toEqual(["RECOGIDA", "ENTREGA"]);
   });
 
+  it("el conductor sigue viendo la ruta completada, con quién recibió cada entrega", async () => {
+    const { id, rutaId } = await cerrado();
+    await recoger(id);
+    await entregar(id);
+    type Parada = { tipo: string; completadaEn: string | null; recibidoPor: string | null };
+    const rutas = (await get("/rutas", conductor)).body as { id: number; estadoOperativo: string; costoTotal?: number; paradas: Parada[] }[];
+    const ruta = rutas.find((r) => r.id === rutaId)!;
+    expect(ruta).toMatchObject({ estadoOperativo: "COMPLETADA" });
+    expect(ruta.costoTotal).toBeUndefined();
+    expect(ruta.paradas.map((p) => [p.tipo, p.recibidoPor])).toEqual([["RECOGIDA", null], ["ENTREGA", "María Rosario"]]);
+  });
+
   it("entrega sin foto y con bultos incompletos también vale; foto-entrega → 404", async () => {
     const { id } = await cerrado();
     await recoger(id);

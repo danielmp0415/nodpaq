@@ -9,7 +9,7 @@ const dia = (d: number) => {
   return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
 };
 const parada = (orden: number, [tipo, pedidoId]: [ParadaRutaDTO["tipo"], number], extra: Partial<ParadaRutaDTO> = {}): ParadaRutaDTO => ({
-  orden, tipo, pedidoId, lat: 0, lng: 0, direccion: `Calle ${pedidoId}`, horaEstimada: null, completadaEn: null, pesoKg: 1200, volumenM3: 4.5,
+  orden, tipo, pedidoId, lat: 0, lng: 0, direccion: `Calle ${pedidoId}`, horaEstimada: null, completadaEn: null, recibidoPor: null, pesoKg: 1200, volumenM3: 4.5,
   estadoPedido: "ASIGNADO", contacto: { empresa: `Empresa ${pedidoId}`, sucursal: "Central", telefono: null }, ...extra,
 });
 const ruta = (id: number, extra: Partial<RutaDTO> = {}): RutaDTO => ({
