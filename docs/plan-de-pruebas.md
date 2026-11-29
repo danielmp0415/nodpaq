@@ -26,8 +26,10 @@ Demostrar que el MVP cumple los requerimientos funcionales (RF-01 a RF-08) y no 
 | 1.6.1 | Unitarias | Funciones puras: precio, inserción, horarios, fechas, formato, reducción de foto, orden de carga | Vitest | `npm test` (automático) | Hecho |
 | 1.6.2 | Integración | API + base de datos real (PostgreSQL de prueba): endpoints, permisos, transacciones, jobs | Vitest + Supertest + Prisma | `npm test` en backend (automático) | Hecho |
 | 1.6.2 | Integración UI | Pantallas React con la API simulada: formularios, navegación, errores, roles | Vitest + Testing Library | `npm test` en frontend (automático) | Hecho |
-| 1.6.3 | Funcionales / E2E | Flujos completos de punta a punta en el sistema levantado con Docker | Guiones manuales (sección 6) | Manual, con datos semilla | Pendiente de ejecutar |
-| 1.6.4 | No funcionales | Seguridad, rendimiento, confiabilidad, móvil (RNF) | Tests automáticos + mediciones (sección 7) | Mixto | Parcial |
+| 1.6.3 | Funcionales / E2E | Flujos completos de punta a punta en el sistema levantado con Docker, en el navegador | **Playwright** (sección 6) | Automático contra Docker con datos semilla; los casos con correo o espera se verifican a mano | Pendiente |
+| 1.6.3 | API de caja negra | Endpoints del sistema levantado: contrato, códigos de error, permisos por rol | **Postman** + Newman | Colección ejecutable por línea de comandos | Pendiente |
+| 1.6.4 | No funcionales | Rendimiento, confiabilidad, móvil y accesibilidad (RNF) | Tests automáticos + **Lighthouse** + mediciones (sección 7) | Mixto | Parcial |
+| 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y pruebas manuales de ataque (sección 7.1) | **OWASP ZAP** (automático) + **Burp Suite Community** (manual) | Contra Docker en local, nunca contra un servidor ajeno | Pendiente |
 | 1.6.5 | Usabilidad | Facilidad de uso con usuarios reales | Tareas guiadas + cuestionario SUS (sección 8) | Manual, 5 participantes | Pendiente |
 | 1.6.6 | Validación técnica del diseño | Arquitectura, modelo de datos y separación de módulos | Revisión + tests de esquema y alcance | Mixto | Hecho |
 | 1.6.7 | Corrección de defectos | Registro y cierre de fallos | GitHub (rama `fix/*` + PR + CI) | Continuo | Hecho |
@@ -117,7 +119,17 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 
 ## 6. Pruebas funcionales de punta a punta (WBS 1.6.3)
 
-Se ejecutan a mano sobre el sistema levantado con Docker y los datos semilla. Cada caso se registra con su resultado (Pasa / Falla), la fecha y, si falla, el número del issue en GitHub.
+Se automatizan con **Playwright** (carpeta `e2e/` en la raíz) sobre el sistema levantado con Docker y los datos semilla:
+
+- Corre en Chromium de escritorio y en un perfil móvil (Pixel 7). Las pantallas del conductor usan el perfil móvil (RNF-07).
+- Cada caso guarda una captura de pantalla y una traza, que sirven de evidencia para el informe (`npx playwright show-report`).
+- Lo que Playwright no puede ver directamente se resuelve así:
+  - **Correos:** se revisan en la bandeja de prueba del SMTP de desarrollo.
+  - **Paso del tiempo (cierre de rutas):** se fuerza ejecutando los jobs.
+  - Si alguno queda manual, se marca "Manual" en la columna Resultado.
+- Cada caso se registra con su resultado (Pasa / Falla), la fecha y, si falla, el número del issue en GitHub.
+
+**Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba con cada rol que los recursos ajenos respondan 404 (RNF-08). Se ejecuta con `npx newman run`, y el reporte HTML sirve de evidencia.
 
 | ID | Rol | Flujo | Resultado esperado | Req. | Prioridad | Resultado |
 |---|---|---|---|---|---|---|
@@ -155,7 +167,40 @@ Se ejecutan a mano sobre el sistema levantado con Docker y los datos semilla. Ca
 | RNF-07 Móvil e integridad | Pantallas del conductor en un teléfono; la foto se reduce; la entrega es idempotente | Usable a 360 px; foto de 10 MB o menos; un solo registro | `reducirFoto.test.ts`, `operacion.test.ts` | E2E-11 y E2E-12 en un teléfono real |
 | RNF-08 Control de acceso | Filtrar por rol y organización; 404 fuera del alcance; el conductor no ve precios | Sin fugas | `alcance.test.ts`, `errores.test.ts`, `MisRutas.test.tsx` | E2E-20 |
 
-Además, se corre **Lighthouse** de Chrome (Rendimiento, Accesibilidad, Buenas prácticas) en el login, la lista de pedidos y la ruta del conductor en modo móvil. Meta: Accesibilidad de 90 o más.
+**Lighthouse** (Chrome DevTools, o `npx lighthouse <url> --preset=desktop|--form-factor=mobile`):
+
+- Se corre en el login, la lista de pedidos, la creación de pedido y la ruta del conductor (en modo móvil).
+- Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más. El Rendimiento se mide en el entorno de desarrollo, que no está optimizado.
+
+### 7.1 Pruebas de seguridad (OWASP ZAP y Burp Suite)
+
+Todas se hacen contra el sistema en local (`localhost`), nunca contra un servidor que no sea del proyecto.
+
+**OWASP ZAP**, escaneo automático:
+
+1. **Baseline (pasivo) del frontend y la API.** Comando: `docker run --rm --network host zaproxy/zap-stable zap-baseline.py -t http://localhost:5173 -r zap-baseline.html`.
+2. **Escaneo activo autenticado de la API.**
+   - Se importa la colección de Postman o la lista de endpoints.
+   - Se agrega la cabecera `Authorization: Bearer <token>` de un usuario de cada rol, porque la API usa un token JWT.
+   - Se corre el *Active Scan*.
+
+Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se justifica por escrito (por ejemplo, la cabecera CSP del servidor de desarrollo de Vite).
+
+**Burp Suite Community**, pruebas manuales dirigidas con Proxy y Repeater:
+
+| ID | OWASP Top 10 (2021) | Prueba | Esperado | Req. |
+|---|---|---|---|---|
+| SEC-01 | A01 Control de acceso | Cambiar el ID de un pedido, una ruta o una factura por uno de otra empresa | 404, sin datos ajenos | RNF-08 |
+| SEC-02 | A01 Control de acceso | Usar el token de un CLIENTE en endpoints de ADMIN_PLATAFORMA o de transportista | 403 o 404 | RF-01.8 |
+| SEC-03 | A01 Control de acceso | Pedir como conductor una ruta y buscar campos de precio o costo en la respuesta | Sin precios | RNF-08 |
+| SEC-04 | A04 Diseño inseguro | Modificar en la petición el precio, el volumen o el estado de un pedido | El servidor lo ignora o lo rechaza; recalcula el precio | RF-04.1 |
+| SEC-05 | A04 Diseño inseguro | Repetir la petición de confirmar entrega (Repeater) | Se registra una sola vez | RNF-07 |
+| SEC-06 | A07 Fallas de autenticación | Probar claves con Intruder sobre `/auth/login` | 429 a partir del sexto intento | RNF-01 |
+| SEC-07 | A07 Fallas de autenticación | Probar códigos de 2FA y reusar un enlace de recuperación | Se invalida a los 5 intentos; el enlace sirve una sola vez | RF-01.5, RF-01.6 |
+| SEC-08 | A07 Fallas de autenticación | Token JWT alterado, vencido o con firma `none` | 401 | RF-01.3 |
+| SEC-09 | A03 Inyección | Comillas y SQL en la búsqueda, en direcciones y en notas; HTML o script en textos que se muestran | Sin error 500 ni ejecución de script | — |
+| SEC-10 | A05 Configuración insegura | Revisar las cabeceras de respuesta | `X-Content-Type-Options`, sin `X-Powered-By` (helmet) | RNF-01 |
+| SEC-11 | A08 Integridad | Subir como foto de entrega un archivo que no es imagen o que pesa más de 10 MB | Rechazado | RNF-07 |
 
 ## 8. Pruebas de usabilidad (WBS 1.6.5)
 
@@ -213,5 +258,9 @@ Las dos coberturas superan el mínimo del 80 % en las cuatro métricas.
 | Prueba | Resultado |
 |---|---|
 | E2E (sección 6) | __ de 20 casos pasan; defectos encontrados: __ |
-| No funcionales (sección 7) | Login __ s · Pedido __ s · Inserción __ s · Lighthouse Accesibilidad __ |
+| Playwright | __ de 20 casos automatizados pasan |
+| Postman / Newman | __ peticiones, __ aserciones pasan · tiempo medio __ ms |
+| No funcionales (sección 7) | Login __ s · Pedido __ s · Inserción __ s · Lighthouse: Accesibilidad __, Buenas prácticas __, Rendimiento __ |
+| OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
+| Burp Suite (SEC-01 a SEC-11) | __ de 11 pasan |
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
