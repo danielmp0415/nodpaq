@@ -11,7 +11,7 @@ BEGIN;
 -- Limpia los datos existentes y reinicia los contadores de IDs
 TRUNCATE TABLE
     codigo_verificacion, incidencia, liquidacion, pago, factura,
-    notificacion, foto_entrega, confirmacion_entrega, parada, solicitud,
+    notificacion, calificacion, foto_entrega, confirmacion_entrega, parada, solicitud,
     ruta, usuario_admin, usuario_conductor, usuario_cliente, vehiculo,
     conductor, transportista, sucursal, cliente, tipo_incidencia, tipo_usuario
 RESTART IDENTITY CASCADE;

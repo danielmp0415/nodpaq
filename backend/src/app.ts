@@ -13,6 +13,7 @@ import { manejadorErrores } from "./http/errores.js";
 import { adminRouter } from "./admin.routes.js";
 import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
 import { rutasRouter } from "./ruteo/rutas.routes.js";
+import { calificacionesRouter } from "./core/calificaciones/calificaciones.routes.js";
 import { incidenciasRouter, tiposIncidenciaRouter } from "./ruteo/incidencias.routes.js";
 
 // POST /pedidos/:id/entrega lee su cuerpo (con la foto) en su propia ruta, después de autenticar.
@@ -47,6 +48,7 @@ export function createApp(): Express {
   app.use("/panel", panelRouter);
   app.use("/rutas", rutasRouter);
   app.use("/incidencias", incidenciasRouter);
+  app.use("/calificaciones", calificacionesRouter);
   app.use("/tipos-incidencia", tiposIncidenciaRouter);
   app.use("/admin/transportistas", transportistasAdminRouter);
   if (process.env.NODE_ENV !== "production") app.use("/admin", adminRouter);

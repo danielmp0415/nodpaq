@@ -92,6 +92,7 @@ model Conductor {
   transportista   Transportista         @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_conductor_transportista")
   rutas           Ruta[]
   usuario         UsuarioTransportista?
+  calificaciones  Calificacion[]
 
   @@map("conductor")
 }
@@ -125,7 +126,7 @@ model UsuarioCliente {
   clave         String      @map("clave_cliente") @db.VarChar(255)
   estado        String      @map("estado_usuario_cliente") @db.VarChar(20)
   dosPasos      Boolean     @default(false) @map("dos_pasos_activo_usuario_cliente")
-  versionSesion Int @default(0) @map("version_sesion_usuario_cliente")
+  versionSesion Int         @default(0) @map("version_sesion_usuario_cliente")
   empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_cliente")
   sucursal      Sucursal?   @relation(fields: [sucursalId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_sucursal")
   tipoUsuario   TipoUsuario @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_tipo")
@@ -146,7 +147,7 @@ model UsuarioTransportista {
   clave           String        @map("clave_transportista") @db.VarChar(255)
   estado          String        @map("estado_usuario_transportista") @db.VarChar(20)
   dosPasos        Boolean       @default(false) @map("dos_pasos_activo_usuario_transportista")
-  versionSesion Int @default(0) @map("version_sesion_usuario_transportista")
+  versionSesion   Int           @default(0) @map("version_sesion_usuario_transportista")
   conductorId     Int?          @unique @map("id_conductor_transportista")
   conductor       Conductor?    @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_conductor")
   tipoUsuario     TipoUsuario   @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_tipo")
@@ -167,7 +168,7 @@ model UsuarioAdmin {
   estado        String       @map("estado_admin_sistema") @db.VarChar(20)
   creadoEn      DateTime     @default(now()) @map("fecha_registro_admin_sistema") @db.Timestamp(6)
   dosPasos      Boolean      @default(false) @map("dos_pasos_activo_admin_sistema")
-  versionSesion Int @default(0) @map("version_sesion_admin_sistema")
+  versionSesion Int          @default(0) @map("version_sesion_admin_sistema")
   tipoUsuario   TipoUsuario  @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_admin_tipo")
   codigos       Codigo[]
   incidencias   Incidencia[]
@@ -234,6 +235,7 @@ model Pedido {
   ruta                  Ruta?          @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_ruta")
   paradas               ParadaRuta[]
   entrega               Entrega?
+  calificacion          Calificacion?
   notificaciones        Notificacion[]
   factura               Factura?
   incidencias           Incidencia[]
@@ -266,6 +268,21 @@ model Entrega {
   fotos           FotoEntrega[]
 
   @@map("confirmacion_entrega")
+}
+
+model Calificacion {
+  id            Int       @id @default(autoincrement()) @map("id_calificacion")
+  pedidoId      Int       @unique @map("id_solicitud_calificacion")
+  conductorId   Int       @map("id_conductor_calificacion")
+  notaConductor Int       @map("nota_conductor_calificacion") @db.SmallInt
+  notaServicio  Int       @map("nota_servicio_calificacion") @db.SmallInt
+  comentario    String?   @map("comentario_calificacion") @db.VarChar(500)
+  creadaEn      DateTime  @default(now()) @map("fecha_calificacion") @db.Timestamp(6)
+  pedido        Pedido    @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calificacion_solicitud")
+  conductor     Conductor @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_calificacion_conductor")
+
+  @@index([conductorId], map: "ix_calificacion_conductor")
+  @@map("calificacion")
 }
 
 model FotoEntrega {

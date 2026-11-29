@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, fotoDeEntrega } from "./operacion.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
+import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
 import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { cotizarPedido, crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
@@ -45,6 +46,10 @@ const clientes = requireAuth("ADMIN_CLIENTE", "CLIENTE");
 pedidosRouter.post("/:id/cancelar", clientes, async (req, res) => {
   res.json(await cancelarPedido(req.usuario, parametros.parse(req.params).id));
 });
+pedidosRouter.post("/:id/calificacion", clientes, async (req, res) => {
+  res.json(await calificarPedido(req.usuario, parametros.parse(req.params).id, esquemaCalificacion.parse(req.body)));
+});
+
 const pago = z.object({ simularFallo: z.boolean().default(false) });
 
 pedidosRouter.post("/:id/factura/pagar", clientes, async (req, res) => {

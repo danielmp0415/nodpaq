@@ -22,6 +22,7 @@ export async function listarTransportistas(estado?: EstadoTransportista) {
     direccion: t.direccion,
     estado: t.estado,
     camiones: t._count.camiones,
+    calificacion: t.calificacion?.toNumber() ?? null,
     creadoEn: t.creadoEn.toISOString(),
   }));
 }

@@ -32,7 +32,7 @@ export const esquemaNuevoPedido = z.object({
 });
 export type NuevoPedido = z.infer<typeof esquemaNuevoPedido>;
 
-const incluir = { creadoPor: { include: { sucursal: true } }, ruta: { select: { estado: true } } } satisfies Prisma.PedidoInclude;
+const incluir = { creadoPor: { include: { sucursal: true } }, ruta: { select: { estado: true } }, calificacion: true } satisfies Prisma.PedidoInclude;
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
 
@@ -69,6 +69,7 @@ function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
     ventanaRecogida: ventanaDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
     codigoEntrega: codigoEntrega(p.id), recogidoEn: recogida?.real?.toISOString() ?? null,
     entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn,
+    calificacion: p.calificacion && { notaConductor: p.calificacion.notaConductor, notaServicio: p.calificacion.notaServicio, comentario: p.calificacion.comentario },
   };
 }
 export type PedidoDTO = ReturnType<typeof aDTO>;
