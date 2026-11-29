@@ -23,19 +23,22 @@ async function pedidosDelAlcance(u: UsuarioSesion): Promise<Fila[]> {
       creadoPor: { select: { sucursalId: true } },
     },
   });
+  // Un cancelado no gasta ni ahorra (su cargo, si lo hubo, va en su factura).
+  const monto = (f: { estado: string }, d: { toNumber(): number } | null) => (f.estado === EstadoPedido.CANCELADO ? 0 : d?.toNumber() ?? 0);
   return filas.map(({ precioCotizado, precioIndividual, creadoPor, ...f }) => ({
-    ...f, cotizado: precioCotizado?.toNumber() ?? 0, individual: precioIndividual?.toNumber() ?? 0, sucursalId: creadoPor.sucursalId,
+    ...f, cotizado: monto(f, precioCotizado), individual: monto(f, precioIndividual), sucursalId: creadoPor.sucursalId,
   }));
 }
 
 const suma = (filas: Fila[], valor: (f: Fila) => number) => filas.reduce((s, f) => s + valor(f), 0);
+const terminados: string[] = [EstadoPedido.ENTREGADO, EstadoPedido.CANCELADO];
 const porRecoger: string[] = [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO];
 
 /** Activos y montos del mes (sin redondear) de un grupo de pedidos. */
 function delMes(filas: Fila[], desde: Date) {
   const mes = filas.filter((f) => f.creadoEn >= desde);
   const gastoMes = suma(mes, (f) => f.cotizado);
-  return { pedidosActivos: filas.filter((f) => f.estado !== EstadoPedido.ENTREGADO).length, gastoMes, ahorroMes: suma(mes, (f) => f.individual) - gastoMes };
+  return { pedidosActivos: filas.filter((f) => !terminados.includes(f.estado)).length, gastoMes, ahorroMes: suma(mes, (f) => f.individual) - gastoMes };
 }
 
 /** La próxima recogida (desde hoy) y los 4 pedidos más nuevos, como PedidoDTO. */
@@ -82,9 +85,9 @@ export async function panelEmpresa(u: UsuarioSesion, ahora = new Date()) {
 
 async function pedidosDePlataforma() {
   const [pedidosActivos, enRuta, precios] = await Promise.all([
-    prisma.pedido.count({ where: { estado: { not: EstadoPedido.ENTREGADO } } }),
+    prisma.pedido.count({ where: { estado: { notIn: terminados } } }),
     prisma.pedido.count({ where: { estado: EstadoPedido.EN_TRANSITO } }),
-    prisma.pedido.aggregate({ _sum: { precioCotizado: true, precioIndividual: true } }),
+    prisma.pedido.aggregate({ where: { estado: { not: EstadoPedido.CANCELADO } }, _sum: { precioCotizado: true, precioIndividual: true } }),
   ]);
   const { precioCotizado, precioIndividual } = precios._sum;
   return { pedidosActivos, enRuta, ahorroTotal: round2((precioIndividual?.toNumber() ?? 0) - (precioCotizado?.toNumber() ?? 0)) };

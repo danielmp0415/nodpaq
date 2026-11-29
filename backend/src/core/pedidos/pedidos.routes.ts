@@ -3,6 +3,7 @@ import { AppError } from "../../http/errores.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, fotoDeEntrega } from "./operacion.service.js";
+import { cancelarPedido } from "./cancelacion.service.js";
 import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { cotizarPedido, crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
@@ -40,6 +41,10 @@ pedidosRouter.get("/:id/factura", lectores, async (req, res) => {
 });
 
 const clientes = requireAuth("ADMIN_CLIENTE", "CLIENTE");
+
+pedidosRouter.post("/:id/cancelar", clientes, async (req, res) => {
+  res.json(await cancelarPedido(req.usuario, parametros.parse(req.params).id));
+});
 const pago = z.object({ simularFallo: z.boolean().default(false) });
 
 pedidosRouter.post("/:id/factura/pagar", clientes, async (req, res) => {

@@ -15,7 +15,7 @@ import comun from "./DetallePedido.module.css";
 import estilos from "./Recibo.module.css";
 
 function Cabecera({ f }: { f: FacturaDTO }) {
-  const recogida = [fechaLarga(f.ruta.fechaRecogida), ...(f.pedido.horaRecogidaEstimada ? [hora(f.pedido.horaRecogidaEstimada)] : [])].join(" · ");
+  const recogida = [fechaLarga(f.ruta?.fechaRecogida ?? f.pedido.fechaRecogida), ...(f.pedido.horaRecogidaEstimada ? [hora(f.pedido.horaRecogidaEstimada)] : [])].join(" · ");
   return (
     <>
       <div className={estilos.titulo}><span>RECIBO-MANIFIESTO</span><strong>{f.numero}</strong></div>
@@ -24,7 +24,7 @@ function Cabecera({ f }: { f: FacturaDTO }) {
         <Fila rotulo="CLIENTE">{f.empresa.nombre}</Fila>
         <Fila rotulo="RNC">{f.empresa.rnc}</Fila>
         <Fila rotulo="PEDIDO">{codigoPedido(f.pedido.id)}</Fila>
-        <Fila rotulo="RUTA">{`${codigoRuta(f.ruta.id)} · ${f.ruta.placa}`}</Fila>
+        <Fila rotulo="RUTA">{f.ruta ? `${codigoRuta(f.ruta.id)} · ${f.ruta.placa}` : "—"}</Fila>
         <Fila rotulo="TRAYECTO">{trayecto(f.pedido)}</Fila>
         <Fila rotulo="RECOGIDA">{recogida}</Fila>
         <Fila rotulo="EMITIDO">{`${fechaLarga(f.emitidaEn)} · ${hora(f.emitidaEn)}`}</Fila>
@@ -33,20 +33,25 @@ function Cabecera({ f }: { f: FacturaDTO }) {
   );
 }
 
-function Desglose({ d }: { d: FacturaDTO["desglose"] }) {
+const Reparto = ({ d }: { d: FacturaDTO["desglose"] }) => (
+  <div className={estilos.bloque}>
+    <Fila rotulo="Distancia de tu pedido">{km(d.distanciaPedidoKm)}</Fila>
+    <Fila rotulo="Costo total de la ruta">{moneda(d.costoRuta)}</Fila>
+    <Fila rotulo="Tu ton-km">{decimal1(d.tonKm)}</Fila>
+    <Fila rotulo="Participación">{porcentaje2(d.participacion)}</Fila>
+  </div>
+);
+
+// Un pedido cancelado solo factura el cargo por cancelar: sin reparto de la ruta ni ahorro.
+function Desglose({ d, cancelado }: { d: FacturaDTO["desglose"]; cancelado: boolean }) {
   return (
     <>
+      {!cancelado && <Reparto d={d} />}
       <div className={estilos.bloque}>
-        <Fila rotulo="Distancia de tu pedido">{km(d.distanciaPedidoKm)}</Fila>
-        <Fila rotulo="Costo total de la ruta">{moneda(d.costoRuta)}</Fila>
-        <Fila rotulo="Tu ton-km">{decimal1(d.tonKm)}</Fila>
-        <Fila rotulo="Participación">{porcentaje2(d.participacion)}</Fila>
-      </div>
-      <div className={estilos.bloque}>
-        <Fila rotulo="Subtotal">{moneda(d.precio)}</Fila>
+        <Fila rotulo={cancelado ? "Cargo por cancelación" : "Subtotal"}>{moneda(d.precio)}</Fila>
         <Fila rotulo="ITBIS">{moneda(d.itbis)}</Fila>
         <div className={estilos.total}><span>TOTAL</span><span>{moneda(d.total)}</span><Insignia tono="secundario" texto="FINAL" /></div>
-        <Fila rotulo="Ahorro vs. envío individual" className={comun.ahorro}>{moneda(d.ahorro)}</Fila>
+        {!cancelado && <Fila rotulo="Ahorro vs. envío individual" className={comun.ahorro}>{moneda(d.ahorro)}</Fila>}
       </div>
       <p className={estilos.tenue}>Prototipo académico. No procesa pagos reales.</p>
     </>
@@ -89,7 +94,7 @@ export function Recibo() {
   if (!datos.factura) return <section className={comun.tarjeta}><p className={comun.ayuda}>El recibo se emite cuando la ruta cierra</p></section>;
   return (
     <div className={estilos.recibo}>
-      <article className={estilos.papel}><Cabecera f={datos.factura} /><Desglose d={datos.factura.desglose} /></article>
+      <article className={estilos.papel}><Cabecera f={datos.factura} /><Desglose d={datos.factura.desglose} cancelado={datos.factura.pedido.estado === "CANCELADO"} /></article>
       <div className={estilos.lado}>
         <Pago factura={datos.factura} alPagar={recargar} />
         <Boton variante="secundario" className={estilos.imprimir} onClick={() => window.print()}>Imprimir</Boton>

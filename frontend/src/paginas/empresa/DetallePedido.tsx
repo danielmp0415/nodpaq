@@ -11,6 +11,7 @@ import { trayecto } from "../../lib/texto";
 import { useBases } from "../../lib/bases";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar, PedidoNoEncontrado } from "../Errores";
+import { CancelarPedido } from "./CancelarPedido";
 import estilos from "./DetallePedido.module.css";
 
 /** El pedido que cargó el detalle, para las pestañas (Resumen, Plan de ruta, Recibo). */
@@ -21,9 +22,9 @@ export const Fila = ({ rotulo, children, className = "" }: PropsFila) => (
   <div className={`${estilos.fila} ${className}`}><span>{rotulo}</span><span className={estilos.valor}>{children}</span></div>
 );
 
-function Encabezado({ pedido }: { pedido: PedidoDTO }) {
+function Encabezado({ pedido, recargar }: { pedido: PedidoDTO; recargar: () => void }) {
   const estado = estadoPedido(pedido.estado);
-  const lista = useBases().pedidos;
+  const { pedidos: lista, plataforma } = useBases();
   const base = `${lista}/${pedido.id}`;
   return (
     <div className={estilos.cabecera}>
@@ -34,7 +35,10 @@ function Encabezado({ pedido }: { pedido: PedidoDTO }) {
           <Insignia tono={estado.tono} texto={estado.texto} />
           <p>{trayecto(pedido)}</p>
         </div>
-        <Precio precio={pedido.precioCotizado} estado={pedido.estado} />
+        <div className={estilos.titulo}>
+          {!plataforma && <CancelarPedido pedido={pedido} alCancelar={recargar} />}
+          <Precio precio={pedido.precioCotizado} estado={pedido.estado} />
+        </div>
       </header>
       <Pestanas items={[{ texto: "Resumen", a: base }, { texto: "Plan de ruta", a: `${base}/ruta` }, { texto: "Recibo", a: `${base}/recibo` }]} />
     </div>
@@ -50,7 +54,7 @@ export function DetallePedido() {
   if (!datos.pedido) return <PedidoNoEncontrado />;
   return (
     <div className={estilos.pagina}>
-      <Encabezado pedido={datos.pedido} />
+      <Encabezado pedido={datos.pedido} recargar={recargar} />
       <Outlet context={datos.pedido} />
     </div>
   );

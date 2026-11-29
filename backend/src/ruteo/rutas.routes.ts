@@ -4,7 +4,7 @@ import { prisma } from "../db.js";
 import { rutasVisibles } from "../core/alcance.js";
 import type { UsuarioSesion } from "../core/auth/sesion.js";
 import { conductorDelTransportista } from "../core/camiones/conductores.service.js";
-import { EstadoRuta } from "../core/estados.js";
+import { EstadoRuta, rutaVigente } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
 import { AppError } from "../http/errores.js";
 import { diaLocal, esquemaFecha } from "../lib/fechas.js";
@@ -22,7 +22,7 @@ async function reasignarConductor(u: UsuarioSesion, rutaId: number, conductorId:
   if (!ruta) throw new AppError(404, "Ruta no encontrada");
   if (!(await conductorDelTransportista(conductorId, u.transportistaId ?? -1))) throw new AppError(404, "Conductor no encontrado");
   if (iniciadas.includes(ruta.estado)) throw new AppError(409, "La ruta ya está en curso o completada");
-  const ocupado = await prisma.ruta.count({ where: { conductorId, id: { not: rutaId }, fechaSalida: diaLocal(ruta.fechaSalida) } });
+  const ocupado = await prisma.ruta.count({ where: { conductorId, id: { not: rutaId }, fechaSalida: diaLocal(ruta.fechaSalida), ...rutaVigente } });
   if (ocupado > 0) throw new AppError(409, "El conductor ya tiene otra ruta ese día");
   const actualizada = await prisma.ruta.update({ where: { id: rutaId }, data: { conductorId } });
   return (await rutasDTO([actualizada]))[0];

@@ -4,6 +4,7 @@ export const EstadoPedido = {
   PROGRAMADO: "PROGRAMADO",
   EN_TRANSITO: "EN_TRANSITO",
   ENTREGADO: "ENTREGADO",
+  CANCELADO: "CANCELADO", // sale de su ruta (rutaId = null); su factura, si la hay, es el cargo por cancelar
 } as const;
 export type EstadoPedido = (typeof EstadoPedido)[keyof typeof EstadoPedido];
 
@@ -12,7 +13,11 @@ export const EstadoRuta = {
   PROGRAMADA: "PROGRAMADA",
   EN_CURSO: "EN_CURSO",
   COMPLETADA: "COMPLETADA",
+  CANCELADA: "CANCELADA", // se cancelaron todos sus pedidos: no ocupa camión ni conductor
 } as const;
+
+/** Rutas que ocupan camión y conductor ese día. */
+export const rutaVigente = { estado: { not: EstadoRuta.CANCELADA } };
 export type EstadoRuta = (typeof EstadoRuta)[keyof typeof EstadoRuta];
 
 export const EstadoTransportista = {

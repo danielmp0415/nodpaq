@@ -12,7 +12,8 @@ import { round2 } from "../../ruteo/pricing.js";
 import { horasDeRecogida } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { filtroPedidos } from "../alcance.js";
-import { EstadoPedido } from "../estados.js";
+import { EstadoPedido, EstadoRuta } from "../estados.js";
+import { cargoCancelacion } from "./cancelacion.js";
 import { resumenesDePedidos, type ResumenPedido } from "./pedidos.consultas.js";
 
 const texto = (max: number) => z.string().trim().min(1).max(max);
@@ -31,7 +32,7 @@ export const esquemaNuevoPedido = z.object({
 });
 export type NuevoPedido = z.infer<typeof esquemaNuevoPedido>;
 
-const incluir = { creadoPor: { include: { sucursal: true } } } satisfies Prisma.PedidoInclude;
+const incluir = { creadoPor: { include: { sucursal: true } }, ruta: { select: { estado: true } } } satisfies Prisma.PedidoInclude;
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
 
@@ -44,6 +45,11 @@ type Extras = { r: ResumenPedido; recogida?: { estimada: Date | null; real: Date
 const entregaDTO = (e: FilaEntrega) => ({
   en: e.confirmadaEn.toISOString(), recibidoPor: e.recibidoPor, bultosCompletos: e.bultosCompletos, nota: e.nota, tieneFoto: e._count.fotos > 0,
 });
+
+/** Lo que costaría cancelarlo ahora (para mostrarlo antes de confirmar); null si ya no se puede. */
+const cargoDe = (p: Fila, { r, recogida }: Extras) => cargoCancelacion({
+  estado: p.estado, precio: r.precioCotizado, fechaRecogida: p.fechaRecogida, rutaIniciada: p.ruta?.estado === EstadoRuta.EN_CURSO, recogida,
+}, new Date());
 
 const ventanaDTO = (p: Fila) => (p.ventanaInicio && p.ventanaFin ? { inicio: p.ventanaInicio.toISOString(), fin: p.ventanaFin.toISOString() } : null);
 
@@ -60,7 +66,7 @@ function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId,
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
     tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: recogida?.estimada?.toISOString() ?? null,
-    ventanaRecogida: ventanaDTO(p),
+    ventanaRecogida: ventanaDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
     codigoEntrega: codigoEntrega(p.id), recogidoEn: recogida?.real?.toISOString() ?? null,
     entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn,
   };

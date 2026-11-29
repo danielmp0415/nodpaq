@@ -13,6 +13,7 @@ const PEDIDOS: Record<string, Estado> = {
   PROGRAMADO: { tono: "primario", texto: "PROGRAMADO" },
   EN_TRANSITO: { tono: "secundario", texto: "EN TRÁNSITO" },
   ENTREGADO: { tono: "exito", texto: "ENTREGADO" },
+  CANCELADO: { tono: "neutro", texto: "CANCELADO" },
 };
 export const estadoPedido = (e: string): Estado => PEDIDOS[e] ?? { tono: "neutro", texto: e };
 

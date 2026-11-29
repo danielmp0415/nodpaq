@@ -2,7 +2,7 @@ import type { Prisma, Ruta } from "@prisma/client";
 import { prisma } from "../db.js";
 import { camionesPorPlaca, type CamionRuteo } from "../core/camiones/camiones.service.js";
 import { conductoresPorId, type ConductorRuta } from "../core/camiones/conductores.service.js";
-import { EstadoRuta, type EstadoPedido } from "../core/estados.js";
+import { EstadoRuta, rutaVigente, type EstadoPedido } from "../core/estados.js";
 import {
   contactosDePedidos, datosRuteo, pedidosDeRuta, pedidosDeRutas, rutasDePedidos, type ContactoPedido, type DatosRuteoPedido,
 } from "../core/pedidos/pedidos.consultas.js";
@@ -110,7 +110,7 @@ export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
 /** Rutas que deja ver `filtro` (de `rutasVisibles`), opcionalmente solo las del día local `fecha` (YYYY-MM-DD). */
 export async function listarRutas(filtro: Prisma.RutaWhereInput, fecha?: string): Promise<RutaDTO[]> {
   const delDia: Prisma.RutaWhereInput = fecha === undefined ? {} : { fechaSalida: diaLocal(aHoraLocal(parsearFecha(fecha), 0)) };
-  const rutas = await prisma.ruta.findMany({ where: { AND: [filtro, delDia] }, orderBy: [{ fechaSalida: "asc" }, { id: "asc" }] });
+  const rutas = await prisma.ruta.findMany({ where: { AND: [filtro, delDia, rutaVigente] }, orderBy: [{ fechaSalida: "asc" }, { id: "asc" }] });
   return rutasDTO(rutas);
 }
 
@@ -137,21 +137,21 @@ export async function completarParada(tx: Prisma.TransactionClient, { rutaId, pe
 export type FacturaRuteo = {
   id: number; numero: string; emitidaEn: Date; subtotal: number; itbis: number; total: number; estado: string;
   pago: { estado: string; fecha: Date; referencia: string | null } | null;
-  ruta: { id: number; placa: string; fechaRecogida: string }; costoRuta: number;
+  ruta: { id: number; placa: string; fechaRecogida: string } | null; costoRuta: number; // ruta null: cargo de un pedido cancelado
 };
 
-/** La factura del pedido y los datos de su ruta; 409 si la ruta aún no cierra. */
+/** La factura del pedido y los datos de su ruta; 409 si la ruta aún no cierra. Un cancelado ya no tiene ruta. */
 export async function facturaDePedido(pedidoId: number, rutaId: number | null): Promise<FacturaRuteo> {
   const [f, ruta] = await Promise.all([
     prisma.factura.findUnique({ where: { pedidoId }, include: { pago: true } }),
     rutaId === null ? null : prisma.ruta.findUnique({ where: { id: rutaId } }),
   ]);
-  if (!f || !ruta) throw new AppError(409, "La factura se emite cuando la ruta cierra");
+  if (!f) throw new AppError(409, "La factura se emite cuando la ruta cierra");
   return {
     id: f.id, numero: `REC-${String(f.id).padStart(4, "0")}`, emitidaEn: f.emitidaEn,
     subtotal: f.subtotal.toNumber(), itbis: f.itbis.toNumber(), total: f.total.toNumber(), estado: f.estado,
     pago: f.pago && { estado: f.pago.estado, fecha: f.pago.fecha, referencia: f.pago.referencia },
-    ruta: { id: ruta.id, placa: ruta.camionPlaca, fechaRecogida: fechaLocal(ruta.fechaSalida) }, costoRuta: ruta.costoTotal.toNumber(),
+    ruta: ruta && { id: ruta.id, placa: ruta.camionPlaca, fechaRecogida: fechaLocal(ruta.fechaSalida) }, costoRuta: ruta?.costoTotal.toNumber() ?? 0,
   };
 }
 

@@ -11,7 +11,7 @@ import { round2 } from "./pricing.js";
 
 type Cierre = { ruta: Ruta; secuencia: Parada[]; horas: Date[]; llegada: Date; precios: Map<number, number>; ahora: Date };
 
-function factura(pedidoId: number, subtotal: number, ahora: Date) {
+export function datosFactura(pedidoId: number, subtotal: number, ahora: Date) {
   const itbis = round2(subtotal * config.itbis);
   return { pedidoId, subtotal, itbis, total: round2(subtotal + itbis), estado: EstadoFactura.EMITIDA, emitidaEn: ahora };
 }
@@ -27,7 +27,7 @@ async function guardarCierre(tx: Prisma.TransactionClient, c: Cierre): Promise<b
     await tx.paradaRuta.update({ where: { pedidoId_tipo: { pedidoId: p.pedidoId, tipo: p.tipo } }, data: { horaEstimada: c.horas[i] } });
   }
   const ids = [...c.precios.keys()];
-  await tx.factura.createMany({ data: ids.map((id) => factura(id, c.precios.get(id)!, c.ahora)) });
+  await tx.factura.createMany({ data: ids.map((id) => datosFactura(id, c.precios.get(id)!, c.ahora)) });
   await marcarProgramados(tx, ids);
   return true;
 }

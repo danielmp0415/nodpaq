@@ -139,6 +139,45 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.queryByText("La ruta no ha cerrado")).toBeNull();
   });
 
+  it("Cancelar pedido muestra el cargo, confirma y recarga el pedido", async () => {
+    const { fetchMock } = montar("/empresa/pedidos/148", { api: { "POST /pedidos/148/cancelar": { cuerpo: { pedido: pedidoFalso(), cargo: { porcentaje: 0.2, monto: 322.56 } } } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+    const modal = screen.getByRole("dialog", { name: "Cancelar pedido" });
+    expect(within(modal).getByText("Se cobrará un cargo de RD$ 322.56 (20 % del precio vigente) en este momento.")).toBeTruthy();
+    await userEvent.click(within(modal).getByRole("button", { name: "Confirmar cancelación" }));
+    expect(await screen.findByText("Pedido PED-0148 cancelado")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/pedidos/148")).length).toBeGreaterThan(1); // recargó
+  });
+
+  it("sin cargo dice que no tiene costo; un error se muestra; Volver cierra", async () => {
+    montar("/empresa/pedidos/148", {
+      pedido: { cargoCancelacion: { porcentaje: 0, monto: 0 } },
+      api: { "POST /pedidos/148/cancelar": { status: 409, cuerpo: { error: "La carga ya fue recogida: el pedido no se puede cancelar" } } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
+    expect(screen.getByText("Cancelar ahora no tiene costo.")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar cancelación" }));
+    expect(await screen.findByText("La carga ya fue recogida: el pedido no se puede cancelar")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Volver" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sin cargoCancelacion (ya recogido) no hay botón; cancelado muestra SIN EFECTO", async () => {
+    montar("/empresa/pedidos/148", { pedido: { estado: "CANCELADO", cargoCancelacion: null } });
+    expect(await screen.findByText("SIN EFECTO")).toBeTruthy();
+    expect(screen.getAllByText("CANCELADO").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+  });
+
+  it("Recibo de un pedido cancelado: solo el cargo, sin ruta ni ahorro", async () => {
+    const cargo = { ...factura, ruta: null, pedido: pedidoFalso({ estado: "CANCELADO" }), desglose: { ...factura.desglose, precio: 322.56 } };
+    montar("/empresa/pedidos/148/recibo", { pedido: { estado: "CANCELADO" }, api: { "GET /pedidos/148/factura": { cuerpo: cargo } } });
+    expect(await screen.findByText("Cargo por cancelación")).toBeTruthy();
+    expect(within(fila("RUTA")).getByText("—")).toBeTruthy();
+    expect(screen.queryByText("Ahorro vs. envío individual")).toBeNull();
+    expect(screen.queryByText("Participación")).toBeNull();
+  });
+
   it("Recibo PAGADA muestra el estado sin botón de reintento", async () => {
     montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: { ...factura, estado: "PAGADA" } } } });
     expect(await screen.findByText("PAGADA")).toBeTruthy();

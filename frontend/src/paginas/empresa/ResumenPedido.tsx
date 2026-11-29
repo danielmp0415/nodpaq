@@ -11,7 +11,7 @@ import { Fila, usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
 
 const cuando = (iso: string) => `${fechaCorta(iso)} ${hora(iso)}`;
-const PASO_ACTUAL: Record<PedidoDTO["estado"], number> = { ASIGNADO: 0, PROGRAMADO: 0, EN_TRANSITO: 1, ENTREGADO: 3 }; // ENTREGADO: el último paso ya está hecho
+const PASO_ACTUAL: Record<PedidoDTO["estado"], number> = { ASIGNADO: 0, PROGRAMADO: 0, EN_TRANSITO: 1, ENTREGADO: 3, CANCELADO: -1 }; // ENTREGADO: el último paso ya está hecho
 
 function Estado({ p }: { p: PedidoDTO }) {
   const prevista = p.horaRecogidaEstimada && `previsto ${cuando(p.horaRecogidaEstimada)}`;

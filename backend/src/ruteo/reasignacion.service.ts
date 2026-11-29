@@ -54,11 +54,11 @@ export async function camionesParaReasignar(id: number) {
   }));
 }
 
-type Horario = { pendientes: Parada[]; horas: Date[]; llegada: Date };
+export type HorarioPendiente = { pendientes: Parada[]; horas: Date[]; llegada: Date };
 const aParada = (p: ParadaRuta): Parada => ({ pedidoId: p.pedidoId, tipo: p.tipo === "ENTREGA" ? "ENTREGA" : "RECOGIDA" });
 
 /** RF-05.4 desde la última parada hecha (o la primera pendiente) a la hora `salida`; las hechas no cambian. */
-async function nuevoHorario(pedidos: PedidoRuta[], salida: Date): Promise<Horario> {
+export async function nuevoHorario(pedidos: DatosRuteoPedido[], salida: Date): Promise<HorarioPendiente> {
   const paradas = await prisma.paradaRuta.findMany({ where: { pedidoId: { in: pedidos.map((p) => p.id) } }, orderBy: { orden: "asc" } });
   const previa = paradas.filter((p) => p.horaReal !== null).at(-1);
   const pendientes = paradas.filter((p) => p.horaReal === null).map(aParada);
@@ -68,7 +68,14 @@ async function nuevoHorario(pedidos: PedidoRuta[], salida: Date): Promise<Horari
   return { pendientes, horas: previa ? horas.slice(1) : horas, llegada };
 }
 
-type Cambio = { caso: RutaIncidencia; camion: CamionDisponible; horario: Horario; adminId: number };
+/** Nueva hora estimada de cada parada pendiente. */
+export async function guardarHoras(tx: Prisma.TransactionClient, horario: HorarioPendiente): Promise<void> {
+  for (const [i, p] of horario.pendientes.entries()) {
+    await tx.paradaRuta.update({ where: { pedidoId_tipo: p }, data: { horaEstimada: horario.horas[i] } });
+  }
+}
+
+type Cambio = { caso: RutaIncidencia; camion: CamionDisponible; horario: HorarioPendiente; adminId: number };
 
 async function guardar(tx: Prisma.TransactionClient, { caso, camion, horario, adminId }: Cambio): Promise<void> {
   const notaResolucion = `Reasignada: camión ${caso.ruta.camionPlaca} → ${camion.camion.placa}`;
@@ -82,9 +89,7 @@ async function guardar(tx: Prisma.TransactionClient, { caso, camion, horario, ad
     where: { id: caso.ruta.id },
     data: { camionPlaca: camion.camion.placa, conductorId: camion.conductor.id, llegadaEstimada: horario.llegada },
   });
-  for (const [i, p] of horario.pendientes.entries()) {
-    await tx.paradaRuta.update({ where: { pedidoId_tipo: p }, data: { horaEstimada: horario.horas[i] } });
-  }
+  await guardarHoras(tx, horario);
 }
 
 type Aviso = { pedido: PedidoRuta; para: string; placa: string; hora: Date | undefined; ahora: Date };

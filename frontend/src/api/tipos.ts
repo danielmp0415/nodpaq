@@ -70,7 +70,7 @@ export type Ventana = { inicio: string; fin: string };
 /** Vista previa de POST /pedidos/cotizacion: no guarda nada. */
 export type Cotizacion = { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: Ventana };
 
-export type EstadoPedido = "ASIGNADO" | "PROGRAMADO" | "EN_TRANSITO" | "ENTREGADO";
+export type EstadoPedido = "ASIGNADO" | "PROGRAMADO" | "EN_TRANSITO" | "ENTREGADO" | "CANCELADO";
 
 export type PedidoDTO = {
   id: number;
@@ -91,6 +91,7 @@ export type PedidoDTO = {
   participacion: number;
   horaRecogidaEstimada: string | null;
   ventanaRecogida: Ventana | null;
+  cargoCancelacion: { porcentaje: number; monto: number } | null; // null: ya no se puede cancelar
   codigoEntrega?: string;
   recogidoEn: string | null;
   entrega: { en: string; recibidoPor: string; bultosCompletos: boolean; nota: string | null; tieneFoto: boolean } | null;
@@ -136,7 +137,7 @@ export type FacturaDTO = {
   pago: { estado: "APROBADO" | "RECHAZADO"; fecha: string; referencia: string | null } | null;
   pedido: PedidoDTO;
   empresa: { nombre: string; rnc: string };
-  ruta: { id: number; placa: string; fechaRecogida: string };
+  ruta: { id: number; placa: string; fechaRecogida: string } | null; // null: cargo de un pedido cancelado
   desglose: {
     distanciaPedidoKm: number; tonKm: number; costoRuta: number; participacion: number; precio: number;
     precioIndividual: number; ahorro: number; itbis: number; total: number;

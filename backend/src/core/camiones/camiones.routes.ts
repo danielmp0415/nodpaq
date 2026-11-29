@@ -46,7 +46,7 @@ async function actualizarCamion(clave: string, transportistaId: number, datos: z
       ...(datos.capacidadPesoKg === undefined ? [] : [{ pesoOcupadoKg: { gt: datos.capacidadPesoKg } }]),
       ...(datos.capacidadVolumenM3 === undefined ? [] : [{ volumenOcupadoM3: { gt: datos.capacidadVolumenM3 } }]),
     ];
-    const ruta = excedidas.length === 0 ? null : await tx.ruta.findFirst({ where: { camionPlaca: clave, estado: { not: EstadoRuta.COMPLETADA }, OR: excedidas } });
+    const ruta = excedidas.length === 0 ? null : await tx.ruta.findFirst({ where: { camionPlaca: clave, estado: { notIn: [EstadoRuta.COMPLETADA, EstadoRuta.CANCELADA] }, OR: excedidas } });
     if (ruta) throw new AppError(409, "La capacidad es menor que la carga de una ruta pendiente de este camión");
     return tx.camion.update({ where: { placa: clave }, data: datos });
   });

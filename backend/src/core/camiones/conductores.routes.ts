@@ -14,7 +14,7 @@ conductoresRouter.get("/", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) 
     orderBy: { id: "asc" },
     include: {
       usuario: { select: { correo: true, telefono: true } },
-      rutas: { where: { estado: { not: EstadoRuta.COMPLETADA }, fechaSalida: { gte: diaLocal(new Date()).gte } }, orderBy: { fechaSalida: "asc" }, take: 1 },
+      rutas: { where: { estado: { notIn: [EstadoRuta.COMPLETADA, EstadoRuta.CANCELADA] }, fechaSalida: { gte: diaLocal(new Date()).gte } }, orderBy: { fechaSalida: "asc" }, take: 1 },
     },
   });
   res.json(
