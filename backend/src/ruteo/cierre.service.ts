@@ -1,7 +1,7 @@
 import type { Prisma, Ruta } from "@prisma/client";
 import { config } from "../config.js";
 import { prisma } from "../db.js";
-import { EstadoRuta } from "../core/estados.js";
+import { EstadoFactura, EstadoRuta } from "../core/estados.js";
 import { marcarProgramados, resumenesDePedidos } from "../core/pedidos/pedidos.consultas.js";
 import { corteDe, fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { serializar } from "../lib/serializar.js";
@@ -13,7 +13,7 @@ type Cierre = { ruta: Ruta; secuencia: Parada[]; horas: Date[]; llegada: Date; p
 
 function factura(pedidoId: number, subtotal: number, ahora: Date) {
   const itbis = round2(subtotal * config.itbis);
-  return { pedidoId, subtotal, itbis, total: round2(subtotal + itbis), estado: "EMITIDA", emitidaEn: ahora };
+  return { pedidoId, subtotal, itbis, total: round2(subtotal + itbis), estado: EstadoFactura.EMITIDA, emitidaEn: ahora };
 }
 
 /** Todo o nada; el `updateMany` con estado ABIERTA evita que dos cierres simultáneos emitan facturas dos veces. */

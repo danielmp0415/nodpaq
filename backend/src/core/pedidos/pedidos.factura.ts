@@ -1,3 +1,4 @@
+import { cobrarFactura } from "../../pagos/cobros.service.js";
 import { prisma } from "../../db.js";
 import { facturaDePedido } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
@@ -12,7 +13,8 @@ export async function facturaDelPedido(u: UsuarioSesion, pedidoId: number) {
     select: { distanciaCompartidaKm: true, creadoPor: { select: { empresa: { select: { nombre: true, rnc: true } } } } },
   });
   return {
-    numero: f.numero, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: creadoPor.empresa, ruta: f.ruta,
+    numero: f.numero, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: creadoPor.empresa, ruta: f.ruta, estado: f.estado,
+    pago: f.pago && { ...f.pago, fecha: f.pago.fecha.toISOString() },
     desglose: {
       distanciaPedidoKm: distanciaCompartidaKm?.toNumber() ?? 0, tonKm: pedido.tonKm, costoRuta: f.costoRuta,
       participacion: pedido.participacion, precio: f.subtotal, precioIndividual: pedido.precioIndividual,
@@ -21,3 +23,11 @@ export async function facturaDelPedido(u: UsuarioSesion, pedidoId: number) {
   };
 }
 export type FacturaDTO = Awaited<ReturnType<typeof facturaDelPedido>>;
+
+/** Reintento de pago desde la pantalla de la pasarela simulada; devuelve la factura con su nuevo estado. */
+export async function pagarFactura(u: UsuarioSesion, pedidoId: number, simularFallo: boolean): Promise<FacturaDTO> {
+  const pedido = await obtenerPedidoVisible(u, pedidoId);
+  const { id } = await facturaDePedido(pedidoId, pedido.rutaId);
+  await cobrarFactura(id, { simularFallo });
+  return facturaDelPedido(u, pedidoId);
+}

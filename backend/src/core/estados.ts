@@ -29,6 +29,13 @@ export const EstadoIncidencia = {
 } as const;
 export type EstadoIncidencia = (typeof EstadoIncidencia)[keyof typeof EstadoIncidencia];
 
+export const EstadoFactura = {
+  EMITIDA: "EMITIDA", // la ruta cerró; se cobra al completarla
+  PAGADA: "PAGADA",
+  PENDIENTE_PAGO: "PENDIENTE_PAGO", // la pasarela rechazó el cobro; el cliente puede reintentar
+  ANULADA: "ANULADA",
+} as const;
+
 export const EstadoSucursal = { ACTIVA: "ACTIVA" } as const;
 
 export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO" } as const;

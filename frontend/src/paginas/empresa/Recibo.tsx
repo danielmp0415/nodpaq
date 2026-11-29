@@ -1,13 +1,16 @@
+import { useState } from "react";
 import { nuloSi } from "../../api/cliente";
 import { obtenerFactura } from "../../api/pedidos";
 import type { FacturaDTO } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
-import { Insignia } from "../../componentes/Insignia";
+import { Insignia, type Tono } from "../../componentes/Insignia";
+import { useToast } from "../../componentes/Toast";
 import { codigoPedido, codigoRuta, decimal1, fechaLarga, hora, km, moneda, porcentaje2 } from "../../lib/formato";
 import { trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import { Fila, usePedido } from "./DetallePedido";
+import { PasarelaPago } from "./PasarelaPago";
 import comun from "./DetallePedido.module.css";
 import estilos from "./Recibo.module.css";
 
@@ -50,6 +53,33 @@ function Desglose({ d }: { d: FacturaDTO["desglose"] }) {
   );
 }
 
+const ESTADOS_PAGO: Record<FacturaDTO["estado"], { tono: Tono; texto: string }> = {
+  EMITIDA: { tono: "neutro", texto: "SE COBRA AL COMPLETAR LA RUTA" },
+  PAGADA: { tono: "exito", texto: "PAGADA" },
+  PENDIENTE_PAGO: { tono: "peligro", texto: "PAGO PENDIENTE" },
+  ANULADA: { tono: "neutro", texto: "ANULADA" },
+};
+
+// Cobro al completar la ruta; si la pasarela lo rechazó, el cliente reintenta desde la pasarela simulada.
+function Pago({ factura, alPagar }: { factura: FacturaDTO; alPagar: () => void }) {
+  const { id } = usePedido();
+  const toast = useToast();
+  const [abierta, setAbierta] = useState(false);
+  const estado = ESTADOS_PAGO[factura.estado];
+  const terminar = (f: FacturaDTO) => {
+    setAbierta(false);
+    toast(f.estado === "PAGADA" ? "Pago aprobado" : "El pago fue rechazado: la factura sigue pendiente");
+    alPagar();
+  };
+  return (
+    <section className={estilos.pago}>
+      <Insignia tono={estado.tono} texto={estado.texto} />
+      {factura.estado === "PENDIENTE_PAGO" && <Boton onClick={() => setAbierta(true)}>Reintentar pago</Boton>}
+      {abierta && <PasarelaPago pedidoId={id} factura={factura} alCerrar={() => setAbierta(false)} alTerminar={terminar} />}
+    </section>
+  );
+}
+
 // 09c: el recibo existe cuando la ruta cierra (antes el backend responde 409). Sin PDF: se imprime.
 export function Recibo() {
   const { id } = usePedido();
@@ -60,7 +90,10 @@ export function Recibo() {
   return (
     <div className={estilos.recibo}>
       <article className={estilos.papel}><Cabecera f={datos.factura} /><Desglose d={datos.factura.desglose} /></article>
-      <Boton variante="secundario" className={estilos.imprimir} onClick={() => window.print()}>Imprimir</Boton>
+      <div className={estilos.lado}>
+        <Pago factura={datos.factura} alPagar={recargar} />
+        <Boton variante="secundario" className={estilos.imprimir} onClick={() => window.print()}>Imprimir</Boton>
+      </div>
     </div>
   );
 }

@@ -1,0 +1,104 @@
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import { prisma } from "../src/db.js";
+import { codigoEntrega } from "../src/lib/codigoEntrega.js";
+import { usarPasarela } from "../src/pagos/pasarela.js";
+import { cerrarRuta } from "../src/ruteo/cierre.service.js";
+import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+
+vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
+
+const app = createApp();
+type Pedido = { id: number; rutaId: number };
+type Factura = { estado: string; pago: { estado: string; referencia: string } | null; desglose: { total: number } };
+
+let cliente: Awaited<ReturnType<typeof crearEmpresa>>;
+let conductor: string;
+beforeEach(async () => {
+  cliente = await crearEmpresa(app);
+  const t = await crearTransportista(app);
+  await crearCamion(app, t.token);
+  conductor = (await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId })).token;
+});
+afterEach(() => {
+  usarPasarela(null);
+  vi.restoreAllMocks();
+});
+
+async function cerrado(): Promise<Pedido> {
+  const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
+  const p = (r.body as { pedido: Pedido }).pedido;
+  await cerrarRuta(p.rutaId, new Date());
+  return p;
+}
+
+async function completar(id: number) {
+  await request(app).post(`/pedidos/${id}/recogida`).set(auth(conductor)).expect(204);
+  await request(app).post(`/pedidos/${id}/entrega`).set(auth(conductor))
+    .send({ codigo: codigoEntrega(id), recibidoPor: "María", bultosCompletos: true }).expect(204);
+}
+
+const factura = async (id: number) => (await request(app).get(`/pedidos/${id}/factura`).set(auth(cliente.token))).body as Factura;
+const pagar = (id: number, cuerpo: object = {}, token = cliente.token) =>
+  request(app).post(`/pedidos/${id}/factura/pagar`).set(auth(token)).send(cuerpo);
+const rechazar = () => usarPasarela({ cobrar: ({ facturaId }) => Promise.resolve({ aprobado: false, referencia: `NO-${facturaId}` }) });
+
+describe("cobro al completar la ruta", () => {
+  it("al cerrar la factura queda EMITIDA sin pago; al completar la ruta se cobra y queda PAGADA", async () => {
+    const p = await cerrado();
+    expect(await factura(p.id)).toMatchObject({ estado: "EMITIDA", pago: null });
+    await completar(p.id);
+    const f = await factura(p.id);
+    expect(f).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
+    const pago = await prisma.pago.findFirstOrThrow();
+    expect(pago).toMatchObject({ metodo: "SIMULADA", estado: "APROBADO" });
+    expect(pago.monto.toNumber()).toBe(f.desglose.total);
+  });
+
+  it("si la pasarela rechaza, la factura queda PENDIENTE_PAGO y la entrega no se ve afectada", async () => {
+    const p = await cerrado();
+    rechazar();
+    await completar(p.id);
+    expect(await factura(p.id)).toMatchObject({ estado: "PENDIENTE_PAGO", pago: { estado: "RECHAZADO" } });
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id: p.id } })).estado).toBe("ENTREGADO");
+  });
+
+  it("un error de la pasarela solo se registra en el log", async () => {
+    const p = await cerrado();
+    usarPasarela({ cobrar: () => Promise.reject(new Error("caída")) });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await completar(p.id);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^No se pudo cobrar la factura/), "caída");
+    expect((await factura(p.id)).estado).toBe("EMITIDA");
+  });
+});
+
+describe("POST /pedidos/:id/factura/pagar", () => {
+  it("reintento: «Simular fallo» lo deja pendiente y «Pagar» lo cobra; pagada no se cobra dos veces", async () => {
+    const p = await cerrado();
+    rechazar();
+    await completar(p.id);
+    usarPasarela(null);
+    const fallo = await pagar(p.id, { simularFallo: true });
+    expect(fallo.status).toBe(200);
+    expect(fallo.body).toMatchObject({ estado: "PENDIENTE_PAGO", pago: { estado: "RECHAZADO" } });
+    const ok = await pagar(p.id);
+    expect(ok.body).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
+    expect(await prisma.pago.count()).toBe(1); // guarda el último intento
+    const otra = await pagar(p.id);
+    expect(otra.status).toBe(409);
+    expect(otra.body).toEqual({ error: "La factura no tiene un cobro pendiente" });
+  });
+
+  it("sin factura → 409; pedido ajeno → 404; transportista → 403; cuerpo inválido → 400", async () => {
+    const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
+    const p = (r.body as { pedido: Pedido }).pedido;
+    expect((await pagar(p.id)).status).toBe(409);
+    const otra = await crearEmpresa(app);
+    expect((await pagar(p.id, {}, otra.token)).status).toBe(404);
+    const t = await crearTransportista(app);
+    expect((await pagar(p.id, {}, t.token)).status).toBe(403);
+    expect((await pagar(p.id, { simularFallo: "sí" })).status).toBe(400);
+  });
+});

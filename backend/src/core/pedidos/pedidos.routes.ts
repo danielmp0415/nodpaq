@@ -3,7 +3,7 @@ import { AppError } from "../../http/errores.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, fotoDeEntrega } from "./operacion.service.js";
-import { facturaDelPedido } from "./pedidos.factura.js";
+import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { cotizarPedido, crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
 
@@ -37,6 +37,13 @@ pedidosRouter.get("/:id/ruta", lectores, async (req, res) => {
 
 pedidosRouter.get("/:id/factura", lectores, async (req, res) => {
   res.json(await facturaDelPedido(req.usuario, parametros.parse(req.params).id));
+});
+
+const clientes = requireAuth("ADMIN_CLIENTE", "CLIENTE");
+const pago = z.object({ simularFallo: z.boolean().default(false) });
+
+pedidosRouter.post("/:id/factura/pagar", clientes, async (req, res) => {
+  res.json(await pagarFactura(req.usuario, parametros.parse(req.params).id, pago.parse(req.body).simularFallo));
 });
 
 pedidosRouter.get("/:id/foto-entrega", lectores, async (req, res, next) => {

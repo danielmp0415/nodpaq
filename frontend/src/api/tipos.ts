@@ -127,9 +127,13 @@ export type PlanRuta = {
   ocupacion: Ocupacion;
 };
 
+export type EstadoFactura = "EMITIDA" | "PAGADA" | "PENDIENTE_PAGO" | "ANULADA";
+
 export type FacturaDTO = {
   numero: string;
   emitidaEn: string;
+  estado: EstadoFactura;
+  pago: { estado: "APROBADO" | "RECHAZADO"; fecha: string; referencia: string | null } | null;
   pedido: PedidoDTO;
   empresa: { nombre: string; rnc: string };
   ruta: { id: number; placa: string; fechaRecogida: string };

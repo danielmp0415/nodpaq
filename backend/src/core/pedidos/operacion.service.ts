@@ -6,6 +6,7 @@ import { AppError } from "../../http/errores.js";
 import { borrarImagen, guardarImagen, rutaImagen, type Imagen } from "../../lib/archivos.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { avisarCreadores, horaLocal, pad4 } from "../../notificaciones/notificaciones.service.js";
+import { cobrarRutaCompletada } from "../../pagos/cobros.service.js";
 import { completarParada, rutaDePedidoVisible } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { rutasVisibles } from "../alcance.js";
@@ -112,6 +113,7 @@ export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, ahora 
   if (!entregado) throw new AppError(409, "El pedido no está en tránsito");
   intentosFallidos.delete(d.pedidoId);
   await avisarEntrega(d, foto, ahora);
+  await cobrarRutaCompletada(ruta.id); // la última entrega completa la ruta: se cobra a los clientes
 }
 
 /** Última foto de entrega de un pedido visible para el usuario. */

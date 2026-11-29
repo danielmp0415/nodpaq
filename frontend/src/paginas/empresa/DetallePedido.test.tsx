@@ -9,7 +9,7 @@ import { paradasFalsas, pedidoFalso, planFalso } from "../../test/pedido";
 const plan: PlanRuta = { ...planFalso, paradas: paradasFalsas };
 
 const factura: FacturaDTO = {
-  numero: "REC-0142", emitidaEn: "2026-11-19T22:00:00Z", pedido: pedidoFalso(), empresa: { nombre: "Distribuidora Ozama, SRL", rnc: "131000001" },
+  numero: "REC-0142", emitidaEn: "2026-11-19T22:00:00Z", estado: "EMITIDA", pago: null, pedido: pedidoFalso(), empresa: { nombre: "Distribuidora Ozama, SRL", rnc: "131000001" },
   ruta: { id: 34, placa: "L-284519", fechaRecogida: "2026-11-20" },
   desglose: {
     distanciaPedidoKm: 45, tonKm: 54, costoRuta: 6144, participacion: 0.3857, precio: 2369.83,
@@ -137,6 +137,45 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(await screen.findByText("El recibo se emite cuando la ruta cierra")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Recibo" }).getAttribute("aria-current")).toBe("page"); // dentro de la pestaña
     expect(screen.queryByText("La ruta no ha cerrado")).toBeNull();
+  });
+
+  it("Recibo PAGADA muestra el estado sin botón de reintento", async () => {
+    montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: { ...factura, estado: "PAGADA" } } } });
+    expect(await screen.findByText("PAGADA")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reintentar pago" })).toBeNull();
+  });
+
+  it("Recibo con pago pendiente: la pasarela simulada permite simular un fallo y luego pagar", async () => {
+    const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const };
+    const { fetchMock } = montar("/empresa/pedidos/148/recibo", {
+      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: pendiente } },
+    });
+    expect(await screen.findByText("PAGO PENDIENTE")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar pago" }));
+    const pasarela = screen.getByRole("dialog", { name: "Pasarela de pago (simulada)" });
+    expect(within(pasarela).getByText("RD$ 2,796.40")).toBeTruthy();
+    await userEvent.click(within(pasarela).getByRole("button", { name: "Simular fallo" }));
+    expect(await screen.findByText("El pago fue rechazado: la factura sigue pendiente")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const pagos = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/factura/pagar"));
+    expect(JSON.parse(pagos[0][1]?.body as string)).toEqual({ simularFallo: true });
+  });
+
+  it("Pagar en la pasarela aprueba y recarga el recibo; un error se muestra en la pasarela", async () => {
+    const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const };
+    montar("/empresa/pedidos/148/recibo", {
+      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: { ...factura, estado: "PAGADA" } } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Reintentar pago" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pagar" }));
+    expect(await screen.findByText("Pago aprobado")).toBeTruthy();
+    cleanup();
+    montar("/empresa/pedidos/148/recibo", {
+      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { status: 409, cuerpo: { error: "La factura no tiene un cobro pendiente" } } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Reintentar pago" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pagar" }));
+    expect(await within(screen.getByRole("dialog")).findByText("La factura no tiene un cobro pendiente")).toBeTruthy();
   });
 
   it("Recibo emitido muestra REC-0142, el desglose y el botón Imprimir", async () => {
