@@ -60,6 +60,26 @@ describe("Panel de plataforma", () => {
     expect(tabla.getByRole("img", { name: "2 de 5" })).toBeTruthy();
   });
 
+  it("Panel muestra la evolución mensual de las calificaciones por transportista", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
+      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [] },
+      "GET /calificaciones/evolucion": { cuerpo: { meses: ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"], transportistas: [
+        { id: 3, nombre: "Transportes Yaque", total: 4, conductor: 4.25, servicio: 3.5, porMes: [null, null, null, 2.5, null, 4.5] },
+      ] } },
+    } });
+    const tabla = within(await screen.findByRole("table", { name: "Evolución de calificaciones" }));
+    expect(tabla.getAllByRole("columnheader").slice(4).map((th) => th.textContent)).toEqual(["jun", "jul", "ago", "sept", "oct", "nov"]);
+    expect(tabla.getAllByRole("cell").map((td) => td.textContent)).toEqual(["Transportes Yaque", "4", "4.3", "3.5", "—", "—", "—", "2.5", "—", "4.5"]);
+  });
+
+  it("sin calificaciones recientes la evolución lo dice", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
+      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [] },
+      "GET /calificaciones/evolucion": { cuerpo: { meses: [], transportistas: [] } },
+    } });
+    expect(await screen.findByText("Sin calificaciones en los últimos 6 meses.")).toBeTruthy();
+  });
+
   it("sin pendientes ni incidencias dice que todo está al día", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
       "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, rutasDeHoy: [] } },

@@ -11,6 +11,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "../transportista/Rutas.module.css";
 import { TablaRutas } from "../transportista/RutasAsignadas";
+import { EvolucionCalificaciones } from "./EvolucionCalificaciones";
 import propios from "./Plataforma.module.css";
 
 const Metrica = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
@@ -78,6 +79,7 @@ export function PanelPlataforma() {
         <h2>Rutas de hoy</h2>
         <TablaRutas rutas={panel.rutasDeHoy} conIncidencia={conIncidencia} vacio="No hay rutas hoy." rotulo="Rutas de hoy" />
       </div>
+      <EvolucionCalificaciones />
       <ListaCalificaciones />
     </div>
   );
