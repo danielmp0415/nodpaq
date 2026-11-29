@@ -22,21 +22,22 @@ quien arma y optimiza las rutas a partir de los pedidos que van llegando.
 **Incluido:**
 - Registro/gestión de Empresas (clientes B2B), Transportistas y Camiones
 - Creación de pedidos con origen, destino, volumen, peso y fecha deseada de recogida
-- Motor de consolidación de pedidos en rutas (algoritmo de inserción más barata)
-- Cálculo de precio por pedido basado en costo compartido real de la ruta
-- Cotización de precio fija al momento de crear el pedido
-- Cálculo de hora estimada por parada al cerrar una ruta, con notificación por correo un día antes
+- Motor de consolidación de pedidos en rutas (inserción más barata y reoptimización de la ruta completa)
+- Cálculo de precio por pedido basado en costo compartido real de la ruta, por peso cobrable
+- Precio de referencia que se recalcula mientras la ruta está abierta, con tope en el envío individual
+- Hora de recogida sugerida con ventana garantizada, hora estimada por parada y notificación por correo un día antes
+- Cancelación de pedidos con cargo escalonado
+- Cobro simulado al completar la ruta (sin pasarela real)
 - Vista de mapa estático del plan de ruta para el cliente
 - Vista de factura/recibo simple por pedido
 - Arquitectura de referencia (documentada, no implementada) de microservicios y despliegue en AWS
 
 **Explícitamente fuera de alcance:**
-- Pagos reales / pasarela de pago
+- Pagos reales / pasarela de pago real (se simula; ver sección 13)
 - Diseño responsive / versión móvil (solo web de escritorio)
 - Transportistas con rutas propias preexistentes
 - Bin-packing 3D real (acomodo físico exacto de paquetes)
 - Despliegue real en AWS (solo diagrama de arquitectura)
-- Re-cotización de precio después de que un pedido ya fue cotizado
 - Optimización por lotes (batch); el sistema opera en tiempo real (greedy)
 - Tracking en vivo de la posición del camión (GPS simulado en movimiento)
 - Notificación telefónica (solo correo automático)
@@ -52,8 +53,9 @@ quien arma y optimiza las rutas a partir de los pedidos que van llegando.
    la inserción), se asigna a esa ruta.
 4. Si no cabe en ninguna ruta abierta, se crea una **ruta nueva** con ese pedido
    como único miembro (por ahora).
-5. En cualquiera de los dos casos, se calcula y se **congela** el precio del
-   pedido en ese momento (sección 6).
+5. En cualquiera de los dos casos, se recalcula el precio de **todos** los
+   pedidos de la ruta (sección 6). Es un precio de referencia hasta que la ruta
+   cierra; nunca supera el envío individual.
 6. Las rutas permanecen abiertas hasta que se cierran (por capacidad llena o por
    corte de tiempo para esa fecha). Al cerrarse una ruta:
    - Se asigna un Camión/Transportista disponible.
@@ -70,12 +72,13 @@ pedido solo puede asignarse a una ruta si la suma de volumen y de peso de todos
 los pedidos ya asignados, más el nuevo, no excede la capacidad del camión.
 
 No se modela la geometría real de los paquetes ni su acomodo físico exacto
-(eso sería un problema de bin-packing 3D, fuera de alcance). En su lugar, se
-aplica una regla simple para el orden de acceso durante las entregas: **los
-paquetes se cargan en orden inverso al de entrega** (lo último que se entrega
-se carga primero), lo cual es una práctica real y estándar en logística de
-última milla y resuelve el problema de acceso sin necesidad de simular la
-geometría del camión.
+(eso sería un problema de bin-packing 3D, fuera de alcance).
+
+**Orden de paradas (cambio de alcance, 2026-11):** la versión inicial exigía
+LIFO (los paquetes se cargan en orden inverso al de entrega) para descargar sin
+mover otras cargas. Se eliminó: la única regla es **recoger antes de entregar**.
+En esta etapa se prioriza la optimización de la ruta sobre la comodidad de carga;
+a veces el conductor tendrá que mover cajas para sacar una del fondo.
 
 ## 5. Algoritmo de consolidación: inserción más barata
 
@@ -94,8 +97,14 @@ Cuando llega un pedido nuevo:
 2. Se descartan las rutas donde el pedido no quepa por capacidad (sección 4).
 3. Se descartan las rutas donde el aumento de costo supere un umbral máximo
    configurable (para evitar desvíos excesivos).
-4. Se elige la ruta con el menor aumento de costo entre las candidatas válidas.
-5. Si ninguna ruta califica, se crea una ruta nueva con el pedido como único
+4. Se descartan las rutas donde el pedido rompería la ventana garantizada de
+   otro pedido o haría terminar la ruta después de la hora máxima (sección 12).
+5. Tras insertar el pedido, se **reoptimiza la ruta completa** con una búsqueda
+   local "sacar y volver a meter": cada pedido se saca y se reinserta en su mejor
+   lugar mientras la ruta se acorte. El aumento de costo se mide contra la ruta
+   tal como estaba.
+6. Se elige la ruta con el menor aumento de costo entre las candidatas válidas.
+7. Si ninguna ruta califica, se crea una ruta nueva con el pedido como único
    miembro.
 
 Las distancias y tiempos de viaje se calculan usando la **API de Google Maps**
@@ -106,8 +115,13 @@ para estimar tiempos de llegada a cada parada.
 
 El costo total de una ruta (combustible, tiempo, uso del camión) se **prorratea
 entre los pedidos que efectivamente comparten esa ruta**, ponderado por
-**ton-km** (volumen/peso ocupado × distancia recorrida dentro de la ruta por
-ese pedido específico).
+**ton-km cobrables**: peso cobrable × distancia recorrida dentro de la ruta por
+ese pedido específico.
+
+**Peso cobrable** (como los couriers): el mayor entre el peso real y el peso
+volumétrico (m³ × 250 kg, factor estándar de carga por carretera, configurable).
+Así una carga liviana pero voluminosa paga por el espacio que ocupa y una carga
+densa paga por su peso, sin importar la densidad.
 
 Punto de diseño clave: el prorrateo se calcula sobre la carga real asignada a
 la ruta, **no contra la capacidad total del camión**. Esto garantiza que:
@@ -116,13 +130,14 @@ la ruta, **no contra la capacidad total del camión**. Esto garantiza que:
 - Pedidos que sí logran consolidarse pagan una porción proporcional a cuánto
   espacio y distancia realmente consumen, resultando en un precio menor.
 
-**Momento de cotización:** el precio se calcula y se **congela** en el momento
-en que el pedido se asigna a una ruta (nueva o existente), usando la composición
-de esa ruta en ese instante. Si más adelante se suman más pedidos a la misma
-ruta (reduciendo el costo por ton-km), el precio ya cotizado a los pedidos
-anteriores no se recalcula. Esta decisión prioriza la simplicidad de
-implementación y la certeza para el cliente sobre la precisión financiera
-perfecta, lo cual es aceptable para un prototipo.
+**Precio variable con tope (cambio de alcance, 2026-11):** la versión inicial
+congelaba el precio al cotizar. Ahora, cada vez que la ruta cambia (entra o se
+cancela un pedido) se recalcula el precio de **todos** sus pedidos. El precio
+puede bajar (se suman pedidos) o subir (se cancela uno), pero **nunca supera el
+precio del envío individual** (el pedido viajando solo). El cliente lo ve como
+**ESTIMADO** mientras la ruta está abierta y como **FINAL** cuando la ruta
+cierra; con ese precio se emite la factura. Así el ahorro de la consolidación
+llega a todos los pedidos de la ruta, no solo a los que entran después.
 
 ## 7. Modelo de datos
 
@@ -218,12 +233,64 @@ alcance, no como limitaciones no consideradas:
 
 - El modelo de capacidad agregado (sin geometría 3D) es una aproximación
   razonable, no una solución de bin-packing real.
-- El precio congelado al momento de cotización puede no reflejar el costo
-  real final de la ruta si se consolidan más pedidos después — se acepta este
-  margen de error a cambio de simplicidad y certeza para el cliente.
+- El tope del envío individual hace que, cuando un pedido paga menos que su
+  parte del costo, la suma de los precios quede por debajo del costo de la ruta:
+  esa diferencia la absorbe la plataforma.
+- Sin LIFO, la heurística sacrifica la comodidad de carga (descargar sin mover
+  otras cargas) a cambio de rutas más cortas.
+- La reoptimización "sacar y volver a meter" es una búsqueda local: mejora la
+  ruta pero no garantiza el óptimo global.
 - La heurística de inserción más barata no garantiza una solución óptima
   global (como lo haría un solver de VRP), pero es representativa de cómo
   funcionan sistemas reales de consolidación dinámica.
 - El monolito reemplaza a los microservicios en la implementación real; la
   arquitectura de microservicios y AWS es un ejercicio de diseño documentado,
   no construido.
+
+## 12. Horarios de recogida
+
+- Al cotizar (antes de crear el pedido) el sistema **sugiere una hora de
+  recogida** dentro de la franja de 9:00 a 17:00: la mejor según la ruta donde
+  entraría. El cliente puede elegir otra hora.
+- La hora acordada da una **ventana garantizada de ± 1.5 h**. Los pedidos que
+  entren después no pueden romperla: si lo harían, esa ruta se descarta para
+  ellos.
+- Si el cliente elige una hora que ninguna ruta compartida cumple, va a una
+  **ruta nueva** y paga el envío individual; se le avisa antes de confirmar.
+- El camión **no tiene hora de salida fija**: llega a la primera parada a su
+  hora acordada, nunca antes de las 6:00, y la ruta debe terminar a más tardar a
+  las 22:00. Si llega antes de una ventana, espera.
+- La hora estimada de cada parada se recalcula con cada cambio de la ruta y el
+  cliente la ve siempre, no solo al cierre.
+- Cierre sin cambios: al corte (18:00 del día anterior) o al llenarse (90 %).
+
+## 13. Pagos (simulados)
+
+- Al **completar la ruta** se cobran sus facturas por una pasarela de pago
+  **simulada** (una interfaz lista para conectar una real, p. ej. Azul).
+- Si el cobro se rechaza, la factura queda **PENDIENTE_PAGO** y el cliente lo
+  reintenta desde el recibo, en una pantalla de pasarela simulada con
+  «Pagar» y «Simular fallo» (para la demo).
+- Estados de factura: EMITIDA (ruta cerrada), PAGADA, PENDIENTE_PAGO, ANULADA.
+
+## 14. Cancelación de pedidos
+
+El cliente puede cancelar mientras la carga no se haya recogido. El cargo se
+calcula sobre el precio vigente según las horas que faltan para la recogida
+estimada y se cobra al momento de cancelar:
+
+| Momento | Cargo |
+|---|---|
+| Más de 72 h | Gratis |
+| 72–48 h | 10 % |
+| 48–24 h | 20 % |
+| 24–12 h | 30 % |
+| Menos de 12 h, ruta sin iniciar | 40 % |
+| Ruta iniciada, carga sin recoger | 85 % |
+| Carga recogida | No se puede |
+
+El 85 % aplica aunque falten más de 12 h, porque ese pedido ya abarató el precio
+de los demás. En una ruta abierta, los demás pedidos se reoptimizan y recotizan
+(su precio puede subir, con el mismo tope). En una ruta cerrada sus facturas no
+cambian. Si la ruta queda sin pedidos pasa a **CANCELADA** y libera el camión y
+el conductor ese día.
