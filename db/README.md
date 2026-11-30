@@ -44,6 +44,26 @@ Edita `01_plataforma_logistica_3FN.sql` (y el diagrama), luego `./scripts/db-rei
 Si la BD ya tenía datos que importan, expórtalos antes y ajusta el archivo de datos
 a las columnas nuevas.
 
+## Producción (convive con desarrollo)
+
+Corre en la misma máquina sin chocar: frontend http://localhost:8080, backend http://localhost:3001,
+y la BD no se publica. Usa su propio proyecto de Docker (`carga-prod`) y sus propios volúmenes,
+así que no comparte datos con desarrollo.
+
+```bash
+cp produccion.env.example .env.production   # completar con secretos propios
+./scripts/levantar-produccion.sh            # construye y levanta
+./scripts/levantar-produccion.sh stop       # detiene sin borrar datos
+```
+
+La BD de producción arranca solo con el esquema y los catálogos (`produccion/02_catalogos.sql`),
+sin datos de demo. El primer admin se crea con la plantilla de abajo, apuntando a producción:
+
+```bash
+docker compose -p carga-prod -f docker-compose.prod.yml --env-file .env.production exec -T db \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < db/crear-usuario.sql
+```
+
 ## Crear usuarios (Cliente Operador, conductor, admin de plataforma)
 
 No hay pantalla para esto todavía: `db/crear-usuario.sql` es una plantilla comentada.
