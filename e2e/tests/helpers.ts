@@ -13,12 +13,19 @@ export const CUENTAS = {
   conductor: "juan.perez@transduarte.do",
 } as const;
 
-export async function entrar(page: Page, correo: string, clave = CLAVE_DEMO): Promise<void> {
+export async function entrar(page: Page, email: string, clave = CLAVE_DEMO): Promise<void> {
   await page.goto("/login");
-  await page.getByLabel("Correo").fill(correo);
+  await page.getByLabel("Correo").fill(email);
   await page.getByLabel("Contraseña", { exact: true }).fill(clave);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
   await expect(page).not.toHaveURL(/\/login$/);
+  if (!page.url().includes("/login/codigo")) return;
+  // Cuenta con 2FA (p. ej. Félix Rosario en los datos semilla): el código llega a Mailpit.
+  const codigo = /(\d{6})/.exec(await correo(email, "Tu código de verificación"))?.[1] ?? "";
+  await page.getByLabel("Dígito 1").click();
+  await page.keyboard.type(codigo);
+  await page.getByRole("button", { name: "Verificar" }).click();
+  await expect(page).not.toHaveURL(/\/login/);
 }
 
 /** El conductor usa el teléfono (RNF-07): contexto aparte con viewport de Pixel 7. */
@@ -63,4 +70,63 @@ export async function token(correo: string, clave = CLAVE_DEMO): Promise<string>
   const r = await fetch(`${API}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: correo, password: clave }) });
   expect(r.status).toBe(200);
   return ((await r.json()) as { token: string }).token;
+}
+
+/** GET a la API con el token de `correo`. */
+export async function apiGet<T>(correo: string, ruta: string): Promise<T> {
+  const r = await fetch(`${API}${ruta}`, { headers: { Authorization: `Bearer ${await token(correo)}` } });
+  expect(r.status, `GET ${ruta}`).toBe(200);
+  return (await r.json()) as T;
+}
+
+export function diaAnterior(fecha: string): string {
+  const d = new Date(`${fecha}T12:00:00`);
+  d.setDate(d.getDate() - 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Cierra las rutas de `fecha` corriendo los jobs como si fueran las 18:30 del día anterior (corte de las 18:00). */
+export const cerrarRutasDe = (fecha: string) => ejecutarJobs(`${diaAnterior(fecha)}T18:30:00-04:00`);
+
+type Carga = { destino: string; pesoKg: number; volumenM3: number; bultos: number; fecha: string };
+
+/** Llena Nuevo pedido (origen = dirección de la sucursal) y espera la evaluación de rutas. Devuelve el id del pedido. */
+export async function crearPedido(page: Page, c: Carga): Promise<number> {
+  await page.goto("/empresa/pedidos/nuevo");
+  await page.getByLabel("Destino (entrega)").selectOption({ label: c.destino });
+  await page.getByLabel("Peso (kg)").fill(String(c.pesoKg));
+  await page.getByLabel("Volumen (m³)").fill(String(c.volumenM3));
+  await page.getByLabel("Bultos").fill(String(c.bultos));
+  await page.getByLabel("Fecha de recogida").fill(c.fecha);
+  await page.getByRole("button", { name: "Crear pedido" }).click();
+  await expect(page).toHaveURL(/\/empresa\/pedidos\/\d+\/evaluacion/);
+  return Number(/pedidos\/(\d+)/.exec(page.url())?.[1]);
+}
+
+// Conductores con usuario en los datos semilla (nombre → correo).
+const CONDUCTORES: Record<string, string> = {
+  "Juan Pérez": "juan.perez@transduarte.do",
+  "Carlos Guzmán": "carlos.guzman@transduarte.do",
+  "Héctor Santana": "hector.santana@cargaexpress.do",
+  "Félix Rosario": "felix.rosario@delnorte.do",
+  "Wilson Batista": "wilson.batista@logoriental.do",
+  "Rafael Núñez": "rafael.nunez@transvega.do",
+  "Edwin Tavárez": "edwin.tavarez@transcibao.do",
+};
+
+/** Correo del conductor asignado a la ruta (lo consulta la plataforma). */
+export async function conductorDeRuta(rutaId: number): Promise<string> {
+  const rutas = await apiGet<{ id: number; conductor: { nombre: string } | null }[]>(CUENTAS.plataforma, "/rutas");
+  const nombre = rutas.find((r) => r.id === rutaId)?.conductor?.nombre ?? "";
+  expect(CONDUCTORES[nombre], `conductor de la ruta ${rutaId}: ${nombre}`).toBeTruthy();
+  return CONDUCTORES[nombre];
+}
+
+export const codigoPedido = (id: number) => `PED-${String(id).padStart(4, "0")}`;
+
+/** Cuenta los correos a `para` con ese asunto (Mailpit). */
+export async function contarCorreos(para: string, asunto: string): Promise<number> {
+  const r = await fetch(`${MAILPIT}/search?query=${encodeURIComponent(`to:"${para}"`)}`);
+  const { messages } = (await r.json()) as { messages: Mensaje[] };
+  return messages.filter((m) => m.Subject.includes(asunto)).length;
 }
