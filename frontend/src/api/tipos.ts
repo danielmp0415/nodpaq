@@ -145,6 +145,7 @@ export type FacturaDTO = {
   pago: { estado: "APROBADO" | "RECHAZADO"; fecha: string; referencia: string | null; metodo: string } | null;
   pedido: PedidoDTO;
   empresa: { nombre: string; rnc: string };
+  tarjeta: { marca: string; ultimos4: string } | null; // la predeterminada de la empresa, a la que se cobra
   ruta: { id: number; placa: string; fechaRecogida: string } | null; // null: cargo de un pedido cancelado
   desglose: {
     distanciaPedidoKm: number; tonKm: number; costoRuta: number; participacion: number; precio: number;

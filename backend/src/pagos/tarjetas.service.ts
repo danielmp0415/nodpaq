@@ -38,13 +38,11 @@ const orden = [{ predeterminada: "desc" as const }, { id: "desc" as const }];
 export const listarTarjetas = async (empresaId: number): Promise<TarjetaDTO[]> =>
   (await prisma.tarjeta.findMany({ where: { empresaId }, orderBy: orden })).map(dto);
 
-export const tarjetaPredeterminada = (empresaId: number) => prisma.tarjeta.findFirst({ where: { empresaId, predeterminada: true } });
-
 /** La primera tarjeta queda como predeterminada. */
 export async function registrarTarjeta(empresaId: number, t: DatosTarjeta): Promise<TarjetaDTO> {
   const marca = validar(t);
-  const token = await obtenerPasarela().tokenizar(t);
-  const predeterminada = (await prisma.tarjeta.count({ where: { empresaId } })) === 0;
+  const [token, cuantas] = await Promise.all([obtenerPasarela().tokenizar(t), prisma.tarjeta.count({ where: { empresaId } })]);
+  const predeterminada = cuantas === 0;
   const fila = await prisma.tarjeta.create({
     data: { empresaId, marca, ultimos4: t.numero.slice(-4), mesVencimiento: t.mes, anioVencimiento: t.anio, titular: t.titular, token, predeterminada },
   });

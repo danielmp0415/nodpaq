@@ -9,7 +9,7 @@ import { paradasFalsas, pedidoFalso, planFalso } from "../../test/pedido";
 const plan: PlanRuta = { ...planFalso, paradas: paradasFalsas };
 
 const factura: FacturaDTO = {
-  numero: "REC-0142", emitidaEn: "2026-11-19T22:00:00Z", estado: "EMITIDA", pago: null, pedido: pedidoFalso(), empresa: { nombre: "Distribuidora Ozama, SRL", rnc: "131000001" },
+  numero: "REC-0142", emitidaEn: "2026-11-19T22:00:00Z", estado: "EMITIDA", pago: null, pedido: pedidoFalso(), empresa: { nombre: "Distribuidora Ozama, SRL", rnc: "131000001" }, tarjeta: { marca: "VISA", ultimos4: "4242" },
   ruta: { id: 34, placa: "L-284519", fechaRecogida: "2026-11-20" },
   desglose: {
     distanciaPedidoKm: 45, tonKm: 54, costoRuta: 6144, participacion: 0.3857, precio: 2369.83,
@@ -25,8 +25,6 @@ const montar = (ruta: string, { pedido = {}, api = {} }: Extra = {}) =>
   });
 
 const fila = (rotulo: string) => screen.getByText(rotulo).parentElement!;
-
-const VISA = { "GET /tarjetas": { cuerpo: [{ id: 1, marca: "VISA", ultimos4: "4242", mes: 8, anio: 2029, titular: "Ana", predeterminada: true }] } };
 
 describe("Detalle del pedido (09a–09c)", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -189,13 +187,13 @@ describe("Detalle del pedido (09a–09c)", () => {
   it("Recibo con pago pendiente: la pasarela simulada permite simular un fallo y luego pagar", async () => {
     const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const };
     const { fetchMock } = montar("/empresa/pedidos/148/recibo", {
-      api: { ...VISA, "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: pendiente } },
+      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: pendiente } },
     });
     expect(await screen.findByText("PAGO PENDIENTE")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar pago" }));
     const pasarela = screen.getByRole("dialog", { name: "Pasarela de pago (simulada)" });
     expect(within(pasarela).getByText("RD$ 2,796.40")).toBeTruthy();
-    expect(await within(pasarela).findByText("Visa •••• 4242")).toBeTruthy();
+    expect(within(pasarela).getByText("Visa •••• 4242")).toBeTruthy();
     await userEvent.click(within(pasarela).getByRole("button", { name: "Simular fallo" }));
     expect(await screen.findByText("El pago fue rechazado: la factura sigue pendiente")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -204,26 +202,27 @@ describe("Detalle del pedido (09a–09c)", () => {
   });
 
   it("sin tarjeta predeterminada la pasarela lo dice y no deja pagar; el recibo muestra el último intento", async () => {
-    const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const, pago: { estado: "RECHAZADO" as const, fecha: "2026-11-20T10:00:00.000Z", referencia: null, metodo: "SIN TARJETA" } };
-    montar("/empresa/pedidos/148/recibo", { api: { "GET /tarjetas": { cuerpo: [] }, "GET /pedidos/148/factura": { cuerpo: pendiente } } });
-    expect(await screen.findByText("Último intento: SIN TARJETA")).toBeTruthy();
+    const pago = { estado: "RECHAZADO" as const, fecha: "2026-11-20T10:00:00.000Z", referencia: "SIM-1", metodo: "MASTERCARD •••• 4444" };
+    const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const, tarjeta: null, pago };
+    montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: pendiente } } });
+    expect(await screen.findByText("Último intento: MASTERCARD •••• 4444")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar pago" }));
     const pasarela = screen.getByRole("dialog");
-    expect(await within(pasarela).findByText(/no tiene tarjeta predeterminada/)).toBeTruthy();
+    expect(within(pasarela).getByText(/no tiene tarjeta predeterminada/)).toBeTruthy();
     expect(within(pasarela).getByRole<HTMLButtonElement>("button", { name: "Pagar" }).disabled).toBe(true);
   });
 
   it("Pagar en la pasarela aprueba y recarga el recibo; un error se muestra en la pasarela", async () => {
     const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const };
     montar("/empresa/pedidos/148/recibo", {
-      api: { ...VISA, "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: { ...factura, estado: "PAGADA" } } },
+      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: { ...factura, estado: "PAGADA" } } },
     });
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar pago" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pagar" }));
     expect(await screen.findByText("Pago aprobado")).toBeTruthy();
     cleanup();
     montar("/empresa/pedidos/148/recibo", {
-      api: { ...VISA, "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { status: 409, cuerpo: { error: "La factura no tiene un cobro pendiente" } } },
+      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { status: 409, cuerpo: { error: "La factura no tiene un cobro pendiente" } } },
     });
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar pago" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pagar" }));

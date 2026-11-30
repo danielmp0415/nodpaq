@@ -7,11 +7,12 @@ import campo from "../componentes/Campo.module.css";
 import { Tarjeta } from "../componentes/Tarjeta";
 import { useToast } from "../componentes/Toast";
 import { useEnvio } from "../lib/useEnvio";
+import { useValores } from "../lib/useValores";
 import estilos from "./Perfil.module.css";
 
 const BANCOS = ["Banco Popular Dominicano", "Banreservas", "Banco BHD", "Scotiabank", "Banco Santa Cruz", "Banco Promerica", "Banesco", "Asociación Popular de Ahorros y Préstamos", "Asociación Cibao de Ahorros y Préstamos"];
 
-type Enlazar = (k: keyof NuevaCuenta) => { value: string; onChange: (e: { target: { value: string } }) => void };
+type Enlazar = ReturnType<typeof useValores<NuevaCuenta>>["enlazar"];
 
 function Campos({ enlazar, existe }: { enlazar: Enlazar; existe: boolean }) {
   return (
@@ -36,12 +37,11 @@ function Campos({ enlazar, existe }: { enlazar: Enlazar; existe: boolean }) {
 function useCuenta(inicial: CuentaBancariaDTO | null) {
   const toast = useToast();
   const [cuenta, setCuenta] = useState(inicial);
-  const [v, setV] = useState<NuevaCuenta>({ banco: inicial?.banco ?? "", tipo: inicial?.tipo ?? "CORRIENTE", numero: "", titular: inicial?.titular ?? "", password: "" });
-  const enlazar: Enlazar = (k) => ({ value: v[k], onChange: (e) => setV({ ...v, [k]: e.target.value }) });
+  const { valores: v, setValores, enlazar } = useValores<NuevaCuenta>({ banco: inicial?.banco ?? "", tipo: inicial?.tipo ?? "CORRIENTE", numero: "", titular: inicial?.titular ?? "", password: "" });
   const envio = useEnvio(async () => {
     const perfil = await guardarCuentaBancaria(v);
     setCuenta(perfil.organizacion?.cuentaBancaria ?? null);
-    setV({ ...v, numero: "", password: "" });
+    setValores((x) => ({ ...x, numero: "", password: "" }));
     toast("Cuenta bancaria guardada");
   });
   return { cuenta, enlazar, ...envio };

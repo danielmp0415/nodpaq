@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { texto } from "../../http/validacion.js";
 import { config } from "../../config.js";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
@@ -16,7 +17,6 @@ import { EstadoPedido, EstadoRuta } from "../estados.js";
 import { cargoCancelacion } from "./cancelacion.js";
 import { resumenesDePedidos, type ResumenPedido } from "./pedidos.consultas.js";
 
-const texto = (max: number) => z.string().trim().min(1).max(max);
 const punto = z.object({
   direccion: texto(200), provincia: texto(80), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180),
 });

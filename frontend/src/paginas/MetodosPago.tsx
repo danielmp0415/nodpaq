@@ -10,12 +10,13 @@ import { Tarjeta } from "../componentes/Tarjeta";
 import { useToast } from "../componentes/Toast";
 import { useDatos } from "../lib/useDatos";
 import { useEnvio } from "../lib/useEnvio";
+import { useValores } from "../lib/useValores";
 import estilos from "./Perfil.module.css";
 
 const VACIA = { titular: "", numero: "", vencimiento: "", cvv: "" };
 
 // «MM/AA» del formulario a mes y año completos.
-export function aTarjeta(v: typeof VACIA): NuevaTarjeta {
+function aTarjeta(v: typeof VACIA): NuevaTarjeta {
   const m = /^(\d{1,2})\s*\/\s*(\d{2})$/.exec(v.vencimiento.trim());
   if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) throw new Error("Escribe el vencimiento como MM/AA");
   return { titular: v.titular.trim(), numero: v.numero, mes: Number(m[1]), anio: 2000 + Number(m[2]), cvv: v.cvv.trim() };
@@ -23,8 +24,7 @@ export function aTarjeta(v: typeof VACIA): NuevaTarjeta {
 
 function ModalTarjeta({ cerrar }: { cerrar: (agregada: boolean) => void }) {
   const toast = useToast();
-  const [v, setV] = useState(VACIA);
-  const enlazar = (k: keyof typeof VACIA) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value }) });
+  const { valores: v, enlazar } = useValores(VACIA);
   const { error, cargando, enviar } = useEnvio(async () => {
     await registrarTarjeta(aTarjeta(v));
     toast("Tarjeta agregada");
@@ -50,7 +50,7 @@ function ModalTarjeta({ cerrar }: { cerrar: (agregada: boolean) => void }) {
   );
 }
 
-type PropsFila = { t: TarjetaPago; actuar: (accion: () => Promise<unknown>, aviso: string) => void };
+type PropsFila = { t: TarjetaPago; actuar: (accion: () => Promise<TarjetaPago[]>, aviso: string) => void };
 
 function FilaTarjeta({ t, actuar }: PropsFila) {
   const vence = `Vence ${String(t.mes).padStart(2, "0")}/${String(t.anio).slice(-2)}`;
@@ -71,14 +71,18 @@ function FilaTarjeta({ t, actuar }: PropsFila) {
 // Solo el admin de la empresa: los cobros van a la tarjeta predeterminada.
 export function MetodosPago() {
   const toast = useToast();
-  const { datos, error, recargar } = useDatos(listarTarjetas, []);
+  const { datos: cargadas, error, recargar } = useDatos(listarTarjetas, []);
+  const [actualizadas, setActualizadas] = useState<TarjetaPago[] | null>(null); // la lista que devuelven predeterminar y eliminar
+  const datos = actualizadas ?? cargadas;
   const [abierto, setAbierto] = useState(false);
-  const actuar = (accion: () => Promise<unknown>, aviso: string) => {
-    accion().then(() => { toast(aviso); recargar(); }, (e: unknown) => toast(mensajeDeError(e)));
+  const actuar = (accion: () => Promise<TarjetaPago[]>, aviso: string) => {
+    accion().then((lista) => { setActualizadas(lista); toast(aviso); }, (e: unknown) => toast(mensajeDeError(e)));
   };
   const cerrar = (agregada: boolean) => {
     setAbierto(false);
-    if (agregada) recargar();
+    if (!agregada) return;
+    setActualizadas(null);
+    recargar();
   };
   return (
     <Tarjeta className={`${estilos.seccion} ${estilos.formulario}`}>

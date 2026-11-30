@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { texto, digitos } from "../../http/validacion.js";
 import { cambiarDosPasos } from "../auth/dos-pasos.service.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { AppError } from "../../http/errores.js";
@@ -10,7 +11,6 @@ perfilRouter.use(requireAuth());
 
 const dosPasos = z.object({ activo: z.boolean(), password: z.string().min(1).max(72) });
 const password = z.object({ actual: z.string().min(1).max(72), nueva: z.string().min(8).max(72) }).strict();
-const texto = (max: number) => z.string().trim().min(1).max(max);
 const usuario = { nombre: texto(100).optional(), telefono: texto(15).optional() };
 const orgCliente = z.object({ contacto: texto(100), correo: z.email().max(120) }).partial().strict();
 const orgTransportista = z.object({ contacto: texto(100), correo: z.email().max(120), provincia: texto(80), direccion: texto(200) }).partial().strict();
@@ -18,7 +18,7 @@ const orgTransportista = z.object({ contacto: texto(100), correo: z.email().max(
 const cuentaBancaria = z.object({
   banco: texto(60),
   tipo: z.enum(["AHORROS", "CORRIENTE"]),
-  numero: z.string().transform((s) => s.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{6,20}$/, "Número de cuenta inválido")),
+  numero: digitos(/^\d{6,20}$/, "Número de cuenta inválido"),
   titular: texto(100),
   password: z.string().min(1).max(72),
 }).strict();

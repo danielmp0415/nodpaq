@@ -17,7 +17,6 @@ let empresa: Awaited<ReturnType<typeof crearEmpresa>>;
 beforeEach(async () => {
   empresa = await crearEmpresa(app);
   token = empresa.token;
-  await prisma.tarjeta.deleteMany(); // el helper deja una; aquí se empieza sin tarjetas
 });
 
 const registrar = (cuerpo: object, t = token) => request(app).post("/tarjetas").set(auth(t)).send(cuerpo);
@@ -64,10 +63,10 @@ describe("/tarjetas", () => {
     expect(await listar()).toEqual([]);
   });
 
-  it("el operador ve las tarjetas pero no las gestiona; otra empresa no las toca; el transportista no entra", async () => {
+  it("el operador no ve ni gestiona tarjetas; otra empresa no las toca; el transportista no entra", async () => {
     const t = (await registrar(VISA)).body as Tarjeta;
     const operador = (await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: empresa.sucursalId })).token;
-    expect(await listar(operador)).toHaveLength(1);
+    expect((await request(app).get("/tarjetas").set(auth(operador))).status).toBe(403);
     expect((await registrar(MASTER, operador)).status).toBe(403);
     const otra = (await crearEmpresa(app)).token;
     expect((await request(app).delete(`/tarjetas/${t.id}`).set(auth(otra))).status).toBe(404);

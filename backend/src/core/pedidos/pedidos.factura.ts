@@ -4,16 +4,19 @@ import { facturaDePedido } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { obtenerPedidoVisible } from "./pedidos.service.js";
 
+// La tarjeta a la que se cobra (solo marca y últimos 4), para que la pasarela la muestre.
+const tarjetaACobrar = { where: { predeterminada: true }, select: { marca: true, ultimos4: true } };
+
 /** Core verifica el alcance (404) y arma el DTO con la factura y la ruta que da ruteo. */
 export async function facturaDelPedido(u: UsuarioSesion, pedidoId: number) {
   const pedido = await obtenerPedidoVisible(u, pedidoId);
   const f = await facturaDePedido(pedidoId, pedido.rutaId);
   const { distanciaCompartidaKm, creadoPor } = await prisma.pedido.findUniqueOrThrow({
     where: { id: pedidoId },
-    select: { distanciaCompartidaKm: true, creadoPor: { select: { empresa: { select: { nombre: true, rnc: true } } } } },
+    select: { distanciaCompartidaKm: true, creadoPor: { select: { empresa: { select: { nombre: true, rnc: true, tarjetas: tarjetaACobrar } } } } },
   });
   return {
-    numero: f.numero, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: creadoPor.empresa, ruta: f.ruta, estado: f.estado,
+    numero: f.numero, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: { nombre: creadoPor.empresa.nombre, rnc: creadoPor.empresa.rnc }, tarjeta: creadoPor.empresa.tarjetas[0] ?? null, ruta: f.ruta, estado: f.estado,
     pago: f.pago && { ...f.pago, fecha: f.pago.fecha.toISOString() },
     desglose: {
       distanciaPedidoKm: distanciaCompartidaKm?.toNumber() ?? 0, tonKm: pedido.tonKm, costoRuta: f.costoRuta,

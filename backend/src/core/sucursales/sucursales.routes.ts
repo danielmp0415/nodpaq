@@ -1,6 +1,7 @@
 import { Router } from "express";
 import type { Sucursal } from "@prisma/client";
 import { z } from "zod";
+import { texto } from "../../http/validacion.js";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { AppError } from "../../http/errores.js";
@@ -9,7 +10,6 @@ import { inicioDeMes } from "../../lib/fechas.js";
 
 export const sucursalesRouter = Router();
 
-const texto = (max: number) => z.string().trim().min(1).max(max);
 const nueva = z.object({
   nombre: texto(100), provincia: texto(80), municipio: texto(80).optional(), direccion: texto(200),
   lat: z.number().min(-90).max(90).optional(), lng: z.number().min(-180).max(180).optional(),

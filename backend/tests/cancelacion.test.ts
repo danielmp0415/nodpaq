@@ -5,7 +5,7 @@ import { prisma } from "../src/db.js";
 import { cargoCancelacion, porcentajeCancelacion } from "../src/core/pedidos/cancelacion.js";
 import { parsearFecha } from "../src/lib/fechas.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
+import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -39,6 +39,7 @@ let cliente: Awaited<ReturnType<typeof crearEmpresa>>;
 let conductor: string;
 beforeEach(async () => {
   cliente = await crearEmpresa(app);
+  await conTarjeta(cliente.clienteId);
   const t = await crearTransportista(app);
   await crearCamion(app, t.token);
   conductor = (await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId })).token;

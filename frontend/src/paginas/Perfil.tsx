@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { ErrorApi } from "../api/cliente";
 import { actualizarPerfil, cambiarDosPasos, cambiarPassword, obtenerPerfil, type CambiosPerfil } from "../api/perfil";
 import type { PerfilDTO, Rol } from "../api/tipos";
@@ -14,6 +14,7 @@ import { CuentaBancaria } from "./CuentaBancaria";
 import { ErrorAlCargar } from "./Errores";
 import { MetodosPago } from "./MetodosPago";
 import { useEnvio } from "../lib/useEnvio";
+import { useValores } from "../lib/useValores";
 import estilos from "./Perfil.module.css";
 
 type Valores = Record<string, string>;
@@ -25,15 +26,6 @@ const EDITABLES: Partial<Record<Rol, CampoOrg[]>> = {
   ADMIN_CLIENTE: CONTACTO,
   ADMIN_TRANSPORTISTA: [...CONTACTO, ["provincia", "Provincia"], ["direccion", "Dirección"]],
 };
-
-function useValores<T extends Valores>(inicial: T) {
-  const [valores, setValores] = useState(inicial);
-  const enlazar = (k: keyof T) => ({
-    value: valores[k],
-    onChange: (e: ChangeEvent<HTMLInputElement>) => setValores((v) => ({ ...v, [k]: e.target.value })),
-  });
-  return { valores, setValores, enlazar };
-}
 
 const lleno = (v: string | undefined) => v?.trim() || undefined;
 

@@ -5,7 +5,7 @@ import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { pasarelaSimulada, usarPasarela } from "../src/pagos/pasarela.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -17,6 +17,7 @@ let cliente: Awaited<ReturnType<typeof crearEmpresa>>;
 let conductor: string;
 beforeEach(async () => {
   cliente = await crearEmpresa(app);
+  await conTarjeta(cliente.clienteId);
   const t = await crearTransportista(app);
   await crearCamion(app, t.token);
   conductor = (await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId })).token;
@@ -47,7 +48,7 @@ const rechazar = () => usarPasarela({ ...pasarelaSimulada, cobrar: ({ facturaId 
 describe("cobro al completar la ruta", () => {
   it("al cerrar la factura queda EMITIDA sin pago; al completar la ruta se cobra y queda PAGADA", async () => {
     const p = await cerrado();
-    expect(await factura(p.id)).toMatchObject({ estado: "EMITIDA", pago: null });
+    expect(await factura(p.id)).toMatchObject({ estado: "EMITIDA", pago: null, tarjeta: { marca: "VISA", ultimos4: "4242" } });
     await completar(p.id);
     const f = await factura(p.id);
     expect(f).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
@@ -64,11 +65,14 @@ describe("cobro al completar la ruta", () => {
     expect((await prisma.pedido.findUniqueOrThrow({ where: { id: p.id } })).estado).toBe("ENTREGADO");
   });
 
-  it("sin tarjeta predeterminada el intento queda RECHAZADO y la factura PENDIENTE_PAGO; con tarjeta se reintenta", async () => {
+  it("sin tarjeta predeterminada no hay intento: la factura queda PENDIENTE_PAGO y pagar da 409; con tarjeta se cobra", async () => {
     const p = await cerrado();
-    await prisma.tarjeta.deleteMany();
+    await prisma.tarjeta.deleteMany({ where: { empresaId: cliente.clienteId } });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await completar(p.id);
-    expect(await factura(p.id)).toMatchObject({ estado: "PENDIENTE_PAGO", pago: { estado: "RECHAZADO", metodo: "SIN TARJETA", referencia: null } });
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^No se pudo cobrar la factura/), "La empresa no tiene una tarjeta predeterminada");
+    expect(await factura(p.id)).toMatchObject({ estado: "PENDIENTE_PAGO", pago: null, tarjeta: null });
+    expect((await pagar(p.id)).body).toEqual({ error: "La empresa no tiene una tarjeta predeterminada" });
     await request(app).post("/tarjetas").set(auth(cliente.token)).send({ numero: "5555555555554444", mes: 1, anio: 2099, cvv: "321", titular: "Ana" }).expect(201);
     expect((await pagar(p.id)).body).toMatchObject({ estado: "PAGADA", pago: { metodo: "MASTERCARD •••• 4444" } });
   });
