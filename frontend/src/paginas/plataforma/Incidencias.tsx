@@ -6,7 +6,7 @@ import { Insignia } from "../../componentes/Insignia";
 import { ESTADOS, hace, ListaIncidencias } from "../../componentes/ListaIncidencias";
 import { Modal } from "../../componentes/Modal";
 import { ModalReasignar } from "../../componentes/ModalReasignar";
-import { codigoIncidencia, codigoRuta, diaLocal } from "../../lib/formato";
+import { codigoIncidencia, codigoRuta, esteMes } from "../../lib/formato";
 import { useToast } from "../../componentes/Toast";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
@@ -79,7 +79,6 @@ function Detalle({ i, cambiar }: { i: IncidenciaDTO; cambiar: Cambio }) {
   );
 }
 
-const esteMes = (iso: string | null) => iso !== null && diaLocal(iso).slice(0, 7) === diaLocal(new Date().toISOString()).slice(0, 7);
 
 function Vista({ lista }: { lista: IncidenciaDTO[] }) {
   const [cambios, setCambios] = useState<Record<number, IncidenciaDTO>>({});

@@ -24,20 +24,20 @@ function resumenPago(r: ResultadoPago): string {
   return partes.join(" · ");
 }
 
-/** Lo que se va a pagar: sin `ids`, todas las pendientes. */
-type Pago = { ids?: number[]; lista: LiquidacionDTO[] };
+/** Lo que se va a pagar: se manda la lista que vio y confirmó el admin, no "todas" las que haya en ese momento. */
+type Pago = LiquidacionDTO[];
 
 function ModalPagar({ pago, cerrar }: { pago: Pago; cerrar: (pagado: boolean) => void }) {
   const toast = useToast();
-  const transportistas = new Set(pago.lista.map((l) => l.transportista.id)).size;
+  const transportistas = new Set(pago.map((l) => l.transportista.id)).size;
   const { error, cargando, enviar } = useEnvio(async () => {
-    toast(resumenPago(await pagarLiquidaciones(pago.ids)));
+    toast(resumenPago(await pagarLiquidaciones(pago.map((l) => l.id))));
     cerrar(true);
   });
   return (
     <Modal titulo="Confirmar pago" abierto alCerrar={() => cerrar(false)}>
       <form className={propios.formulario} onSubmit={enviar}>
-        <p className={propios.nota}>{`Vas a transferir ${moneda(sumaNeto(pago.lista))} a ${transportistas} transportista(s), una transferencia por cada uno, por ${pago.lista.length} liquidación(es).`}</p>
+        <p className={propios.nota}>{`Vas a transferir ${moneda(sumaNeto(pago))} a ${transportistas} transportista(s), una transferencia por cada uno, por ${pago.length} liquidación(es).`}</p>
         {error && <p role="alert" className={propios.error}>{error}</p>}
         <div className={propios.acciones}>
           <Boton type="button" variante="secundario" onClick={() => cerrar(false)}>Cancelar</Boton>
@@ -52,28 +52,24 @@ type PropsPendientes = { lista: LiquidacionDTO[]; pagar: (p: Pago) => void };
 
 // Las que no tienen cuenta bancaria no se pueden elegir; «Pagar todas» las deja pendientes y lo avisa.
 function Pendientes({ lista, pagar }: PropsPendientes) {
-  const [ids, setIds] = useState<Set<number>>(new Set());
-  const alternar = (id: number) => setIds((s) => {
-    const n = new Set(s);
-    if (!n.delete(id)) n.add(id);
-    return n;
-  });
+  const [ids, setIds] = useState<number[]>([]);
+  const alternar = (id: number) => setIds((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const pagables = lista.filter((l) => l.transportista.tieneCuenta);
-  const elegidas = pagables.filter((l) => ids.has(l.id));
+  const elegidas = pagables.filter((l) => ids.includes(l.id)); // las ya pagadas salen solas de la lista
   return (
     <div className={comun.tarjeta}>
       <div className={propios.acciones}>
-        <Boton variante="secundario" disabled={elegidas.length === 0} onClick={() => pagar({ ids: elegidas.map((l) => l.id), lista: elegidas })}>
+        <Boton variante="secundario" disabled={elegidas.length === 0} onClick={() => pagar(elegidas)}>
           {`Pagar seleccionadas (${elegidas.length})`}
         </Boton>
-        <Boton disabled={pagables.length === 0} onClick={() => pagar({ lista: pagables })}>{`Pagar todas · ${moneda(sumaNeto(pagables))}`}</Boton>
+        <Boton disabled={pagables.length === 0} onClick={() => pagar(pagables)}>{`Pagar todas · ${moneda(sumaNeto(pagables))}`}</Boton>
       </div>
       <TablaLiquidaciones lista={lista} conTransportista seleccion={{ ids, alternar }} />
     </div>
   );
 }
 
-function Pestanas({ estado, cambiar }: { estado: EstadoLiquidacion; cambiar: (e: EstadoLiquidacion) => void }) {
+function FiltroEstado({ estado, cambiar }: { estado: EstadoLiquidacion; cambiar: (e: EstadoLiquidacion) => void }) {
   return (
     <div role="group" aria-label="Estado de la liquidación" className={propios.pestanas}>
       {PESTANAS.map((p) => <button key={p.estado} type="button" aria-pressed={p.estado === estado} onClick={() => cambiar(p.estado)}>{p.texto}</button>)}
@@ -91,12 +87,12 @@ export function Liquidaciones() {
     if (pagado) recargar();
   };
   const contenido = estado === "PENDIENTE"
-    ? <Pendientes key={JSON.stringify(datos?.map((l) => l.id))} lista={datos ?? []} pagar={setPago} />
+    ? <Pendientes lista={datos ?? []} pagar={setPago} />
     : <div className={comun.tarjeta}><TablaLiquidaciones lista={datos ?? []} conTransportista /></div>;
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Liquidaciones</h1><p>Lo que se le debe a cada transportista por sus rutas completadas, ya sin la comisión. Los lunes a las 8:00 se pagan solas.</p></div></header>
-      <Pestanas estado={estado} cambiar={setEstado} />
+      <FiltroEstado estado={estado} cambiar={setEstado} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : contenido}
       {pago && <ModalPagar pago={pago} cerrar={cerrar} />}
     </div>

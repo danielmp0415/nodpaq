@@ -5,7 +5,7 @@ import { Insignia } from "./Insignia";
 import estilos from "./TablaLiquidaciones.module.css";
 
 /** Con `seleccion` (plataforma, pendientes) cada fila con cuenta bancaria se puede marcar para pagar. */
-export type Seleccion = { ids: Set<number>; alternar: (id: number) => void };
+export type Seleccion = { ids: number[]; alternar: (id: number) => void };
 type Props = { lista: LiquidacionDTO[]; conTransportista?: boolean; seleccion?: Seleccion };
 
 function Estado({ l }: { l: LiquidacionDTO }) {
@@ -16,7 +16,7 @@ function Estado({ l }: { l: LiquidacionDTO }) {
 
 function Marca({ l, seleccion }: { l: LiquidacionDTO; seleccion: Seleccion }) {
   const nombre = `Pagar ${codigoRuta(l.rutaId)} de ${l.transportista.nombre}`;
-  return <input type="checkbox" aria-label={nombre} disabled={!l.transportista.tieneCuenta} checked={seleccion.ids.has(l.id)} onChange={() => seleccion.alternar(l.id)} />;
+  return <input type="checkbox" aria-label={nombre} disabled={!l.transportista.tieneCuenta} checked={seleccion.ids.includes(l.id)} onChange={() => seleccion.alternar(l.id)} />;
 }
 
 const Fila = ({ l, conTransportista, seleccion }: { l: LiquidacionDTO; conTransportista: boolean; seleccion?: Seleccion }) => (

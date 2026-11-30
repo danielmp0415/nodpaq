@@ -39,5 +39,7 @@ export const porcentaje2 = (fraccion: number) => `${(fraccion * 100).toFixed(2)}
 export const decimal1 = (n: number) => n.toFixed(1);
 /** Día local "YYYY-MM-DD" de un instante ISO. */
 export const diaLocal = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date(iso));
+/** Si el instante cae en el mes actual (hora de Santo Domingo). */
+export const esteMes = (iso: string | null) => iso !== null && diaLocal(iso).slice(0, 7) === diaLocal(new Date().toISOString()).slice(0, 7);
 /** "noviembre" (mes actual en Santo Domingo). */
 export const nombreMes = (d = new Date()) => new Intl.DateTimeFormat("es", { month: "long", timeZone: ZONA }).format(d);

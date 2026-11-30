@@ -3,19 +3,16 @@ import { listarLiquidaciones, sumaNeto, type LiquidacionDTO } from "../../api/li
 import { obtenerPerfil } from "../../api/perfil";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { TablaLiquidaciones } from "../../componentes/TablaLiquidaciones";
-import { diaLocal, moneda, nombreMes } from "../../lib/formato";
+import { esteMes, moneda, nombreMes } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import panel from "../empresa/PanelEmpresa.module.css";
 import propios from "../plataforma/Plataforma.module.css";
 
-const mesDe = (iso: string) => diaLocal(iso).slice(0, 7);
-
 function Metricas({ lista }: { lista: LiquidacionDTO[] }) {
-  const esteMes = mesDe(new Date().toISOString());
   const pendiente = sumaNeto(lista.filter((l) => l.estado === "PENDIENTE"));
-  const pagado = sumaNeto(lista.filter((l) => l.estado === "PAGADA" && l.fecha && mesDe(l.fecha) === esteMes));
+  const pagado = sumaNeto(lista.filter((l) => l.estado === "PAGADA" && esteMes(l.fecha)));
   return (
     <div className={`${comun.tarjeta} ${panel.metricas}`}>
       <div className={panel.metrica}><p className={panel.rotulo}>POR COBRAR</p><p className={panel.dato}>{moneda(pendiente)}</p></div>

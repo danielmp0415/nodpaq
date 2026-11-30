@@ -34,12 +34,12 @@ describe("Liquidaciones (plataforma)", () => {
     expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([{ ids: [2] }]);
   });
 
-  it("«Pagar todas» manda sin ids, suma solo las que tienen cuenta y avisa de las que quedaron", async () => {
+  it("«Pagar todas» manda las que confirmó, suma solo las que tienen cuenta y avisa de las que quedaron", async () => {
     const { fetchMock } = montar({ "POST /liquidaciones/pagar": { cuerpo: { pagadas: 2, total: 13500, sinCuenta: ["TransVega"], fallidas: ["X"] } } });
     await userEvent.click(await screen.findByRole("button", { name: "Pagar todas · RD$ 13,500.00" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Transferir" }));
     expect(await screen.findByText(/Pagamos 2 liquidación\(es\) por RD\$ 13,500.00 · sin cuenta bancaria: TransVega · falló la transferencia: X/)).toBeTruthy();
-    expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([{}]);
+    expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([{ ids: [1, 2] }]);
   });
 
   it("cancelar no paga; un error se muestra en el modal; la pestaña Pagadas lista sin casillas", async () => {

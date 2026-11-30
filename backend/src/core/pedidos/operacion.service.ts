@@ -5,8 +5,9 @@ import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { borrarImagen, guardarImagen, rutaImagen, type Imagen } from "../../lib/archivos.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
-import { avisarCreadores, horaLocal, pad4 } from "../../notificaciones/notificaciones.service.js";
+import { avisarCreadores, horaLocal, mensajeDe, pad4 } from "../../notificaciones/notificaciones.service.js";
 import { cobrarRutaCompletada } from "../../pagos/cobros.service.js";
+import { liquidarCompletadas } from "../../pagos/liquidaciones.service.js";
 import { completarParada, rutaDePedidoVisible } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { rutasVisibles } from "../alcance.js";
@@ -114,6 +115,8 @@ export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, ahora 
   intentosFallidos.delete(d.pedidoId);
   await avisarEntrega(d, foto, ahora);
   await cobrarRutaCompletada(ruta.id); // la última entrega completa la ruta: se cobra a los clientes
+  // y se le debe al transportista aunque algún cobro quede pendiente (ese riesgo es de la plataforma). Si falla, la repara el próximo pago.
+  await liquidarCompletadas().catch((e: unknown) => console.error("No se pudo liquidar la ruta:", mensajeDe(e)));
 }
 
 /** Última foto de entrega de un pedido visible para el usuario. */

@@ -55,9 +55,16 @@ describe("liquidaciones", () => {
     expect(l.bruto).toBe(subtotal.toNumber());
     expect(l.comision).toBe(Math.round(subtotal.toNumber() * 10) / 100);
     expect(l.neto).toBeCloseTo(l.bruto - l.comision, 2);
-    const { liquidarRuta } = await import("../src/pagos/liquidaciones.service.js");
-    await liquidarRuta(rutaId);
+    const { liquidarCompletadas } = await import("../src/pagos/liquidaciones.service.js");
+    await liquidarCompletadas();
     expect(await prisma.liquidacion.count()).toBe(1);
+  });
+
+  it("antes de pagar se liquida la ruta completada que se hubiera quedado sin liquidación", async () => {
+    await rutaCompletada();
+    await prisma.liquidacion.deleteMany();
+    await darCuenta();
+    expect((await pagar()).body).toMatchObject({ pagadas: 1 });
   });
 
   it("sin cuenta bancaria queda pendiente; con cuenta se transfiere, queda PAGADA con referencia y se avisa por correo", async () => {
@@ -91,6 +98,8 @@ describe("liquidaciones", () => {
     expect((await ejecutarJobs(new Date(2026, 11, 1, 8, 30))).liquidacionesPagadas).toBe(0); // martes
     expect((await ejecutarJobs(new Date(2026, 10, 30, 18, 30))).liquidacionesPagadas).toBe(0); // lunes de tarde
     expect((await ejecutarJobs(new Date(2026, 10, 30, 8, 30))).liquidacionesPagadas).toBe(1); // lunes 8:30
+    await prisma.liquidacion.updateMany({ data: { estado: "PENDIENTE" } });
+    expect((await ejecutarJobs(new Date(2026, 10, 30, 8, 31))).liquidacionesPagadas).toBe(0); // ya pagó este lunes
   });
 
   it("cada transportista ve solo las suyas; solo la plataforma paga; cuerpo inválido → 400", async () => {

@@ -2,7 +2,6 @@ import { prisma } from "../db.js";
 import { EstadoFactura, EstadoRuta } from "../core/estados.js";
 import { AppError } from "../http/errores.js";
 import { serializar } from "../lib/serializar.js";
-import { liquidarRuta } from "./liquidaciones.service.js";
 import { obtenerPasarela } from "./pasarela.js";
 
 const COBRABLES: string[] = [EstadoFactura.EMITIDA, EstadoFactura.PENDIENTE_PAGO];
@@ -36,7 +35,7 @@ async function cobrar(facturaId: number, simularFallo: boolean): Promise<boolean
 export const cobrarFactura = (facturaId: number, opciones: { simularFallo?: boolean } = {}): Promise<boolean> =>
   serializar(() => cobrar(facturaId, opciones.simularFallo ?? false));
 
-/** Al completar la ruta se cobran sus facturas y se liquida al transportista. Un fallo solo se registra: la entrega ya quedó. */
+/** Al completar la ruta se cobran sus facturas. Un fallo solo se registra: la entrega ya quedó y el cliente puede reintentar. */
 export async function cobrarRutaCompletada(rutaId: number): Promise<void> {
   const ruta = await prisma.ruta.findUnique({ where: { id: rutaId }, select: { estado: true } });
   if (ruta?.estado !== EstadoRuta.COMPLETADA) return;
@@ -48,6 +47,4 @@ export async function cobrarRutaCompletada(rutaId: number): Promise<void> {
       console.error(`No se pudo cobrar la factura ${id}:`, e instanceof Error ? e.message : e);
     }
   }
-  // Se le debe al transportista aunque algún cobro quede pendiente: ese riesgo es de la plataforma.
-  await liquidarRuta(rutaId).catch((e: unknown) => console.error(`No se pudo liquidar la ruta ${rutaId}:`, e instanceof Error ? e.message : e));
 }
