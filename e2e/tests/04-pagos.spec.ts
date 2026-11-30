@@ -27,6 +27,7 @@ test("E2E-21 el admin de la empresa agrega una tarjeta, la hace predeterminada y
   await expect(tarjeta(page, "Visa •••• 4242").getByText("PREDETERMINADA", { exact: true })).toHaveCount(0);
 
   await nueva.getByRole("button", { name: "Eliminar Mastercard •••• 3222" }).click();
+  await page.getByRole("dialog", { name: "Eliminar tarjeta" }).getByRole("button", { name: "Eliminar" }).click();
   await expect(page.getByText("Tarjeta eliminada")).toBeVisible();
   await expect(nueva).toHaveCount(0);
   // Al borrar la predeterminada pasa a la más reciente; se deja la Visa como estaba.
