@@ -84,38 +84,41 @@ Cada cambio entra a `main` solo por un pull request con la CI de GitHub Actions 
 
 ## 5. Trazabilidad: requerimiento → prueba automática
 
-Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`.
+Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`. Cada requerimiento funcional tiene además al menos un caso E2E (sección 6).
 
-| Req. | Backend (integración) | Frontend (UI) |
-|---|---|---|
-| RF-01.1, RF-01.2 | `auth.test.ts`, `camiones.test.ts` | `paginas/publico/Registro.test.tsx` |
-| RF-01.3 | `auth.test.ts` | `paginas/publico/Login.test.tsx`, `sesion/sesion.test.tsx` |
-| RF-01.4 | `perfil.test.ts` | `paginas/Perfil.test.tsx` |
-| RF-01.5 | `recuperacion.test.ts` | `paginas/publico/Recuperar.test.tsx` |
-| RF-01.6 | `dos-pasos.test.ts` | `componentes/CampoCodigo.test.tsx`, `paginas/publico/Login.test.tsx` |
-| RF-01.7 | `sucursales.test.ts` | `paginas/empresa/Sucursales.test.tsx` |
-| RF-01.8 | `alcance.test.ts`, `errores.test.ts` | `componentes/RutaProtegida.test.tsx` |
-| RF-01.9 | `auth.test.ts` | `paginas/publico/Terminos.test.tsx` |
-| RF-02.1 | `pedidos-crear.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` |
-| RF-02.2, RF-02.3 | `pedidos-consultar.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` |
-| RF-02.4 | `pedidos-consultar.test.ts` | `componentes/MapaRuta.test.tsx`, `lib/mapaRuta.test.ts`, `lib/dibujarRuta.test.ts` |
-| RF-02.5 | `panel.test.ts` | `paginas/empresa/PanelEmpresa.test.tsx` |
-| RF-02.6 | `calificaciones.test.ts` | `paginas/empresa/CalificarPedido.test.tsx`, `paginas/plataforma/Plataforma.test.tsx` |
-| RF-03.1 a RF-03.6 | `insercion.test.ts`, `distancias.test.ts`, `rutas.test.ts` | `paginas/empresa/EvaluacionRutas.test.tsx`, `paginas/empresa/PedidoAsignado.test.tsx` |
-| RF-03.7 | `horario.test.ts`, `fechas.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` |
-| RF-04.1, RF-04.2 | `pricing.test.ts` | `paginas/empresa/PedidoAsignado.estricto.test.tsx` |
-| RF-04.3, RF-04.4 | `factura.test.ts`, `pagos.test.ts` | `paginas/empresa/DetallePedido.test.tsx` |
-| RF-04.5 | `cancelacion.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` |
-| RF-05.1, RF-05.2 | `cierre.test.ts` | — |
-| RF-05.3, RF-05.4 | `rutas.test.ts`, `horario.test.ts` | `paginas/transportista/Rutas.test.tsx` |
-| RF-05.5 | `camiones.test.ts`, `rutas.test.ts` | `paginas/transportista/Conductores.test.tsx` |
-| RF-06.1 a RF-06.4 | `notificaciones.test.ts`, `correo.test.ts`, `aprobacion.test.ts` | — |
-| RF-07.1 | `rutas.test.ts`, `progreso.test.ts` | `paginas/conductor/RutaDeHoy.test.tsx`, `paginas/conductor/MisRutas.test.tsx` |
-| RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx` |
-| RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` |
-| RF-08.1 | `aprobacion.test.ts` | `paginas/plataforma/Plataforma.test.tsx` |
-| RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` |
-| RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` |
+| Req. | Backend (integración) | Frontend (UI) | E2E (Playwright) |
+|---|---|---|---|
+| RF-01.1, RF-01.2 | `auth.test.ts`, `camiones.test.ts` | `paginas/publico/Registro.test.tsx` | E2E-01, E2E-02 |
+| RF-01.3 | `auth.test.ts` | `paginas/publico/Login.test.tsx`, `sesion/sesion.test.tsx` | humo, E2E-04 |
+| RF-01.4 | `perfil.test.ts` | `paginas/Perfil.test.tsx` | E2E-29 |
+| RF-01.5 | `recuperacion.test.ts` | `paginas/publico/Recuperar.test.tsx` | E2E-05 |
+| RF-01.6 | `dos-pasos.test.ts` | `componentes/CampoCodigo.test.tsx`, `paginas/publico/Login.test.tsx` | E2E-04 |
+| RF-01.7 | `sucursales.test.ts` | `paginas/empresa/Sucursales.test.tsx` | E2E-06 |
+| RF-01.8 | `alcance.test.ts`, `errores.test.ts` | `componentes/RutaProtegida.test.tsx` | E2E-06, E2E-20 |
+| RF-01.9 | `auth.test.ts` | `paginas/publico/Terminos.test.tsx` | E2E-01, E2E-27 |
+| RF-02.1 | `pedidos-crear.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-07, E2E-08, E2E-22 |
+| RF-02.2, RF-02.3 | `pedidos-consultar.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` | E2E-09, E2E-10, E2E-17, E2E-37 |
+| RF-02.4 | `pedidos-consultar.test.ts` | `componentes/MapaRuta.test.tsx`, `lib/mapaRuta.test.ts`, `lib/dibujarRuta.test.ts` | E2E-07 |
+| RF-02.5 | `panel.test.ts` | `paginas/empresa/PanelEmpresa.test.tsx` | E2E-17 |
+| RF-02.6 | `calificaciones.test.ts` | `paginas/empresa/CalificarPedido.test.tsx`, `paginas/plataforma/Plataforma.test.tsx` | E2E-16, E2E-19, E2E-38 |
+| RF-03.1 a RF-03.6 | `insercion.test.ts`, `distancias.test.ts`, `rutas.test.ts` | `paginas/empresa/EvaluacionRutas.test.tsx`, `paginas/empresa/PedidoAsignado.test.tsx` | E2E-07, E2E-08, E2E-31, E2E-32 |
+| RF-03.7 | `horario.test.ts`, `fechas.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-30 |
+| RF-04.1, RF-04.2 | `pricing.test.ts` | `paginas/empresa/PedidoAsignado.estricto.test.tsx` | E2E-31 |
+| RF-04.3, RF-04.4 | `factura.test.ts`, `pagos.test.ts` | `paginas/empresa/DetallePedido.test.tsx` | E2E-10, E2E-15, E2E-34 |
+| RF-04.5 | `cancelacion.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` | E2E-09, E2E-33 |
+| RF-04.6 | `tarjetas.test.ts`, `perfil.test.ts` | `paginas/Perfil.test.tsx` | E2E-21, E2E-22, E2E-23 |
+| RF-04.7 | `liquidaciones.test.ts` | `paginas/plataforma/Liquidaciones.test.tsx` | E2E-26 |
+| RF-05.1, RF-05.2 | `cierre.test.ts` | — | E2E-10, E2E-32 |
+| RF-05.3, RF-05.4 | `rutas.test.ts`, `horario.test.ts` | `paginas/transportista/Rutas.test.tsx` | E2E-11, E2E-31 |
+| RF-05.5 | `camiones.test.ts`, `rutas.test.ts` | `paginas/transportista/Conductores.test.tsx` | E2E-18 |
+| RF-06.1 a RF-06.5 | `notificaciones.test.ts`, `correo.test.ts`, `aprobacion.test.ts`, `liquidaciones.test.ts` | — | E2E-03, E2E-10, E2E-11, E2E-13, E2E-14, E2E-24, E2E-28 |
+| RF-07.1 | `rutas.test.ts`, `progreso.test.ts` | `paginas/conductor/RutaDeHoy.test.tsx`, `paginas/conductor/MisRutas.test.tsx` | E2E-11, E2E-35 |
+| RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx` | E2E-11, E2E-12 |
+| RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` | E2E-13 |
+| RF-08.1 | `aprobacion.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-03, E2E-28 |
+| RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-19, E2E-36 |
+| RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` | E2E-14 |
+| RF-08.6 | `liquidaciones.test.ts` | `paginas/plataforma/Liquidaciones.test.tsx` | E2E-24, E2E-25 |
 
 ## 6. Pruebas funcionales de punta a punta (WBS 1.6.3)
 
@@ -130,7 +133,7 @@ Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el 
 
 ```bash
 cd e2e
-npx playwright test            # los 20 casos + 3 de humo, ~1 minuto
+npx playwright test            # los 38 casos + 3 de humo (40 tests), ~1 minuto
 npx playwright test --ui       # modo visual, paso a paso
 npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
 ```
@@ -142,11 +145,14 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 
 | Archivo (`e2e/tests/`) | Casos |
 |---|---|
-| `01-cuentas.spec.ts` | E2E-01 a E2E-06 |
+| `00-humo.spec.ts` | Humo: cada panel principal abre |
+| `01-cuentas.spec.ts` | E2E-01 a E2E-06, E2E-27 a E2E-29 |
 | `02-ciclo-pedido.spec.ts` | E2E-07 a E2E-12, E2E-15 a E2E-17 |
 | `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20 |
 | `04-pagos.spec.ts` | E2E-21 a E2E-23 |
 | `05-liquidaciones.spec.ts` | E2E-24 a E2E-26 |
+| `06-ruteo-precios.spec.ts` | E2E-30 a E2E-34 |
+| `07-consultas.spec.ts` | E2E-35 a E2E-38 |
 
 **Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba con cada rol que los recursos ajenos respondan 404 (RNF-08). Se ejecuta con `npx newman run`, y el reporte HTML sirve de evidencia.
 
@@ -157,7 +163,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-03 | Plataforma | Aprobar el transportista de E2E-02 | Cambia el estado y le llega el correo de aprobación | RF-08.1, RF-06.4 | Alta | Pasa |
 | E2E-04 | Cualquiera | Login con 2FA activo; escribir mal la clave 5 veces | Pide el código; tras 5 fallos bloquea 15 minutos | RF-01.3, RF-01.6, RNF-01 | Alta | Pasa |
 | E2E-05 | Cualquiera | Recuperar la clave con el enlace del correo y reusar el enlace | La clave cambia; el enlace usado ya no sirve | RF-01.5 | Media | Pasa |
-| E2E-06 | Admin empresa | Crear una sucursal y un usuario de sucursal | El usuario solo ve los pedidos de su sucursal | RF-01.7, RF-01.8 | Alta | Pasa |
+| E2E-06 | Admin empresa | Crear y editar una sucursal; entrar como usuario de sucursal | El usuario de sucursal no ve ni abre la gestión de sucursales | RF-01.7, RF-01.8 | Alta | Pasa |
 | E2E-07 | Cliente | Crear un pedido que se consolida en una ruta existente | Se asigna a la ruta, se ve el precio y el mapa sin direcciones ajenas | RF-02.1, RF-03.1–RF-03.6, RF-02.4 | Alta | Pasa |
 | E2E-08 | Cliente | Crear un pedido sin una ruta compatible | Se crea una ruta nueva con ese único pedido | RF-03.5 | Alta | Pasa |
 | E2E-09 | Cliente | Cancelar un pedido desde el menú ⋮ antes de la recogida | Pide confirmación, muestra el cargo y el pedido sale de la ruta | RF-04.5 | Alta | Pasa |
@@ -172,12 +178,24 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-18 | Admin transportista | Cambiar el conductor de una ruta programada | Cambia el conductor; no se permite en una ruta en curso | RF-05.5 | Media | Pasa |
 | E2E-19 | Plataforma | Revisar el panel y la evolución de calificaciones | Muestra pedidos activos, rutas del día y la tabla de 6 meses | RF-08.2, RF-08.5 | Media | Pasa |
 | E2E-20 | Cliente | Abrir en la URL el ID de un pedido de otra empresa | Responde "no encontrado" (404) | RNF-08 | Alta | Pasa |
-| E2E-21 | Admin empresa | Agregar una tarjeta (primero con un número inválido), hacerla predeterminada y eliminarla | Rechaza el número inválido; queda una sola predeterminada; al eliminarla pasa a otra | — | Alta | Pasa |
-| E2E-22 | Cliente | Ver el perfil y abrir un pedido nuevo | No ve métodos de pago; el origen trae la dirección de su sucursal y se puede cambiar | — | Media | Pasa |
-| E2E-23 | Admin transportista | Cambiar la cuenta bancaria, primero con una contraseña errónea | Con la errónea no cambia y la sesión sigue; con la correcta muestra la cuenta nueva (solo últimos 4) | — | Alta | Pasa |
-| E2E-24 | Plataforma | Elegir una liquidación pendiente y pagarla | Pide confirmar, transfiere el neto, la pasa a Pagadas y le llega el correo al transportista | — | Alta | Pasa |
-| E2E-25 | Plataforma | Pagar todas las liquidaciones pendientes | No queda ninguna pendiente | — | Alta | Pasa |
-| E2E-26 | Admin transportista | Ver sus ganancias | Cada ruta con bruto, comisión (10 %) y neto; sin columna de transportista | — | Media | Pasa |
+| E2E-21 | Admin empresa | Agregar una tarjeta (primero con un número inválido), hacerla predeterminada y eliminarla | Rechaza el número inválido; queda una sola predeterminada; al eliminarla pasa a otra | RF-04.6 | Alta | Pasa |
+| E2E-22 | Cliente | Ver el perfil y abrir un pedido nuevo | No ve métodos de pago; el origen trae la dirección de su sucursal y se puede cambiar | RF-04.6, RF-02.1, RF-01.8 | Media | Pasa |
+| E2E-23 | Admin transportista | Cambiar la cuenta bancaria, primero con una contraseña errónea | Con la errónea no cambia y la sesión sigue; con la correcta muestra la cuenta nueva (solo últimos 4) | RF-04.6, RNF-04 | Alta | Pasa |
+| E2E-24 | Plataforma | Elegir una liquidación pendiente y pagarla | Pide confirmar, transfiere el neto, la pasa a Pagadas y le llega el correo al transportista | RF-08.6, RF-06.5 | Alta | Pasa |
+| E2E-25 | Plataforma | Pagar todas las liquidaciones pendientes | No queda ninguna pendiente | RF-08.6 | Alta | Pasa |
+| E2E-26 | Admin transportista | Ver sus ganancias | Cada ruta con bruto, comisión (10 %) y neto; sin columna de transportista | RF-04.7 | Media | Pasa |
+| E2E-27 | Público | Abrir los términos sin sesión y desde el registro | La página se lee sin iniciar sesión y el registro la enlaza | RF-01.9 | Media | Pasa |
+| E2E-28 | Plataforma | Registrar otro transportista y rechazarlo | Queda rechazado y le llega el correo de rechazo | RF-08.1, RF-06.4 | Media | Pasa |
+| E2E-29 | Admin empresa | Cambiar el teléfono y la contraseña desde el perfil | Se guardan los datos; entra con la contraseña nueva | RF-01.4 | Media | Pasa |
+| E2E-30 | Cliente | Ver precio y horario antes de crear el pedido, primero sin hora y luego eligiendo una | Sugiere la hora con su ventana garantizada; con una hora elegida avisa que irá en ruta nueva al precio individual | RF-03.7 | Alta | Pasa |
+| E2E-31 | Cliente | Crear un pedido, sumar otro a la misma ruta y luego cancelarlo | El precio del primero baja, vuelve a subir y nunca supera el envío individual; la ruta se reordena recogiendo antes de entregar, todas las paradas tienen hora y el precio se muestra ESTIMADO | RF-04.1, RF-04.2, RF-03.6, RF-05.3, RF-05.4 | Alta | Pasa |
+| E2E-32 | Cliente | Crear pedidos que no caben en la ruta abierta y luego uno que la llena al 91 % | La ruta sin capacidad se descarta ("Excede peso disponible") y el pedido va a una ruta nueva; la ruta que llega al 90 % se cierra sola | RF-03.3, RF-03.5, RF-05.1 | Alta | Pasa |
+| E2E-33 | Cliente | Cancelar un pedido a menos de 72 h de la recogida | Muestra el cargo escalonado, lo cobra y el pedido queda cancelado con su factura | RF-04.5 | Alta | Pasa |
+| E2E-34 | Cliente | Reintentar desde el recibo un pago rechazado, primero con "Simular fallo" | Con el fallo sigue pendiente; con "Pagar" queda pagada | RF-04.4 | Alta | Pasa |
+| E2E-35 | Conductor | Abrir "Mis rutas" | Ve las próximas y el historial de completadas, sin precios | RF-07.1, RNF-08 | Media | Pasa |
+| E2E-36 | Plataforma | Abrir la lista de pedidos, un pedido y la lista de rutas | Ve los pedidos y las rutas de todas las empresas | RF-08.2 | Media | Pasa |
+| E2E-37 | Cliente / Admin empresa | Consultar el historial de pedidos con cada rol | El usuario de sucursal ve solo su sucursal; el admin, toda la empresa | RF-02.3, RF-01.8 | Alta | Pasa |
+| E2E-38 | Admin transportista | Ver las calificaciones de sus conductores | Ve el promedio por conductor sin saber qué empresa calificó; la plataforma sí lo ve | RF-02.6 | Baja | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
@@ -186,11 +204,11 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | RNF-01 Seguridad | Hash bcrypt; el código 2FA vence a los 10 minutos y se invalida tras 5 intentos; bloqueo de login; headers de helmet | Login en menos de 2 s | `auth.test.ts`, `dos-pasos.test.ts`, `health.test.ts` | Tiempo de login: 10 intentos con DevTools → Network; anotar el promedio y el máximo |
 | RNF-02 Usabilidad | Formulario de una sola pantalla | Confirmación en menos de 3 s | `NuevoPedido.test.tsx` | Medir 10 envíos de pedido en DevTools |
 | RNF-03 Rendimiento | Inserción más barata con Google Maps real | Segundos, no minutos | `insercion.test.ts` (lógica) | Medir 10 pedidos contra rutas de 5 o más paradas con la clave de Google real |
-| RNF-04 Confiabilidad | Decisión de alcance documentada | Documentada | — | Revisión documental |
+| RNF-04 Seguridad y confiabilidad de pagos | La tarjeta guarda solo marca, últimos 4 y token; la pasarela es una interfaz reemplazable; una liquidación se paga una sola vez; el precio nunca supera el envío individual | Sin número ni CVV guardados; sin pagos dobles | `tarjetas.test.ts`, `liquidaciones.test.ts`, `pricing.test.ts` | E2E-21, E2E-24, E2E-25, E2E-31 |
 | RNF-05 Mantenibilidad | Ruteo no accede a las tablas de Core | Ningún acceso cruzado | — | Revisar que `ruteo/` use las funciones de `core/` (por ejemplo `pedidos.consultas`) y no consulte con Prisma las tablas de Core |
 | RNF-06 Dependencias externas | Un fallo de SMTP no bloquea el cierre de la ruta | Se registra en el log y la ruta cierra | `notificaciones.test.ts` | Apagar el SMTP y cerrar una ruta |
 | RNF-07 Móvil e integridad | Pantallas del conductor en un teléfono; la foto se reduce; la entrega es idempotente | Usable a 360 px; foto de 10 MB o menos; un solo registro | `reducirFoto.test.ts`, `operacion.test.ts` | E2E-11 y E2E-12 en un teléfono real |
-| RNF-08 Control de acceso | Filtrar por rol y organización; 404 fuera del alcance; el conductor no ve precios | Sin fugas | `alcance.test.ts`, `errores.test.ts`, `MisRutas.test.tsx` | E2E-20 |
+| RNF-08 Control de acceso | Filtrar por rol y organización; 404 fuera del alcance; el conductor no ve precios | Sin fugas | `alcance.test.ts`, `errores.test.ts`, `MisRutas.test.tsx` | E2E-20, E2E-35, E2E-37, E2E-38 |
 
 **Lighthouse** (Chrome DevTools, o `npx lighthouse <url> --preset=desktop|--form-factor=mobile`):
 
@@ -282,7 +300,7 @@ Las dos coberturas superan el mínimo del 80 % en las cuatro métricas.
 
 | Prueba | Resultado |
 |---|---|
-| Playwright | 20 de 20 casos pasan (2026-11-29, ~1 min). Defecto encontrado y corregido: el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07 |
+| Playwright | 38 de 38 casos pasan, más 3 de humo (40 tests; 2026-11-30, ~1,1 min). Cubren los 49 requerimientos funcionales. Defecto encontrado y corregido: el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07 |
 | Postman / Newman | __ peticiones, __ aserciones pasan · tiempo medio __ ms |
 | No funcionales (sección 7) | Login __ s · Pedido __ s · Inserción __ s · Lighthouse: Accesibilidad __, Buenas prácticas __, Rendimiento __ |
 | OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
