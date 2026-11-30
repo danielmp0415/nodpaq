@@ -40,15 +40,16 @@ for i in $(seq 1 30); do
 done
 [[ "${front:-}" = 1 ]] || { echo "FALLO: frontend no responde"; docker compose logs --tail=30 frontend; exit 1; }
 
-# Producción en paralelo a desarrollo (puertos 3001/8080). Proyecto propio y desechable:
-# nunca toca los datos de carga-prod. Con .env.example basta para comprobar que arranca.
+# Producción en paralelo a desarrollo. Proyecto propio y desechable, en puertos que no usa
+# carga-prod (3101/8180): funciona aunque producción esté corriendo y nunca toca sus datos.
+# Con .env.example basta para comprobar que arranca.
 echo "==> Comprobando imágenes de producción"
 prod=(docker compose -p carga-verificar-prod -f docker-compose.prod.yml --env-file .env.example)
-export ENV_FILE=.env.example
+export ENV_FILE=.env.example PUERTO_BACKEND=3101 PUERTO_FRONTEND=8180
 trap '"${prod[@]}" down -v >/dev/null 2>&1 || true' EXIT
 "${prod[@]}" up -d --build
 for i in $(seq 1 30); do
-  if curl -fs http://localhost:3001/health | grep -q '"status":"ok"' && curl -fs -o /dev/null http://localhost:8080/login; then prodok=1; break; fi
+  if curl -fs http://localhost:3101/health | grep -q '"status":"ok"' && curl -fs -o /dev/null http://localhost:8180/login; then prodok=1; break; fi
   sleep 2
 done
 [[ "${prodok:-}" = 1 ]] || { echo "FALLO: producción no responde"; "${prod[@]}" logs --tail=30; exit 1; }
