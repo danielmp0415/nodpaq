@@ -146,6 +146,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `02-ciclo-pedido.spec.ts` | E2E-07 a E2E-12, E2E-15 a E2E-17 |
 | `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20 |
 | `04-pagos.spec.ts` | E2E-21 a E2E-23 |
+| `05-liquidaciones.spec.ts` | E2E-24 a E2E-26 |
 
 **Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba con cada rol que los recursos ajenos respondan 404 (RNF-08). Se ejecuta con `npx newman run`, y el reporte HTML sirve de evidencia.
 
@@ -174,6 +175,9 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-21 | Admin empresa | Agregar una tarjeta (primero con un número inválido), hacerla predeterminada y eliminarla | Rechaza el número inválido; queda una sola predeterminada; al eliminarla pasa a otra | — | Alta | Pasa |
 | E2E-22 | Cliente | Ver el perfil y abrir un pedido nuevo | No ve métodos de pago; el origen trae la dirección de su sucursal y se puede cambiar | — | Media | Pasa |
 | E2E-23 | Admin transportista | Cambiar la cuenta bancaria, primero con una contraseña errónea | Con la errónea no cambia y la sesión sigue; con la correcta muestra la cuenta nueva (solo últimos 4) | — | Alta | Pasa |
+| E2E-24 | Plataforma | Elegir una liquidación pendiente y pagarla | Pide confirmar, transfiere el neto, la pasa a Pagadas y le llega el correo al transportista | — | Alta | Pasa |
+| E2E-25 | Plataforma | Pagar todas las liquidaciones pendientes | No queda ninguna pendiente | — | Alta | Pasa |
+| E2E-26 | Admin transportista | Ver sus ganancias | Cada ruta con bruto, comisión (10 %) y neto; sin columna de transportista | — | Media | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
