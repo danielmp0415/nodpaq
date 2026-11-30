@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { AppError } from "../../http/errores.js";
+import { limitar } from "../../http/limite.js";
 import { completarLogin, iniciarSesion, registrarEmpresa, registrarTransportista } from "./auth.service.js";
 import { enviarCodigo, verificarCodigo } from "./dos-pasos.service.js";
 import { recuperarClave, restablecerClave } from "./recuperacion.service.js";
@@ -42,13 +43,22 @@ const login = z.object({ email: z.string().min(1).max(50).transform((e) => e.toL
 
 export const authRouter = Router();
 
-authRouter.post("/registro/empresa", async (req, res) => {
+// Por IP, además de los topes por cuenta (5 claves erróneas por correo, 3 códigos 2FA por ventana):
+// frena registros en masa, probar claves con muchos correos y usar «recuperar» para llenar buzones ajenos.
+const MIN = 60_000;
+const registros = limitar({ max: 10, ventanaMs: 60 * MIN, mensaje: "Demasiados registros desde tu red; intenta en una hora" });
+const logins = limitar({ max: 100, ventanaMs: 15 * MIN, mensaje: "Demasiados intentos de inicio de sesión; espera 15 minutos" });
+const recuperaciones = limitar({ max: 5, ventanaMs: 15 * MIN, mensaje: "Demasiadas solicitudes; espera 15 minutos" });
+const correoDelCuerpo = (req: { body?: { email?: unknown } }) => (typeof req.body?.email === "string" ? req.body.email.toLowerCase() : "");
+const recuperacionesPorCorreo = limitar({ max: 3, ventanaMs: 15 * MIN, mensaje: "Ya te enviamos varios enlaces; revisa tu correo o espera 15 minutos", clave: correoDelCuerpo });
+
+authRouter.post("/registro/empresa", registros, async (req, res) => {
   res.status(201).json(await registrarEmpresa(empresa.parse(req.body)));
 });
-authRouter.post("/registro/transportista", async (req, res) => {
+authRouter.post("/registro/transportista", registros, async (req, res) => {
   res.status(201).json(await registrarTransportista(transportista.parse(req.body)));
 });
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", logins, async (req, res) => {
   const { email, password, dispositivo } = login.parse(req.body);
   res.json(await iniciarSesion(email, password, dispositivo));
 });
@@ -69,7 +79,7 @@ authRouter.post("/reenviar-codigo", async (req, res) => {
   await enviarCodigo(z.object({ desafio }).parse(req.body).desafio);
   res.status(204).end();
 });
-authRouter.post("/recuperar", async (req, res) => {
+authRouter.post("/recuperar", recuperaciones, recuperacionesPorCorreo, async (req, res) => {
   await recuperarClave(z.object({ email: usuario.email }).parse(req.body).email);
   res.status(204).end();
 });
