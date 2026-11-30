@@ -256,11 +256,11 @@ INSERT INTO public.incidencia (id_incidencia, id_tipo_incidencia, id_solicitud_i
 -- Data for Name: liquidacion; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (1, 1, 10850.00, 1085.00, 9765.00, '2026-10-10 14:00:00', 'PAGADA', 1);
-INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (2, 2, 7800.00, 780.00, 7020.00, '2026-10-13 14:00:00', 'PAGADA', 2);
-INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (3, 3, 5250.00, 525.00, 4725.00, '2026-10-17 14:00:00', 'PAGADA', 3);
-INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (4, 4, 3750.00, 375.00, 3375.00, '2026-10-20 14:00:00', 'PAGADA', 4);
-INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (5, 5, 10000.00, 1000.00, 9000.00, NULL, 'PENDIENTE', 5);
+INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, referencia_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (1, 1, 10850.00, 1085.00, 9765.00, '2026-10-10 14:00:00', 'SIM-TRF-1', 'PAGADA', 1);
+INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, referencia_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (2, 2, 7800.00, 780.00, 7020.00, '2026-10-13 14:00:00', 'SIM-TRF-2', 'PAGADA', 2);
+INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, referencia_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (3, 3, 5250.00, 525.00, 4725.00, '2026-10-17 14:00:00', 'SIM-TRF-3', 'PAGADA', 3);
+INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, referencia_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (4, 4, 3750.00, 375.00, 3375.00, '2026-10-20 14:00:00', 'SIM-TRF-4', 'PAGADA', 4);
+INSERT INTO public.liquidacion (id_liquidacion, id_ruta_liquidacion, monto_bruto_liquidacion, comision_liquidacion, monto_neto_liquidacion, fecha_liquidacion, referencia_liquidacion, estado_liquidacion, id_transportista_liquidacion) VALUES (5, 5, 10000.00, 1000.00, 9000.00, NULL, NULL, 'PENDIENTE', 5);
 
 
 --

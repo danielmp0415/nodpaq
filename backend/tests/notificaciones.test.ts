@@ -94,7 +94,7 @@ describe("POST /admin/jobs/ejecutar", () => {
   it("con ahora = corte cierra la ruta y notifica", async () => {
     await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
     const r = await request(app).post("/admin/jobs/ejecutar").send({ ahora: corteDe(F).toISOString() });
-    expect(r.body).toEqual({ rutasCerradas: 1, enviadas: 1, fallidas: 0 });
+    expect(r.body).toEqual({ rutasCerradas: 1, enviadas: 1, fallidas: 0, liquidacionesPagadas: 0 });
   });
 
   it("rechaza un ahora inválido", async () => {

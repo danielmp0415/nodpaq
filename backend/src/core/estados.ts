@@ -34,6 +34,11 @@ export const EstadoIncidencia = {
 } as const;
 export type EstadoIncidencia = (typeof EstadoIncidencia)[keyof typeof EstadoIncidencia];
 
+export const EstadoLiquidacion = {
+  PENDIENTE: "PENDIENTE", // la ruta se completó; falta transferir al transportista
+  PAGADA: "PAGADA",
+} as const;
+
 export const EstadoFactura = {
   EMITIDA: "EMITIDA", // la ruta cerró; se cobra al completarla
   PAGADA: "PAGADA",

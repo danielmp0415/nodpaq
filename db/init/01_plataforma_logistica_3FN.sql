@@ -337,6 +337,7 @@ CREATE TABLE liquidacion (
     comision_liquidacion          DECIMAL(12,2) NOT NULL,
     monto_neto_liquidacion        DECIMAL(12,2) NOT NULL,
     fecha_liquidacion             TIMESTAMP     NULL,
+    referencia_liquidacion        VARCHAR(50),             -- de la transferencia; varias liquidaciones pueden compartirla
     estado_liquidacion            VARCHAR(20)   NOT NULL,
     id_transportista_liquidacion  INT           NOT NULL,
     CONSTRAINT fk_liquidacion_ruta
