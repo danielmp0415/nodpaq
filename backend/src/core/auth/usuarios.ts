@@ -1,5 +1,7 @@
 import type { Prisma } from "@prisma/client";
+import bcrypt from "bcryptjs";
 import { prisma } from "../../db.js";
+import { AppError } from "../../http/errores.js";
 import { EstadoUsuario } from "../estados.js";
 import type { UsuarioSesion } from "./sesion.js";
 
@@ -11,6 +13,12 @@ export async function datosUsuario({ tabla, id }: UsuarioRef): Promise<{ correo:
   if (tabla === "cliente") return prisma.usuarioCliente.findUniqueOrThrow(args);
   if (tabla === "transportista") return prisma.usuarioTransportista.findUniqueOrThrow(args);
   return prisma.usuarioAdmin.findUniqueOrThrow(args);
+}
+
+/** Confirma la contraseña antes de una acción sensible; 401 si no coincide (no es sesión vencida). */
+export async function exigirClave(ref: UsuarioRef, password: string, mensaje = "Contraseña incorrecta"): Promise<void> {
+  const { clave } = await datosUsuario(ref);
+  if (!(await bcrypt.compare(password, clave))) throw new AppError(401, mensaje);
 }
 
 export type Cliente = Prisma.TransactionClient | typeof prisma;

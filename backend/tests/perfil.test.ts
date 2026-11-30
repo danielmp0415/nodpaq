@@ -32,7 +32,9 @@ describe("perfil", () => {
   it("ADMIN_TRANSPORTISTA registra su cuenta bancaria; solo se devuelven los últimos 4; nadie más puede", async () => {
     const { token, transportistaId } = await crearTransportista(app);
     expect((await get(token)).body).toMatchObject({ organizacion: { cuentaBancaria: null } });
-    const cuenta = { banco: "Banreservas", tipo: "AHORROS", numero: "960-123-4567", titular: "Transportes, SRL" };
+    const cuenta = { banco: "Banreservas", tipo: "AHORROS", numero: "960-123-4567", titular: "Transportes, SRL", password: "secreta123" };
+    const malaClave = await request(app).put("/perfil/cuenta-bancaria").set(auth(token)).send({ ...cuenta, password: "otra" });
+    expect(malaClave.status).toBe(401);
     const r = await request(app).put("/perfil/cuenta-bancaria").set(auth(token)).send(cuenta);
     expect(r.body).toMatchObject({ organizacion: { cuentaBancaria: { banco: "Banreservas", tipo: "AHORROS", titular: "Transportes, SRL", ultimos4: "4567" } } });
     expect(JSON.stringify(r.body)).not.toContain("9601234567");

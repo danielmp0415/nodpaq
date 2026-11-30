@@ -5,7 +5,7 @@ import { AppError } from "../../http/errores.js";
 import { COSTO_BCRYPT } from "../auth/auth.service.js";
 import { olvidarDispositivos } from "../auth/dos-pasos.service.js";
 import { firmarToken, type UsuarioSesion } from "../auth/sesion.js";
-import { actualizarUsuario, datosUsuario, revocarSesiones } from "../auth/usuarios.js";
+import { actualizarUsuario, exigirClave, revocarSesiones } from "../auth/usuarios.js";
 
 type Organizacion = {
   tipo: "EMPRESA" | "TRANSPORTISTA";
@@ -20,7 +20,7 @@ type Organizacion = {
   cuentaBancaria?: CuentaBancariaDTO | null;
 };
 export type CuentaBancariaDTO = { banco: string; tipo: string; titular: string; ultimos4: string };
-export type CuentaBancaria = { banco: string; tipo: string; numero: string; titular: string };
+export type CuentaBancaria = { banco: string; tipo: string; numero: string; titular: string; password: string };
 export type PerfilDTO = {
   id: number;
   nombre: string;
@@ -77,8 +77,9 @@ export async function actualizarPerfil(u: UsuarioSesion, { organizacion, ...usua
   return obtenerPerfil(u);
 }
 
-/** Cuenta a la que se le paga al transportista el servicio de sus conductores. */
+/** Cuenta a la que se le paga al transportista el servicio de sus conductores. Pide la contraseña: con una sesión robada no se desvían los pagos. */
 export async function guardarCuentaBancaria(u: UsuarioSesion, c: CuentaBancaria): Promise<PerfilDTO> {
+  await exigirClave(u, c.password);
   await prisma.transportista.update({
     where: { id: u.transportistaId ?? -1 },
     data: { banco: c.banco, tipoCuenta: c.tipo, cuentaBancaria: c.numero, titularCuenta: c.titular },
@@ -88,8 +89,7 @@ export async function guardarCuentaBancaria(u: UsuarioSesion, c: CuentaBancaria)
 
 // Cambia la clave y mata todas las demás sesiones y dispositivos; devuelve el token de la sesión actual, ya renovado.
 export async function cambiarPassword(u: UsuarioSesion, d: { actual: string; nueva: string }): Promise<string> {
-  const { clave } = await datosUsuario(u);
-  if (!(await bcrypt.compare(d.actual, clave))) throw new AppError(401, "La contraseña actual no es correcta");
+  await exigirClave(u, d.actual, "La contraseña actual no es correcta");
   const hash = await bcrypt.hash(d.nueva, COSTO_BCRYPT);
   const version = await prisma.$transaction(async (tx) => {
     await actualizarUsuario(u, { clave: hash }, tx);

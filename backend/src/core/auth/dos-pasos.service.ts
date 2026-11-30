@@ -1,10 +1,9 @@
 import { randomBytes, randomInt } from "node:crypto";
-import bcrypt from "bcryptjs";
 import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
 import { prisma } from "../../db.js";
 import { buscarVigente, buscarVigentePorHash, columna, consumir, guardarCodigo, iguales, invalidar, sha256 } from "./codigos.js";
-import { actualizarUsuario, datosUsuario, type Cliente, type UsuarioRef } from "./usuarios.js";
+import { actualizarUsuario, datosUsuario, exigirClave, type Cliente, type UsuarioRef } from "./usuarios.js";
 
 const MAX_INTENTOS = 5;
 const MAX_CODIGOS_POR_VENTANA = 3; // cada código nuevo da 5 intentos nuevos: se limita cuántos se emiten
@@ -71,8 +70,7 @@ export async function dispositivoValido(ref: UsuarioRef, token: string, ahora = 
 export const olvidarDispositivos = (ref: UsuarioRef, db?: Cliente): Promise<void> => invalidar(ref, "DISPOSITIVO", db ? { db } : {});
 
 export async function cambiarDosPasos(ref: UsuarioRef, d: { activo: boolean; password: string }): Promise<void> {
-  const { clave } = await datosUsuario(ref);
-  if (!(await bcrypt.compare(d.password, clave))) throw new AppError(401, "Contraseña incorrecta");
+  await exigirClave(ref, d.password);
   await actualizarUsuario(ref, { dosPasos: d.activo });
   if (!d.activo) await olvidarDispositivos(ref);
 }

@@ -20,6 +20,7 @@ const cuentaBancaria = z.object({
   tipo: z.enum(["AHORROS", "CORRIENTE"]),
   numero: z.string().transform((s) => s.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{6,20}$/, "Número de cuenta inválido")),
   titular: texto(100),
+  password: z.string().min(1).max(72),
 }).strict();
 
 const cuerpoPerfil = (rol: string) => {
