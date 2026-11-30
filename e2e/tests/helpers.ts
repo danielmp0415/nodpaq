@@ -79,6 +79,39 @@ export async function apiGet<T>(correo: string, ruta: string): Promise<T> {
   return (await r.json()) as T;
 }
 
+/** POST a la API con el token de `correo`; devuelve el estado y el cuerpo. */
+export async function apiPost<T>(correo: string, ruta: string, cuerpo: unknown): Promise<{ status: number; body: T }> {
+  const r = await fetch(`${API}${ruta}`, {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token(correo)}` }, body: JSON.stringify(cuerpo),
+  });
+  return { status: r.status, body: (await r.json()) as T };
+}
+
+// Zonas de demo del frontend (frontend/src/datos/zonas-demo.ts): origen y destinos de los pedidos creados por API.
+export const ZONAS = {
+  herrera: { direccion: "Zona Industrial de Herrera, Santo Domingo Oeste", provincia: "Santo Domingo", lat: 18.479, lng: -69.964 },
+  villaMella: { direccion: "Villa Mella, Santo Domingo Norte", provincia: "Santo Domingo", lat: 18.553, lng: -69.905 },
+  zonaFranca: { direccion: "Zona Franca Las Américas, Santo Domingo Este", provincia: "Santo Domingo", lat: 18.445, lng: -69.68 },
+} as const;
+
+export type PedidoApi = {
+  id: number; estado: string; rutaId: number | null; precioCotizado: number; precioIndividual: number;
+  horaRecogidaEstimada: string | null; ventanaRecogida: { inicio: string; fin: string } | null;
+  cargoCancelacion: { porcentaje: number; monto: number } | null; sucursal: { id: number } | null;
+};
+type Evaluacion = { rutaNueva: boolean; candidatas: { resultado: string; motivo?: string }[] };
+
+/** Crea un pedido por API desde Herrera (sin pasar por la interfaz). */
+export async function crearPedidoApi(
+  correo: string, c: { destino: keyof typeof ZONAS; pesoKg: number; volumenM3: number; fecha: string },
+): Promise<{ pedido: PedidoApi; evaluacion: Evaluacion }> {
+  const { status, body } = await apiPost<{ pedido: PedidoApi; evaluacion: Evaluacion }>(correo, "/pedidos", {
+    origen: ZONAS.herrera, destino: ZONAS[c.destino], pesoKg: c.pesoKg, volumenM3: c.volumenM3, bultos: 2, fechaRecogida: c.fecha,
+  });
+  expect(status, JSON.stringify(body)).toBe(201);
+  return body;
+}
+
 export function diaAnterior(fecha: string): string {
   const d = new Date(`${fecha}T12:00:00`);
   d.setDate(d.getDate() - 1);

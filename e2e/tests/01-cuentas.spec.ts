@@ -126,9 +126,66 @@ test("E2E-06 el admin de la empresa crea una sucursal; el usuario de sucursal no
   await dialogo.getByRole("button", { name: "Guardar" }).click();
   await expect(page.getByRole("row", { name: /Sucursal E2E Haina/ })).toBeVisible();
 
+  // RF-01.7: también la edita.
+  await page.getByRole("row", { name: /Sucursal E2E Haina/ }).getByRole("button", { name: "Editar" }).click();
+  await dialogo.getByLabel("Nombre").fill("Sucursal E2E Haina Norte");
+  await dialogo.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("row", { name: /Sucursal E2E Haina Norte/ })).toBeVisible();
+
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await entrar(page, CUENTAS.cliente);
   await expect(page.getByRole("link", { name: "Sucursales" })).toHaveCount(0);
   await page.goto("/empresa/sucursales");
   await expect(page).not.toHaveURL(/\/empresa\/sucursales/);
+});
+
+test("E2E-27 los términos y condiciones se leen sin sesión y el registro enlaza a ellos", async ({ page }) => {
+  await page.goto("/terminos");
+  await expect(page.getByRole("heading", { name: "Términos y condiciones" })).toBeVisible();
+  await expect(page.getByText(/nunca supera el precio de enviar la carga sola/i)).toBeVisible();
+  await page.goto("/registro");
+  await expect(page.getByRole("link", { name: /términos y condiciones/i })).toBeVisible();
+});
+
+test("E2E-28 la plataforma rechaza a un transportista y le llega el correo", async ({ page }) => {
+  const rechazado = { razon: "Fletes Rechazo E2E SRL", email: "ana.e2e@fletes-rechazo.do" };
+  await page.goto("/registro");
+  await page.getByRole("radio", { name: "Transportista" }).check();
+  await llenarOrganizacion(page, { razon: rechazado.razon, rnc: "131000003", correoEmpresa: "ops@fletes-rechazo.do" });
+  await page.getByLabel("Placa").fill("E2E-002");
+  await page.getByLabel("Costo por km (RD$)").fill("40");
+  await page.getByLabel("Capacidad de peso (kg)").fill("6000");
+  await page.getByLabel("Capacidad de volumen (m³)").fill("25");
+  await llenarAcceso(page, "Ana E2E", rechazado.email, "Clave-E2E-03");
+  await page.getByRole("checkbox", { name: /Acepto los/ }).check();
+  await page.getByRole("button", { name: "Crear cuenta" }).click();
+  await expect(page.getByText("Tu cuenta quedó pendiente de aprobación")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+
+  await entrar(page, CUENTAS.plataforma);
+  await page.goto("/plataforma/aprobaciones");
+  await page.getByRole("row", { name: new RegExp(rechazado.razon) }).getByRole("link", { name: "Revisar" }).click();
+  await page.getByRole("button", { name: "Rechazar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Confirmar rechazo" }).click();
+  await expect(page.getByText("Cuenta rechazada").first()).toBeVisible();
+  expect(await correo(rechazado.email, "Tu cuenta de transportista no fue aprobada")).toContain("no pudimos aprobarla");
+});
+
+test("E2E-29 el usuario actualiza su teléfono y su contraseña desde el perfil", async ({ page }) => {
+  await entrar(page, EMPRESA.email, EMPRESA.clave);
+  await page.goto("/empresa/perfil");
+  await page.getByLabel("Teléfono").fill("8095550101");
+  await page.getByRole("button", { name: "Guardar cambios" }).first().click();
+  await expect(page.getByText("Cambios guardados")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Teléfono")).toHaveValue("8095550101");
+
+  await page.getByLabel("Contraseña actual").fill(EMPRESA.clave);
+  await page.getByLabel("Nueva contraseña", { exact: true }).fill("Clave-E2E-Nueva");
+  await page.getByLabel("Confirmar nueva contraseña").fill("Clave-E2E-Nueva");
+  await page.getByRole("button", { name: "Actualizar contraseña" }).click();
+  await expect(page.getByText("Contraseña actualizada")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await entrar(page, EMPRESA.email, "Clave-E2E-Nueva");
+  await expect(page).toHaveURL(/\/empresa/);
 });
