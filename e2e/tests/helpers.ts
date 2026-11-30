@@ -126,6 +126,7 @@ type Carga = { destino: string; pesoKg: number; volumenM3: number; bultos: numbe
 /** Llena Nuevo pedido (origen = dirección de la sucursal) y espera la evaluación de rutas. Devuelve el id del pedido. */
 export async function crearPedido(page: Page, c: Carga): Promise<number> {
   await page.goto("/empresa/pedidos/nuevo");
+  await expect(page.getByLabel("Origen (recogida)")).not.toHaveValue(""); // la sucursal llega asíncrona; sin esto, «Elige el origen»
   await page.getByLabel("Destino (entrega)").selectOption({ label: c.destino });
   await page.getByLabel("Peso (kg)").fill(String(c.pesoKg));
   await page.getByLabel("Volumen (m³)").fill(String(c.volumenM3));
