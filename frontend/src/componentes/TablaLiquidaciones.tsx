@@ -1,0 +1,49 @@
+import type { LiquidacionDTO } from "../api/liquidaciones";
+import { codigoRuta, fechaCorta, moneda } from "../lib/formato";
+import comun from "../paginas/empresa/Pedidos.module.css";
+import { Insignia } from "./Insignia";
+import estilos from "./TablaLiquidaciones.module.css";
+
+/** Con `seleccion` (plataforma, pendientes) cada fila con cuenta bancaria se puede marcar para pagar. */
+export type Seleccion = { ids: Set<number>; alternar: (id: number) => void };
+type Props = { lista: LiquidacionDTO[]; conTransportista?: boolean; seleccion?: Seleccion };
+
+function Estado({ l }: { l: LiquidacionDTO }) {
+  if (l.estado === "PAGADA") return <Insignia tono="exito" texto={`PAGADA ${l.fecha ? fechaCorta(l.fecha) : ""}`.trim()} />;
+  if (!l.transportista.tieneCuenta) return <Insignia tono="peligro" texto="SIN CUENTA BANCARIA" />;
+  return <Insignia tono="neutro" texto="PENDIENTE" />;
+}
+
+function Marca({ l, seleccion }: { l: LiquidacionDTO; seleccion: Seleccion }) {
+  const nombre = `Pagar ${codigoRuta(l.rutaId)} de ${l.transportista.nombre}`;
+  return <input type="checkbox" aria-label={nombre} disabled={!l.transportista.tieneCuenta} checked={seleccion.ids.has(l.id)} onChange={() => seleccion.alternar(l.id)} />;
+}
+
+const Fila = ({ l, conTransportista, seleccion }: { l: LiquidacionDTO; conTransportista: boolean; seleccion?: Seleccion }) => (
+  <tr>
+    {seleccion && <td><Marca l={l} seleccion={seleccion} /></td>}
+    {conTransportista && <td><strong>{l.transportista.nombre}</strong></td>}
+    <td className={comun.mono}>{`${codigoRuta(l.rutaId)} · ${l.placa}`}</td>
+    <td className={comun.mono}>{fechaCorta(l.fechaRuta)}</td>
+    <td className={`${comun.mono} ${comun.derecha}`}>{moneda(l.bruto)}</td>
+    <td className={`${comun.mono} ${comun.derecha}`}>{moneda(l.comision)}</td>
+    <td className={`${comun.mono} ${comun.derecha}`}><strong>{moneda(l.neto)}</strong></td>
+    <td><Estado l={l} /></td>
+  </tr>
+);
+
+export function TablaLiquidaciones({ lista, conTransportista = false, seleccion }: Props) {
+  if (lista.length === 0) return <p className={estilos.nota}>No hay liquidaciones.</p>;
+  return (
+    <div className={estilos.desplazable}>
+      <table className={comun.tabla} aria-label="Liquidaciones">
+        <thead><tr>
+          {seleccion && <th><span hidden>Elegir</span></th>}
+          {conTransportista && <th>Transportista</th>}
+          <th>Ruta</th><th>Fecha</th><th className={comun.derecha}>Bruto</th><th className={comun.derecha}>Comisión</th><th className={comun.derecha}>Neto</th><th>Estado</th>
+        </tr></thead>
+        <tbody>{lista.map((l) => <Fila key={l.id} l={l} conTransportista={conTransportista} seleccion={seleccion} />)}</tbody>
+      </table>
+    </div>
+  );
+}

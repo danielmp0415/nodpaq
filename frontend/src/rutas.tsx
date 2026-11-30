@@ -20,6 +20,7 @@ import { Perfil } from "./paginas/Perfil";
 import { Conductores } from "./paginas/transportista/Conductores";
 import { DetalleRuta } from "./paginas/transportista/DetalleRuta";
 import { Flota } from "./paginas/transportista/Flota";
+import { Ganancias } from "./paginas/transportista/Ganancias";
 import { PanelTransportista } from "./paginas/transportista/PanelTransportista";
 import { RutasAsignadas } from "./paginas/transportista/RutasAsignadas";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
@@ -32,6 +33,7 @@ import { Terminos } from "./paginas/publico/Terminos";
 import { Aprobaciones } from "./paginas/plataforma/Aprobaciones";
 import { AprobarTransportista } from "./paginas/plataforma/AprobarTransportista";
 import { Incidencias } from "./paginas/plataforma/Incidencias";
+import { Liquidaciones } from "./paginas/plataforma/Liquidaciones";
 import { PanelPlataforma } from "./paginas/plataforma/PanelPlataforma";
 
 export const rutas: RouteObject[] = [
@@ -82,6 +84,7 @@ export const rutas: RouteObject[] = [
             { path: "/transportista/rutas/:id", element: <DetalleRuta /> },
             { path: "/transportista/flota", element: <Flota /> },
             { path: "/transportista/conductores", element: <Conductores /> },
+            { path: "/transportista/ganancias", element: <Ganancias /> },
             { path: "/transportista/perfil", element: <Perfil /> },
           ],
         }],
@@ -116,6 +119,7 @@ export const rutas: RouteObject[] = [
           { path: "/plataforma/rutas", element: <RutasAsignadas /> },
           { path: "/plataforma/rutas/:id", element: <DetalleRuta /> },
           { path: "/plataforma/incidencias", element: <Incidencias /> },
+          { path: "/plataforma/liquidaciones", element: <Liquidaciones /> },
           { path: "/plataforma/perfil", element: <Perfil /> },
         ] }],
       },

@@ -1,0 +1,4 @@
+/* Tabla de liquidaciones: en el teléfono se desplaza de lado en vez de ensanchar la página. */
+.desplazable { overflow-x: auto; }
+.desplazable table { min-width: 640px; }
+.nota { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }

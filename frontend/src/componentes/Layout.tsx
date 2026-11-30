@@ -1,4 +1,4 @@
-import { BadgeCheck, Building2, Map, Navigation, Package, PackagePlus, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Banknote, Building2, Map, Navigation, Package, PackagePlus, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
 import logo from "../assets/logo.svg";
@@ -24,6 +24,7 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
     { texto: "Rutas", a: "/transportista/rutas", icono: Route },
     { texto: "Flota", a: "/transportista/flota", icono: Truck },
     { texto: "Conductores", a: "/transportista/conductores", icono: Users },
+    { texto: "Ganancias", a: "/transportista/ganancias", icono: Banknote },
     { texto: "Perfil y empresa", a: "/transportista/perfil", icono: User },
   ],
   CONDUCTOR: [
@@ -37,6 +38,7 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
     { texto: "Pedidos", a: "/plataforma/pedidos", icono: Package },
     { texto: "Rutas", a: "/plataforma/rutas", icono: Route },
     { texto: "Incidencias", a: "/plataforma/incidencias", icono: TriangleAlert },
+    { texto: "Liquidaciones", a: "/plataforma/liquidaciones", icono: Banknote },
     { texto: "Perfil", a: "/plataforma/perfil", icono: User },
   ],
 };

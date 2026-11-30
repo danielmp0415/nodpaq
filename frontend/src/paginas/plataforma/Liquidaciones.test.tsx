@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { LiquidacionDTO } from "../../api/liquidaciones";
+import type { PerfilDTO } from "../../api/tipos";
+import { cuerpos } from "../../test/fetch";
+import { montarConApi } from "../../test/montar";
+
+const liq = ({ id, nombre, neto }: { id: number; nombre: string; neto: number }, extra: Partial<LiquidacionDTO> = {}): LiquidacionDTO => ({
+  id, rutaId: id, fechaRuta: "2026-11-20T13:00:00.000Z", placa: `L-${id}`, transportista: { id, nombre, tieneCuenta: true },
+  bruto: neto / 0.9, comision: neto / 9, neto, estado: "PENDIENTE", fecha: null, referencia: null, ...extra,
+});
+const duarte = liq({ id: 1, nombre: "Transportes Duarte", neto: 9000 });
+const sur = liq({ id: 2, nombre: "Carga Express del Sur", neto: 4500 });
+const sinCuenta = liq({ id: 3, nombre: "TransVega", neto: 1000 }, { transportista: { id: 3, nombre: "TransVega", tieneCuenta: false } });
+const ok = { cuerpo: { pagadas: 1, total: 4500, sinCuenta: [], fallidas: [] } };
+
+const montar = (api: Parameters<typeof montarConApi>[0]["api"]) =>
+  montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/liquidaciones", api: { "GET /liquidaciones": { cuerpo: [duarte, sur, sinCuenta] }, ...api } });
+
+describe("Liquidaciones (plataforma)", () => {
+  it("paga solo las elegidas, previa confirmación; las sin cuenta no se pueden elegir", async () => {
+    const { fetchMock } = montar({ "POST /liquidaciones/pagar": ok });
+    expect(await screen.findByText("SIN CUENTA BANCARIA")).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Pagar R-0003 de TransVega" }).disabled).toBe(true);
+    const seleccionadas = screen.getByRole<HTMLButtonElement>("button", { name: "Pagar seleccionadas (0)" });
+    expect(seleccionadas.disabled).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Pagar R-0002 de Carga Express del Sur" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pagar seleccionadas (1)" }));
+    const modal = screen.getByRole("dialog", { name: "Confirmar pago" });
+    expect(within(modal).getByText(/Vas a transferir RD\$ 4,500.00 a 1 transportista/)).toBeTruthy();
+    await userEvent.click(within(modal).getByRole("button", { name: "Transferir" }));
+    expect(await screen.findByText("Pagamos 1 liquidación(es) por RD$ 4,500.00")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([{ ids: [2] }]);
+  });
+
+  it("«Pagar todas» manda sin ids, suma solo las que tienen cuenta y avisa de las que quedaron", async () => {
+    const { fetchMock } = montar({ "POST /liquidaciones/pagar": { cuerpo: { pagadas: 2, total: 13500, sinCuenta: ["TransVega"], fallidas: ["X"] } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar todas · RD$ 13,500.00" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Transferir" }));
+    expect(await screen.findByText(/Pagamos 2 liquidación\(es\) por RD\$ 13,500.00 · sin cuenta bancaria: TransVega · falló la transferencia: X/)).toBeTruthy();
+    expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([{}]);
+  });
+
+  it("cancelar no paga; un error se muestra en el modal; la pestaña Pagadas lista sin casillas", async () => {
+    const { fetchMock } = montar({
+      "POST /liquidaciones/pagar": { status: 500, cuerpo: { error: "Falló la base de datos" } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /Pagar todas/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: /Pagar todas/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Transferir" }));
+    expect(await within(screen.getByRole("dialog")).findByText("Falló la base de datos")).toBeTruthy();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pagadas" }));
+    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/liquidaciones?estado=PAGADA"))).toBe(true);
+  });
+
+  it("sin pendientes lo dice y no deja pagar", async () => {
+    montar({ "GET /liquidaciones": { cuerpo: [] } });
+    expect(await screen.findByText("No hay liquidaciones.")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /Pagar todas/ }).disabled).toBe(true);
+  });
+});
+
+const org = (cuenta: boolean): PerfilDTO["organizacion"] => ({
+  tipo: "TRANSPORTISTA", id: 1, nombre: "Transportes Duarte", rnc: "1", contacto: null, correo: null, estado: "APROBADO",
+  cuentaBancaria: cuenta ? { banco: "Banreservas", tipo: "AHORROS", titular: "T", ultimos4: "4567" } : null,
+});
+
+describe("Ganancias (transportista)", () => {
+  it("suma lo por cobrar y lo pagado este mes; con cuenta no hay aviso", async () => {
+    const pagada = { ...sur, estado: "PAGADA" as const, fecha: new Date().toISOString() };
+    const vieja = { ...sinCuenta, estado: "PAGADA" as const, fecha: "2025-01-15T14:00:00.000Z" };
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte, pagada, vieja] } } });
+    const porCobrar = (await screen.findByText("POR COBRAR")).parentElement as HTMLElement;
+    expect(within(porCobrar).getByText("RD$ 9,000.00")).toBeTruthy();
+    expect(within(screen.getByText(/^PAGADO EN/).parentElement as HTMLElement).getByText("RD$ 4,500.00")).toBeTruthy();
+    expect(screen.queryByText(/Sin cuenta bancaria no te podemos pagar/)).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "Transportista" })).toBeNull();
+  });
+
+  it("sin cuenta bancaria avisa y enlaza al perfil", async () => {
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(false) }, api: { "GET /liquidaciones": { cuerpo: [] } } });
+    expect(await screen.findByText(/Sin cuenta bancaria no te podemos pagar/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Regístrala en tu perfil" }).getAttribute("href")).toBe("/transportista/perfil");
+  });
+});
