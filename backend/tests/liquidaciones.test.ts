@@ -85,11 +85,12 @@ describe("liquidaciones", () => {
     expect((await pagar({ ids: [l.id] })).body).toMatchObject({ pagadas: 1 });
   });
 
-  it("los lunes el job paga las pendientes; los demás días no", async () => {
+  it("el job paga las pendientes los lunes a las 8:00; otro día u otra hora no", async () => {
     await rutaCompletada();
     await darCuenta();
-    expect((await ejecutarJobs(new Date(2026, 11, 1, 10))).liquidacionesPagadas).toBe(0); // martes
-    expect((await ejecutarJobs(new Date(2026, 10, 30, 10))).liquidacionesPagadas).toBe(1); // lunes
+    expect((await ejecutarJobs(new Date(2026, 11, 1, 8, 30))).liquidacionesPagadas).toBe(0); // martes
+    expect((await ejecutarJobs(new Date(2026, 10, 30, 18, 30))).liquidacionesPagadas).toBe(0); // lunes de tarde
+    expect((await ejecutarJobs(new Date(2026, 10, 30, 8, 30))).liquidacionesPagadas).toBe(1); // lunes 8:30
   });
 
   it("cada transportista ve solo las suyas; solo la plataforma paga; cuerpo inválido → 400", async () => {
