@@ -167,9 +167,32 @@ describe("Perfil (10, 10b–10d, 14, C2, 10u)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Hacer predeterminada" }));
     expect(await screen.findByText("Tarjeta predeterminada cambiada")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Eliminar Visa •••• 4242" }));
+    await userEvent.click(within(screen.getByRole("dialog", { name: "Eliminar tarjeta" })).getByRole("button", { name: "Eliminar" }));
     expect(await screen.findByText("Tarjeta eliminada")).toBeTruthy();
     const metodos = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${String(url).replace(/^.*:\d+/, "")}`);
     expect(metodos).toEqual(expect.arrayContaining(["PATCH /tarjetas/2/predeterminada", "DELETE /tarjetas/1"]));
+  });
+
+  it("eliminar pide confirmación y cancelar no borra nada", async () => {
+    const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: empresa }, { "GET /tarjetas": { cuerpo: [visa, master] } });
+    await userEvent.click(await screen.findByRole("button", { name: "Eliminar Visa •••• 4242" }));
+    const modal = screen.getByRole("dialog", { name: "Eliminar tarjeta" });
+    expect(within(modal).getByText(/Los cobros irán a la tarjeta más reciente/)).toBeTruthy();
+    await userEvent.click(within(modal).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "DELETE")).toBe(false);
+  });
+
+  it("mientras una acción espera respuesta, los botones de las tarjetas quedan desactivados", async () => {
+    let responder: (r: Response) => void = () => {};
+    const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: empresa }, { "GET /tarjetas": { cuerpo: [visa, master] } });
+    const normal = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url, init) => (init?.method === "PATCH" ? new Promise<Response>((r) => { responder = r; }) : normal(url, init)));
+    await userEvent.click(await screen.findByRole("button", { name: "Hacer predeterminada" }));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Hacer predeterminada" }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Eliminar Visa •••• 4242" }).disabled).toBe(true);
+    responder(new Response(JSON.stringify([{ ...master, predeterminada: true }, { ...visa, predeterminada: false }]), { status: 200, headers: { "Content-Type": "application/json" } }));
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Eliminar Visa •••• 4242" }).disabled).toBe(false));
   });
 
   it("empresa sin tarjetas ve el aviso y agrega una; vencimiento mal escrito no se envía", async () => {

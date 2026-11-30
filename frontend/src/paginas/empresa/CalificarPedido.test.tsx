@@ -41,6 +41,17 @@ describe("Calificar el pedido (RF-02.6)", () => {
     expect(screen.queryByRole("button", { name: "Enviar calificación" })).toBeNull();
   });
 
+  it("si la respuesta no trae la calificación, muestra la enviada y no deja el botón cargando", async () => {
+    montar({ pedido: entregado(), post: { cuerpo: entregado() } });
+    await userEvent.click((await screen.findAllByRole("radio", { name: "4 de 5" }))[0]);
+    await userEvent.click(screen.getAllByRole("radio", { name: "2 de 5" })[1]);
+    await userEvent.click(screen.getByRole("button", { name: "Enviar calificación" }));
+    expect(await screen.findByText("TU CALIFICACIÓN")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "4 de 5" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "2 de 5" })).toBeTruthy();
+    expect(screen.queryByText("Comentario")).toBeNull();
+  });
+
   it("un error del backend se muestra y deja reintentar", async () => {
     montar({ pedido: entregado(), post: { status: 409, cuerpo: { error: "Este pedido ya fue calificado" } } });
     await userEvent.click((await screen.findAllByRole("radio", { name: "4 de 5" }))[0]);

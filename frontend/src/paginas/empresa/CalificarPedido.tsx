@@ -19,7 +19,8 @@ function Formulario({ id, alGuardar }: { id: number; alGuardar: (c: Calificacion
     if (!notas.notaConductor || !notas.notaServicio) return setEstado({ enviando: false, error: "Elige una nota para el conductor y otra para el servicio." });
     setEstado({ enviando: true, error: "" });
     calificarPedido(id, { ...notas, comentario }).then(
-      (p) => { toast("¡Gracias por tu calificación!"); if (p.calificacion) alGuardar(p.calificacion); },
+      // Si la respuesta no trae la calificación, se muestra la que se envió (no dejar el botón cargando).
+      (p) => { toast("¡Gracias por tu calificación!"); alGuardar(p.calificacion ?? { ...notas, comentario: comentario || null }); },
       (err: unknown) => setEstado({ enviando: false, error: mensajeDeError(err) }),
     );
   };

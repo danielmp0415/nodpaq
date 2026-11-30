@@ -50,9 +50,24 @@ function ModalTarjeta({ cerrar }: { cerrar: (agregada: boolean) => void }) {
   );
 }
 
-type PropsFila = { t: TarjetaPago; actuar: (accion: () => Promise<TarjetaPago[]>, aviso: string) => void };
+function ConfirmarEliminar({ t, cerrar, eliminar }: { t: TarjetaPago; cerrar: () => void; eliminar: () => void }) {
+  return (
+    <Modal titulo="Eliminar tarjeta" abierto alCerrar={cerrar}>
+      <div className={estilos.formulario}>
+        <p>{`¿Eliminar ${nombreTarjeta(t)}?${t.predeterminada ? " Los cobros irán a la tarjeta más reciente que te quede." : ""}`}</p>
+        <div className={estilos.acciones}>
+          <Boton variante="secundario" onClick={cerrar}>Cancelar</Boton>
+          <Boton onClick={() => { cerrar(); eliminar(); }}>Eliminar</Boton>
+        </div>
+      </div>
+    </Modal>
+  );
+}
 
-function FilaTarjeta({ t, actuar }: PropsFila) {
+type PropsFila = { t: TarjetaPago; ocupado: boolean; actuar: (accion: () => Promise<TarjetaPago[]>, aviso: string) => void };
+
+function FilaTarjeta({ t, ocupado, actuar }: PropsFila) {
+  const [confirmando, setConfirmando] = useState(false);
   const vence = `Vence ${String(t.mes).padStart(2, "0")}/${String(t.anio).slice(-2)}`;
   return (
     <li className={estilos.tarjetaPago}>
@@ -62,8 +77,9 @@ function FilaTarjeta({ t, actuar }: PropsFila) {
       </div>
       {t.predeterminada
         ? <Insignia tono="exito" texto="PREDETERMINADA" />
-        : <Boton variante="secundario" onClick={() => actuar(() => predeterminarTarjeta(t.id), "Tarjeta predeterminada cambiada")}>Hacer predeterminada</Boton>}
-      <Boton variante="secundario" aria-label={`Eliminar ${nombreTarjeta(t)}`} onClick={() => actuar(() => eliminarTarjeta(t.id), "Tarjeta eliminada")}>Eliminar</Boton>
+        : <Boton variante="secundario" disabled={ocupado} onClick={() => actuar(() => predeterminarTarjeta(t.id), "Tarjeta predeterminada cambiada")}>Hacer predeterminada</Boton>}
+      <Boton variante="secundario" disabled={ocupado} aria-label={`Eliminar ${nombreTarjeta(t)}`} onClick={() => setConfirmando(true)}>Eliminar</Boton>
+      {confirmando && <ConfirmarEliminar t={t} cerrar={() => setConfirmando(false)} eliminar={() => actuar(() => eliminarTarjeta(t.id), "Tarjeta eliminada")} />}
     </li>
   );
 }
@@ -75,8 +91,10 @@ export function MetodosPago() {
   const [actualizadas, setActualizadas] = useState<TarjetaPago[] | null>(null); // la lista que devuelven predeterminar y eliminar
   const datos = actualizadas ?? cargadas;
   const [abierto, setAbierto] = useState(false);
+  const [ocupado, setOcupado] = useState(false); // una acción a la vez: evita doble clic
   const actuar = (accion: () => Promise<TarjetaPago[]>, aviso: string) => {
-    accion().then((lista) => { setActualizadas(lista); toast(aviso); }, (e: unknown) => toast(mensajeDeError(e)));
+    setOcupado(true);
+    accion().then((lista) => { setActualizadas(lista); toast(aviso); }, (e: unknown) => toast(mensajeDeError(e))).finally(() => setOcupado(false));
   };
   const cerrar = (agregada: boolean) => {
     setAbierto(false);
@@ -90,7 +108,7 @@ export function MetodosPago() {
       <p className={estilos.texto}>Al completar cada ruta cobramos los pedidos a la tarjeta predeterminada.</p>
       {error && <p role="alert" className={estilos.error}>{error}</p>}
       {datos?.length === 0 && <p role="status" className={estilos.error}>No tienes tarjetas: agrega una para que tus pedidos se puedan cobrar.</p>}
-      {datos && datos.length > 0 && <ul className={estilos.lista}>{datos.map((t) => <FilaTarjeta key={t.id} t={t} actuar={actuar} />)}</ul>}
+      {datos && datos.length > 0 && <ul className={estilos.lista}>{datos.map((t) => <FilaTarjeta key={t.id} t={t} ocupado={ocupado} actuar={actuar} />)}</ul>}
       <div className={estilos.acciones}><Boton onClick={() => setAbierto(true)}>Agregar tarjeta</Boton></div>
       {abierto && <ModalTarjeta cerrar={cerrar} />}
     </Tarjeta>
