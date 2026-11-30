@@ -46,6 +46,7 @@ describe("Registro", () => {
     expect(await screen.findByText("Debes aceptar los términos y condiciones para crear la cuenta")).toBeTruthy();
     expect(mock).not.toHaveBeenCalled();
     expect(screen.getByRole("link", { name: "términos y condiciones" }).getAttribute("href")).toBe("/terminos");
+    expect(screen.getByRole("link", { name: "política de privacidad" }).getAttribute("href")).toBe("/privacidad");
   });
 
   it("Mostrar contraseña revela ambos campos; el logo lleva a la página principal", async () => {

@@ -190,7 +190,7 @@ export function Registro() {
         <Acceso enlazar={enlazar} />
         <label className={estilos.casilla}>
           <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
-          <span>Acepto los <Link to="/terminos" target="_blank" className={estilos.enlace}>términos y condiciones</Link></span>
+          <span>Acepto los <Link to="/terminos" target="_blank" className={estilos.enlace}>términos y condiciones</Link> y he leído la <Link to="/privacidad" target="_blank" className={estilos.enlace}>política de privacidad</Link></span>
         </label>
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <Boton type="submit" cargando={cargando}>Crear cuenta</Boton>

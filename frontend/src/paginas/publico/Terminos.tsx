@@ -1,10 +1,14 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { MarcoTarjeta } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import terminos from "./Terminos.module.css";
 
 const ACTUALIZADO = "29 de noviembre de 2026";
 
-const SECCIONES: { titulo: string; parrafos: string[] }[] = [
+export type Seccion = { titulo: string; parrafos: string[] };
+
+const SECCIONES: Seccion[] = [
   {
     titulo: "1. Objeto",
     parrafos: [
@@ -72,7 +76,7 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
     titulo: "10. Datos personales",
     parrafos: [
       "Tratamos los datos de usuarios, direcciones y entregas solo para prestar el servicio, conforme a la Ley 172-13 sobre protección de datos de carácter personal. Las direcciones de los demás clientes de una ruta no se muestran a quien no las necesita.",
-      "Puedes pedir el acceso, la rectificación o la cancelación de tus datos escribiendo al soporte de la Plataforma.",
+      "Puedes pedir el acceso, la rectificación o la cancelación de tus datos escribiendo al soporte de la Plataforma. El detalle está en la Política de privacidad.",
     ],
   },
   {
@@ -83,17 +87,30 @@ const SECCIONES: { titulo: string; parrafos: string[] }[] = [
   },
 ];
 
-export function Terminos() {
+type PropsDocumento = { titulo: string; nota: string; secciones: Seccion[]; pie: ReactNode };
+
+/** Página legal pública (términos, privacidad): título, fecha y secciones numeradas. */
+export function DocumentoLegal({ titulo, nota, secciones, pie }: PropsDocumento) {
   return (
     <MarcoTarjeta ancho="ancha">
-      <h1 className={estilos.titulo}>Términos y condiciones</h1>
-      <p className={estilos.texto}>Última actualización: {ACTUALIZADO}. Prototipo académico: estos términos ilustran el servicio y no constituyen un contrato real.</p>
-      {SECCIONES.map((s) => (
+      <h1 className={estilos.titulo}>{titulo}</h1>
+      <p className={estilos.texto}>{nota}</p>
+      {secciones.map((s) => (
         <section key={s.titulo} className={terminos.seccion}>
           <h2>{s.titulo}</h2>
           {s.parrafos.map((p) => <p key={p}>{p}</p>)}
         </section>
       ))}
+      <p className={estilos.texto}>{pie}</p>
     </MarcoTarjeta>
   );
 }
+
+export const Terminos = () => (
+  <DocumentoLegal
+    titulo="Términos y condiciones"
+    nota={`Última actualización: ${ACTUALIZADO}. Prototipo académico: estos términos ilustran el servicio y no constituyen un contrato real.`}
+    secciones={SECCIONES}
+    pie={<>Lee también la <Link to="/privacidad">Política de privacidad</Link>.</>}
+  />
+);

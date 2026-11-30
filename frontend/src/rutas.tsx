@@ -29,6 +29,7 @@ import { Login } from "./paginas/publico/Login";
 import { Recuperar } from "./paginas/publico/Recuperar";
 import { Registro } from "./paginas/publico/Registro";
 import { Restablecer } from "./paginas/publico/Restablecer";
+import { Privacidad } from "./paginas/publico/Privacidad";
 import { Terminos } from "./paginas/publico/Terminos";
 import { Aprobaciones } from "./paginas/plataforma/Aprobaciones";
 import { AprobarTransportista } from "./paginas/plataforma/AprobarTransportista";
@@ -46,6 +47,7 @@ export const rutas: RouteObject[] = [
       { path: "/recuperar", element: <Recuperar /> },
       { path: "/restablecer", element: <Restablecer /> },
       { path: "/terminos", element: <Terminos /> },
+      { path: "/privacidad", element: <Privacidad /> },
       { path: "/", element: <Landing /> }, // sin sesión → landing; con sesión → su panel
       {
         element: <RutaProtegida roles={["CLIENTE", "ADMIN_CLIENTE"]} />,
