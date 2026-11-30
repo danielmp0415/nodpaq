@@ -10,7 +10,9 @@ import { useToast } from "../componentes/Toast";
 import { validarPassword } from "../lib/password";
 import { useDatos } from "../lib/useDatos";
 import { useSesion } from "../sesion/sesion";
+import { CuentaBancaria } from "./CuentaBancaria";
 import { ErrorAlCargar } from "./Errores";
+import { MetodosPago } from "./MetodosPago";
 import { useEnvio } from "../lib/useEnvio";
 import estilos from "./Perfil.module.css";
 
@@ -195,9 +197,11 @@ export function Perfil() {
     <div className={estilos.pagina}>
       <header>
         <h1>Perfil</h1>
-        <p className={estilos.texto}>Tus datos, tu organización y la seguridad de tu cuenta.</p>
+        <p className={estilos.texto}>Tus datos, tu organización, tus pagos y la seguridad de tu cuenta.</p>
       </header>
       <DatosCuenta perfil={datos} />
+      {datos.rol === "ADMIN_CLIENTE" && <MetodosPago />}
+      {datos.rol === "ADMIN_TRANSPORTISTA" && <CuentaBancaria cuenta={datos.organizacion?.cuentaBancaria ?? null} />}
       <CambiarPassword />
       <DosPasos perfil={datos} />
     </div>

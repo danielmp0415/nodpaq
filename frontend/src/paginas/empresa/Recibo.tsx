@@ -79,6 +79,7 @@ function Pago({ factura, alPagar }: { factura: FacturaDTO; alPagar: () => void }
   return (
     <section className={estilos.pago}>
       <Insignia tono={estado.tono} texto={estado.texto} />
+      {factura.pago && <span className={estilos.tenue}>{`Último intento: ${factura.pago.metodo}`}</span>}
       {factura.estado === "PENDIENTE_PAGO" && <Boton onClick={() => setAbierta(true)}>Reintentar pago</Boton>}
       {abierta && <PasarelaPago pedidoId={id} factura={factura} alCerrar={() => setAbierta(false)} alTerminar={terminar} />}
     </section>

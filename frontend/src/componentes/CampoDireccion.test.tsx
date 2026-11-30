@@ -47,6 +47,9 @@ describe("CampoDireccion", () => {
     el.dispatchEvent(Object.assign(new Event("gmp-select"), { placePrediction: { toPlace: () => lugar } }));
     await waitFor(() => expect(alCambiar).toHaveBeenCalledWith({ direccion: "Av. Duarte 10, Santo Domingo", provincia: "Santo Domingo", lat: 18.5, lng: -69.9 }));
     expect(await screen.findByText("Av. Duarte 10, Santo Domingo")).toBeTruthy();
+    expect(container.querySelector("autocompletado-falso")).toBeNull(); // elegida: se muestra la dirección, no el buscador
+    await userEvent.click(screen.getByRole("button", { name: "Cambiar destino" }));
+    expect(container.querySelector("autocompletado-falso")).not.toBeNull();
   });
 
   it("un lugar sin coordenadas o sin dirección no cambia el valor y pide elegir otro", async () => {

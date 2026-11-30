@@ -11,7 +11,7 @@ export class ErrorApi extends Error {
 }
 
 // `blob`: la respuesta es un archivo (p. ej. la foto de entrega), no JSON.
-type Opciones = { metodo?: "GET" | "POST" | "PATCH"; cuerpo?: unknown; ignorar401?: boolean; blob?: boolean };
+type Opciones = { metodo?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; cuerpo?: unknown; ignorar401?: boolean; blob?: boolean };
 
 function cabeceras(conCuerpo: boolean): Headers {
   const h = new Headers();

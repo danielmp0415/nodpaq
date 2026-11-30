@@ -10,7 +10,10 @@ type Organizacion = {
   provincia?: string | null;
   direccion?: string | null;
   estado: string;
+  cuentaBancaria?: CuentaBancariaDTO | null;
 };
+export type CuentaBancariaDTO = { banco: string; tipo: "AHORROS" | "CORRIENTE"; titular: string; ultimos4: string };
+export type TarjetaPago = { id: number; marca: string; ultimos4: string; mes: number; anio: number; titular: string; predeterminada: boolean };
 
 export type PerfilDTO = {
   id: number;
@@ -139,7 +142,7 @@ export type FacturaDTO = {
   numero: string;
   emitidaEn: string;
   estado: EstadoFactura;
-  pago: { estado: "APROBADO" | "RECHAZADO"; fecha: string; referencia: string | null } | null;
+  pago: { estado: "APROBADO" | "RECHAZADO"; fecha: string; referencia: string | null; metodo: string } | null;
   pedido: PedidoDTO;
   empresa: { nombre: string; rnc: string };
   ruta: { id: number; placa: string; fechaRecogida: string } | null; // null: cargo de un pedido cancelado

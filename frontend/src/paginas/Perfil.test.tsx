@@ -151,4 +151,82 @@ describe("Perfil (10, 10b–10d, 14, C2, 10u)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Guardar cambios" }));
     expect(await screen.findByText("Datos inválidos")).toBeTruthy();
   });
+
+  const visa = { id: 1, marca: "VISA", ultimos4: "4242", mes: 8, anio: 2029, titular: "Carla Méndez", predeterminada: true };
+  const master = { id: 2, marca: "MASTERCARD", ultimos4: "4444", mes: 3, anio: 2028, titular: "Carla Méndez", predeterminada: false };
+
+  it("empresa ve sus tarjetas, cambia la predeterminada y elimina una", async () => {
+    const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: empresa }, {
+      "GET /tarjetas": { cuerpo: [visa, master] },
+      "PATCH /tarjetas/2/predeterminada": { cuerpo: [{ ...master, predeterminada: true }, { ...visa, predeterminada: false }] },
+      "DELETE /tarjetas/1": { cuerpo: [master] },
+    });
+    expect(await screen.findByText("Visa •••• 4242")).toBeTruthy();
+    expect(screen.getByText("PREDETERMINADA")).toBeTruthy();
+    expect(screen.getByText("Carla Méndez · Vence 03/28")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Hacer predeterminada" }));
+    expect(await screen.findByText("Tarjeta predeterminada cambiada")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Eliminar Visa •••• 4242" }));
+    expect(await screen.findByText("Tarjeta eliminada")).toBeTruthy();
+    const metodos = fetchMock.mock.calls.map(([url, init]) => `${init?.method ?? "GET"} ${String(url).replace(/^.*:\d+/, "")}`);
+    expect(metodos).toEqual(expect.arrayContaining(["PATCH /tarjetas/2/predeterminada", "DELETE /tarjetas/1"]));
+  });
+
+  it("empresa sin tarjetas ve el aviso y agrega una; vencimiento mal escrito no se envía", async () => {
+    const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: empresa }, {
+      "GET /tarjetas": { cuerpo: [] },
+      "POST /tarjetas": { status: 201, cuerpo: visa },
+    });
+    expect(await screen.findByText(/No tienes tarjetas/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Agregar tarjeta" }));
+    const modal = screen.getByRole("dialog", { name: "Agregar tarjeta" });
+    await userEvent.type(within(modal).getByLabelText("Nombre en la tarjeta"), "Carla Méndez");
+    await userEvent.type(within(modal).getByLabelText("Número de tarjeta"), "4242 4242 4242 4242");
+    await userEvent.type(within(modal).getByLabelText("Vencimiento (MM/AA)"), "13/29");
+    await userEvent.type(within(modal).getByLabelText("CVV"), "123");
+    await userEvent.click(within(modal).getByRole("button", { name: "Agregar" }));
+    expect(await within(modal).findByText("Escribe el vencimiento como MM/AA")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/tarjetas")).toEqual([]);
+    await userEvent.clear(within(modal).getByLabelText("Vencimiento (MM/AA)"));
+    await userEvent.type(within(modal).getByLabelText("Vencimiento (MM/AA)"), "08/29");
+    await userEvent.click(within(modal).getByRole("button", { name: "Agregar" }));
+    expect(await screen.findByText("Tarjeta agregada")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/tarjetas")).toEqual([{ titular: "Carla Méndez", numero: "4242 4242 4242 4242", mes: 8, anio: 2029, cvv: "123" }]);
+  });
+
+  it("el operador (CLIENTE) y el transportista no ven métodos de pago", async () => {
+    montar("CLIENTE", { organizacion: empresa });
+    await screen.findByLabelText("Nombre");
+    expect(screen.queryByRole("heading", { name: "Métodos de pago" })).toBeNull();
+  });
+
+  it("transportista registra su cuenta bancaria con su contraseña; una contraseña errónea no cierra la sesión", async () => {
+    const conCuenta = { ...transportista, cuentaBancaria: { banco: "Banreservas", tipo: "AHORROS" as const, titular: "Transporte Cibao", ultimos4: "4567" } };
+    const { fetchMock } = montar("ADMIN_TRANSPORTISTA", { organizacion: transportista }, {
+      "PUT /perfil/cuenta-bancaria": { cuerpo: perfilFalso("ADMIN_TRANSPORTISTA", { organizacion: conCuenta }) },
+    });
+    expect(await screen.findByText(/Registra la cuenta a la que te pagaremos/)).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Métodos de pago" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Banco"), "Banreservas");
+    await userEvent.selectOptions(screen.getByLabelText("Tipo de cuenta"), "AHORROS");
+    await userEvent.type(screen.getByLabelText("Número de cuenta"), "9601234567");
+    await userEvent.type(screen.getByLabelText("Titular de la cuenta"), "Transporte Cibao");
+    await userEvent.type(screen.getByLabelText("Tu contraseña (para confirmar)"), "demo1234");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar cuenta" }));
+    expect(await screen.findByText("Cuenta bancaria guardada")).toBeTruthy();
+    expect(screen.getByText("Pagamos a Banreservas · cuenta ahorros terminada en 4567.")).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("Nuevo número de cuenta").value).toBe("");
+    expect(cuerpos(fetchMock, "/perfil/cuenta-bancaria")).toEqual([
+      { banco: "Banreservas", tipo: "AHORROS", numero: "9601234567", titular: "Transporte Cibao", password: "demo1234" },
+    ]);
+  });
+
+  it("cuenta bancaria con contraseña errónea (401) muestra el error y la sesión sigue", async () => {
+    montar("ADMIN_TRANSPORTISTA", { organizacion: transportista }, {
+      "PUT /perfil/cuenta-bancaria": { status: 401, cuerpo: { error: "Contraseña incorrecta" } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Guardar cuenta" }));
+    expect(await screen.findByText("Contraseña incorrecta")).toBeTruthy();
+    sesionViva();
+  });
 });

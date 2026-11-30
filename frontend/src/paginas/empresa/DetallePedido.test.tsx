@@ -26,6 +26,8 @@ const montar = (ruta: string, { pedido = {}, api = {} }: Extra = {}) =>
 
 const fila = (rotulo: string) => screen.getByText(rotulo).parentElement!;
 
+const VISA = { "GET /tarjetas": { cuerpo: [{ id: 1, marca: "VISA", ultimos4: "4242", mes: 8, anio: 2029, titular: "Ana", predeterminada: true }] } };
+
 describe("Detalle del pedido (09a–09c)", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -187,12 +189,13 @@ describe("Detalle del pedido (09a–09c)", () => {
   it("Recibo con pago pendiente: la pasarela simulada permite simular un fallo y luego pagar", async () => {
     const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const };
     const { fetchMock } = montar("/empresa/pedidos/148/recibo", {
-      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: pendiente } },
+      api: { ...VISA, "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: pendiente } },
     });
     expect(await screen.findByText("PAGO PENDIENTE")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar pago" }));
     const pasarela = screen.getByRole("dialog", { name: "Pasarela de pago (simulada)" });
     expect(within(pasarela).getByText("RD$ 2,796.40")).toBeTruthy();
+    expect(await within(pasarela).findByText("Visa •••• 4242")).toBeTruthy();
     await userEvent.click(within(pasarela).getByRole("button", { name: "Simular fallo" }));
     expect(await screen.findByText("El pago fue rechazado: la factura sigue pendiente")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -200,17 +203,27 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(JSON.parse(pagos[0][1]?.body as string)).toEqual({ simularFallo: true });
   });
 
+  it("sin tarjeta predeterminada la pasarela lo dice y no deja pagar; el recibo muestra el último intento", async () => {
+    const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const, pago: { estado: "RECHAZADO" as const, fecha: "2026-11-20T10:00:00.000Z", referencia: null, metodo: "SIN TARJETA" } };
+    montar("/empresa/pedidos/148/recibo", { api: { "GET /tarjetas": { cuerpo: [] }, "GET /pedidos/148/factura": { cuerpo: pendiente } } });
+    expect(await screen.findByText("Último intento: SIN TARJETA")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Reintentar pago" }));
+    const pasarela = screen.getByRole("dialog");
+    expect(await within(pasarela).findByText(/no tiene tarjeta predeterminada/)).toBeTruthy();
+    expect(within(pasarela).getByRole<HTMLButtonElement>("button", { name: "Pagar" }).disabled).toBe(true);
+  });
+
   it("Pagar en la pasarela aprueba y recarga el recibo; un error se muestra en la pasarela", async () => {
     const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const };
     montar("/empresa/pedidos/148/recibo", {
-      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: { ...factura, estado: "PAGADA" } } },
+      api: { ...VISA, "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { cuerpo: { ...factura, estado: "PAGADA" } } },
     });
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar pago" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pagar" }));
     expect(await screen.findByText("Pago aprobado")).toBeTruthy();
     cleanup();
     montar("/empresa/pedidos/148/recibo", {
-      api: { "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { status: 409, cuerpo: { error: "La factura no tiene un cobro pendiente" } } },
+      api: { ...VISA, "GET /pedidos/148/factura": { cuerpo: pendiente }, "POST /pedidos/148/factura/pagar": { status: 409, cuerpo: { error: "La factura no tiene un cobro pendiente" } } },
     });
     await userEvent.click(await screen.findByRole("button", { name: "Reintentar pago" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Pagar" }));

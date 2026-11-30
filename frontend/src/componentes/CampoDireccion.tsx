@@ -50,11 +50,26 @@ function SelectorDemo({ id, valor, alCambiar, invalido }: PropsDemo) {
   );
 }
 
+// Una dirección ya elegida (o precargada, p. ej. la de la sucursal) se muestra completa; «Cambiar» abre el buscador.
+function Elegida({ direccion, etiqueta, cambiar }: { direccion: string; etiqueta: string; cambiar: () => void }) {
+  return (
+    <div className={estilos.elegida}>
+      <span>{direccion}</span>
+      <button type="button" aria-label={`Cambiar ${etiqueta.toLowerCase()}`} onClick={cambiar}>Cambiar</button>
+    </div>
+  );
+}
+
 // Con clave de Google: autocompletado de Places (solo RD). Sin clave o si no carga: zonas de demo.
 export function CampoDireccion({ etiqueta, valor, alCambiar, error }: Props) {
   const id = useId();
   const [g, setG] = useState<Google | null | undefined>(undefined);
   const [aviso, setAviso] = useState("");
+  const [buscando, setBuscando] = useState(false);
+  const elegir = (p: Punto) => {
+    setBuscando(false);
+    alCambiar(p);
+  };
   const sinPlaces = () => {
     setG(null);
     setAviso("No se pudo buscar direcciones con Google; elige una zona de demo");
@@ -70,8 +85,8 @@ export function CampoDireccion({ etiqueta, valor, alCambiar, error }: Props) {
     <div className={estilos.campo}>
       <label htmlFor={id}>{etiqueta}</label>
       {g === null && <SelectorDemo id={id} valor={valor} alCambiar={alCambiar} invalido={Boolean(error)} />}
-      {g && <AutocompletadoGoogle g={g} id={id} alCambiar={alCambiar} alFallar={setAviso} alFallarPlaces={sinPlaces} />}
-      {g && valor && <span className={estilos.ayuda}>{valor.direccion}</span>}
+      {g && valor && !buscando && <Elegida direccion={valor.direccion} etiqueta={etiqueta} cambiar={() => setBuscando(true)} />}
+      {g && (!valor || buscando) && <AutocompletadoGoogle g={g} id={id} alCambiar={elegir} alFallar={setAviso} alFallarPlaces={sinPlaces} />}
       {mensaje && <span role="alert" className={estilos.error}>{mensaje}</span>}
     </div>
   );

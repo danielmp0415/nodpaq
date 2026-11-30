@@ -11,3 +11,7 @@
 /* Buscador de Google: sin esto toma el tema oscuro del sistema y se ve negro. */
 .campo gmp-place-autocomplete { color-scheme: light; width: 100%; background-color: var(--color-base-blanco); border: 1px solid var(--color-neutral-300); border-radius: var(--radius-input); }
 .campo input { min-width: 0; width: 100%; }
+/* Dirección ya elegida: se lee completa y «Cambiar» vuelve al buscador. */
+.elegida { display: flex; gap: var(--space-12); align-items: center; justify-content: space-between; min-height: 44px; padding: var(--space-8) var(--space-12); border: 1px solid var(--color-neutral-300); border-radius: var(--radius-input); background: var(--color-neutral-100); font: 400 16px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.elegida button { flex: none; padding: 0; border: 0; background: none; font: 600 14px/1.5 var(--font-sans); color: var(--color-marca-rojo-600); cursor: pointer; text-decoration: underline; }
+.elegida button:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }

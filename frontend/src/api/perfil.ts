@@ -16,3 +16,8 @@ export async function cambiarPassword(actual: string, nueva: string): Promise<vo
 
 export const cambiarDosPasos = (activo: boolean, password: string) =>
   api<void>("/perfil/dos-pasos", { metodo: "PATCH", cuerpo: { activo, password }, ignorar401: true });
+
+// Pide la contraseña: 401 aquí es contraseña errónea, no sesión vencida.
+export type NuevaCuenta = { banco: string; tipo: string; numero: string; titular: string; password: string };
+export const guardarCuentaBancaria = (c: NuevaCuenta) =>
+  api<PerfilDTO>("/perfil/cuenta-bancaria", { metodo: "PUT", cuerpo: c, ignorar401: true });
