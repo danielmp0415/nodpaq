@@ -3,7 +3,7 @@ import { z } from "zod";
 import { cambiarDosPasos } from "../auth/dos-pasos.service.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { AppError } from "../../http/errores.js";
-import { actualizarPerfil, cambiarPassword, obtenerPerfil } from "./perfil.service.js";
+import { actualizarPerfil, cambiarPassword, guardarCuentaBancaria, obtenerPerfil } from "./perfil.service.js";
 
 export const perfilRouter = Router();
 perfilRouter.use(requireAuth());
@@ -14,6 +14,13 @@ const texto = (max: number) => z.string().trim().min(1).max(max);
 const usuario = { nombre: texto(100).optional(), telefono: texto(15).optional() };
 const orgCliente = z.object({ contacto: texto(100), correo: z.email().max(120) }).partial().strict();
 const orgTransportista = z.object({ contacto: texto(100), correo: z.email().max(120), provincia: texto(80), direccion: texto(200) }).partial().strict();
+
+const cuentaBancaria = z.object({
+  banco: texto(60),
+  tipo: z.enum(["AHORROS", "CORRIENTE"]),
+  numero: z.string().transform((s) => s.replace(/[\s-]/g, "")).pipe(z.string().regex(/^\d{6,20}$/, "Número de cuenta inválido")),
+  titular: texto(100),
+}).strict();
 
 const cuerpoPerfil = (rol: string) => {
   const organizacion = rol === "ADMIN_CLIENTE" ? orgCliente : orgTransportista;
@@ -39,4 +46,8 @@ perfilRouter.patch("/password", async (req, res) => {
 perfilRouter.patch("/dos-pasos", async (req, res) => {
   await cambiarDosPasos(req.usuario, dosPasos.parse(req.body));
   res.status(204).end();
+});
+
+perfilRouter.put("/cuenta-bancaria", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
+  res.json(await guardarCuentaBancaria(req.usuario, cuentaBancaria.parse(req.body)));
 });

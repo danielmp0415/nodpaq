@@ -15,11 +15,11 @@ model Empresa {
   rnc             String           @unique @map("rnc_cliente") @db.VarChar(11)
   contacto        String?          @map("nombre_contacto_cliente") @db.VarChar(100)
   correo          String?          @map("correo_cliente") @db.VarChar(120)
-  metodoPago      String?          @map("metodo_pago_cliente") @db.VarChar(30)
   estado          String           @default("ACTIVO") @map("estado_cliente") @db.VarChar(20)
   creadoEn        DateTime         @default(now()) @map("fecha_registro_cliente") @db.Timestamp(6)
   sucursales      Sucursal[]
   usuarios        UsuarioCliente[]
+  tarjetas        Tarjeta[]
 
   @@map("cliente")
 }
@@ -71,7 +71,10 @@ model Transportista {
   provincia      String?                @map("provincia_transportista") @db.VarChar(80)
   direccion      String?                @map("direccion_transportista") @db.VarChar(200)
   calificacion   Decimal?               @map("calificacion_transportista") @db.Decimal(3, 2)
+  banco          String?                @map("banco_transportista") @db.VarChar(60)
+  tipoCuenta     String?                @map("tipo_cuenta_transportista") @db.VarChar(10)
   cuentaBancaria String?                @map("cuenta_bancaria_transportista") @db.VarChar(30)
+  titularCuenta  String?                @map("titular_cuenta_transportista") @db.VarChar(100)
   estado         String                 @map("estado_transportista") @db.VarChar(20)
   creadoEn       DateTime               @default(now()) @map("fecha_registro_transportista") @db.Timestamp(6)
   conductores    Conductor[]
@@ -307,6 +310,23 @@ model Notificacion {
   pedido    Pedido   @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_notificacion_solicitud")
 
   @@map("notificacion")
+}
+
+/// Tiene el índice único parcial ux_tarjeta_predeterminada (una predeterminada por cliente), que Prisma no modela.
+model Tarjeta {
+  id              Int      @id @default(autoincrement()) @map("id_tarjeta")
+  empresaId       Int      @map("id_cliente_tarjeta")
+  marca           String   @map("marca_tarjeta") @db.VarChar(20)
+  ultimos4        String   @map("ultimos4_tarjeta") @db.Char(4)
+  mesVencimiento  Int      @map("mes_vencimiento_tarjeta") @db.SmallInt
+  anioVencimiento Int      @map("anio_vencimiento_tarjeta") @db.SmallInt
+  titular         String   @map("titular_tarjeta") @db.VarChar(100)
+  token           String   @map("token_pasarela_tarjeta") @db.VarChar(64)
+  predeterminada  Boolean  @default(false) @map("es_predeterminada_tarjeta")
+  creadaEn        DateTime @default(now()) @map("fecha_registro_tarjeta") @db.Timestamp(6)
+  empresa         Empresa  @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_tarjeta_cliente")
+
+  @@map("tarjeta")
 }
 
 model Factura {

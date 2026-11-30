@@ -142,7 +142,7 @@ export async function completarParada(tx: Prisma.TransactionClient, { rutaId, pe
 
 export type FacturaRuteo = {
   id: number; numero: string; emitidaEn: Date; subtotal: number; itbis: number; total: number; estado: string;
-  pago: { estado: string; fecha: Date; referencia: string | null } | null;
+  pago: { estado: string; fecha: Date; referencia: string | null; metodo: string } | null;
   ruta: { id: number; placa: string; fechaRecogida: string } | null; costoRuta: number; // ruta null: cargo de un pedido cancelado
 };
 
@@ -156,7 +156,7 @@ export async function facturaDePedido(pedidoId: number, rutaId: number | null): 
   return {
     id: f.id, numero: `REC-${String(f.id).padStart(4, "0")}`, emitidaEn: f.emitidaEn,
     subtotal: f.subtotal.toNumber(), itbis: f.itbis.toNumber(), total: f.total.toNumber(), estado: f.estado,
-    pago: f.pago && { estado: f.pago.estado, fecha: f.pago.fecha, referencia: f.pago.referencia },
+    pago: f.pago && { estado: f.pago.estado, fecha: f.pago.fecha, referencia: f.pago.referencia, metodo: f.pago.metodo },
     ruta: ruta && { id: ruta.id, placa: ruta.camionPlaca, fechaRecogida: fechaLocal(ruta.fechaSalida) }, costoRuta: ruta?.costoTotal.toNumber() ?? 0,
   };
 }

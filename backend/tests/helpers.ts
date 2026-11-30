@@ -55,6 +55,10 @@ export async function crearEmpresa(app: Express, datos: Record<string, unknown> 
   const d = datosEmpresa(datos);
   const token = await registrar(app, "empresa", d);
   const u = await prisma.usuarioCliente.findUniqueOrThrow({ where: { correo: d.email } });
+  // Con tarjeta predeterminada para que los cobros pasen; las pruebas de tarjetas la borran si no la quieren.
+  await prisma.tarjeta.create({
+    data: { empresaId: u.empresaId, marca: "VISA", ultimos4: "4242", mesVencimiento: 12, anioVencimiento: 2099, titular: "Ana Pérez", token: "tok_prueba", predeterminada: true },
+  });
   return { token, clienteId: u.empresaId, sucursalId: u.sucursalId! };
 }
 

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
-import { usarPasarela } from "../src/pagos/pasarela.js";
+import { pasarelaSimulada, usarPasarela } from "../src/pagos/pasarela.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
 
@@ -11,7 +11,7 @@ vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue
 
 const app = createApp();
 type Pedido = { id: number; rutaId: number };
-type Factura = { estado: string; pago: { estado: string; referencia: string } | null; desglose: { total: number } };
+type Factura = { estado: string; pago: { estado: string; referencia: string | null; metodo: string } | null; desglose: { total: number } };
 
 let cliente: Awaited<ReturnType<typeof crearEmpresa>>;
 let conductor: string;
@@ -42,7 +42,7 @@ async function completar(id: number) {
 const factura = async (id: number) => (await request(app).get(`/pedidos/${id}/factura`).set(auth(cliente.token))).body as Factura;
 const pagar = (id: number, cuerpo: object = {}, token = cliente.token) =>
   request(app).post(`/pedidos/${id}/factura/pagar`).set(auth(token)).send(cuerpo);
-const rechazar = () => usarPasarela({ cobrar: ({ facturaId }) => Promise.resolve({ aprobado: false, referencia: `NO-${facturaId}` }) });
+const rechazar = () => usarPasarela({ ...pasarelaSimulada, cobrar: ({ facturaId }) => Promise.resolve({ aprobado: false, referencia: `NO-${facturaId}` }) });
 
 describe("cobro al completar la ruta", () => {
   it("al cerrar la factura queda EMITIDA sin pago; al completar la ruta se cobra y queda PAGADA", async () => {
@@ -52,7 +52,7 @@ describe("cobro al completar la ruta", () => {
     const f = await factura(p.id);
     expect(f).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
     const pago = await prisma.pago.findFirstOrThrow();
-    expect(pago).toMatchObject({ metodo: "SIMULADA", estado: "APROBADO" });
+    expect(pago).toMatchObject({ metodo: "VISA •••• 4242", estado: "APROBADO" });
     expect(pago.monto.toNumber()).toBe(f.desglose.total);
   });
 
@@ -64,9 +64,18 @@ describe("cobro al completar la ruta", () => {
     expect((await prisma.pedido.findUniqueOrThrow({ where: { id: p.id } })).estado).toBe("ENTREGADO");
   });
 
+  it("sin tarjeta predeterminada el intento queda RECHAZADO y la factura PENDIENTE_PAGO; con tarjeta se reintenta", async () => {
+    const p = await cerrado();
+    await prisma.tarjeta.deleteMany();
+    await completar(p.id);
+    expect(await factura(p.id)).toMatchObject({ estado: "PENDIENTE_PAGO", pago: { estado: "RECHAZADO", metodo: "SIN TARJETA", referencia: null } });
+    await request(app).post("/tarjetas").set(auth(cliente.token)).send({ numero: "5555555555554444", mes: 1, anio: 2099, cvv: "321", titular: "Ana" }).expect(201);
+    expect((await pagar(p.id)).body).toMatchObject({ estado: "PAGADA", pago: { metodo: "MASTERCARD •••• 4444" } });
+  });
+
   it("un error de la pasarela solo se registra en el log", async () => {
     const p = await cerrado();
-    usarPasarela({ cobrar: () => Promise.reject(new Error("caída")) });
+    usarPasarela({ ...pasarelaSimulada, cobrar: () => Promise.reject(new Error("caída")) });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await completar(p.id);
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/^No se pudo cobrar la factura/), "caída");

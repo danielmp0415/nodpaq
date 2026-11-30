@@ -118,8 +118,8 @@ describe("POST /pedidos/:id/cancelar", () => {
   it("si la pasarela falla el cargo queda PENDIENTE_PAGO; ya cancelado → 409; ajeno → 404; transporte → 403", async () => {
     const a = await crear();
     await cerrarRuta(a.rutaId, new Date());
-    const { usarPasarela } = await import("../src/pagos/pasarela.js");
-    usarPasarela({ cobrar: () => Promise.resolve({ aprobado: false, referencia: "NO" }) });
+    const { pasarelaSimulada, usarPasarela } = await import("../src/pagos/pasarela.js");
+    usarPasarela({ ...pasarelaSimulada, cobrar: () => Promise.resolve({ aprobado: false, referencia: "NO" }) });
     try {
       await cancelar(a.id).expect(200);
     } finally {

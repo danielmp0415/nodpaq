@@ -17,7 +17,10 @@ type Organizacion = {
   provincia?: string | null;
   direccion?: string | null;
   estado: string;
+  cuentaBancaria?: CuentaBancariaDTO | null;
 };
+export type CuentaBancariaDTO = { banco: string; tipo: string; titular: string; ultimos4: string };
+export type CuentaBancaria = { banco: string; tipo: string; numero: string; titular: string };
 export type PerfilDTO = {
   id: number;
   nombre: string;
@@ -40,8 +43,12 @@ const base = (u: UsuarioSesion, f: FilaUsuario) => ({
   id: f.id, nombre: f.nombre, email: f.correo, telefono: f.telefono, rol: u.rol, dosPasosActivo: f.dosPasos,
 });
 const orgEmpresa = (e: Empresa): Organizacion => ({ tipo: "EMPRESA", id: e.id, nombre: e.nombre, rnc: e.rnc, contacto: e.contacto, correo: e.correo, estado: e.estado });
+// El número completo no sale del backend: solo los últimos 4 para reconocer la cuenta.
+const cuentaDe = ({ banco, tipoCuenta, titularCuenta, cuentaBancaria }: Transportista): CuentaBancariaDTO | null =>
+  banco && tipoCuenta && titularCuenta && cuentaBancaria ? { banco, tipo: tipoCuenta, titular: titularCuenta, ultimos4: cuentaBancaria.slice(-4) } : null;
 const orgTransportista = (t: Transportista): Organizacion => ({
   tipo: "TRANSPORTISTA", id: t.id, nombre: t.nombre, rnc: t.rnc, contacto: t.contacto, correo: t.correo, provincia: t.provincia, direccion: t.direccion, estado: t.estado,
+  cuentaBancaria: cuentaDe(t),
 });
 const resumen = (s: Sucursal | null) => (s ? { id: s.id, nombre: s.nombre } : null);
 
@@ -66,6 +73,15 @@ export async function actualizarPerfil(u: UsuarioSesion, { organizacion, ...usua
     if (u.rol === "ADMIN_CLIENTE") await tx.empresa.update({ where: { id: u.clienteId ?? -1 }, data: organizacion });
     else if (u.rol === "ADMIN_TRANSPORTISTA") await tx.transportista.update({ where: { id: u.transportistaId ?? -1 }, data: organizacion });
     else throw new AppError(403, "No autorizado");
+  });
+  return obtenerPerfil(u);
+}
+
+/** Cuenta a la que se le paga al transportista el servicio de sus conductores. */
+export async function guardarCuentaBancaria(u: UsuarioSesion, c: CuentaBancaria): Promise<PerfilDTO> {
+  await prisma.transportista.update({
+    where: { id: u.transportistaId ?? -1 },
+    data: { banco: c.banco, tipoCuenta: c.tipo, cuentaBancaria: c.numero, titularCuenta: c.titular },
   });
   return obtenerPerfil(u);
 }

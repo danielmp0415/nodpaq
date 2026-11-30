@@ -29,6 +29,22 @@ describe("perfil", () => {
     expect(r.body).toMatchObject({ nombre: "Ana M.", telefono: "8095550000", organizacion: { contacto: "Luis", correo: "nuevo@ozama.do" } });
   });
 
+  it("ADMIN_TRANSPORTISTA registra su cuenta bancaria; solo se devuelven los últimos 4; nadie más puede", async () => {
+    const { token, transportistaId } = await crearTransportista(app);
+    expect((await get(token)).body).toMatchObject({ organizacion: { cuentaBancaria: null } });
+    const cuenta = { banco: "Banreservas", tipo: "AHORROS", numero: "960-123-4567", titular: "Transportes, SRL" };
+    const r = await request(app).put("/perfil/cuenta-bancaria").set(auth(token)).send(cuenta);
+    expect(r.body).toMatchObject({ organizacion: { cuentaBancaria: { banco: "Banreservas", tipo: "AHORROS", titular: "Transportes, SRL", ultimos4: "4567" } } });
+    expect(JSON.stringify(r.body)).not.toContain("9601234567");
+    expect((await prisma.transportista.findUniqueOrThrow({ where: { id: transportistaId } })).cuentaBancaria).toBe("9601234567");
+    expect((await request(app).put("/perfil/cuenta-bancaria").set(auth(token)).send({ ...cuenta, tipo: "OTRA" })).status).toBe(400);
+    expect((await request(app).put("/perfil/cuenta-bancaria").set(auth(token)).send({ ...cuenta, numero: "12" })).status).toBe(400);
+    const conductor = (await crearUsuario("CONDUCTOR", { transportistaId })).token;
+    expect((await request(app).put("/perfil/cuenta-bancaria").set(auth(conductor)).send(cuenta)).status).toBe(403);
+    const empresa = (await crearEmpresa(app)).token;
+    expect((await request(app).put("/perfil/cuenta-bancaria").set(auth(empresa)).send(cuenta)).status).toBe(403);
+  });
+
   it("ADMIN_TRANSPORTISTA edita provincia y dirección; el RNC o el correo de login no se aceptan", async () => {
     const { token } = await crearTransportista(app);
     const r = await patch(token, { organizacion: { provincia: "La Vega", direccion: "Calle 9" } });
