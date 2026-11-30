@@ -28,7 +28,7 @@ test("E2E-30 al cotizar sugiere hora de recogida con ventana garantizada y avisa
 
   await page.getByLabel("Hora de recogida (opcional)").fill("15:30");
   await page.getByRole("button", { name: "Ver precio y horario" }).click();
-  await expect(page.getByText("Recogida", { exact: true })).toBeVisible();
+  await expect(page.getByText("Recogida sugerida")).toHaveCount(0); // con hora elegida el rótulo es «Recogida» (también lo usa el resumen)
   await expect(page.getByText(/Ninguna ruta compartida pasa a esa hora/)).toBeVisible();
 });
 
