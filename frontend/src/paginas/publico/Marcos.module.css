@@ -31,3 +31,15 @@
 .aviso { padding: var(--space-12); border: 1px solid var(--color-marca-rojo-600); border-radius: var(--radius-input); background: var(--color-marca-rojo-50); font: 400 14px/1.5 var(--font-sans); color: var(--color-marca-rojo-800); }
 .exito { padding: var(--space-12); border: 2px solid var(--color-semantic-exito); border-radius: var(--radius-input); font: 400 14px/1.5 var(--font-sans); }
 .exito strong { display: block; }
+
+/* Teléfono (RNF-07: el conductor entra desde el móvil): una columna, sin anchos fijos. */
+@media (max-width: 767px) {
+  body:has(.dividido) { min-width: 0; } /* base.css fija 1280px para escritorio; Layout hace lo mismo con .movil */
+  .dividido { grid-template-columns: 1fr; }
+  .panel { gap: var(--space-24); padding: var(--space-24) var(--space-16) 0; }
+  .lema h2 { font-size: 31px; }
+  .via { margin: 0 calc(-1 * var(--space-16)); }
+  .contenido { width: auto; margin: 0; padding: var(--space-32) var(--space-16); }
+  .tarjeta { box-sizing: border-box; max-width: calc(100% - 2 * var(--space-16)); margin: var(--space-32) auto; padding: var(--space-24); }
+  .fila { grid-template-columns: 1fr; }
+}
