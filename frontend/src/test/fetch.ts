@@ -19,7 +19,7 @@ export function simularApi(rutas: Record<string, Respuesta>) {
 }
 
 export function jwtFalso(rol: Rol): string {
-  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
   return `${b64({ alg: "none" })}.${b64({ rol })}.`;
 }
 

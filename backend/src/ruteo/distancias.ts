@@ -94,7 +94,7 @@ function aplicarElemento(m: Matriz, e: ElementoGoogle, vistos: Set<number>): voi
   if (vistos.has(clave)) throw invalida();
   vistos.add(clave);
   m.km[e.originIndex][e.destinationIndex] = e.distanceMeters / 1000;
-  m.minutos[e.originIndex][e.destinationIndex] = parseFloat(e.duration) / 60;
+  m.minutos[e.originIndex][e.destinationIndex] = Number.parseFloat(e.duration) / 60;
 }
 
 function armarMatriz(datos: unknown, n: number): Matriz {

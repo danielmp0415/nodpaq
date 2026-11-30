@@ -42,7 +42,7 @@ export function Modal({ titulo, abierto, alCerrar, children }: Props) {
   if (!abierto) return null;
 
   return (
-    <div className={estilos.fondo} onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
+    <div role="presentation" className={estilos.fondo} onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
       <div ref={caja} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1} className={estilos.caja} onKeyDown={(e) => atraparTab(e, caja.current)}>
         <h2>{titulo}</h2>
         {children}
