@@ -240,7 +240,7 @@ git add backend .env.example && git commit -m "feat(backend): app factory, confi
 
 ### Task 2: Esquema de base de datos (desde el SQL 3FN del usuario)
 
-**Dónde vive el esquema (2026-11-25):** `desarrollo/db/init/01_plataforma_logistica_3FN.sql` (tablas) y `02_plataforma_logistica_seed.sql` (datos), en git. Docker los carga al crear el volumen; `scripts/db-exportar.sh` y `scripts/db-reiniciar.sh` sirven para compartir datos (ver `db/README.md`). **No se usan migraciones de Prisma**: Prisma solo lee el esquema (`db pull`) y genera el cliente. Un cambio de esquema = editar `01_…sql` (y el diagrama) + `db-reiniciar.sh` + `prisma db pull`.
+**Dónde vive el esquema (2026-11-25):** `desarrollo/db/init/01_plataforma_logistica_3FN.sql` (tablas) y `02_plataforma_logistica_seed.sql` (datos), en git. Docker los carga al crear el volumen; `scripts/desarrollo/db-exportar.sh` y `scripts/desarrollo/db-reiniciar.sh` sirven para compartir datos (ver `db/README.md`). **No se usan migraciones de Prisma**: Prisma solo lee el esquema (`db pull`) y genera el cliente. Un cambio de esquema = editar `01_…sql` (y el diagrama) + `db-reiniciar.sh` + `prisma db pull`.
 
 **Files:**
 - Create: `tests/schema.test.ts`, `src/core/estados.ts`, `src/core/auth/roles.ts`

@@ -50,9 +50,9 @@ Cada cambio entra a `main` solo por un pull request con la CI de GitHub Actions 
   - El backend usa una base de datos separada, `<POSTGRES_DB>_test`. Se vacía antes de cada test (`backend/tests/setup.ts`).
   - Google Maps y el correo SMTP se simulan (`frontend/src/test/googleFalso.ts` y mocks de correo), y la zona horaria es `America/Santo_Domingo`.
 - **Manuales:**
-  - El entorno se levanta con `./scripts/levantar.sh` (Docker Compose) y se carga con los datos semilla del WBS 1.5.2.2 (`db/init/02_plataforma_logistica_seed.sql`).
+  - El entorno se levanta con `./scripts/desarrollo/levantar.sh` (Docker Compose) y se carga con los datos semilla del WBS 1.5.2.2 (`db/init/02_plataforma_logistica_seed.sql`).
   - Esos datos traen usuarios de cada rol, transportistas aprobados y pendientes, camiones, pedidos en todos los estados y calificaciones.
-  - `./scripts/db-reiniciar.sh` deja la base de datos en su estado inicial antes de cada sesión de pruebas.
+  - `./scripts/desarrollo/db-reiniciar.sh` deja la base de datos en su estado inicial antes de cada sesión de pruebas.
 - **Dispositivos de las pruebas manuales:**
   - Chrome de escritorio.
   - Un teléfono Android o iOS real, para las pantallas del conductor (RNF-07).

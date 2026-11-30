@@ -2,11 +2,11 @@
 # Borra la BD local y la vuelve a crear desde db/init (lo que está en git).
 # Úsalo después de un git pull que traiga cambios en db/init.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 if [[ "${1:-}" != "--si" ]]; then
   echo "Esto BORRA los datos locales de la BD y los reemplaza por los de db/init."
-  echo "Si tienes datos que quieres conservar, primero: ./scripts/db-exportar.sh"
+  echo "Si tienes datos que quieres conservar, primero: ./scripts/desarrollo/db-exportar.sh"
   read -r -p "¿Continuar? (s/N) " respuesta
   [[ "$respuesta" = "s" ]] || { echo "Cancelado."; exit 0; }
 fi

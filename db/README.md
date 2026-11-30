@@ -11,19 +11,19 @@ Docker ejecuta los dos archivos, en orden, **solo la primera vez**, cuando el vo
 ## ¿Se pierden los datos al detener Docker?
 
 No. `docker compose stop`, `down` o reiniciar la computadora los conservan.
-Solo se borran con `docker compose down -v` o con `./scripts/db-reiniciar.sh`.
+Solo se borran con `docker compose down -v` o con `./scripts/desarrollo/db-reiniciar.sh`.
 
 ## Levantar la app y ver la BD
 
 ```bash
-./scripts/levantar.sh             # BD + backend + frontend (http://localhost:5173)
-./scripts/db-ui.sh                # Prisma Studio en http://localhost:5555
+./scripts/desarrollo/levantar.sh            # BD + backend + frontend (http://localhost:5173)
+./scripts/desarrollo/db-ui.sh                # Prisma Studio en http://localhost:5555
 ```
 
 ## Compartir mis datos
 
 ```bash
-./scripts/db-exportar.sh          # vuelca la BD actual en init/02_plataforma_logistica_seed.sql
+./scripts/desarrollo/db-exportar.sh          # vuelca la BD actual en init/02_plataforma_logistica_seed.sql
 git diff db/                      # revisar qué cambió
 git add db/init/02_plataforma_logistica_seed.sql && git commit -m "chore(db): datos actualizados"
 git push
@@ -32,7 +32,7 @@ git push
 ## Recibir los datos de otro (después de `git pull`)
 
 ```bash
-./scripts/db-reiniciar.sh         # borra tu BD local y la recrea desde db/init
+./scripts/desarrollo/db-reiniciar.sh         # borra tu BD local y la recrea desde db/init
 ```
 
 Ojo: reemplaza tus datos locales. Si tienes datos propios, expórtalos antes y
@@ -40,7 +40,7 @@ pónganse de acuerdo sobre cuál versión subir, porque el archivo de datos es u
 
 ## Cambiar el esquema
 
-Edita `01_plataforma_logistica_3FN.sql` (y el diagrama), luego `./scripts/db-reiniciar.sh`.
+Edita `01_plataforma_logistica_3FN.sql` (y el diagrama), luego `./scripts/desarrollo/db-reiniciar.sh`.
 Si la BD ya tenía datos que importan, expórtalos antes y ajusta el archivo de datos
 a las columnas nuevas.
 
@@ -52,8 +52,8 @@ así que no comparte datos con desarrollo.
 
 ```bash
 cp produccion.env.example .env.production   # completar con secretos propios
-./scripts/levantar-produccion.sh            # construye y levanta
-./scripts/levantar-produccion.sh stop       # detiene sin borrar datos
+./scripts/produccion/levantar.sh            # construye y levanta
+./scripts/produccion/levantar.sh stop       # detiene sin borrar datos
 ```
 
 La BD de producción arranca solo con el esquema y los catálogos (`produccion/02_catalogos.sql`),

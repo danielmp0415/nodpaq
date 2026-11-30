@@ -1,7 +1,7 @@
 # Producción. Convive con desarrollo (docker-compose.yml) en la misma máquina:
 #   - nombre de proyecto propio (carga-prod) => contenedores y volúmenes separados
 #   - puertos distintos: frontend 8080, backend 3001 (PUERTO_FRONTEND / PUERTO_BACKEND); la BD no se publica
-# Levantar: ./scripts/levantar-produccion.sh
+# Levantar: ./scripts/produccion/levantar.sh
 services:
   db:
     image: postgres:16-alpine
