@@ -44,6 +44,7 @@ jobs:
         run: |
           (cd backend && npm ci --ignore-scripts && ./node_modules/.bin/prisma generate)
           (cd frontend && npm ci --ignore-scripts)
+          (cd e2e && npm ci --ignore-scripts && npx playwright install --with-deps chromium)
 
       - name: Verificar
         run: ./scripts/verificar.sh

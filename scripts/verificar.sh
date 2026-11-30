@@ -11,6 +11,10 @@ echo "==> Lint y tests"
 (cd backend && npm run lint && npm test)
 (cd frontend && npm run lint && npm test)
 
+# E2E (Playwright): backend y frontend propios en 3100/5174 con la BD <POSTGRES_DB>_e2e y Mailpit; no tocan la BD de desarrollo.
+echo "==> Pruebas E2E"
+(cd e2e && npm ci --silent && npx playwright install chromium && npx playwright test)
+
 echo "==> Compilando backend"
 (cd backend && npm run build)
 

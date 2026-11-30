@@ -26,7 +26,7 @@ Demostrar que el MVP cumple los requerimientos funcionales (RF-01 a RF-08) y no 
 | 1.6.1 | Unitarias | Funciones puras: precio, inserción, horarios, fechas, formato, reducción de foto, orden de carga | Vitest | `npm test` (automático) | Hecho |
 | 1.6.2 | Integración | API + base de datos real (PostgreSQL de prueba): endpoints, permisos, transacciones, jobs | Vitest + Supertest + Prisma | `npm test` en backend (automático) | Hecho |
 | 1.6.2 | Integración UI | Pantallas React con la API simulada: formularios, navegación, errores, roles | Vitest + Testing Library | `npm test` en frontend (automático) | Hecho |
-| 1.6.3 | Funcionales / E2E | Flujos completos de punta a punta en el sistema levantado con Docker, en el navegador | **Playwright** (sección 6) | Automático contra Docker con datos semilla; los casos con correo o espera se verifican a mano | Pendiente |
+| 1.6.3 | Funcionales / E2E | Flujos completos de punta a punta en el navegador, con el conductor en un teléfono | **Playwright** + Mailpit (sección 6) | Automático (`e2e/`), también en la CI | Hecho |
 | 1.6.3 | API de caja negra | Endpoints del sistema levantado: contrato, códigos de error, permisos por rol | **Postman** + Newman | Colección ejecutable por línea de comandos | Pendiente |
 | 1.6.4 | No funcionales | Rendimiento, confiabilidad, móvil y accesibilidad (RNF) | Tests automáticos + **Lighthouse** + mediciones (sección 7) | Mixto | Parcial |
 | 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y pruebas manuales de ataque (sección 7.1) | **OWASP ZAP** (automático) + **Burp Suite Community** (manual) | Contra Docker en local, nunca contra un servidor ajeno | Pendiente |
@@ -119,40 +119,57 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 
 ## 6. Pruebas funcionales de punta a punta (WBS 1.6.3)
 
-Se automatizan con **Playwright** (carpeta `e2e/` en la raíz) sobre el sistema levantado con Docker y los datos semilla:
+Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el sistema real cargado con los datos semilla:
 
-- Corre en Chromium de escritorio y en un perfil móvil (Pixel 7). Las pantallas del conductor usan el perfil móvil (RNF-07).
-- Cada caso guarda una captura de pantalla y una traza, que sirven de evidencia para el informe (`npx playwright show-report`).
-- Lo que Playwright no puede ver directamente se resuelve así:
-  - **Correos:** se revisan en la bandeja de prueba del SMTP de desarrollo.
-  - **Paso del tiempo (cierre de rutas):** se fuerza ejecutando los jobs.
-  - Si alguno queda manual, se marca "Manual" en la columna Resultado.
-- Cada caso se registra con su resultado (Pasa / Falla), la fecha y, si falla, el número del issue en GitHub.
+- Corren en Chromium de escritorio. El conductor usa un perfil de teléfono (Pixel 7), por RNF-07.
+- Cada caso guarda una captura de pantalla, que sirve de evidencia para el informe (`npx playwright show-report`). Si un caso falla, también se guarda su traza.
+- Los correos (código de 2FA, enlace de recuperación, avisos de recogida, entrega e incidencia) se leen en **Mailpit**, que los atrapa sin enviarlos.
+- Cada caso se registra con su resultado (Pasa / Falla) y la fecha. Si falla, se agrega el número del issue en GitHub.
+
+**Cómo correrlas** (Docker Desktop abierto; la primera vez `cd e2e && npm ci && npx playwright install chromium`):
+
+```bash
+cd e2e
+npx playwright test            # los 20 casos + 3 de humo, ~1 minuto
+npx playwright test --ui       # modo visual, paso a paso
+npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
+```
+
+- Recrean la BD `<POSTGRES_DB>_e2e` desde `db/init` (esquema + datos semilla) y levantan su propio backend (puerto 3100), frontend (5174) y Mailpit (correos en http://localhost:8025). No tocan la BD ni los puertos de desarrollo.
+- El paso del tiempo se simula: el cierre de rutas llama a `POST /admin/jobs/ejecutar` con la hora de corte, y el teléfono del conductor fija su reloj en el día de la ruta.
+- Sin clave de Google Maps: el backend calcula distancias en línea recta y el formulario usa las zonas de demo, así los resultados no dependen de un servicio externo.
+- Corren también en `./scripts/verificar.sh` y en la CI de cada PR.
+
+| Archivo (`e2e/tests/`) | Casos |
+|---|---|
+| `01-cuentas.spec.ts` | E2E-01 a E2E-06 |
+| `02-ciclo-pedido.spec.ts` | E2E-07 a E2E-12, E2E-15 a E2E-17 |
+| `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20 |
 
 **Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba con cada rol que los recursos ajenos respondan 404 (RNF-08). Se ejecuta con `npx newman run`, y el reporte HTML sirve de evidencia.
 
 | ID | Rol | Flujo | Resultado esperado | Req. | Prioridad | Resultado |
 |---|---|---|---|---|---|---|
-| E2E-01 | Público | Registrar una empresa cliente y aceptar los términos | Se crea la cuenta y la persona inicia sesión | RF-01.1, RF-01.9 | Alta | |
-| E2E-02 | Público | Registrar un transportista con un camión | La cuenta queda pendiente de aprobación | RF-01.2 | Alta | |
-| E2E-03 | Plataforma | Aprobar el transportista de E2E-02 | Cambia el estado y le llega el correo de aprobación | RF-08.1, RF-06.4 | Alta | |
-| E2E-04 | Cualquiera | Login con 2FA activo; escribir mal la clave 5 veces | Pide el código; tras 5 fallos bloquea 15 minutos | RF-01.3, RF-01.6, RNF-01 | Alta | |
-| E2E-05 | Cualquiera | Recuperar la clave con el enlace del correo y reusar el enlace | La clave cambia; el enlace usado ya no sirve | RF-01.5 | Media | |
-| E2E-06 | Admin empresa | Crear una sucursal y un usuario de sucursal | El usuario solo ve los pedidos de su sucursal | RF-01.7, RF-01.8 | Alta | |
-| E2E-07 | Cliente | Crear un pedido que se consolida en una ruta existente | Se asigna a la ruta, se ve el precio y el mapa sin direcciones ajenas | RF-02.1, RF-03.1–RF-03.6, RF-02.4 | Alta | |
-| E2E-08 | Cliente | Crear un pedido sin una ruta compatible | Se crea una ruta nueva con ese único pedido | RF-03.5 | Alta | |
-| E2E-09 | Cliente | Cancelar un pedido desde el menú ⋮ antes de la recogida | Pide confirmación, muestra el cargo y el pedido sale de la ruta | RF-04.5 | Alta | |
-| E2E-10 | Sistema | Esperar el corte de la ruta (o ejecutar los jobs) | La ruta se cierra con camión y conductor y se generan las facturas | RF-05.1, RF-05.2, RF-04.3 | Alta | |
-| E2E-11 | Conductor (móvil) | Ver la ruta del día, confirmar la recogida y la entrega con código y foto | Los estados avanzan y el cliente recibe los correos | RF-07.1–RF-07.3, RF-06.2, RNF-07 | Alta | |
-| E2E-12 | Conductor | Confirmar la misma entrega dos veces (doble toque o red lenta) | Se registra una sola vez | RNF-07 | Alta | |
-| E2E-13 | Conductor | Reportar una incidencia que impide continuar | Llegan los correos a plataforma y clientes | RF-07.4, RF-06.3 | Alta | |
-| E2E-14 | Plataforma | Reasignar la ruta de E2E-13 a otro camión y resolver la incidencia | La ruta sigue con el camión nuevo; la incidencia queda resuelta con su nota | RF-08.3, RF-08.4 | Media | |
-| E2E-15 | Sistema | Completar la ruta | Se cobran las facturas con la pasarela simulada | RF-04.4 | Alta | |
-| E2E-16 | Cliente | Calificar el pedido entregado e intentar calificarlo otra vez | Se guarda la primera; la segunda no se permite | RF-02.6 | Media | |
-| E2E-17 | Admin empresa | Revisar el panel de ahorro y el historial paginado | Las cifras cuadran con los pedidos; la paginación va de 10 en 10 | RF-02.3, RF-02.5 | Media | |
-| E2E-18 | Admin transportista | Cambiar el conductor de una ruta programada | Cambia el conductor; no se permite en una ruta en curso | RF-05.5 | Media | |
-| E2E-19 | Plataforma | Revisar el panel y la evolución de calificaciones | Muestra pedidos activos, rutas del día y la tabla de 6 meses | RF-08.2, RF-08.5 | Media | |
-| E2E-20 | Cliente | Abrir en la URL el ID de un pedido de otra empresa | Responde "no encontrado" (404) | RNF-08 | Alta | |
+| E2E-01 | Público | Registrar una empresa cliente y aceptar los términos | Se crea la cuenta y la persona inicia sesión | RF-01.1, RF-01.9 | Alta | Pasa |
+| E2E-02 | Público | Registrar un transportista con un camión | La cuenta queda pendiente de aprobación | RF-01.2 | Alta | Pasa |
+| E2E-03 | Plataforma | Aprobar el transportista de E2E-02 | Cambia el estado y le llega el correo de aprobación | RF-08.1, RF-06.4 | Alta | Pasa |
+| E2E-04 | Cualquiera | Login con 2FA activo; escribir mal la clave 5 veces | Pide el código; tras 5 fallos bloquea 15 minutos | RF-01.3, RF-01.6, RNF-01 | Alta | Pasa |
+| E2E-05 | Cualquiera | Recuperar la clave con el enlace del correo y reusar el enlace | La clave cambia; el enlace usado ya no sirve | RF-01.5 | Media | Pasa |
+| E2E-06 | Admin empresa | Crear una sucursal y un usuario de sucursal | El usuario solo ve los pedidos de su sucursal | RF-01.7, RF-01.8 | Alta | Pasa |
+| E2E-07 | Cliente | Crear un pedido que se consolida en una ruta existente | Se asigna a la ruta, se ve el precio y el mapa sin direcciones ajenas | RF-02.1, RF-03.1–RF-03.6, RF-02.4 | Alta | Pasa |
+| E2E-08 | Cliente | Crear un pedido sin una ruta compatible | Se crea una ruta nueva con ese único pedido | RF-03.5 | Alta | Pasa |
+| E2E-09 | Cliente | Cancelar un pedido desde el menú ⋮ antes de la recogida | Pide confirmación, muestra el cargo y el pedido sale de la ruta | RF-04.5 | Alta | Pasa |
+| E2E-10 | Sistema | Esperar el corte de la ruta (o ejecutar los jobs) | La ruta se cierra con camión y conductor y se generan las facturas | RF-05.1, RF-05.2, RF-04.3 | Alta | Pasa |
+| E2E-11 | Conductor (móvil) | Ver la ruta del día, confirmar la recogida y la entrega con código y foto | Los estados avanzan y el cliente recibe los correos | RF-07.1–RF-07.3, RF-06.2, RNF-07 | Alta | Pasa |
+| E2E-12 | Conductor | Confirmar la misma entrega dos veces (doble toque o red lenta) | Se registra una sola vez | RNF-07 | Alta | Pasa |
+| E2E-13 | Conductor | Reportar una incidencia que impide continuar | Llegan los correos a plataforma y clientes | RF-07.4, RF-06.3 | Alta | Pasa |
+| E2E-14 | Plataforma | Reasignar la ruta de E2E-13 a otro camión y resolver la incidencia | La ruta sigue con el camión nuevo; la incidencia queda resuelta con su nota | RF-08.3, RF-08.4 | Media | Pasa |
+| E2E-15 | Sistema | Completar la ruta | Se cobran las facturas con la pasarela simulada | RF-04.4 | Alta | Pasa |
+| E2E-16 | Cliente | Calificar el pedido entregado e intentar calificarlo otra vez | Se guarda la primera; la segunda no se permite | RF-02.6 | Media | Pasa |
+| E2E-17 | Admin empresa | Revisar el panel de ahorro y el historial paginado | Las cifras cuadran con los pedidos; la paginación va de 10 en 10 | RF-02.3, RF-02.5 | Media | Pasa |
+| E2E-18 | Admin transportista | Cambiar el conductor de una ruta programada | Cambia el conductor; no se permite en una ruta en curso | RF-05.5 | Media | Pasa |
+| E2E-19 | Plataforma | Revisar el panel y la evolución de calificaciones | Muestra pedidos activos, rutas del día y la tabla de 6 meses | RF-08.2, RF-08.5 | Media | Pasa |
+| E2E-20 | Cliente | Abrir en la URL el ID de un pedido de otra empresa | Responde "no encontrado" (404) | RNF-08 | Alta | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
@@ -257,8 +274,7 @@ Las dos coberturas superan el mínimo del 80 % en las cuatro métricas.
 
 | Prueba | Resultado |
 |---|---|
-| E2E (sección 6) | __ de 20 casos pasan; defectos encontrados: __ |
-| Playwright | __ de 20 casos automatizados pasan |
+| Playwright | 20 de 20 casos pasan (2026-11-29, ~1 min). Defecto encontrado y corregido: el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07 |
 | Postman / Newman | __ peticiones, __ aserciones pasan · tiempo medio __ ms |
 | No funcionales (sección 7) | Login __ s · Pedido __ s · Inserción __ s · Lighthouse: Accesibilidad __, Buenas prácticas __, Rendimiento __ |
 | OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
