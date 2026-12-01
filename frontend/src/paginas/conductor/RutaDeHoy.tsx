@@ -127,5 +127,11 @@ export function RutaDeHoy() {
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const ruta = rutaDelConductor(datos, hoy());
-  return ruta ? <Vista r={ruta} recargar={recargar} /> : <p className={estilos.vacio}>No tienes rutas para hoy</p>;
+  return ruta ? <Vista r={ruta} recargar={recargar} /> : (
+    <div className={estilos.vacio}>
+      <p>No tienes rutas para hoy</p>
+      <span>Cuando tu transportista te asigne una ruta para hoy, aparece aquí con sus paradas.</span>
+      <Link to="/conductor/rutas">Ver mis próximas rutas</Link>
+    </div>
+  );
 }

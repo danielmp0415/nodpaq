@@ -4,8 +4,9 @@
 .enlace { font: 600 14px/1.5 var(--font-sans); color: var(--color-semantic-enlace); text-decoration: none; white-space: nowrap; }
 .crear:focus-visible, .enlace:focus-visible, .menu button:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
 .tarjeta { background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); padding: var(--space-24); }
-.mono { font: 500 14px/1.4 var(--font-mono); color: var(--color-neutral-900); }
+.mono { font: 500 14px/1.4 var(--font-mono); color: var(--color-neutral-900); white-space: nowrap; }
 .tenue { font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.tabla .tenue { display: block; }
 
 
 /* Tablas */
@@ -21,7 +22,7 @@
 .filtros > div { width: 300px; }
 .estados { display: flex; gap: var(--space-16); margin: 0; padding: 0; border: 0; }
 .estados legend { padding: 0 0 var(--space-8); font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-700); }
-.estados label { display: inline-flex; gap: var(--space-8); align-items: center; min-height: 44px; font: 400 16px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.estados label { display: inline-flex; white-space: nowrap; gap: var(--space-8); align-items: center; min-height: 44px; font: 400 16px/1.5 var(--font-sans); color: var(--color-neutral-900); }
 .estados input { width: 20px; height: 20px; accent-color: var(--color-marca-rojo-700); }
 
 /* Menú de acciones por fila */
