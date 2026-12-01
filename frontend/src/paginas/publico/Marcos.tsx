@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import logo from "../../assets/logo.svg";
+import camion from "../../assets/landing/camion-estacionado.jpg";
 import estilos from "./Marcos.module.css";
 
 function Marca() {
@@ -18,8 +19,8 @@ export function MarcoDividido({ children }: { children: ReactNode }) {
     <div className={estilos.dividido}>
       <aside className={estilos.panel}>
         <Marca />
+        <img className={estilos.foto} src={camion} alt="" />
         <div className={estilos.lema}>
-          <p>KM 0 · SANTO DOMINGO</p>
           <h2>Comparte el camión. Paga solo tu parte.</h2>
         </div>
         <div className={estilos.via} />

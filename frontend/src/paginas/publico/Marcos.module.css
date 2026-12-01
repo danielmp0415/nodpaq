@@ -1,8 +1,9 @@
 .dividido { display: grid; grid-template-columns: 44.5% 1fr; min-height: 100vh; }
-.panel { display: flex; flex-direction: column; justify-content: space-between; padding: var(--space-48) var(--space-48) 0; background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
-.lema { display: flex; flex-direction: column; gap: var(--space-12); }
-.lema p { margin: 0; font: 400 12px/1.4 var(--font-mono); letter-spacing: 0.1em; color: var(--color-secondary-200); }
-.lema h2 { max-width: 440px; margin: 0; font: 800 49px/1.05 var(--font-sans); }
+.panel { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; padding: var(--space-48) var(--space-48) 0; background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
+.panel::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgb(21 24 30 / 0.45) 0%, transparent 30%, transparent 45%, rgb(21 24 30 / 0.88) 80%); }
+.foto { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 25% 50%; }
+.lema { margin-top: auto; padding-bottom: var(--space-48); }
+.lema h2 { max-width: 11ch; margin: 0; font: 600 56px/0.95 var(--font-sans); letter-spacing: -0.04em; }
 .via { height: 4px; margin: 0 calc(-1 * var(--space-48)); background: var(--color-secondary-500); }
 .contenido { display: flex; flex-direction: column; justify-content: center; gap: var(--space-16); width: 400px; margin: 0 0 0 calc(2 * var(--space-96)); padding: var(--space-48) 0; }
 .cabecera { display: flex; align-items: center; justify-content: space-between; height: 80px; padding: 0 calc(var(--space-64) + var(--space-16) + var(--space-4)); background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
@@ -10,7 +11,7 @@
 .marca { color: inherit; text-decoration: none; display: flex; align-items: center; gap: var(--space-12); }
 .marca img { width: 32px; height: 32px; }
 .marca span { display: flex; flex-direction: column; font: 600 14px/1.3 var(--font-sans); }
-.marca small { font: 400 9px/1.4 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-neutral-200); }
+.marca small { font: 400 12px/1.4 var(--font-sans); color: var(--color-neutral-200); }
 .tarjeta { display: flex; flex-direction: column; gap: var(--space-16); margin: var(--space-64) auto; padding: var(--space-32); background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); }
 .angosta { width: 350px; }
 .ancha { width: 720px; }
@@ -37,7 +38,9 @@
   body:has(.dividido) { min-width: 0; } /* base.css fija 1280px para escritorio; Layout hace lo mismo con .movil */
   .dividido { grid-template-columns: 1fr; }
   .panel { gap: var(--space-24); padding: var(--space-24) var(--space-16) 0; }
-  .lema h2 { font-size: 31px; }
+  .panel { min-height: 280px; }
+  .lema { padding-bottom: var(--space-24); }
+  .lema h2 { font-size: 36px; }
   .via { margin: 0 calc(-1 * var(--space-16)); }
   .contenido { width: auto; margin: 0; padding: var(--space-32) var(--space-16); }
   .tarjeta { box-sizing: border-box; max-width: calc(100% - 2 * var(--space-16)); margin: var(--space-32) auto; padding: var(--space-24); }

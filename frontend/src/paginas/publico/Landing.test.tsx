@@ -26,6 +26,19 @@ describe("Landing", () => {
     expect(router.state.location.pathname).toBe("/login");
   });
 
+  it("en preguntas frecuentes, abrir una cierra la que estaba abierta", async () => {
+    montarSinSesion("/");
+    const primera = screen.getByRole("button", { name: "¿Cómo se calcula lo que pago?" });
+    const tercera = screen.getByRole("button", { name: "¿Puedo cancelar un pedido?" });
+    await userEvent.click(primera);
+    expect(primera.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(tercera);
+    expect(primera.getAttribute("aria-expanded")).toBe("false");
+    expect(tercera.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(tercera);
+    expect(tercera.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("con sesión, / redirige al panel del rol", async () => {
     const { router } = await montarConSesion("CONDUCTOR", "/");
     expect(router.state.location.pathname).toBe("/conductor");

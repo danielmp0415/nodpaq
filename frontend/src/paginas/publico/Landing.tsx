@@ -1,5 +1,15 @@
+import { useEffect, useId, useState } from "react";
 import { Link, Navigate } from "react-router";
+import logoSinFondo from "../../assets/logo-sin-fondo.svg";
 import logo from "../../assets/logo.svg";
+import acuerdo from "../../assets/landing/acuerdo.jpg";
+import paquete from "../../assets/landing/paquete.jpg";
+import camionEstacionado from "../../assets/landing/camion-estacionado.jpg";
+import camionFrente from "../../assets/landing/camion-frente.jpg";
+import carreteraVacia from "../../assets/landing/carretera-vacia.jpg";
+import hero from "../../assets/landing/hero.jpg";
+import montanas from "../../assets/landing/montanas.jpg";
+import tormenta from "../../assets/landing/tormenta.jpg";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import estilos from "./Landing.module.css";
 
@@ -10,165 +20,177 @@ const DATOS_PROBLEMA = [
   { cifra: "3.14 %", texto: "aportó la logística al PIB en 2023.", fuente: "MICM, 2024" },
 ];
 
-const PASOS = [
-  { km: "KM 1", titulo: "Crea tu pedido", texto: "Origen, destino, peso, volumen y fecha de recogida. Una sola pantalla." },
-  { km: "KM 2", titulo: "Lo consolidamos con otros", texto: "El motor busca la ruta compartida más barata con fecha compatible." },
-  { km: "KM 3", titulo: "Pagas solo tu parte", texto: "El costo de la ruta se reparte por ton-km entre los pedidos que la comparten." },
-];
-
 const PERFILES = [
-  {
-    titulo: "Para clientes",
-    puntos: ["Paga por la carga que envías, no por el camión completo.", "Sigue el estado y el plan de ruta de cada pedido.", "Recibe la hora estimada de recogida un día antes."],
-    accion: "Crear cuenta de cliente",
-  },
-  {
-    titulo: "Para transportistas",
-    puntos: ["Registra tus camiones y su capacidad.", "Recibe rutas con la carga ya consolidada.", "Itinerario con orden de paradas y de carga."],
-    accion: "Crear cuenta de transportista",
-  },
+  { titulo: "Para clientes", texto: "Paga por la carga que envías, no por el camión completo. Sigue cada pedido y recibe la hora de recogida un día antes.", accion: "Crear cuenta de cliente", foto: camionFrente },
+  { titulo: "Para transportistas", texto: "Registra tus camiones y recibe rutas con la carga ya consolidada, con el orden de paradas y de carga.", accion: "Crear cuenta de transportista", foto: montanas },
 ];
 
-function Marca() {
+const PREGUNTAS = [
+  { p: "¿Cómo se calcula lo que pago?", r: "El costo de la ruta se reparte por ton-km entre los pedidos que la comparten: cuánto pesa tu carga y cuántos kilómetros viaja. Al crear el pedido ves un precio estimado; el final se fija al cerrar la ruta." },
+  { p: "¿Cuándo pasan a recoger mi carga?", r: "Eliges la fecha y, si quieres, la hora. Si la dejas vacía te sugerimos la mejor entre las 9:00 y las 17:00. Un día antes recibes la hora estimada, con margen de ± 1.5 h." },
+  { p: "¿Puedo cancelar un pedido?", r: "Sí, mientras no lo hayan recogido. Con más de 72 horas de anticipación no tiene cargo; después el cargo sube según lo cerca que esté la recogida." },
+  { p: "¿Cómo empiezo como transportista?", r: "Crea tu cuenta, registra tus camiones y su capacidad. La plataforma revisa tus datos y, al aprobarte, empiezas a recibir rutas. Las ganancias se liquidan por transferencia cada semana." },
+];
+
+function Marca({ sinFondo = false }: { sinFondo?: boolean }) {
   return (
     <Link to="/" className={estilos.marca}>
-      <img src={logo} alt="" />
+      <img src={sinFondo ? logoSinFondo : logo} alt="" />
       <span><small>Plataforma digital de</small>Optimización Logística</span>
     </Link>
   );
 }
 
+// El nav va transparente sobre la foto y toma el color de la marca al bajar.
+function useBajado() {
+  const [bajado, setBajado] = useState(false);
+  useEffect(() => {
+    const revisar = () => setBajado(window.scrollY > 40);
+    revisar();
+    window.addEventListener("scroll", revisar, { passive: true });
+    return () => window.removeEventListener("scroll", revisar);
+  }, []);
+  return bajado;
+}
+
 function Navegacion() {
+  const bajado = useBajado();
   return (
-    <nav className={estilos.nav}>
-      <Marca />
+    <nav className={`${estilos.nav} ${bajado ? estilos.solido : ""}`}>
+      <Marca sinFondo={!bajado} />
       <div className={estilos.enlaces}>
         <a href="#como-funciona">Cómo funciona</a>
-        <a href="#para-quien">Para clientes</a>
-        <a href="#para-quien">Para transportistas</a>
+        <a href="#para-quien">Para quién</a>
+        <a href="#preguntas">Preguntas</a>
+      </div>
+      <div className={estilos.cuenta}>
         <Link to="/login" className={estilos.ingresar}>Iniciar sesión</Link>
-        <Link to="/registro" className={estilos.botonAmbar}>Crear cuenta</Link>
+        <Link to="/registro" className={estilos.pastilla}>Crear cuenta</Link>
       </div>
     </nav>
-  );
-}
-
-function Fila({ etiqueta, valor }: { etiqueta: string; valor: string }) {
-  return <div className={estilos.fila}><span>{etiqueta}</span><b>{valor}</b></div>;
-}
-
-// Datos de ejemplo, rotulados como simulados en la tarjeta (igual que en el diseño).
-function Manifiesto() {
-  return (
-    <div className={estilos.manifiesto}>
-      <div className={estilos.perforado} />
-      <div className={estilos.cuerpo}>
-        <div className={estilos.encabezadoManifiesto}>
-          <span>MANIFIESTO DE RUTA</span>
-          <span className={estilos.simulado}>DATOS SIMULADOS</span>
-        </div>
-        <p className={estilos.codigo}>R-0031</p>
-        <hr />
-        <div className={estilos.filas}>
-          <Fila etiqueta="PEDIDOS" valor="4" /><Fila etiqueta="CLIENTES" valor="4" />
-          <Fila etiqueta="PARADAS" valor="8" /><Fila etiqueta="CAMIONES" valor="1" />
-        </div>
-        <hr />
-        <div className={estilos.capacidad}><span>CAPACIDAD OCUPADA</span><b>91 %</b></div>
-        <div className={estilos.barra} role="img" aria-label="Capacidad ocupada: 91 %">
-          <i style={{ flex: 128 }} /><i style={{ flex: 109 }} /><i style={{ flex: 96 }} /><i style={{ flex: 82 }} /><i style={{ flex: 41 }} />
-        </div>
-        <p className={estilos.nota}>COSTO REPARTIDO POR TON-KM ENTRE LOS 4 PEDIDOS</p>
-      </div>
-      <div className={estilos.perforado} />
-    </div>
   );
 }
 
 function Hero() {
   return (
     <header className={estilos.hero}>
-      <Navegacion />
+      <img className={estilos.fondo} src={hero} alt="Camión rojo de carga en una carretera bajo un cielo despejado" />
       <div className={estilos.mensajeHero}>
-        <div className={estilos.mensaje}>
-          <p className={estilos.km}>KM 0 · SANTO DOMINGO</p>
-          <h1>Comparte el camión.<br />Paga solo <mark>tu parte.</mark></h1>
-          <p className={estilos.subtitulo}>Juntamos pedidos de distintos clientes en una misma ruta y repartimos el costo por ton-km.</p>
-          <div className={estilos.acciones}>
-            <Link to="/registro" className={`${estilos.botonAmbar} ${estilos.grande}`}>Crear cuenta</Link>
-            <a href="#como-funciona" className={`${estilos.botonContorno} ${estilos.grande}`}>Ver cómo funciona</a>
-          </div>
+        <p className={estilos.lateral}>Carga compartida<br />en República Dominicana</p>
+        <div className={estilos.titular}>
+          <h1><span>Comparte el camión.</span> <span>Paga solo tu parte.</span></h1>
         </div>
-        <Manifiesto />
       </div>
-      <div className={estilos.carretera} aria-hidden="true"><span /></div>
+      <div className={estilos.bandaHero}>
+        <div>
+          <p>Juntamos pedidos de distintos clientes en una misma ruta y repartimos el costo por ton‑km.</p>
+          <a href="#como-funciona">Ver cómo funciona</a>
+        </div>
+        <p className={estilos.datoHero}><b>100 %</b>de la carga interna del país se mueve por carretera</p>
+      </div>
     </header>
-  );
-}
-
-type DatosSeccion = { id?: string; etiqueta: string; titulo: string; fondo: "papel" | "blanco" };
-
-function Seccion({ seccion: { id, etiqueta, titulo, fondo }, children }: { seccion: DatosSeccion; children?: React.ReactNode }) {
-  return (
-    <section id={id} className={`${estilos.seccion} ${estilos[fondo]}`}>
-      <p className={estilos.etiqueta}>{etiqueta}</p>
-      <h2>{titulo}</h2>
-      {children}
-    </section>
   );
 }
 
 function Problema() {
   return (
-    <Seccion seccion={{ etiqueta: "EL PROBLEMA", titulo: "Pagas el flete completo por media carga. El camión viaja semivacío.", fondo: "papel" }}>
-      <div className={estilos.rejilla}>
-        {DATOS_PROBLEMA.map((d) => (
-          <div key={d.cifra} className={estilos.dato}>
-            <p className={estilos.cifra}>{d.cifra}</p><p>{d.texto}</p><small>Fuente: {d.fuente}</small>
-          </div>
-        ))}
+    <section className={`${estilos.seccion} ${estilos.dividida}`}>
+      <img className={estilos.foto} src={carreteraVacia} alt="Un camión solo en una carretera larga y vacía" loading="lazy" />
+      <div className={estilos.texto}>
+        <h2>Pagas el flete completo aunque el camión viaje medio vacío.</h2>
+        <dl className={estilos.cifras}>
+          {DATOS_PROBLEMA.map((d) => (
+            <div key={d.cifra}><dt>{d.cifra}</dt><dd>{d.texto}</dd><dd className={estilos.fuente}>Fuente: {d.fuente}</dd></div>
+          ))}
+        </dl>
       </div>
-    </Seccion>
+    </section>
+  );
+}
+
+type DatosPaso = { n: number; titulo: string; texto: string; children: React.ReactNode };
+
+function Paso({ paso: { n, titulo, texto, children } }: { paso: DatosPaso }) {
+  return (
+    <li className={estilos.paso}>
+      <div className={estilos.texto}>
+        <span className={estilos.numero}>Paso {n}</span>
+        <h3>{titulo}</h3>
+        <p>{texto}</p>
+      </div>
+      {children}
+    </li>
   );
 }
 
 function Pasos() {
   return (
-    <Seccion seccion={{ id: "como-funciona", etiqueta: "CÓMO FUNCIONA", titulo: "Tres pasos. El motor hace el resto.", fondo: "blanco" }}>
-      <div className={estilos.rejilla}>
-        {PASOS.map((p) => (
-          <div key={p.km} className={`${estilos.dato} ${estilos.paso}`}>
-            <span className={estilos.km3}>{p.km}</span><h3>{p.titulo}</h3><p>{p.texto}</p>
-          </div>
-        ))}
-      </div>
-    </Seccion>
+    <section id="como-funciona" className={`${estilos.seccion} ${estilos.blanco}`}>
+      <h2 className={estilos.centrado}>Tres pasos. El <span className={estilos.rojo}>motor de ruteo</span> hace el resto.</h2>
+      <ol className={estilos.pasos}>
+        <Paso paso={{ n: 1, titulo: "Crea tu pedido", texto: "Origen, destino, peso, volumen y fecha de recogida. Todo en una sola pantalla.",
+          children: <img className={estilos.foto} src={camionEstacionado} alt="Camión rojo estacionado listo para cargar" loading="lazy" /> }} />
+        <Paso paso={{ n: 2, titulo: "Lo juntamos con otros pedidos", texto: "El motor busca la ruta compartida más barata entre camiones con espacio y fecha compatible.",
+          children: <img className={estilos.foto} src={paquete} alt="Un repartidor acomoda cajas de varios envíos dentro de un camión" loading="lazy" /> }} />
+        <Paso paso={{ n: 3, titulo: "Pagas solo tu parte", texto: "El costo de la ruta se reparte por ton-km entre los pedidos que la comparten. Cada cliente paga por lo que envía, no por el camión completo.",
+          children: <img className={estilos.foto} src={acuerdo} alt="Dos personas se dan la mano al cerrar un acuerdo" loading="lazy" /> }} />
+      </ol>
+    </section>
   );
 }
 
 function Perfiles() {
   return (
-    <Seccion seccion={{ id: "para-quien", etiqueta: "PARA QUIÉN", titulo: "Una plataforma, dos tipos de cuenta.", fondo: "papel" }}>
-      <div className={estilos.rejilla}>
+    <section id="para-quien" className={estilos.seccion}>
+      <h2 className={estilos.centrado}>Una plataforma, dos tipos de cuenta.</h2>
+      <div className={estilos.perfiles}>
         {PERFILES.map((p) => (
-          <div key={p.titulo} className={`${estilos.dato} ${estilos.perfil}`}>
+          <article key={p.titulo} className={estilos.perfil}>
+            <img src={p.foto} alt="" loading="lazy" />
             <h3>{p.titulo}</h3>
-            <ul>{p.puntos.map((t) => <li key={t}>{t}</li>)}</ul>
-            <Link to="/registro" className={estilos.botonContorno}>{p.accion}</Link>
-          </div>
+            <p>{p.texto}</p>
+            <Link to="/registro" className={estilos.pastilla}>{p.accion}</Link>
+          </article>
         ))}
       </div>
-    </Seccion>
+    </section>
+  );
+}
+
+type DatosPregunta = { p: string; r: string };
+
+// Acordeón propio (no <details>) para animar abrir y cerrar en todos los navegadores.
+function Pregunta({ q, abierta, alternar }: { q: DatosPregunta; abierta: boolean; alternar: () => void }) {
+  const id = useId();
+  return (
+    <div className={`${estilos.pregunta} ${abierta ? estilos.abierta : ""}`}>
+      <h3><button type="button" aria-expanded={abierta} aria-controls={id} onClick={alternar}>{q.p}</button></h3>
+      <div id={id} className={estilos.respuesta} inert={!abierta}><div><p>{q.r}</p></div></div>
+    </div>
+  );
+}
+
+function Preguntas() {
+  const [abierta, setAbierta] = useState<number | null>(null);
+  return (
+    <section id="preguntas" className={`${estilos.seccion} ${estilos.blanco} ${estilos.preguntas}`}>
+      <h2>Preguntas frecuentes</h2>
+      <div>
+        {PREGUNTAS.map((q, i) => (
+          <Pregunta key={q.p} q={q} abierta={abierta === i} alternar={() => setAbierta(abierta === i ? null : i)} />
+        ))}
+      </div>
+    </section>
   );
 }
 
 function Cierre() {
   return (
     <>
-      <section className={`${estilos.seccion} ${estilos.papel} ${estilos.cta}`}>
-        <h2>Empieza con tu primer pedido.</h2>
-        <p>Regístrate como cliente o como transportista.</p>
-        <Link to="/registro" className={estilos.botonRojo}>Crear cuenta</Link>
+      <section className={estilos.cta}>
+        <img className={estilos.fondo} src={tormenta} alt="" loading="lazy" />
+        <h2>Tu próxima carga ya tiene con quién viajar.</h2>
+        <Link to="/registro" className={`${estilos.pastilla} ${estilos.grande}`}>Crear cuenta</Link>
       </section>
       <footer className={estilos.pie}>
         <Marca />
@@ -182,9 +204,9 @@ export function Landing() {
   const { usuario, cargando } = useSesion();
   if (cargando) return <p>Cargando…</p>;
   if (usuario) return <Navigate to={panelDeRol(usuario.rol)} replace />;
-  return <div>
-      <Hero /><Problema />
-      <div className={estilos.separador} aria-hidden="true"><span /></div>
-      <Pasos /><Perfiles /><Cierre />
-    </div>;
+  return (
+    <div className={estilos.landing}>
+      <Navegacion /><Hero /><Problema /><Pasos /><Perfiles /><Preguntas /><Cierre />
+    </div>
+  );
 }
