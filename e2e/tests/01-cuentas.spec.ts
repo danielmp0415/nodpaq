@@ -189,3 +189,83 @@ test("E2E-29 el usuario actualiza su teléfono y su contraseña desde el perfil"
   await entrar(page, EMPRESA.email, "Clave-E2E-Nueva");
   await expect(page).toHaveURL(/\/empresa/);
 });
+
+// Invitación de un admin: el enlace del correo lleva a elegir la contraseña y con ella se entra.
+async function aceptarInvitacion(page: Page, email: string, clave: string) {
+  const enlace = /(http\S+)/.exec(await correo(email, "Te invitaron"))?.[1] ?? "";
+  await page.goto(enlace);
+  await page.getByLabel("Nueva contraseña").fill(clave);
+  await page.getByLabel("Confirmar contraseña").fill(clave);
+  await page.getByRole("button", { name: "Restablecer contraseña" }).click();
+  await expect(page.getByText("Contraseña actualizada")).toBeVisible();
+  await entrar(page, email, clave);
+}
+
+async function loginRechazado(page: Page, email: string, clave: string) {
+  await page.goto("/login");
+  await page.getByLabel("Correo").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(clave);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+}
+
+// Con la empresa semilla (sin 2FA): la empresa E2E ya gastó en E2E-04 y E2E-29 los 3 códigos por 10 minutos.
+// El operador termina desactivado, así no cambia lo que ven los demás specs.
+test("E2E-39 el admin de la empresa invita a un usuario de sucursal y luego lo desactiva", async ({ page }) => {
+  const operador = { email: "rosa.e2e@districaribe.do", clave: "Clave-Operador-E2E" };
+  await entrar(page, CUENTAS.adminEmpresa);
+  await page.getByRole("link", { name: "Usuarios" }).click();
+  await page.getByRole("button", { name: "+ Invitar usuario" }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByLabel("Nombre completo").fill("Rosa E2E");
+  await dialogo.getByLabel("Correo (será su usuario)").fill(operador.email);
+  await dialogo.getByLabel("Sucursal").selectOption({ label: "Almacén Herrera" });
+  await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
+  await expect(page.getByText("Invitación enviada")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Rosa E2E/ }).getByText("ACTIVO")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+
+  await aceptarInvitacion(page, operador.email, operador.clave);
+  await expect(page).toHaveURL(/\/empresa$/);
+  await expect(page.getByRole("link", { name: "Usuarios" })).toHaveCount(0); // el operador no gestiona usuarios
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+
+  await entrar(page, CUENTAS.adminEmpresa);
+  await page.goto("/empresa/usuarios");
+  await page.getByRole("row", { name: /Rosa E2E/ }).getByRole("button", { name: "Desactivar" }).click();
+  await expect(page.getByText("Rosa E2E ya no puede entrar")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Rosa E2E/ }).getByText("INACTIVO")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await loginRechazado(page, operador.email, operador.clave);
+});
+
+// Va después de E2E-05, que cambia la clave del transportista. El conductor termina desactivado:
+// activo haría elegible el camión E2E-001 y cambiaría las rutas de los demás specs.
+test("E2E-40 el admin del transportista da de alta un conductor y luego lo desactiva", async ({ page }) => {
+  const conductor = { email: "mario.e2e@transportes-e2e.do", clave: "Clave-Conductor-E2E" };
+  await entrar(page, TRANSPORTISTA.email, "Nueva-Clave-E2E");
+  await page.goto("/transportista/conductores");
+  await page.getByRole("button", { name: "+ Agregar conductor" }).click();
+  const dialogo = page.getByRole("dialog");
+  await dialogo.getByLabel("Nombre completo").fill("Mario E2E");
+  await dialogo.getByLabel("Correo (será su usuario)").fill(conductor.email);
+  await dialogo.getByLabel("Cédula").fill("402-0000040-1");
+  await dialogo.getByLabel("Licencia de conducir").fill("LIC-E2E-40");
+  await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
+  await expect(page.getByText("Invitación enviada")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Mario E2E/ }).getByText("DISPONIBLE")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+
+  await aceptarInvitacion(page, conductor.email, conductor.clave);
+  await expect(page).toHaveURL(/\/conductor/);
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+
+  await entrar(page, TRANSPORTISTA.email, "Nueva-Clave-E2E");
+  await page.goto("/transportista/conductores");
+  await page.getByRole("row", { name: /Mario E2E/ }).getByRole("button", { name: "Desactivar" }).click();
+  await expect(page.getByText("Mario E2E ya no puede entrar ni recibir rutas")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Mario E2E/ }).getByText("INACTIVO")).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  await loginRechazado(page, conductor.email, conductor.clave);
+});
