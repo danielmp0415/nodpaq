@@ -50,7 +50,8 @@ const MIN = 60_000;
 const registros = limitar({ max: 10, ventanaMs: 60 * MIN, mensaje: "Demasiados registros desde tu red; intenta en una hora" });
 const logins = limitar({ max: 100, ventanaMs: 15 * MIN, mensaje: "Demasiados intentos de inicio de sesión; espera 15 minutos" });
 const recuperaciones = limitar({ max: 5, ventanaMs: 15 * MIN, mensaje: "Demasiadas solicitudes; espera 15 minutos" });
-const correoDelCuerpo = (req: { body?: { email?: unknown } }) => (typeof req.body?.email === "string" ? req.body.email.toLowerCase() : "");
+// Misma normalización que el esquema: «A@x.do » y «a@x.do» son la misma cuenta y comparten el tope.
+const correoDelCuerpo = (req: { body?: { email?: unknown } }) => email.safeParse(req.body?.email).data ?? "";
 const recuperacionesPorCorreo = limitar({ max: 3, ventanaMs: 15 * MIN, mensaje: "Ya te enviamos varios enlaces; revisa tu correo o espera 15 minutos", clave: correoDelCuerpo });
 
 authRouter.post("/registro/empresa", registros, async (req, res) => {

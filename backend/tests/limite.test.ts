@@ -71,6 +71,7 @@ describe("límites en /auth", () => {
     const recuperar = (email: string) => request(app).post("/auth/recuperar").send({ email });
     for (let i = 0; i < 3; i++) expect((await recuperar("nadie@x.do")).status).toBe(204);
     expect((await recuperar("NADIE@x.do")).status).toBe(429); // mismo correo en otra capitalización
+    expect((await recuperar("  nadie@x.do ")).status).toBe(429); // y con espacios alrededor
     expect((await recuperar("otro@x.do")).status).toBe(204);
     expect((await recuperar("otro2@x.do")).status).toBe(429); // 5 desde la misma IP
   });
