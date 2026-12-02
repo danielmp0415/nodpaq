@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Info } from "lucide-react";
-import { asignarConductor, listarConductores, type Conductor } from "../../api/conductores";
+import { activarConductor, asignarConductor, listarConductores, type Conductor } from "../../api/conductores";
 import { listarRutas, type RutaDTO } from "../../api/rutas";
 import { Boton } from "../../componentes/Boton";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -16,10 +16,12 @@ import { mensajeDeError } from "../../api/cliente";
 import { ErrorAlCargar } from "../Errores";
 import tablas from "../empresa/Pedidos.module.css";
 import estilos from "./Conductores.module.css";
+import { ModalConductor } from "./ModalConductor";
 
 type Ruta = NonNullable<Conductor["rutaActual"]>;
 
-function estado(r: Ruta | null): { tono: Tono; texto: string } {
+function estado({ rutaActual: r, usuario }: Conductor): { tono: Tono; texto: string } {
+  if (usuario?.activo === false) return { tono: "neutro", texto: "INACTIVO" };
   if (!r) return { tono: "exito", texto: "DISPONIBLE" };
   return r.estadoOperativo === "EN_CURSO" ? { tono: "secundario", texto: "EN RUTA" } : { tono: "primario", texto: "PROGRAMADO" };
 }
@@ -71,7 +73,15 @@ function ModalAsignar({ conductor, alAsignar, alCerrar }: PropsModal) {
   );
 }
 
-function Accion({ c, asignar }: { c: Conductor; asignar: () => void }) {
+type PropsAccion = { c: Conductor; asignar: () => void; alternar: () => void };
+
+function Accion({ c, asignar, alternar }: PropsAccion) {
+  const activar = <button type="button" className={estilos.accion} onClick={alternar}>{c.usuario?.activo ? "Desactivar" : "Activar"}</button>;
+  if (c.usuario?.activo === false) return activar;
+  return <>{c.usuario && !c.rutaActual && <>{activar}{" · "}</>}<AccionRuta c={c} asignar={asignar} /></>;
+}
+
+function AccionRuta({ c, asignar }: { c: Conductor; asignar: () => void }) {
   if (c.rutaActual?.estadoOperativo === "EN_CURSO") {
     return <Link className={tablas.enlace} to={`/transportista/rutas/${c.rutaActual.id}`}>Ver ruta</Link>;
   }
@@ -83,8 +93,8 @@ function Promedio({ c }: { c: Conductor["calificacion"] }) {
   return <><Estrellas valor={c.conductor} /><span className={tablas.tenue}>{`${c.conductor.toFixed(1)} · ${c.total} ${c.total === 1 ? "calificación" : "calificaciones"}`}</span></>;
 }
 
-function Fila({ c, asignar }: { c: Conductor; asignar: () => void }) {
-  const e = estado(c.rutaActual);
+function Fila({ c, asignar, alternar }: PropsAccion) {
+  const e = estado(c);
   return (
     <tr>
       <td><strong>{c.nombre}</strong>{c.usuario && <span className={tablas.tenue}>{c.usuario.email}</span>}</td>
@@ -94,47 +104,69 @@ function Fila({ c, asignar }: { c: Conductor; asignar: () => void }) {
       <td className={tablas.mono}>{c.rutaActual?.placa ?? "—"}</td>
       <td><Promedio c={c.calificacion} /></td>
       <td><Insignia {...e} /></td>
-      <td className={tablas.derecha}><Accion c={c} asignar={asignar} /></td>
+      <td className={tablas.derecha}><Accion c={c} asignar={asignar} alternar={alternar} /></td>
     </tr>
   );
 }
 
-function Tabla({ conductores, asignar }: { conductores: Conductor[]; asignar: (c: Conductor) => void }) {
+type PropsTabla = { conductores: Conductor[]; asignar: (c: Conductor) => void; alternar: (c: Conductor) => void };
+
+function Tabla({ conductores, asignar, alternar }: PropsTabla) {
   return (
     <div className={tablas.tarjeta}>
       <table className={tablas.tabla}>
         <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Ruta actual</th><th>Camión</th><th>Calificación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
-        <tbody>{conductores.map((c) => <Fila key={c.id} c={c} asignar={() => asignar(c)} />)}</tbody>
+        <tbody>{conductores.map((c) => <Fila key={c.id} c={c} asignar={() => asignar(c)} alternar={() => alternar(c)} />)}</tbody>
       </table>
     </div>
   );
+}
+
+const NOTA = (
+  <p className={estilos.nota}>
+    <Info size={16} strokeWidth={1.5} aria-hidden="true" />
+    Cada conductor solo ve las rutas que le asignas: paradas, carga y contactos. No ve ganancias, ni la flota, ni las rutas de otros conductores.
+  </p>
+);
+
+// Solo conductores con usuario se activan o desactivan; uno con rutas pendientes no se desactiva (lo dice el backend).
+function useAlternar(recargar: () => void) {
+  const toast = useToast();
+  return (c: Conductor) => {
+    const activo = !c.usuario?.activo;
+    activarConductor(c.id, activo).then(() => {
+      toast(activo ? `${c.nombre} puede volver a recibir rutas` : `${c.nombre} ya no puede entrar ni recibir rutas`);
+      recargar();
+    }, (e: unknown) => toast(mensajeDeError(e)));
+  };
 }
 
 // RF-01.2: el conductor se asigna por ruta (PATCH /rutas/:id).
 export function Conductores() {
   const { datos, error, recargar } = useDatos(listarConductores, []);
   const [elegido, setElegido] = useState<Conductor | null>(null);
+  const [agregando, setAgregando] = useState(false);
   const toast = useToast();
+  const alternar = useAlternar(recargar);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const asignado = () => {
+  const listo = (mensaje: string) => () => {
     setElegido(null);
-    toast("Conductor asignado");
+    setAgregando(false);
+    toast(mensaje);
     recargar();
   };
   return (
     <div className={tablas.pagina}>
       <header className={cabecera.encabezado}>
         <div><h1>Conductores</h1><p>Quién maneja cada ruta y cuál tiene asignada.</p></div>
-        <p className={estilos.alta}>Para dar de alta un conductor, pide su acceso al equipo de la plataforma.</p>
+        <Boton onClick={() => setAgregando(true)}>+ Agregar conductor</Boton>
       </header>
-      <Tabla conductores={datos} asignar={setElegido} />
-      <p className={estilos.nota}>
-        <Info size={16} strokeWidth={1.5} aria-hidden="true" />
-        Cada conductor solo ve las rutas que le asignas: paradas, carga y contactos. No ve ganancias, ni la flota, ni las rutas de otros conductores.
-      </p>
+      <Tabla conductores={datos} asignar={setElegido} alternar={alternar} />
+      {NOTA}
       <ListaCalificaciones />
-      {elegido && <ModalAsignar conductor={elegido} alAsignar={asignado} alCerrar={() => setElegido(null)} />}
+      {elegido && <ModalAsignar conductor={elegido} alAsignar={listo("Conductor asignado")} alCerrar={() => setElegido(null)} />}
+      {agregando && <ModalConductor alCrear={listo("Invitación enviada")} alCerrar={() => setAgregando(false)} />}
     </div>
   );
 }

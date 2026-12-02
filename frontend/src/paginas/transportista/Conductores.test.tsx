@@ -7,7 +7,7 @@ import { montarConApi } from "../../test/montar";
 
 const ahora = "2026-11-20T15:00:00.000Z"; // mediodía en Santo Domingo: "hoy" no depende de la hora real
 const conductor = (extra: Partial<Conductor>): Conductor => ({
-  id: 1, nombre: "Rafael Peña", cedula: "001-1234567-8", licencia: "LIC-001", usuario: { email: "rafael@ejemplo.com", telefono: null }, rutaActual: null, calificacion: null, ...extra,
+  id: 1, nombre: "Rafael Peña", cedula: "001-1234567-8", licencia: "LIC-001", usuario: { email: "rafael@ejemplo.com", telefono: null, activo: true }, rutaActual: null, calificacion: null, ...extra,
 });
 const conductores = [
   conductor({ rutaActual: { id: 26, placa: "L-256038", fechaSalida: ahora, estadoOperativo: "EN_CURSO" } }),
@@ -47,8 +47,9 @@ describe("Conductores (RF-01.2)", () => {
     const l = within(await fila("Luis"));
     expect(l.getByText("DISPONIBLE")).toBeTruthy();
     expect(l.getByRole("button", { name: "Asignar ruta" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Invitar/ })).toBeNull();
-    expect(screen.getByText("Para dar de alta un conductor, pide su acceso al equipo de la plataforma.")).toBeTruthy();
+    expect(l.getByRole("button", { name: "Desactivar" })).toBeTruthy();
+    expect(r.queryByRole("button", { name: "Desactivar" })).toBeNull(); // en ruta no se desactiva
+    expect(p.queryByRole("button", { name: /activar/i })).toBeNull(); // sin usuario
     expect(screen.getByText(/solo ve las rutas que le asignas/)).toBeTruthy();
   });
 
@@ -118,5 +119,50 @@ describe("Conductores (RF-01.2)", () => {
     montar({ "GET /rutas": { cuerpo: [] } });
     await userEvent.click(within(await fila("Luis")).getByRole("button", { name: "Asignar ruta" }));
     expect(await screen.findByText("No hay rutas por iniciar.")).toBeTruthy();
+  });
+
+  it("agregar conductor envía la invitación y recarga la lista", async () => {
+    const { fetchMock } = montar({ "POST /conductores": { status: 201, cuerpo: { id: 9 } } });
+    await userEvent.click(await screen.findByRole("button", { name: "+ Agregar conductor" }));
+    const modal = within(await screen.findByRole("dialog"));
+    await userEvent.type(modal.getByLabelText("Nombre completo"), "Juan Pérez");
+    await userEvent.type(modal.getByLabelText("Correo (será su usuario)"), "juan@carga.do");
+    await userEvent.type(modal.getByLabelText("Cédula"), "001-7654321-0");
+    await userEvent.type(modal.getByLabelText("Licencia de conducir"), "LIC-9");
+    await userEvent.click(modal.getByRole("button", { name: "Enviar invitación" }));
+    expect(await screen.findByText("Invitación enviada")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/conductores")[0]).toEqual({ nombre: "Juan Pérez", email: "juan@carga.do", cedula: "001-7654321-0", licencia: "LIC-9" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("un error al agregar se muestra en el modal", async () => {
+    montar({ "POST /conductores": { status: 409, cuerpo: { error: "La cédula ya está registrada" } } });
+    await userEvent.click(await screen.findByRole("button", { name: "+ Agregar conductor" }));
+    const modal = within(await screen.findByRole("dialog"));
+    await userEvent.type(modal.getByLabelText("Nombre completo"), "Juan");
+    await userEvent.type(modal.getByLabelText("Correo (será su usuario)"), "juan@carga.do");
+    await userEvent.type(modal.getByLabelText("Cédula"), "00176543210");
+    await userEvent.type(modal.getByLabelText("Licencia de conducir"), "L");
+    await userEvent.click(modal.getByRole("button", { name: "Enviar invitación" }));
+    expect(await modal.findByText("La cédula ya está registrada")).toBeTruthy();
+  });
+
+  it("desactivar y activar llaman a PATCH /conductores/:id; un inactivo solo muestra Activar", async () => {
+    const inactivo = conductor({ id: 4, nombre: "Ana Inactiva", usuario: { email: "ana@carga.do", telefono: null, activo: false } });
+    const { fetchMock } = montar({ "GET /conductores": { cuerpo: [...conductores, inactivo] }, "PATCH /conductores/3": { status: 204 }, "PATCH /conductores/4": { status: 204 } });
+    const a = within(await fila("Ana"));
+    expect(a.getByText("INACTIVO")).toBeTruthy();
+    expect(a.queryByRole("button", { name: "Asignar ruta" })).toBeNull();
+    await userEvent.click(a.getByRole("button", { name: "Activar" }));
+    expect(await screen.findByText("Ana Inactiva puede volver a recibir rutas")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/conductores/4")[0]).toEqual({ activo: true });
+    await userEvent.click(within(await fila("Luis")).getByRole("button", { name: "Desactivar" }));
+    expect(cuerpos(fetchMock, "/conductores/3")[0]).toEqual({ activo: false });
+  });
+
+  it("si no se puede desactivar muestra el motivo", async () => {
+    montar({ "PATCH /conductores/3": { status: 409, cuerpo: { error: "Tiene rutas sin completar; reasígnalas antes de desactivarlo" } } });
+    await userEvent.click(within(await fila("Luis")).getByRole("button", { name: "Desactivar" }));
+    expect(await screen.findByText(/Tiene rutas sin completar/)).toBeTruthy();
   });
 });

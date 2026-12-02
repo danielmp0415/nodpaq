@@ -11,6 +11,7 @@ import { PlanDeRuta } from "./paginas/empresa/PlanDeRuta";
 import { Recibo } from "./paginas/empresa/Recibo";
 import { ResumenPedido } from "./paginas/empresa/ResumenPedido";
 import { Sucursales } from "./paginas/empresa/Sucursales";
+import { Usuarios } from "./paginas/empresa/Usuarios";
 import { ConfirmarEntrega } from "./paginas/conductor/ConfirmarEntrega";
 import { MisRutas } from "./paginas/conductor/MisRutas";
 import { ReportarIncidencia } from "./paginas/conductor/ReportarIncidencia";
@@ -71,7 +72,7 @@ export const rutas: RouteObject[] = [
             },
             {
               element: <RutaProtegida roles={["ADMIN_CLIENTE"]} />,
-              children: [{ path: "/empresa/sucursales", element: <Sucursales /> }],
+              children: [{ path: "/empresa/sucursales", element: <Sucursales /> }, { path: "/empresa/usuarios", element: <Usuarios /> }],
             },
           ],
         }],

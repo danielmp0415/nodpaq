@@ -17,6 +17,7 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
     { texto: "Nuevo pedido", a: "/empresa/pedidos/nuevo", icono: PackagePlus },
     { texto: "Pedidos", a: "/empresa/pedidos", icono: Package },
     { texto: "Sucursales", a: "/empresa/sucursales", icono: Building2 },
+    { texto: "Usuarios", a: "/empresa/usuarios", icono: Users },
     { texto: "Perfil y empresa", a: "/empresa/perfil", icono: User },
   ],
   ADMIN_TRANSPORTISTA: [

@@ -5,7 +5,7 @@ export type Conductor = {
   nombre: string;
   cedula: string;
   licencia: string;
-  usuario: { email: string; telefono: string | null } | null;
+  usuario: { email: string; telefono: string | null; activo: boolean } | null; // null: alta antigua sin usuario
   rutaActual: { id: number; placa: string; fechaSalida: string; estadoOperativo: string } | null;
   calificacion: { conductor: number | null; servicio: number | null; total: number } | null; // null: sin calificaciones
 };
@@ -14,3 +14,10 @@ export const listarConductores = () => api<Conductor[]>("/conductores");
 
 export const asignarConductor = (rutaId: number, conductorId: number) =>
   api<unknown>(`/rutas/${rutaId}`, { metodo: "PATCH", cuerpo: { conductorId } });
+
+export type NuevoConductor = { nombre: string; email: string; telefono?: string; cedula: string; licencia: string };
+
+export const crearConductor = (d: NuevoConductor) => api<{ id: number }>("/conductores", { metodo: "POST", cuerpo: d });
+
+export const activarConductor = (id: number, activo: boolean) =>
+  api<unknown>(`/conductores/${id}`, { metodo: "PATCH", cuerpo: { activo } });
