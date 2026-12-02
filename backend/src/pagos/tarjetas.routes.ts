@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../http/autenticacion.js";
-import { digitos, texto } from "../http/validacion.js";
+import { digitos, idParam, texto } from "../http/validacion.js";
 import { eliminarTarjeta, listarTarjetas, predeterminarTarjeta, registrarTarjeta } from "./tarjetas.service.js";
 
 export const tarjetasRouter = Router();
@@ -13,7 +13,6 @@ const nueva = z.object({
   cvv: z.string().regex(/^\d{3,4}$/, "CVV inválido"),
   titular: texto(100),
 }).strict();
-const id = (p: { id?: string }) => z.coerce.number().int().positive().catch(-1).parse(p.id);
 const empresa = (u: { clienteId: number | null }) => u.clienteId ?? -1;
 
 // Solo el admin de la empresa; el operador ve la tarjeta a cobrar en la factura.
@@ -26,9 +25,9 @@ tarjetasRouter.post("/", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
 });
 
 tarjetasRouter.patch("/:id/predeterminada", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
-  res.json(await predeterminarTarjeta(empresa(req.usuario), id(req.params)));
+  res.json(await predeterminarTarjeta(empresa(req.usuario), idParam(req.params.id)));
 });
 
 tarjetasRouter.delete("/:id", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
-  res.json(await eliminarTarjeta(empresa(req.usuario), id(req.params)));
+  res.json(await eliminarTarjeta(empresa(req.usuario), idParam(req.params.id)));
 });

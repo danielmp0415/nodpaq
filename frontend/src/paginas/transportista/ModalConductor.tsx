@@ -14,8 +14,7 @@ type Props = { alCrear: () => void; alCerrar: () => void };
 export function ModalConductor({ alCrear, alCerrar }: Props) {
   const { valores: v, enlazar } = useValores({ nombre: "", email: "", telefono: "", cedula: "", licencia: "" });
   const { error, cargando, enviar } = useEnvio(async () => {
-    const t = (s: string) => s.trim();
-    await crearConductor({ nombre: t(v.nombre), email: t(v.email), cedula: t(v.cedula), licencia: t(v.licencia), ...(t(v.telefono) && { telefono: t(v.telefono) }) });
+    await crearConductor(v); // el backend recorta espacios y toma el teléfono vacío como no dado
     alCrear();
   });
   return (

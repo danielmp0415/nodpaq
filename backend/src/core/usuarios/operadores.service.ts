@@ -1,16 +1,16 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
-import { baseInvitado, mapearUnico, verificarEmailLibre } from "../auth/auth.service.js";
-import { invitarUsuario } from "../auth/recuperacion.service.js";
+import { crearInvitado, type Persona } from "../auth/invitacion.js";
 import { revocarSesiones } from "../auth/usuarios.js";
 import { EstadoUsuario } from "../estados.js";
 
-export type NuevoOperador = { nombre: string; email: string; telefono?: string | undefined; sucursalId: number };
+export type NuevoOperador = Persona & { sucursalId: number };
 export type CambioOperador = { sucursalId?: number | undefined; activo?: boolean | undefined };
 type Alcance = { empresaId: number; id: number };
 
-const select = { id: true, nombre: true, correo: true, telefono: true, estado: true, sucursal: { select: { id: true, nombre: true } } };
-type Fila = { id: number; nombre: string; correo: string; telefono: string | null; estado: string; sucursal: { id: number; nombre: string } | null };
+const select = { id: true, nombre: true, correo: true, telefono: true, estado: true, sucursal: { select: { id: true, nombre: true } } } satisfies Prisma.UsuarioClienteSelect;
+type Fila = Prisma.UsuarioClienteGetPayload<{ select: typeof select }>;
 
 const dto = (u: Fila) => ({ id: u.id, nombre: u.nombre, email: u.correo, telefono: u.telefono, activo: u.estado === EstadoUsuario.ACTIVO, sucursal: u.sucursal });
 const operador = { tipoUsuario: { nombre: "Cliente Operador" } };
@@ -26,18 +26,13 @@ async function exigirSucursal(empresaId: number, sucursalId: number): Promise<vo
 
 export async function crearOperador(empresaId: number, d: NuevoOperador) {
   await exigirSucursal(empresaId, d.sucursalId);
-  await verificarEmailLibre(d.email);
-  const datos = await baseInvitado(d);
-  try {
+  return crearInvitado(d, async (datos) => {
     const u = await prisma.usuarioCliente.create({
       data: { ...datos, empresa: { connect: { id: empresaId } }, sucursal: { connect: { id: d.sucursalId } }, tipoUsuario: { connect: { nombre: "Cliente Operador" } } },
       select: { ...select, empresa: { select: { nombre: true, nombreComercial: true } } },
     });
-    await invitarUsuario({ tabla: "cliente", id: u.id }, { correo: u.correo, organizacion: u.empresa.nombreComercial ?? u.empresa.nombre });
-    return dto(u);
-  } catch (e) {
-    return mapearUnico(e);
-  }
+    return { ref: { tabla: "cliente", id: u.id }, organizacion: u.empresa.nombreComercial ?? u.empresa.nombre, valor: dto(u) };
+  });
 }
 
 export async function cambiarOperador({ empresaId, id }: Alcance, d: CambioOperador) {
@@ -47,7 +42,7 @@ export async function cambiarOperador({ empresaId, id }: Alcance, d: CambioOpera
   const estado = d.activo === undefined ? undefined : d.activo ? EstadoUsuario.ACTIVO : EstadoUsuario.INACTIVO;
   return prisma.$transaction(async (tx) => {
     const u = await tx.usuarioCliente.update({ where: { id }, data: { sucursalId: d.sucursalId, estado }, select });
-    // La sucursal viaja en el token: tras moverlo, debe volver a iniciar sesión.
+    // shortcut: la sucursal viaja en el token y por eso se revoca la sesión; si molesta, que requireAuth la lea de la fila.
     if (d.sucursalId !== undefined && d.sucursalId !== actual.sucursalId) await revocarSesiones({ tabla: "cliente", id }, tx);
     return dto(u);
   });

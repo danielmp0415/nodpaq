@@ -2,7 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { cambiarOperador, crearOperador, listarOperadores } from "./operadores.service.js";
-import { idDeRuta, invitado } from "./validacion.js";
+import { idParam } from "../../http/validacion.js";
+import { invitado } from "./validacion.js";
 
 /** Usuarios operadores (rol CLIENTE) de la empresa, gestionados por su administrador. */
 export const operadoresRouter = Router();
@@ -21,6 +22,6 @@ operadoresRouter.post("/", async (req, res) => {
 });
 
 operadoresRouter.patch("/:id", async (req, res) => {
-  const alcance = { empresaId: req.usuario.clienteId ?? -1, id: idDeRuta(req.params.id) };
+  const alcance = { empresaId: req.usuario.clienteId ?? -1, id: idParam(req.params.id) };
   res.json(await cambiarOperador(alcance, cambio.parse(req.body)));
 });

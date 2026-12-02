@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
@@ -103,10 +102,6 @@ export const baseUsuario = async (d: DatosUsuario) => ({
   clave: await bcrypt.hash(d.password, COSTO_BCRYPT),
   estado: "ACTIVO",
 });
-
-/** Usuario creado por su administrador: clave aleatoria que nadie conoce hasta que use el enlace de invitación. */
-export const baseInvitado = (d: { nombre: string; email: string; telefono?: string | undefined }) =>
-  baseUsuario({ nombreUsuario: d.nombre, email: d.email, telefono: d.telefono, password: randomBytes(32).toString("hex") });
 
 export async function registrarEmpresa(d: DatosEmpresa): Promise<Resultado> {
   await verificarEmailLibre(d.email);

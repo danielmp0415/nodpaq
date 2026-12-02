@@ -8,6 +8,8 @@ export function Insignia({ tono, texto }: Estado) {
   return <span className={`${estilos.insignia} ${estilos[tono]}`}>{texto}</span>;
 }
 
+export const estadoUsuario = (activo: boolean): Estado => (activo ? { tono: "exito", texto: "ACTIVO" } : { tono: "neutro", texto: "INACTIVO" });
+
 const PEDIDOS: Record<string, Estado> = {
   ASIGNADO: { tono: "primario", texto: "ASIGNADO A RUTA" },
   PROGRAMADO: { tono: "primario", texto: "PROGRAMADO" },

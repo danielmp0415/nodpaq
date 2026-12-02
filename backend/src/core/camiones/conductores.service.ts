@@ -1,7 +1,6 @@
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
-import { baseInvitado, mapearUnico, verificarEmailLibre } from "../auth/auth.service.js";
-import { invitarUsuario } from "../auth/recuperacion.service.js";
+import { crearInvitado, type Persona } from "../auth/invitacion.js";
 import { EstadoRuta, EstadoUsuario } from "../estados.js";
 
 export type ConductorRuta = { nombre: string; telefono: string | null };
@@ -19,13 +18,11 @@ export async function conductorDelTransportista(conductorId: number, transportis
 /** Conductores que pueden recibir rutas: sin usuario (alta antigua por SQL) o con el usuario activo. */
 export const conductorHabilitado = { NOT: { usuario: { is: { estado: EstadoUsuario.INACTIVO } } } };
 
-export type NuevoConductor = { nombre: string; cedula: string; licencia: string; email: string; telefono?: string | undefined };
+export type NuevoConductor = Persona & { cedula: string; licencia: string };
 type Alcance = { transportistaId: number; id: number };
 
 export async function crearConductor(transportistaId: number, d: NuevoConductor): Promise<{ id: number }> {
-  await verificarEmailLibre(d.email);
-  const datos = await baseInvitado(d);
-  try {
+  return crearInvitado(d, async (datos) => {
     const u = await prisma.usuarioTransportista.create({
       data: {
         ...datos,
@@ -33,13 +30,10 @@ export async function crearConductor(transportistaId: number, d: NuevoConductor)
         transportista: { connect: { id: transportistaId } },
         conductor: { create: { transportistaId, nombre: d.nombre, cedula: d.cedula, licencia: d.licencia } },
       },
-      select: { id: true, correo: true, conductorId: true, transportista: { select: { nombre: true } } },
+      select: { id: true, conductorId: true, transportista: { select: { nombre: true } } },
     });
-    await invitarUsuario({ tabla: "transportista", id: u.id }, { correo: u.correo, organizacion: u.transportista.nombre });
-    return { id: u.conductorId! };
-  } catch (e) {
-    return mapearUnico(e);
-  }
+    return { ref: { tabla: "transportista", id: u.id }, organizacion: u.transportista.nombre, valor: { id: u.conductorId! } };
+  });
 }
 
 const PENDIENTES = [EstadoRuta.ABIERTA, EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];

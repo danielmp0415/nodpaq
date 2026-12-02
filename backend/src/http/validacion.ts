@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+/** Id numérico de un parámetro de ruta (/:id); uno inválido da -1 para que la búsqueda no encuentre nada. */
+export const idParam = (v: unknown) => z.coerce.number().int().positive().catch(-1).parse(v);
+
+/** Correo que también es el usuario de la cuenta (columnas usuario_* VarChar(50)); el login busca en minúscula. */
+export const email = z.string().trim().pipe(z.email().max(50)).transform((e) => e.toLowerCase());
+
+/** Teléfono opcional; vacío cuenta como no dado. */
+export const telefono = z.string().trim().max(15).optional().transform((t) => t || undefined);
+
 /** Texto obligatorio, sin espacios sobrantes. */
 export const texto = (max: number) => z.string().trim().min(1).max(max);
 

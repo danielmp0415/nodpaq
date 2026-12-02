@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { AppError } from "../../http/errores.js";
 import { limitar } from "../../http/limite.js";
+import { email, telefono } from "../../http/validacion.js";
 import { completarLogin, iniciarSesion, registrarEmpresa, registrarTransportista } from "./auth.service.js";
 import { enviarCodigo, verificarCodigo } from "./dos-pasos.service.js";
 import { recuperarClave, restablecerClave } from "./recuperacion.service.js";
@@ -9,8 +10,8 @@ import { refDeDesafio } from "./sesion.js";
 
 const usuario = {
   nombreUsuario: z.string().min(1).max(100),
-  telefono: z.string().max(15).optional(),
-  email: z.email().max(50).transform((e) => e.toLowerCase()), // columna usuario_* es VarChar(50)
+  telefono,
+  email,
   password: z.string().min(8).max(72), // bcrypt ignora lo que pase de 72 bytes
 };
 const organizacion = {

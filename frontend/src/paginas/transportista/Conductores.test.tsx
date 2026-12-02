@@ -131,7 +131,7 @@ describe("Conductores (RF-01.2)", () => {
     await userEvent.type(modal.getByLabelText("Licencia de conducir"), "LIC-9");
     await userEvent.click(modal.getByRole("button", { name: "Enviar invitación" }));
     expect(await screen.findByText("Invitación enviada")).toBeTruthy();
-    expect(cuerpos(fetchMock, "/conductores")[0]).toEqual({ nombre: "Juan Pérez", email: "juan@carga.do", cedula: "001-7654321-0", licencia: "LIC-9" });
+    expect(cuerpos(fetchMock, "/conductores")[0]).toEqual({ nombre: "Juan Pérez", email: "juan@carga.do", telefono: "", cedula: "001-7654321-0", licencia: "LIC-9" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

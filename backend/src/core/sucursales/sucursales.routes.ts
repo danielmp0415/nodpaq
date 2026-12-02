@@ -1,7 +1,7 @@
 import { Router } from "express";
 import type { Sucursal } from "@prisma/client";
 import { z } from "zod";
-import { texto } from "../../http/validacion.js";
+import { idParam, texto } from "../../http/validacion.js";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { AppError } from "../../http/errores.js";
@@ -53,7 +53,7 @@ sucursalesRouter.post("/", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
 
 sucursalesRouter.patch("/:id", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
   const empresaId = req.usuario.clienteId ?? -1;
-  const id = z.coerce.number().int().positive().catch(-1).parse(req.params.id);
+  const id = idParam(req.params.id);
   const datos = nueva.partial().parse(req.body);
   const actual = await prisma.sucursal.findFirst({ where: { id, empresaId } });
   if (!actual) throw new AppError(404, "Sucursal no encontrada");

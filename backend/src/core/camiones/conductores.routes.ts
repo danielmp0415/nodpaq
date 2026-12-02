@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
-import { digitos, texto } from "../../http/validacion.js";
-import { idDeRuta, invitado } from "../usuarios/validacion.js";
+import { digitos, idParam, texto } from "../../http/validacion.js";
+import { invitado } from "../usuarios/validacion.js";
 import { activarConductor, crearConductor } from "./conductores.service.js";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../http/autenticacion.js";
@@ -42,7 +42,7 @@ conductoresRouter.post("/", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res)
 });
 
 conductoresRouter.patch("/:id", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
-  const alcance = { transportistaId: req.usuario.transportistaId ?? -1, id: idDeRuta(req.params.id) };
+  const alcance = { transportistaId: req.usuario.transportistaId ?? -1, id: idParam(req.params.id) };
   await activarConductor(alcance, cambio.parse(req.body).activo);
   res.status(204).end();
 });

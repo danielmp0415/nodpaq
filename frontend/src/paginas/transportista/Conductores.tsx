@@ -6,11 +6,12 @@ import { listarRutas, type RutaDTO } from "../../api/rutas";
 import { Boton } from "../../componentes/Boton";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Estrellas } from "../../componentes/Estrellas";
-import { Insignia, type Tono } from "../../componentes/Insignia";
+import { Insignia, estadoUsuario, type Tono } from "../../componentes/Insignia";
 import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { Modal } from "../../componentes/Modal";
 import { useToast } from "../../componentes/Toast";
 import { codigoRuta, diaLocal, fechaCorta } from "../../lib/formato";
+import { useCambioConAviso } from "../../lib/useCambioConAviso";
 import { useDatos } from "../../lib/useDatos";
 import { mensajeDeError } from "../../api/cliente";
 import { ErrorAlCargar } from "../Errores";
@@ -20,8 +21,11 @@ import { ModalConductor } from "./ModalConductor";
 
 type Ruta = NonNullable<Conductor["rutaActual"]>;
 
-function estado({ rutaActual: r, usuario }: Conductor): { tono: Tono; texto: string } {
-  if (usuario?.activo === false) return { tono: "neutro", texto: "INACTIVO" };
+const inactivo = (c: Conductor) => c.usuario?.activo === false; // sin usuario (alta antigua) cuenta como activo
+
+function estado(c: Conductor): { tono: Tono; texto: string } {
+  const r = c.rutaActual;
+  if (inactivo(c)) return estadoUsuario(false);
   if (!r) return { tono: "exito", texto: "DISPONIBLE" };
   return r.estadoOperativo === "EN_CURSO" ? { tono: "secundario", texto: "EN RUTA" } : { tono: "primario", texto: "PROGRAMADO" };
 }
@@ -76,8 +80,8 @@ function ModalAsignar({ conductor, alAsignar, alCerrar }: PropsModal) {
 type PropsAccion = { c: Conductor; asignar: () => void; alternar: () => void };
 
 function Accion({ c, asignar, alternar }: PropsAccion) {
-  const activar = <button type="button" className={estilos.accion} onClick={alternar}>{c.usuario?.activo ? "Desactivar" : "Activar"}</button>;
-  if (c.usuario?.activo === false) return activar;
+  const activar = <button type="button" className={estilos.accion} onClick={alternar}>{inactivo(c) ? "Activar" : "Desactivar"}</button>;
+  if (inactivo(c)) return activar;
   return <>{c.usuario && !c.rutaActual && <>{activar}{" · "}</>}<AccionRuta c={c} asignar={asignar} /></>;
 }
 
@@ -129,25 +133,15 @@ const NOTA = (
   </p>
 );
 
-// Solo conductores con usuario se activan o desactivan; uno con rutas pendientes no se desactiva (lo dice el backend).
-function useAlternar(recargar: () => void) {
-  const toast = useToast();
-  return (c: Conductor) => {
-    const activo = !c.usuario?.activo;
-    activarConductor(c.id, activo).then(() => {
-      toast(activo ? `${c.nombre} puede volver a recibir rutas` : `${c.nombre} ya no puede entrar ni recibir rutas`);
-      recargar();
-    }, (e: unknown) => toast(mensajeDeError(e)));
-  };
-}
-
 // RF-01.2: el conductor se asigna por ruta (PATCH /rutas/:id).
 export function Conductores() {
   const { datos, error, recargar } = useDatos(listarConductores, []);
   const [elegido, setElegido] = useState<Conductor | null>(null);
   const [agregando, setAgregando] = useState(false);
   const toast = useToast();
-  const alternar = useAlternar(recargar);
+  const aplicar = useCambioConAviso(recargar);
+  // Uno con rutas pendientes no se desactiva: el backend responde el motivo y se avisa.
+  const alternar = (c: Conductor) => aplicar(activarConductor(c.id, inactivo(c)), inactivo(c) ? `${c.nombre} puede volver a recibir rutas` : `${c.nombre} ya no puede entrar ni recibir rutas`);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const listo = (mensaje: string) => () => {
