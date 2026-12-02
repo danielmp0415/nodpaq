@@ -1,2 +1,3 @@
 *, *::before, *::after { box-sizing: border-box; }
+html { overscroll-behavior-y: none; } /* sin rebote elástico que deja ver el fondo blanco al pasar el borde */
 body { margin: 0; min-width: 1280px; font-family: var(--font-sans); background: var(--color-base-fondo); color: var(--color-neutral-900); }
