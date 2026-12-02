@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
@@ -80,20 +81,21 @@ export async function completarLogin(ref: UsuarioRef, recordar: boolean): Promis
   return { token: firmarToken(u.sesion), rol: u.sesion.rol, ...(dispositivo ? { dispositivo } : {}) };
 }
 
-async function verificarEmailLibre(email: string): Promise<void> {
+export async function verificarEmailLibre(email: string): Promise<void> {
   if (await buscarPorEmail(email)) throw new AppError(409, "El email ya está registrado");
 }
 
 // Convierte las violaciones de unicidad (carreras entre el chequeo y el insert) en 409.
-function mapearUnico(e: unknown): never {
+export function mapearUnico(e: unknown): never {
   if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
-    const rnc = JSON.stringify(e.meta?.target ?? "").includes("rnc");
-    throw new AppError(409, rnc ? "El RNC ya está registrado" : "El email ya está registrado");
+    const campo = JSON.stringify(e.meta?.target ?? "");
+    if (campo.includes("rnc")) throw new AppError(409, "El RNC ya está registrado");
+    throw new AppError(409, campo.includes("cedula") ? "La cédula ya está registrada" : "El email ya está registrado");
   }
   throw e;
 }
 
-const baseUsuario = async (d: DatosUsuario) => ({
+export const baseUsuario = async (d: DatosUsuario) => ({
   nombre: d.nombreUsuario,
   correo: d.email,
   usuario: d.email,
@@ -101,6 +103,10 @@ const baseUsuario = async (d: DatosUsuario) => ({
   clave: await bcrypt.hash(d.password, COSTO_BCRYPT),
   estado: "ACTIVO",
 });
+
+/** Usuario creado por su administrador: clave aleatoria que nadie conoce hasta que use el enlace de invitación. */
+export const baseInvitado = (d: { nombre: string; email: string; telefono?: string | undefined }) =>
+  baseUsuario({ nombreUsuario: d.nombre, email: d.email, telefono: d.telefono, password: randomBytes(32).toString("hex") });
 
 export async function registrarEmpresa(d: DatosEmpresa): Promise<Resultado> {
   await verificarEmailLibre(d.email);

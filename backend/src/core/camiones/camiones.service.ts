@@ -3,6 +3,7 @@ import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { diaLocal } from "../../lib/fechas.js";
 import { EstadoTransportista, rutaVigente } from "../estados.js";
+import { conductorHabilitado } from "./conductores.service.js";
 
 export type CamionRuteo = {
   placa: string;
@@ -45,7 +46,7 @@ export type CamionDisponible = { camion: CamionRuteo; transportista: string; con
 async function conductorLibre(c: Camion, dia: { gte: Date; lt: Date }): Promise<{ id: number; nombre: string } | null> {
   if ((await prisma.ruta.count({ where: { camionPlaca: c.placa, fechaSalida: dia, ...rutaVigente } })) > 0) return null;
   return prisma.conductor.findFirst({
-    where: { transportistaId: c.transportistaId, rutas: { none: { fechaSalida: dia, ...rutaVigente } } },
+    where: { transportistaId: c.transportistaId, rutas: { none: { fechaSalida: dia, ...rutaVigente } }, ...conductorHabilitado },
     orderBy: { id: "asc" },
     select: { id: true, nombre: true },
   });

@@ -6,23 +6,46 @@ import { enviarCorreo } from "../../lib/correo.js";
 import { buscarPorEmail, COSTO_BCRYPT } from "./auth.service.js";
 import { prisma } from "../../db.js";
 import { buscarVigentePorHash, columna, guardarCodigo, invalidar, refDeFila } from "./codigos.js";
-import { actualizarUsuario, revocarSesiones } from "./usuarios.js";
+import { actualizarUsuario, revocarSesiones, type UsuarioRef } from "./usuarios.js";
 import { EstadoUsuario } from "../estados.js";
 
 const VIGENCIA_MS = 60 * 60_000;
 
-// Responde igual exista o no el correo (no revela cuentas); un fallo de SMTP solo se registra.
+const VIGENCIA_INVITACION_MS = 72 * 60 * 60_000;
+
+type Enlace = { ref: UsuarioRef; correo: string; vigenciaMs: number; ahora: Date };
+
+// Enlace de un solo uso a /restablecer; anula los anteriores del usuario.
+async function enlaceClave({ ref, correo, vigenciaMs, ahora }: Enlace): Promise<string> {
+  const token = randomBytes(32).toString("hex");
+  await invalidar(ref, "RECUPERAR_CLAVE", { ahora });
+  await guardarCodigo({ ref, proposito: "RECUPERAR_CLAVE", valor: token, correo, vigenciaMs, ahora });
+  return `${config.frontendUrl}/restablecer?token=${token}`;
+}
+
+// Un fallo de SMTP solo se registra: quien no reciba el correo puede pedir «¿Olvidaste tu contraseña?».
+function enviarSinEsperar(correo: Parameters<typeof enviarCorreo>[0]): void {
+  enviarCorreo(correo).catch((e: unknown) => {
+    console.error(`No se pudo enviar el correo «${correo.asunto}»`, e);
+  });
+}
+
+// Responde igual exista o no el correo (no revela cuentas).
 export async function recuperarClave(email: string, ahora = new Date()): Promise<void> {
   const u = await buscarPorEmail(email);
   if (!u || u.estado !== EstadoUsuario.ACTIVO) return;
-  const ref = { tabla: u.sesion.tabla, id: u.sesion.id };
-  const token = randomBytes(32).toString("hex");
-  await invalidar(ref, "RECUPERAR_CLAVE", { ahora });
-  await guardarCodigo({ ref, proposito: "RECUPERAR_CLAVE", valor: token, correo: email, vigenciaMs: VIGENCIA_MS, ahora });
-  const enlace = `${config.frontendUrl}/restablecer?token=${token}`;
+  const enlace = await enlaceClave({ ref: { tabla: u.sesion.tabla, id: u.sesion.id }, correo: email, vigenciaMs: VIGENCIA_MS, ahora });
   // Sin await: el tiempo de respuesta no debe delatar si el correo existe (el envío por SMTP es lento).
-  enviarCorreo({ para: email, asunto: "Restablece tu contraseña", texto: `Usa este enlace para elegir una contraseña nueva (vence en 1 hora):\n${enlace}` }).catch((e: unknown) => {
-    console.error("No se pudo enviar el correo de recuperación", e);
+  enviarSinEsperar({ para: email, asunto: "Restablece tu contraseña", texto: `Usa este enlace para elegir una contraseña nueva (vence en 1 hora):\n${enlace}` });
+}
+
+/** Correo de bienvenida a un usuario creado por su administrador, con enlace para elegir su contraseña. */
+export async function invitarUsuario(ref: UsuarioRef, d: { correo: string; organizacion: string }, ahora = new Date()): Promise<void> {
+  const enlace = await enlaceClave({ ref, correo: d.correo, vigenciaMs: VIGENCIA_INVITACION_MS, ahora });
+  enviarSinEsperar({
+    para: d.correo,
+    asunto: "Te invitaron a la plataforma de Optimización Logística",
+    texto: `${d.organizacion} te creó una cuenta. Elige tu contraseña con este enlace (vence en 72 horas):\n${enlace}\n\nSi vence, usa «¿Olvidaste tu contraseña?» al iniciar sesión.`,
   });
 }
 
