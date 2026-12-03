@@ -15,3 +15,8 @@
 @media print {
   .imprimir, .pago button { display: none; }
 }
+
+@media (max-width: 1023px) {
+  .recibo { flex-direction: column; }
+  .papel { width: 100%; padding: var(--space-16); }
+}

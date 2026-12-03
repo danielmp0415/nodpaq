@@ -59,14 +59,19 @@ describe("Layout", () => {
     expect(screen.getByText(/pendiente de aprobación/)).toBeTruthy();
   });
 
-  it("el CONDUCTOR usa el layout .movil y los demás no", async () => {
+  it("el CONDUCTOR no tiene botón de menú: en el teléfono ve su menú siempre", async () => {
     await montarConSesion("CONDUCTOR", "/conductor/perfil");
-    expect(document.querySelector("[class*=movil]")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Menú" })).toBeNull();
   });
 
-  it("un rol de escritorio no lleva la clase .movil", async () => {
+  it("el botón Menú abre el menú y elegir una página lo cierra", async () => {
     await montarConSesion("ADMIN_TRANSPORTISTA", "/transportista");
-    expect(document.querySelector("[class*=movil]")).toBeNull();
+    const boton = screen.getByRole("button", { name: "Menú" });
+    expect(boton.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(boton);
+    expect(boton.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.click(within(screen.getByRole("navigation")).getByRole("link", { name: "Flota" }));
+    expect(boton.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("sin estado pendiente no hay franja", async () => {

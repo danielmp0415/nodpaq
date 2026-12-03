@@ -35,7 +35,6 @@
 
 /* Teléfono (RNF-07: el conductor entra desde el móvil): una columna, sin anchos fijos. */
 @media (max-width: 767px) {
-  body:has(.dividido) { min-width: 0; } /* base.css fija 1280px para escritorio; Layout hace lo mismo con .movil */
   .dividido { grid-template-columns: 1fr; }
   .panel { gap: var(--space-24); padding: var(--space-24) var(--space-16) 0; }
   .panel { min-height: 280px; }
@@ -45,4 +44,5 @@
   .contenido { width: auto; margin: 0; padding: var(--space-32) var(--space-16); }
   .tarjeta { box-sizing: border-box; max-width: calc(100% - 2 * var(--space-16)); margin: var(--space-32) auto; padding: var(--space-24); }
   .fila { grid-template-columns: 1fr; }
+  .cabecera { height: 64px; padding: 0 var(--space-16); }
 }

@@ -13,15 +13,22 @@
 .franja { margin: calc(-1 * var(--space-32)) calc(-1 * var(--space-32)) var(--space-24); padding: var(--space-12) var(--space-32); background: var(--color-secondary-100); color: var(--color-secondary-700); font: 500 14px/1.5 var(--font-sans); }
 .rol { font: 400 12px/1.4 var(--font-mono); opacity: 0.8; }
 
-/* Conductor (13b-13d, C1): se usa en el teléfono, así que no exige el ancho de escritorio. */
-body:has(.movil) { min-width: 0; }
-@media (max-width: 767px) {
-  .movil { flex-direction: column; }
-  .movil .barra { position: static; height: auto; width: auto; padding: var(--space-12) var(--space-16); gap: var(--space-8); }
-  .movil .marca { margin-bottom: 0; }
-  .movil .menu { flex-direction: row; flex-wrap: wrap; flex: none; }
-  .movil .pie { padding-top: var(--space-8); }
-  .movil .contenido { padding: var(--space-16) var(--space-16) var(--space-32); }
+.alternar { display: none; }
+
+/* Teléfono y tablet: el menú lateral pasa a barra arriba; el conductor lo ve siempre, los demás lo despliegan. */
+@media (max-width: 1023px) {
+  .layout { flex-direction: column; }
+  .barra { position: static; height: auto; width: auto; padding: var(--space-12) var(--space-16); gap: var(--space-8); }
+  .plegable .barra { position: sticky; z-index: 5; max-height: 100dvh; }
+  .marca { margin-bottom: 0; }
+  .alternar { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; border-radius: var(--radius-input); background: none; color: inherit; cursor: pointer; }
+  .alternar:focus-visible { outline: 2px solid var(--color-base-blanco); }
+  .plegable:not(.abierto) .menu, .plegable:not(.abierto) .pie { display: none; }
+  .menu { flex: none; }
+  .layout:not(.plegable) .menu { flex-direction: row; flex-wrap: wrap; }
+  .pie { padding-top: var(--space-8); }
+  .contenido { padding: var(--space-16) var(--space-16) var(--space-32); }
+  .franja { margin: calc(-1 * var(--space-16)) calc(-1 * var(--space-16)) var(--space-16); padding: var(--space-12) var(--space-16); }
 }
 
 /* Al imprimir (recibo 09c) solo va el contenido. */

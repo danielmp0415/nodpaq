@@ -1,4 +1,5 @@
-import { BadgeCheck, Banknote, Building2, Map, Navigation, Package, PackagePlus, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Banknote, Building2, Map, Menu, Navigation, X, Package, PackagePlus, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
 import logo from "../assets/logo.svg";
@@ -77,26 +78,40 @@ function PieUsuario() {
   );
 }
 
+// En el teléfono el botón despliega el menú (salvo al conductor, que lo ve siempre).
+function Marca({ plegable, abierto, alternar }: { plegable: boolean; abierto: boolean; alternar: () => void }) {
+  return (
+    <div className={estilos.marca}>
+      <img src={logo} alt="" width={32} height={32} />
+      <span>
+        <small>PLATAFORMA DIGITAL</small>
+        Optimización Logística
+      </span>
+      {plegable && (
+        <button type="button" className={estilos.alternar} aria-expanded={abierto} aria-label="Menú" onClick={alternar}>
+          {abierto ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Layout() {
   const { usuario } = useSesion();
   const { pathname } = useLocation();
+  const [abierto, setAbierto] = useState(false);
   if (!usuario) return null;
   const activo = itemActivo(MENUS[usuario.rol], pathname);
   const pendiente = usuario.rol === "ADMIN_TRANSPORTISTA" && usuario.estadoTransportista === "PENDIENTE";
+  const plegable = usuario.rol !== "CONDUCTOR";
 
   return (
-    <div className={`${estilos.layout} ${usuario.rol === "CONDUCTOR" ? estilos.movil : ""}`}>
+    <div className={`${estilos.layout} ${plegable ? estilos.plegable : ""} ${abierto ? estilos.abierto : ""}`}>
       <aside className={estilos.barra}>
-        <div className={estilos.marca}>
-          <img src={logo} alt="" width={32} height={32} />
-          <span>
-            <small>PLATAFORMA DIGITAL</small>
-            Optimización Logística
-          </span>
-        </div>
+        <Marca plegable={plegable} abierto={abierto} alternar={() => setAbierto(!abierto)} />
         <nav className={estilos.menu}>
           {MENUS[usuario.rol].map((m) => (
-            <Link key={m.a} to={m.a} aria-current={m.a === activo ? "page" : undefined}><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</Link>
+            <Link key={m.a} to={m.a} onClick={() => setAbierto(false)} aria-current={m.a === activo ? "page" : undefined}><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</Link>
           ))}
         </nav>
         <PieUsuario />

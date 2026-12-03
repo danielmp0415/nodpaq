@@ -1,5 +1,4 @@
 .landing { --gutter: 72px; --radio-foto: 20px; background: var(--color-base-papel); }
-body:has(.landing) { min-width: 0; } /* base.css fija 1280px para los paneles; la landing es responsive */
 .landing :focus-visible { outline: 2px solid var(--color-secondary-400); outline-offset: 3px; }
 
 /* Nav fijo: transparente sobre la foto, color de marca al bajar. */
@@ -104,13 +103,14 @@ body:has(.landing) { min-width: 0; } /* base.css fija 1280px para los paneles; l
 @media (max-width: 767px) {
   .landing { --gutter: var(--space-16); --radio-foto: 14px; }
   .nav { padding-block: var(--space-12); }
-  .marca span, .ingresar { display: none; }
+  .marca span { display: none; }
+  .cuenta { gap: var(--space-16); }
+  .cuenta .pastilla { min-height: 44px; padding: 0 var(--space-16); font-size: 15px; } /* que quepa junto a «Iniciar sesión» */
   .hero { padding-top: 110px; padding-bottom: var(--space-32); }
   .hero .fondo { object-position: 40% 100%; }
   .hero::before { background: linear-gradient(180deg, rgb(4 37 42 / 0.5) 0%, transparent 35%, rgb(21 24 30 / 0.75) 72%, rgb(21 24 30 / 0.95) 90%); }
   .datoHero { display: none; }
   .bandaHero { grid-template-columns: 1fr; justify-content: stretch; gap: var(--space-24); }
-  .datoHero { padding: var(--space-16) 0 0; border-left: 0; border-top: 1px solid rgb(255 255 255 / 0.5); }
   .seccion { gap: var(--space-48); padding-block: var(--space-64); }
   .foto, .paso .foto { height: 280px; min-height: 0; }
   .pasos { gap: var(--space-64); }

@@ -17,3 +17,11 @@
 .puesto { min-width: 120px; font: 700 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
 .barra { width: 90px; height: 12px; vertical-align: middle; accent-color: var(--color-primary-700); }
 .capacidad { margin: 0; font: 400 14px/1.5 var(--font-mono); color: var(--color-neutral-600); }
+
+/* Teléfono: métricas de a dos y datos de la ruta en rejilla. */
+@media (max-width: 1023px) {
+  .metricas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); }
+  .grande { font-size: 36px; }
+  .datos { flex-wrap: wrap; gap: var(--space-16) var(--space-24); }
+  .carga li { flex-wrap: wrap; gap: var(--space-8); }
+}

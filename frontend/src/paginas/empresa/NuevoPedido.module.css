@@ -52,3 +52,13 @@
 .precio { display: flex; gap: var(--space-8); align-items: center; font: 700 20px/1.2 var(--font-mono); color: var(--color-neutral-900); }
 .fijo { margin: 0; padding: var(--space-12); border-radius: var(--radius-input); background: var(--color-neutral-900); font: 400 14px/1.5 var(--font-sans); color: var(--color-base-papel); }
 .ahorro { padding: var(--space-8) var(--space-12); border-radius: 4px; background: var(--color-secondary-400); color: var(--color-neutral-900); font-weight: 600; }
+
+/* Hasta escritorio ancho: el resumen va debajo del formulario y los datos de la carga de a dos. */
+@media (max-width: 1279px) {
+  .columnas { flex-direction: column; align-items: stretch; }
+  .lateral { width: auto; }
+  .fila { grid-template-columns: 1fr 1fr; }
+  .pagina header h1 { font-size: 25px; }
+  .acciones { flex-wrap: wrap; }
+  .tarjeta { padding: var(--space-16); }
+}
