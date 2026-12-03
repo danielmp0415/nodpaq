@@ -8,11 +8,62 @@ const escribir = async (campos: Record<string, string>) => {
   for (const [etiqueta, valor] of Object.entries(campos)) await userEvent.type(screen.getByLabelText(etiqueta), valor);
 };
 
+// Mensaje que se muestra debajo del campo (aria-describedby), o null.
+const error = (etiqueta: string) => {
+  const id = screen.getByLabelText(etiqueta).getAttribute("aria-describedby");
+  return id ? document.getElementById(id)?.textContent ?? null : null;
+};
+const crear = () => userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
 const aceptar = () => userEvent.click(screen.getByLabelText(/Acepto los/));
 const acceso = { "Tu nombre": "Carla", Correo: "c@d.com", Contraseña: "secreta123", "Confirmar contraseña": "secreta123" };
 const empresa = { "Razón social": "Ozama, SRL", RNC: "101010101", "Persona de contacto": "Carla", "Correo de la empresa": "e@o.com" };
 
 describe("Registro", () => {
+  it("enviar vacío marca cada campo obligatorio debajo, enfoca el primero y no llama a la API", async () => {
+    const mock = simularApi({});
+    montarSinSesion("/registro");
+    await crear();
+    expect(await screen.findByText("Revisa los campos marcados en rojo")).toBeTruthy();
+    for (const campo of ["Razón social", "RNC", "Persona de contacto", "Correo de la empresa", "Nombre de la sucursal", "Provincia", "Dirección", "Tu nombre", "Correo", "Contraseña", "Confirmar contraseña"]) {
+      expect(error(campo), campo).toBe("Este campo es obligatorio");
+    }
+    expect(error("Nombre comercial (opcional)")).toBeNull();
+    expect(error("Teléfono (opcional)")).toBeNull();
+    expect(screen.getByText("Debes aceptar los términos y condiciones para crear la cuenta")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Razón social")));
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it("tras el primer intento los errores se corrigen mientras se escribe", async () => {
+    simularApi({});
+    montarSinSesion("/registro");
+    await crear();
+    await escribir({ RNC: "12-3", "Correo de la empresa": "empresa", Contraseña: "corta" });
+    expect(error("Razón social")).toBe("Este campo es obligatorio");
+    expect(error("RNC")).toBe("Solo números: 9 dígitos, u 11 si es una cédula");
+    expect(error("Correo de la empresa")).toMatch(/correo válido/);
+    expect(error("Contraseña")).toBe("La contraseña debe tener al menos 8 caracteres");
+    await escribir({ "Razón social": "Ozama" });
+    expect(error("Razón social")).toBeNull();
+  });
+
+  it("antes de enviar no se marca ningún campo", () => {
+    simularApi({});
+    montarSinSesion("/registro");
+    expect(document.querySelector("[aria-invalid]")).toBeNull();
+  });
+
+  it("el medidor muestra la fuerza de la contraseña al escribirla", async () => {
+    simularApi({});
+    montarSinSesion("/registro");
+    expect(screen.queryByText(/Seguridad:/)).toBeNull();
+    await escribir({ Contraseña: "password" });
+    expect((await screen.findByText(/Seguridad:/, {}, { timeout: 5000 })).textContent).toMatch(/Muy débil/);
+    await userEvent.clear(screen.getByLabelText("Contraseña"));
+    await escribir({ Contraseña: "Lámpara-Ozama-Tejado-91" });
+    await waitFor(() => expect(screen.getByText(/Seguridad:/).textContent).toMatch(/Muy fuerte/));
+  });
+
   it("registro de empresa crea ADMIN_CLIENTE con sucursal principal y entra al panel", async () => {
     const mock = simularApi({
       "POST /auth/registro/empresa": { status: 201, cuerpo: { token: jwtFalso("ADMIN_CLIENTE"), rol: "ADMIN_CLIENTE" } },
@@ -63,7 +114,7 @@ describe("Registro", () => {
   it("error 409 muestra el mensaje del backend", async () => {
     simularApi({ "POST /auth/registro/empresa": { status: 409, cuerpo: { error: "El email ya está registrado" } } });
     montarSinSesion("/registro");
-    await escribir(acceso);
+    await escribir({ ...empresa, "Nombre de la sucursal": "Principal", Provincia: "Santo Domingo", Dirección: "Calle 1", ...acceso });
     await aceptar();
     await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
     expect(await screen.findByText("El email ya está registrado")).toBeTruthy();
@@ -102,9 +153,12 @@ describe("Registro", () => {
     const mock = simularApi({});
     montarSinSesion("/registro");
     await userEvent.click(screen.getByLabelText("Transportista"));
-    await escribir({ ...acceso, Placa: "A123456" });
+    await escribir({ ...acceso, Placa: "A123456", "Costo por km (RD$)": "0" });
     await userEvent.click(screen.getByRole("button", { name: "Crear cuenta" }));
-    expect(await screen.findByText("Revisa las capacidades y el costo del camión A123456")).toBeTruthy();
+    expect(await screen.findByText("Revisa los campos marcados en rojo")).toBeTruthy();
+    expect(error("Costo por km (RD$)")).toBe("Debe estar entre 0.01 y 99,999,999");
+    expect(error("Capacidad de peso (kg)")).toBe("Debe estar entre 0.01 y 99,999,999");
+    expect(error("Placa")).toBeNull();
     expect(mock).not.toHaveBeenCalled();
   });
 

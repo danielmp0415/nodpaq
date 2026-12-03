@@ -7,26 +7,16 @@ import cabecera from "../../componentes/Encabezado.module.css";
 import { Modal } from "../../componentes/Modal";
 import { Tarjeta } from "../../componentes/Tarjeta";
 import { useToast } from "../../componentes/Toast";
+import { erroresCamion, type ErroresCamion, type TextoCamion } from "../../lib/camion";
 import { kg, m3, moneda } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import { useEnvio } from "../../lib/useEnvio";
 import estilos from "./Flota.module.css";
 
-type Texto = { placa: string; peso: string; volumen: string; costo: string };
-type Errores = Partial<Record<keyof Texto, string>>;
-
-const enRango = (v: string) => Number(v) >= 0.01 && Number(v) < 100000000;
-const MENSAJE = "Debe estar entre 0.01 y 99,999,999";
-
-function validar(t: Texto, nuevo: boolean): Errores {
-  return {
-    ...(nuevo && !t.placa.trim() && { placa: "Escribe la placa" }),
-    ...(!enRango(t.peso) && { peso: MENSAJE }),
-    ...(!enRango(t.volumen) && { volumen: MENSAJE }),
-    ...(!enRango(t.costo) && { costo: MENSAJE }),
-  };
-}
+type Texto = TextoCamion;
+type Errores = ErroresCamion;
+const validar = erroresCamion;
 
 const inicial = (c: Camion | null): Texto => ({
   placa: c?.placa ?? "",

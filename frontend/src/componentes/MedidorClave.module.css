@@ -1,0 +1,12 @@
+/* Medidor de fuerza de la contraseña: rojo → ámbar → verde según el puntaje de zxcvbn (0–4). */
+.medidor { --tono: var(--color-semantic-error); display: flex; flex-direction: column; gap: var(--space-4); }
+.medidor[data-nivel="2"] { --tono: var(--color-semantic-aviso); }
+.medidor[data-nivel="3"], .medidor[data-nivel="4"] { --tono: var(--color-semantic-exito); }
+.barra { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--space-4); }
+.barra span { height: 6px; border-radius: 3px; background: var(--color-neutral-200); transition: background-color 150ms; }
+.barra .lleno { background: var(--tono); }
+.texto { margin: 0; font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+.texto strong { font-weight: 600; color: var(--color-neutral-900); }
+@media (prefers-reduced-motion: reduce) {
+  .barra span { transition: none; }
+}

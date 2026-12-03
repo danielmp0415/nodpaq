@@ -29,7 +29,8 @@ test("E2E-01 registro de empresa cliente: exige aceptar los términos y entra a 
   await page.getByLabel("Nombre de la sucursal").fill("Principal");
   await llenarAcceso(page, "Laura E2E", EMPRESA.email, EMPRESA.clave);
   await page.getByRole("button", { name: "Crear cuenta" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Debes aceptar los términos y condiciones para crear la cuenta");
+  await expect(page.getByText("Revisa los campos marcados en rojo")).toBeVisible();
+  await expect(page.getByText("Debes aceptar los términos y condiciones para crear la cuenta")).toBeVisible();
 
   await page.getByRole("checkbox", { name: /Acepto los/ }).check();
   await page.getByRole("button", { name: "Crear cuenta" }).click();
