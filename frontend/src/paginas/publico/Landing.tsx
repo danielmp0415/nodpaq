@@ -7,8 +7,8 @@ import paquete from "../../assets/landing/paquete.jpg";
 import camionEstacionado from "../../assets/landing/camion-estacionado.jpg";
 import camionFrente from "../../assets/landing/camion-frente.jpg";
 import carreteraVacia from "../../assets/landing/carretera-vacia.jpg";
+import edificio from "../../assets/landing/edificio.jpg";
 import hero from "../../assets/landing/hero.jpg";
-import montanas from "../../assets/landing/montanas.jpg";
 import tormenta from "../../assets/landing/tormenta.jpg";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import estilos from "./Landing.module.css";
@@ -21,8 +21,8 @@ const DATOS_PROBLEMA = [
 ];
 
 const PERFILES = [
-  { titulo: "Para clientes", texto: "Paga por la carga que envías, no por el camión completo. Sigue cada pedido y recibe la hora de recogida un día antes.", accion: "Crear cuenta de cliente", foto: camionFrente },
-  { titulo: "Para transportistas", texto: "Registra tus camiones y recibe rutas con la carga ya consolidada, con el orden de paradas y de carga.", accion: "Crear cuenta de transportista", foto: montanas },
+  { titulo: "Para clientes", texto: "Paga por la carga que envías, no por el camión completo. Sigue cada pedido y recibe la hora de recogida un día antes.", accion: "Crear cuenta de cliente", foto: edificio },
+  { titulo: "Para transportistas", texto: "Registra tus camiones y recibe rutas con la carga ya consolidada, con el orden de paradas y de carga.", accion: "Crear cuenta de transportista", foto: camionFrente },
 ];
 
 const PREGUNTAS = [
