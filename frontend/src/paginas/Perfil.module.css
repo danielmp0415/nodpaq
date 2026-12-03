@@ -28,3 +28,4 @@
 .tarjetaPago { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: center; padding: var(--space-12) var(--space-16); border: 1px solid var(--color-neutral-300); border-radius: var(--radius-input); }
 .tarjetaPago > div { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-4); }
 .tarjetaPago strong { font: 600 16px/1.4 var(--font-sans); color: var(--color-neutral-900); }
+.clave { display: flex; flex-direction: column; gap: var(--space-8); }

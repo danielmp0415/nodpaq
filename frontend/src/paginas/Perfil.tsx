@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { ErrorApi } from "../api/cliente";
 import { actualizarPerfil, cambiarDosPasos, cambiarPassword, obtenerPerfil, type CambiosPerfil } from "../api/perfil";
 import type { PerfilDTO, Rol } from "../api/tipos";
@@ -10,6 +10,7 @@ import { useToast } from "../componentes/Toast";
 import { validarPassword } from "../lib/password";
 import { useDatos } from "../lib/useDatos";
 import { useSesion } from "../sesion/sesion";
+import { MedidorClave } from "../componentes/MedidorClave";
 import { CuentaBancaria } from "./CuentaBancaria";
 import { ErrorAlCargar } from "./Errores";
 import { MetodosPago } from "./MetodosPago";
@@ -106,6 +107,17 @@ async function intentarCambio(actual: string, nueva: string, marcar: (error: str
 
 const SIN_CLAVES = { actual: "", nueva: "", confirmar: "" };
 
+// La clave actual, el nombre y la organización cuentan como fáciles de adivinar.
+function NuevaClave({ campo, actual }: { campo: { value: string; onChange: (e: ChangeEvent<HTMLInputElement>) => void }; actual: string }) {
+  const { usuario } = useSesion();
+  return (
+    <div className={estilos.clave}>
+      <Campo etiqueta="Nueva contraseña" type="password" autoComplete="new-password" {...campo} />
+      <MedidorClave clave={campo.value} datos={[usuario?.nombre, usuario?.organizacion ?? undefined, actual]} />
+    </div>
+  );
+}
+
 function CambiarPassword() {
   const toast = useToast();
   const { valores: v, setValores, enlazar } = useValores(SIN_CLAVES);
@@ -124,7 +136,7 @@ function CambiarPassword() {
         <p className={estilos.texto}>Al cambiarla se cierran las demás sesiones.</p>
         <Campo etiqueta="Contraseña actual" type="password" autoComplete="current-password" error={errorActual || undefined} {...enlazar("actual")} />
         <div className={estilos.rejilla}>
-          <Campo etiqueta="Nueva contraseña" type="password" autoComplete="new-password" {...enlazar("nueva")} />
+          <NuevaClave campo={enlazar("nueva")} actual={v.actual} />
           <Campo etiqueta="Confirmar nueva contraseña" type="password" autoComplete="new-password" {...enlazar("confirmar")} />
         </div>
         {error && <p role="alert" className={estilos.error}>{error}</p>}

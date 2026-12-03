@@ -75,9 +75,11 @@ describe("Perfil (10, 10b–10d, 14, C2, 10u)", () => {
     montar("ADMIN_PLATAFORMA", {}, { "PATCH /perfil/password": { cuerpo: { token: "token-nuevo" } } });
     await userEvent.type(await screen.findByLabelText("Contraseña actual"), "actual123");
     await userEvent.type(screen.getByLabelText("Nueva contraseña"), "nueva12345");
+    expect((await screen.findByText(/Seguridad:/, {}, { timeout: 5000 })).textContent).toMatch(/débil|Aceptable|Buena|fuerte/i); // medidor de fuerza
     await userEvent.type(screen.getByLabelText("Confirmar nueva contraseña"), "nueva12345");
     await userEvent.click(screen.getByRole("button", { name: "Actualizar contraseña" }));
     expect(await screen.findByText("Contraseña actualizada")).toBeTruthy();
+    expect(screen.queryByText(/Seguridad:/)).toBeNull(); // al limpiar los campos se va el medidor
     expect(localStorage.getItem("token")).toBe("token-nuevo");
     expect(screen.getByLabelText<HTMLInputElement>("Contraseña actual").value).toBe("");
   });

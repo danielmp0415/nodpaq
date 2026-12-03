@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { restablecer } from "../../api/auth";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
+import { MedidorClave } from "../../componentes/MedidorClave";
 import { useToast } from "../../componentes/Toast";
 import { validarPassword } from "../../lib/password";
 import { MarcoTarjeta } from "./Marcos";
@@ -26,6 +27,7 @@ function Formulario({ token }: { token: string }) {
       <h1 className={estilos.titulo}>Restablecer contraseña</h1>
       <form className={estilos.formulario} onSubmit={enviar}>
         <Campo etiqueta="Nueva contraseña" type="password" autoComplete="new-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <MedidorClave clave={password} datos={[]} />
         <Campo etiqueta="Confirmar contraseña" type="password" autoComplete="new-password" required value={confirmar} onChange={(e) => setConfirmar(e.target.value)} />
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <Boton type="submit" cargando={cargando}>Restablecer contraseña</Boton>
