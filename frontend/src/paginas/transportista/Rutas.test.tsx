@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
 import { montarConApi } from "../../test/montar";
 
@@ -47,6 +48,15 @@ describe("Rutas asignadas", () => {
     montar("/transportista/rutas", [ruta(1), ruta(2, { estadoOperativo: "COMPLETADA" })]);
     await screen.findByText("PROGRAMADA");
     expect(screen.getAllByRole("link", { name: "Ver ruta" })).toHaveLength(1);
+  });
+
+  it("muestra las rutas de 10 en 10 con Anterior/Siguiente", async () => {
+    montar("/transportista/rutas", Array.from({ length: 13 }, (_, i) => ruta(i + 1)));
+    expect(await screen.findByText("Mostrando 1–10 de 13")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Ver ruta" })).toHaveLength(10);
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByText("Mostrando 11–13 de 13")).toBeTruthy();
+    expect(screen.getAllByRole("link", { name: "Ver ruta" })).toHaveLength(3);
   });
 
   it("sin rutas avisa que no hay", async () => {

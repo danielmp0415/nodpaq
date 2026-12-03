@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import type { RutaDTO } from "../../api/rutas";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { estadoRuta, Insignia } from "../../componentes/Insignia";
+import { Paginacion } from "../../componentes/Paginacion";
 import { codigoRuta, fechaCorta, hora, km, porcentaje } from "../../lib/formato";
 import { cargarRutas } from "../../lib/rutasConIncidencia";
 import { ocupacion } from "../../lib/resumenes";
@@ -39,14 +41,23 @@ function Fila({ r, incidente }: { r: RutaDTO; incidente: boolean }) {
 
 type PropsTabla = { rutas: RutaDTO[]; conIncidencia?: Set<number>; vacio?: string; rotulo?: string };
 
-/** Tabla de rutas; los paneles y las listas la comparten. `conIncidencia`: ids de rutas con incidencia abierta (INCIDENCIA en el estado). */
-export const TablaRutas = ({ rutas, conIncidencia, vacio = "No hay rutas asignadas.", rotulo = "Rutas asignadas" }: PropsTabla) =>
-  rutas.length === 0 ? <p>{vacio}</p> : (
-    <table className={comun.tabla} aria-label={rotulo}>
-      <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
-      <tbody>{rutas.map((r) => <Fila key={r.id} r={r} incidente={conIncidencia?.has(r.id) ?? false} />)}</tbody>
-    </table>
+const POR_PAGINA = 10;
+
+/** Tabla de rutas, de 10 en 10; los paneles y las listas la comparten. `conIncidencia`: ids de rutas con incidencia abierta (INCIDENCIA en el estado). */
+export function TablaRutas({ rutas, conIncidencia, vacio = "No hay rutas asignadas.", rotulo = "Rutas asignadas" }: PropsTabla) {
+  const [pagina, setPagina] = useState(1);
+  if (rutas.length === 0) return <p>{vacio}</p>;
+  const actual = Math.min(pagina, Math.ceil(rutas.length / POR_PAGINA)); // si la lista se achica al recargar
+  return (
+    <>
+      <table className={comun.tabla} aria-label={rotulo}>
+        <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
+        <tbody>{rutas.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA).map((r) => <Fila key={r.id} r={r} incidente={conIncidencia?.has(r.id) ?? false} />)}</tbody>
+      </table>
+      <Paginacion pagina={actual} total={rutas.length} porPagina={POR_PAGINA} ir={setPagina} />
+    </>
   );
+}
 
 // RF-05.3: las rutas de la empresa, con su camión y conductor.
 export function RutasAsignadas() {
