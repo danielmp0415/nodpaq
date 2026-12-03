@@ -45,7 +45,7 @@
 .comentario textarea:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 1px; }
 
 /* Teléfono: tarjetas una debajo de otra. */
-@media (max-width: 1023px) {
+@media screen and (max-width: 1023px) {
   .encabezado, .titulo { flex-wrap: wrap; gap: var(--space-8); }
   .columnas { flex-direction: column; }
   .tarjeta { padding: var(--space-16); }

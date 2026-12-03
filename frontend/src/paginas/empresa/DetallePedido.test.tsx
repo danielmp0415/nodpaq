@@ -173,8 +173,9 @@ describe("Detalle del pedido (09a–09c)", () => {
     const cargo = { ...factura, ruta: null, pedido: pedidoFalso({ estado: "CANCELADO" }), desglose: { ...factura.desglose, precio: 322.56 } };
     montar("/empresa/pedidos/148/recibo", { pedido: { estado: "CANCELADO" }, api: { "GET /pedidos/148/factura": { cuerpo: cargo } } });
     expect(await screen.findByText("Cargo por cancelación")).toBeTruthy();
-    expect(within(fila("RUTA")).getByText("—")).toBeTruthy();
-    expect(screen.queryByText("Ahorro vs. envío individual")).toBeNull();
+    expect(within(fila("Ruta")).getByText("—")).toBeTruthy();
+    expect(screen.getByText("Cargo por cancelación · PED-0148")).toBeTruthy();
+    expect(screen.queryByText(/Ahorro vs. envío individual/)).toBeNull();
     expect(screen.queryByText("Participación")).toBeNull();
   });
 
@@ -234,10 +235,16 @@ describe("Detalle del pedido (09a–09c)", () => {
     montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: factura } } });
     expect(await screen.findByText("REC-0142")).toBeTruthy();
     expect(screen.getByText("Distribuidora Ozama, SRL")).toBeTruthy();
-    expect(screen.getByText("R-0034 · L-284519")).toBeTruthy();
+    expect(within(fila("Ruta")).getByText("R-0034 · L-284519")).toBeTruthy();
+    expect(within(fila("Término")).getByText("Tarjeta VISA •••• 4242")).toBeTruthy();
+    expect(screen.getByText("Transporte compartido · PED-0148")).toBeTruthy();
+    expect(screen.getByText(/Ahorro vs. envío individual: RD\$ 510.17/)).toBeTruthy();
+    // El PDF toma el nombre del título de la pestaña: uno distinto por factura.
+    expect(document.title).toBe("Factura REC-0142 PED-0148");
     expect(within(fila("Subtotal")).getByText("RD$ 2,369.83")).toBeTruthy();
-    expect(within(fila("ITBIS")).getByText("RD$ 426.57")).toBeTruthy();
+    expect(within(screen.getByText("ITBIS", { selector: "dt" }).parentElement!).getByText("RD$ 426.57")).toBeTruthy();
     expect(within(fila("TOTAL")).getByText("RD$ 2,796.40")).toBeTruthy();
+    expect(within(screen.getByRole("table")).getByText("54.0")).toBeTruthy(); // cantidad en ton-km
     expect(within(fila("Participación")).getByText("38.57 %")).toBeTruthy();
     expect(within(fila("Costo total de la ruta")).getByText("RD$ 6,144.00")).toBeTruthy();
     expect(screen.queryByText(/PDF/)).toBeNull();

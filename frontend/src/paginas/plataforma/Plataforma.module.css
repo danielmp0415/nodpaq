@@ -28,7 +28,7 @@
 .pie { margin: var(--space-12) 0 0; font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
 
 /* Teléfono: cada dato en dos renglones y acciones debajo del título. */
-@media (max-width: 1023px) {
+@media screen and (max-width: 1023px) {
   .cabecera { flex-wrap: wrap; }
   .acciones { flex-wrap: wrap; }
   .datos div { flex-direction: column; gap: var(--space-4); }

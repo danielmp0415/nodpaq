@@ -19,7 +19,7 @@
 .capacidad { margin: 0; font: 400 14px/1.5 var(--font-mono); color: var(--color-neutral-600); }
 
 /* Teléfono: métricas de a dos y datos de la ruta en rejilla. */
-@media (max-width: 1023px) {
+@media screen and (max-width: 1023px) {
   .metricas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-12); }
   .grande { font-size: 36px; }
   .datos { flex-wrap: wrap; gap: var(--space-16) var(--space-24); }

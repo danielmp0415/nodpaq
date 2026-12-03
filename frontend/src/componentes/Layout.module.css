@@ -16,7 +16,7 @@
 .alternar { display: none; }
 
 /* Teléfono y tablet: el menú lateral pasa a barra arriba; el conductor lo ve siempre, los demás lo despliegan. */
-@media (max-width: 1023px) {
+@media screen and (max-width: 1023px) {
   .layout { flex-direction: column; }
   .barra { position: static; height: auto; width: auto; padding: var(--space-12) var(--space-16); gap: var(--space-8); }
   .plegable .barra { position: sticky; z-index: 5; max-height: 100dvh; }

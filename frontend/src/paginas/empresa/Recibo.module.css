@@ -1,22 +1,9 @@
-/* Recibo (09c): ticket de papel con separadores punteados. */
-.recibo { display: flex; gap: var(--space-24); align-items: flex-start; }
-.papel { display: flex; flex-direction: column; gap: var(--space-12); width: 560px; padding: var(--space-32); background: var(--color-base-blanco); }
-.titulo { display: flex; justify-content: space-between; align-items: baseline; font: 400 14px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-neutral-900); }
-.titulo strong { font: 700 25px/1.2 var(--font-mono); letter-spacing: 0; }
+/* Pestaña Recibo (09c): estado del pago y acciones arriba; debajo la factura (Factura.module.css). */
+.recibo { display: flex; flex-direction: column; gap: var(--space-16); }
 .tenue { margin: 0; font: 400 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
-.bloque { display: flex; flex-direction: column; gap: var(--space-8); padding-top: var(--space-12); border-top: 1px dashed var(--color-neutral-600); }
-.total { display: flex; gap: var(--space-8); align-items: center; font: 700 14px/1.4 var(--font-mono); letter-spacing: 0.08em; color: var(--color-neutral-900); }
-.total span:first-child { flex: 1; }
-.total span:nth-child(2) { font-size: 25px; letter-spacing: 0; }
-
-.lado { display: flex; flex-direction: column; gap: var(--space-12); align-items: flex-start; }
-.pago { display: flex; flex-direction: column; gap: var(--space-8); align-items: flex-start; }
+.lado { display: flex; flex-wrap: wrap; gap: var(--space-12); align-items: center; justify-content: space-between; max-width: 820px; }
+.pago { display: flex; flex-wrap: wrap; gap: var(--space-8); align-items: center; }
 
 @media print {
-  .imprimir, .pago button { display: none; }
-}
-
-@media (max-width: 1023px) {
-  .recibo { flex-direction: column; }
-  .papel { width: 100%; padding: var(--space-16); }
+  .lado { display: none; }
 }

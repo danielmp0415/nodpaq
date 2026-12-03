@@ -61,7 +61,8 @@ test("E2E-10 al corte la ruta se cierra con camión y conductor, y se emite la f
 
   await entrar(page, CUENTAS.cliente);
   await page.goto(`/empresa/pedidos/${s.a}/recibo`);
-  await expect(page.getByText("RECIBO-MANIFIESTO")).toBeVisible();
+  await expect(page.getByText("FACTURA", { exact: true })).toBeVisible();
+  await expect(page).toHaveTitle(new RegExp(`^Factura REC-\\d+ ${codigoPedido(s.a)}$`)); // nombre propio del PDF
   await expect(page.getByText("SE COBRA AL COMPLETAR LA RUTA")).toBeVisible();
 });
 
