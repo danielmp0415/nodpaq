@@ -42,7 +42,10 @@ function ModalSucursal({ sucursal, alGuardar, alCerrar }: PropsModal) {
       <form className={estilos.formulario} onSubmit={enviar} noValidate>
         <Campo etiqueta="Nombre" maxLength={100} value={nombre} onChange={(e) => setNombre(e.target.value)} error={errores.nombre} />
         <CampoDireccion etiqueta="Dirección de recogida" valor={punto} alCambiar={setPunto} error={errores.punto} />
-        {punto && <MapaPuntos puntos={[{ texto: "A", punto, alMover: setPunto }]} ayuda="Si el pin no está en el lugar exacto de recogida, arrástralo: es el origen de los pedidos de esta sucursal." />}
+        <MapaPuntos
+          puntos={punto ? [{ texto: "A", punto, alMover: setPunto }] : []}
+          ayuda={punto ? "Si el pin no está en el lugar exacto de recogida, arrástralo: es el origen de los pedidos de esta sucursal." : "Busca la dirección y aparecerá aquí el pin de recogida."}
+        />
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <div className={estilos.acciones}>
           <Boton type="button" variante="secundario" onClick={alCerrar}>Cancelar</Boton>

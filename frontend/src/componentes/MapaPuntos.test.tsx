@@ -39,6 +39,18 @@ describe("MapaPuntos", () => {
     expect(creados.mapas[0].setCenter).toHaveBeenCalledTimes(2);
   });
 
+  it("sin puntos muestra el país entero y sin pines; al elegir una dirección hace zoom a ella", async () => {
+    const { g, creados } = googleFalso();
+    cargar.mockResolvedValue(g);
+    const { rerender } = render(<MapaPuntos ayuda="Busca la dirección" puntos={[]} />);
+    await waitFor(() => expect(creados.mapas[0]?.setCenter).toHaveBeenCalledWith({ lat: 18.8, lng: -70.2 }));
+    expect(creados.mapas[0].setZoom).toHaveBeenCalledWith(7);
+    expect(creados.marcadores).toHaveLength(0);
+    rerender(<MapaPuntos ayuda="Arrastra el pin" puntos={[{ texto: "A", punto: origen, alMover: vi.fn() }]} />);
+    expect(creados.mapas[0].setZoom).toHaveBeenLastCalledWith(14);
+    expect(creados.marcadores).toHaveLength(1);
+  });
+
   it("si Google no carga no muestra nada", async () => {
     cargar.mockResolvedValue(null);
     const { container } = render(<MapaPuntos ayuda="Arrastra el pin" puntos={[{ texto: "A", punto: origen, alMover: vi.fn() }]} />);
