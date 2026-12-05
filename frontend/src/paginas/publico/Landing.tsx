@@ -4,7 +4,7 @@ import logoSinFondo from "../../assets/logo-sin-fondo.svg";
 import logo from "../../assets/logo.svg";
 import acuerdo from "../../assets/landing/acuerdo.jpg";
 import paquete from "../../assets/landing/paquete.jpg";
-import camionEstacionado from "../../assets/landing/camion-estacionado.jpg";
+import pedido from "../../assets/landing/pedido.jpg";
 import camionFrente from "../../assets/landing/camion-frente.jpg";
 import carreteraVacia from "../../assets/landing/carretera-vacia.jpg";
 import edificio from "../../assets/landing/edificio.jpg";
@@ -129,7 +129,7 @@ function Pasos() {
       <h2 className={estilos.centrado}>Tres pasos. El <span className={estilos.rojo}>motor de ruteo</span> hace el resto.</h2>
       <ol className={estilos.pasos}>
         <Paso paso={{ n: 1, titulo: "Crea tu pedido", texto: "Origen, destino, peso, volumen y fecha de recogida. Todo en una sola pantalla.",
-          children: <img className={estilos.foto} src={camionEstacionado} alt="Camión rojo estacionado listo para cargar" loading="lazy" /> }} />
+          children: <img className={estilos.foto} src={pedido} alt="Un dispensador de cinta sobre una caja de cartón sellada, lista para enviar" loading="lazy" /> }} />
         <Paso paso={{ n: 2, titulo: "Lo juntamos con otros pedidos", texto: "El motor busca la ruta compartida más barata entre camiones con espacio y fecha compatible.",
           children: <img className={estilos.foto} src={paquete} alt="Un repartidor acomoda cajas de varios envíos dentro de un camión" loading="lazy" /> }} />
         <Paso paso={{ n: 3, titulo: "Pagas solo tu parte", texto: "El costo de la ruta se reparte por ton-km entre los pedidos que la comparten. Cada cliente paga por lo que envía, no por el camión completo.",
