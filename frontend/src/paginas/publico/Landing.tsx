@@ -2,14 +2,14 @@ import { useEffect, useId, useState } from "react";
 import { Link, Navigate } from "react-router";
 import logoSinFondo from "../../assets/logo-sin-fondo.svg";
 import logo from "../../assets/logo.svg";
-import acuerdo from "../../assets/landing/acuerdo.jpg";
-import paquete from "../../assets/landing/paquete.jpg";
-import pedido from "../../assets/landing/pedido.jpg";
-import camionFrente from "../../assets/landing/camion-frente.jpg";
-import carreteraVacia from "../../assets/landing/carretera-vacia.jpg";
-import edificio from "../../assets/landing/edificio.jpg";
-import hero from "../../assets/landing/hero.jpg";
-import tormenta from "../../assets/landing/tormenta.jpg";
+import acuerdo from "../../assets/landing/acuerdo.webp";
+import paquete from "../../assets/landing/paquete.webp";
+import pedido from "../../assets/landing/pedido.webp";
+import camionFrente from "../../assets/landing/camion-frente.webp";
+import carreteraVacia from "../../assets/landing/carretera-vacia.webp";
+import edificio from "../../assets/landing/edificio.webp";
+import hero from "../../assets/landing/hero.webp";
+import tormenta from "../../assets/landing/tormenta.webp";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import estilos from "./Landing.module.css";
 
@@ -74,7 +74,7 @@ function Navegacion() {
 function Hero() {
   return (
     <header className={estilos.hero}>
-      <img className={estilos.fondo} src={hero} alt="Camión rojo de carga en una carretera bajo un cielo despejado" />
+      <img className={estilos.fondo} src={hero} fetchPriority="high" alt="Camión rojo de carga en una carretera bajo un cielo despejado" />
       <div className={estilos.mensajeHero}>
         <p className={estilos.lateral}>Carga compartida<br />en República Dominicana</p>
         <div className={estilos.titular}>

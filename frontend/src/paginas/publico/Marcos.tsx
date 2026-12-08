@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import logo from "../../assets/logo.svg";
-import camion from "../../assets/landing/camion-estacionado.jpg";
+import camion from "../../assets/landing/camion-estacionado.webp";
 import estilos from "./Marcos.module.css";
 
 function Marca() {
