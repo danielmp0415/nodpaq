@@ -240,7 +240,8 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.getByText("Transporte compartido · PED-0148")).toBeTruthy();
     expect(screen.getByText(/Ahorro vs. envío individual: RD\$ 510.17/)).toBeTruthy();
     // El PDF toma el nombre del título de la pestaña: uno distinto por factura.
-    expect(document.title).toBe("Factura REC-0142 PED-0148");
+    // El título lo pone un efecto que corre después de pintar: esperarlo (con la máquina cargada llega tarde).
+    await waitFor(() => expect(document.title).toBe("Factura REC-0142 PED-0148"));
     expect(within(fila("Subtotal")).getByText("RD$ 2,369.83")).toBeTruthy();
     expect(within(screen.getByText("ITBIS", { selector: "dt" }).parentElement!).getByText("RD$ 426.57")).toBeTruthy();
     expect(within(fila("TOTAL")).getByText("RD$ 2,796.40")).toBeTruthy();
