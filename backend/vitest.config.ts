@@ -15,6 +15,10 @@ function urlPruebas(mode: string): string {
   return `postgresql://${cred}@localhost:5432/${nombre}`;
 }
 
+// Hora de República Dominicana en las pruebas. Va aquí y no en el script de npm («TZ=… vitest» no corre en Windows);
+// los workers heredan el entorno de este proceso.
+process.env.TZ = "America/Santo_Domingo";
+
 export default defineConfig(({ mode }) => {
   process.env.DATABASE_URL = urlPruebas(mode); // lo lee también globalSetup, que corre fuera de test.env
   return { test: {

@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,13 +6,14 @@ import { prisma } from "../src/db.js";
 import { aHoraLocal, parsearFecha } from "../src/lib/fechas.js";
 import { usarProveedor } from "../src/ruteo/distancias.js";
 import { auth } from "./helpers.js";
+import { prismaCli } from "./prisma-cli.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
 const app = createApp();
 const initDir = resolve(process.env.DB_INIT_DIR ?? "../db/init");
 const aplicar = (archivo: string) =>
-  execFileSync("npx", ["prisma", "db", "execute", "--file", archivo, "--url", process.env.DATABASE_URL ?? ""], { stdio: "pipe" });
+  prismaCli(["db", "execute", "--file", archivo, "--url", process.env.DATABASE_URL ?? ""]);
 
 const CUENTAS = [
   ["andrea.cabrera@plataformalog.do", "ADMIN_PLATAFORMA"],

@@ -1,9 +1,9 @@
-import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
+import { prismaCli } from "./prisma-cli.js";
 
 function aplicarSql(archivo: string, url: string): void {
-  execFileSync("npx", ["prisma", "db", "execute", "--file", archivo, "--url", url], { stdio: "pipe" });
+  prismaCli(["db", "execute", "--file", archivo, "--url", url]);
 }
 
 // Recrea la BD de pruebas desde db/init (esquema 3FN) y carga los catálogos.

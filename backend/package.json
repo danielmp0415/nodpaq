@@ -10,7 +10,7 @@
     "db:pull": "prisma db pull && prisma generate",
     "prisma:studio": "prisma studio",
     "lint": "eslint . --max-warnings 0",
-    "test": "TZ=America/Santo_Domingo vitest run --coverage"
+    "test": "vitest run --coverage"
   },
   "dependencies": {
     "@prisma/client": "^6.0.0",
