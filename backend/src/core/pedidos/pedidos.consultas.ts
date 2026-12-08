@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
-import { EstadoPedido } from "../estados.js";
+import { EstadoPedido, EstadoUsuario } from "../estados.js";
 import type { Coordenada } from "../../ruteo/distancias.js";
 import { ventanaGuardada, type Ventana } from "../../ruteo/horario.js";
 import { pesoCobrable } from "../../ruteo/pricing.js";
@@ -39,9 +39,12 @@ export async function rutasDePedidos(ids: number[]): Promise<Map<number, number>
   return new Map(filas.map((f) => [f.id, f.rutaId!]));
 }
 
+// Una cuenta desactivada pierde el acceso también por correo (como requireAuth y correosAdminsPlataforma).
+const creadorActivo = { creadoPor: { estado: EstadoUsuario.ACTIVO } };
+
 /** Correo de quien creó cada pedido, con los pedidos de cada correo (para avisar una vez por persona). */
 export async function correosDeCreadores(ids: number[]): Promise<Map<string, number[]>> {
-  const filas = await prisma.pedido.findMany({ where: { id: { in: ids } }, select: { id: true, creadoPor: { select: { correo: true } } }, orderBy: { id: "asc" } });
+  const filas = await prisma.pedido.findMany({ where: { id: { in: ids }, ...creadorActivo }, select: { id: true, creadoPor: { select: { correo: true } } }, orderBy: { id: "asc" } });
   const porCorreo = new Map<string, number[]>();
   for (const f of filas) porCorreo.set(f.creadoPor.correo, [...(porCorreo.get(f.creadoPor.correo) ?? []), f.id]);
   return porCorreo;
@@ -136,6 +139,7 @@ export async function pendientesDeNotificar(hasta: Date): Promise<PedidoPorNotif
       fechaRecogida: { lte: hasta },
       rutaId: { not: null },
       notificaciones: { none: { tipo: "RECORDATORIO_RECOGIDA" } },
+      ...creadorActivo,
     },
     include: { creadoPor: { select: { correo: true, empresa: { select: { nombre: true } } } } },
     orderBy: { id: "asc" },

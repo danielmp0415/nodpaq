@@ -7,6 +7,7 @@ import { enviarCorreo } from "../src/lib/correo.js";
 import { cerrarRutasVencidas } from "../src/ruteo/cierre.service.js";
 import { usarProveedor } from "../src/ruteo/distancias.js";
 import { correoRecordatorio, enviarNotificacionesPendientes } from "../src/notificaciones/notificaciones.service.js";
+import { correosDeCreadores } from "../src/core/pedidos/pedidos.consultas.js";
 import { auth, crearCamion, crearEmpresa, crearTransportista, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
@@ -61,6 +62,14 @@ describe("enviarNotificacionesPendientes", () => {
     expect((await prisma.ruta.findFirstOrThrow()).estado).toBe("PROGRAMADA");
     expect(await prisma.notificacion.count()).toBe(0);
     expect(await enviarNotificacionesPendientes(diaAntes)).toEqual({ enviadas: 1, fallidas: 0 });
+  });
+
+  it("si quien creó el pedido fue desactivado no le llega el recordatorio (ni ningún aviso del pedido)", async () => {
+    const id = await pedidoCerrado();
+    await prisma.usuarioCliente.updateMany({ data: { estado: "INACTIVO" } });
+    expect(await enviarNotificacionesPendientes(diaAntes)).toEqual({ enviadas: 0, fallidas: 0 });
+    expect(enviarCorreo).not.toHaveBeenCalled();
+    expect((await correosDeCreadores([id])).size).toBe(0);
   });
 
   it("un pedido sin hora de recogida cuenta como fallida y no deja registro", async () => {
