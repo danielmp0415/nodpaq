@@ -2,5 +2,5 @@
 .primario { background: var(--color-primary-100); color: var(--color-primary-700); }
 .secundario { background: var(--color-secondary-100); color: var(--color-secondary-700); }
 .neutro { background: var(--color-neutral-100); color: var(--color-neutral-600); }
-.exito { background: color-mix(in srgb, var(--color-semantic-exito) 12%, white); color: var(--color-semantic-exito); }
-.peligro { background: color-mix(in srgb, var(--color-semantic-error) 12%, white); color: var(--color-semantic-error); }
+.exito { background: color-mix(in srgb, var(--color-semantic-exito) 12%, white); color: color-mix(in srgb, var(--color-semantic-exito) 85%, black); } /* oscurecido: sobre el fondo teñido no llegaba a 4.5:1 */
+.peligro { background: color-mix(in srgb, var(--color-semantic-error) 12%, white); color: color-mix(in srgb, var(--color-semantic-error) 85%, black); }

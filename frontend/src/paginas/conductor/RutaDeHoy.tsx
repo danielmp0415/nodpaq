@@ -129,7 +129,7 @@ export function RutaDeHoy() {
   const ruta = rutaDelConductor(datos, hoy());
   return ruta ? <Vista r={ruta} recargar={recargar} /> : (
     <div className={estilos.vacio}>
-      <p>No tienes rutas para hoy</p>
+      <h1>No tienes rutas para hoy</h1>
       <span>Cuando tu transportista te asigne una ruta para hoy, aparece aquí con sus paradas.</span>
       <Link to="/conductor/rutas">Ver mis próximas rutas</Link>
     </div>

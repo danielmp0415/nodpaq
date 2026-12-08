@@ -31,7 +31,7 @@ function Tabla({ lista }: { lista: TransportistaDTO[] }) {
   if (lista.length === 0) return <p className={propios.nota}>No hay transportistas en este estado.</p>;
   return (
     <table className={comun.tabla} aria-label="Transportistas">
-      <thead><tr><th>Nombre</th><th>RNC</th><th>Contacto</th><th>Correo</th><th>Camiones</th><th>Calificación</th><th>Solicitud</th><th><span hidden>Acciones</span></th></tr></thead>
+      <thead><tr><th>Nombre</th><th>RNC</th><th>Contacto</th><th>Correo</th><th>Camiones</th><th>Calificación</th><th>Solicitud</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
       <tbody>{lista.map((t) => <Fila key={t.id} t={t} />)}</tbody>
     </table>
   );

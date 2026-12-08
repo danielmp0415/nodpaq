@@ -107,7 +107,7 @@ export function Layout() {
 
   return (
     <div className={`${estilos.layout} ${plegable ? estilos.plegable : ""} ${abierto ? estilos.abierto : ""}`}>
-      <aside className={estilos.barra}>
+      <aside className={estilos.barra} aria-label="Menú lateral">
         <Marca plegable={plegable} abierto={abierto} alternar={() => setAbierto(!abierto)} />
         <nav className={estilos.menu}>
           {MENUS[usuario.rol].map((m) => (

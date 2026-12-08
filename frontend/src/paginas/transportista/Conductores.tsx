@@ -119,7 +119,7 @@ function Tabla({ conductores, asignar, alternar }: PropsTabla) {
   return (
     <div className={tablas.tarjeta}>
       <table className={tablas.tabla}>
-        <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Ruta actual</th><th>Camión</th><th>Calificación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
+        <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Ruta actual</th><th>Camión</th><th>Calificación</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
         <tbody>{conductores.map((c) => <Fila key={c.id} c={c} asignar={() => asignar(c)} alternar={() => alternar(c)} />)}</tbody>
       </table>
     </div>

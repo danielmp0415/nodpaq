@@ -28,7 +28,7 @@ function Encabezado({ pedido, recargar }: { pedido: PedidoDTO; recargar: () => v
   const base = `${lista}/${pedido.id}`;
   return (
     <div className={estilos.cabecera}>
-      <nav className={estilos.migas}><Link to={lista}>Pedidos</Link><span>›</span><span className={estilos.codigo}>{codigoPedido(pedido.id)}</span></nav>
+      <nav className={estilos.migas} aria-label="Ruta de navegación"><Link to={lista}>Pedidos</Link><span>›</span><span className={estilos.codigo}>{codigoPedido(pedido.id)}</span></nav>
       <header className={estilos.encabezado}>
         <div className={estilos.titulo}>
           <h1>{codigoPedido(pedido.id)}</h1>

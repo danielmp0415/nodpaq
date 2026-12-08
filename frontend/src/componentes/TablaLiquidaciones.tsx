@@ -38,7 +38,7 @@ export function TablaLiquidaciones({ lista, conTransportista = false, seleccion 
     <div className={estilos.desplazable}>
       <table className={comun.tabla} aria-label="Liquidaciones">
         <thead><tr>
-          {seleccion && <th><span hidden>Elegir</span></th>}
+          {seleccion && <th><span className="solo-lector">Elegir</span></th>}
           {conTransportista && <th>Transportista</th>}
           <th>Ruta</th><th>Fecha</th><th className={comun.derecha}>Bruto</th><th className={comun.derecha}>Comisión</th><th className={comun.derecha}>Neto</th><th>Estado</th>
         </tr></thead>

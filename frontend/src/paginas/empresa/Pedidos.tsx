@@ -108,7 +108,7 @@ function Tabla({ pedidos, conSucursal, pagina, ir, alCancelar }: PropsTabla) {
   return (
     <div className={estilos.tarjeta}>
       <table className={estilos.tabla}>
-        <thead><tr>{titulos.map((c) => <th key={c}>{c}</th>)}<th className={estilos.derecha}>Precio</th><th><span hidden>Acciones</span></th></tr></thead>
+        <thead><tr>{titulos.map((c) => <th key={c}>{c}</th>)}<th className={estilos.derecha}>Precio</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
         <tbody>
           {visibles.map((p) => <Fila key={p.id} p={p} columnas={{ conSucursal, conRuta }} menu={menu(p.id)} cancelar={cancelable(p)} />)}
           {pedidos.length === 0 && <tr><td colSpan={titulos.length + 2} className={estilos.vacioFiltros}>Ningún pedido coincide con los filtros.</td></tr>}

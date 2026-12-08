@@ -85,7 +85,7 @@ function Tabla({ lista, editar, alternar }: PropsTabla) {
   return (
     <div className={tablas.tarjeta}>
       <table className={tablas.tabla}>
-        <thead><tr><th>Usuario</th><th>Sucursal</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
+        <thead><tr><th>Usuario</th><th>Sucursal</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
         <tbody>{lista.map((o) => <Fila key={o.id} o={o} editar={() => editar(o)} alternar={() => alternar(o)} />)}</tbody>
       </table>
     </div>

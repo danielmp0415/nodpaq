@@ -135,7 +135,7 @@ function VistaPrevia({ f, cotizacion }: { f: Formulario; cotizacion: Cotizacion 
     ["Recogida", fecha ? fechaLarga(fecha) : "—"],
   ];
   return (
-    <aside className={`${estilos.tarjeta} ${estilos.lateral}`}>
+    <aside className={`${estilos.tarjeta} ${estilos.lateral}`} aria-label="Resumen del pedido">
       <p className={estilos.rotulo}>VISTA PREVIA EN VIVO</p>
       <p className={estilos.subtitulo}>{`${corto(f.origen)} – ${corto(f.destino)}`}</p>
       {filas.map(([k, v]) => <div key={k} className={estilos.dato}><span>{k}</span><span>{v}</span></div>)}
@@ -185,7 +185,7 @@ export function NuevoPedido() {
   if (enviando) return <EvaluandoRutas fecha={formulario.f.valores.fecha} />;
   return (
     <div className={estilos.pagina}>
-      <nav className={estilos.migas}><Link to="/empresa/pedidos">Pedidos</Link><span>›</span><strong>Nuevo pedido</strong></nav>
+      <nav className={estilos.migas} aria-label="Ruta de navegación"><Link to="/empresa/pedidos">Pedidos</Link><span>›</span><strong>Nuevo pedido</strong></nav>
       <header><h1>Nuevo pedido</h1><p>Completa los datos y buscamos la ruta compartida más barata.</p></header>
       <div className={estilos.columnas}>
         <form className={`${estilos.tarjeta} ${estilos.formulario}`} onSubmit={enviar} noValidate>

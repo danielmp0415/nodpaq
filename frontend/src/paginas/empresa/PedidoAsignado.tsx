@@ -23,7 +23,7 @@ function Horario({ pedido: { horaRecogidaEstimada: estimada, ventanaRecogida: v 
 
 function Precio({ pedido }: { pedido: PedidoDTO }) {
   return (
-    <aside className={`${estilos.tarjeta} ${estilos.lateral}`}>
+    <aside className={`${estilos.tarjeta} ${estilos.lateral}`} aria-label="Resumen del pedido">
       <p className={estilos.rotulo}>PRECIO</p>
       <div className={estilos.precio}><span>{moneda(pedido.precioCotizado)}</span><Insignia tono="secundario" texto={insigniaPrecio(pedido.estado)} /></div>
       <p className={estilos.fijo}>{textoPrecio(pedido.estado)}</p>
@@ -64,7 +64,7 @@ export function PedidoAsignado() {
   const estado = estadoPedido(pedido.estado);
   return (
     <div className={estilos.pagina}>
-      <nav className={estilos.migas}><Link to="/empresa/pedidos">Pedidos</Link><span>›</span><span className={estilos.mono}>{codigoPedido(id)}</span></nav>
+      <nav className={estilos.migas} aria-label="Ruta de navegación"><Link to="/empresa/pedidos">Pedidos</Link><span>›</span><span className={estilos.mono}>{codigoPedido(id)}</span></nav>
       <header><h1>Pedido asignado</h1><p>Tu pedido ya tiene ruta y camión.</p></header>
       <div className={estilos.columnas}>
         <section className={`${estilos.tarjeta} ${estilos.formulario}`}>

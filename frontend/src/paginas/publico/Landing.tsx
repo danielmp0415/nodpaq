@@ -206,7 +206,8 @@ export function Landing() {
   if (usuario) return <Navigate to={panelDeRol(usuario.rol)} replace />;
   return (
     <div className={estilos.landing}>
-      <Navegacion /><Hero /><Problema /><Pasos /><Perfiles /><Preguntas /><Cierre />
+      <Navegacion />
+      <main><Hero /><Problema /><Pasos /><Perfiles /><Preguntas /><Cierre /></main>
     </div>
   );
 }

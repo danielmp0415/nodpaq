@@ -92,7 +92,7 @@ const FilaSucursal = ({ s }: { s: SucursalPanel }) => (
 const PorSucursal = ({ filas }: { filas: SucursalPanel[] }) => (
   <Seccion titulo="Por sucursal" texto="Gasto y pedidos de este mes." accion={<Link to="/empresa/sucursales" className={comun.enlace}>Administrar sucursales</Link>}>
     <table className={comun.tabla} aria-label="Por sucursal">
-      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={comun.derecha}>Gasto del mes</th><th className={comun.derecha}>Ahorro</th><th><span hidden>Acciones</span></th></tr></thead>
+      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={comun.derecha}>Gasto del mes</th><th className={comun.derecha}>Ahorro</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
       <tbody>{filas.map((s) => <FilaSucursal key={s.id} s={s} />)}</tbody>
     </table>
   </Seccion>

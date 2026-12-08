@@ -51,7 +51,7 @@ export function TablaRutas({ rutas, conIncidencia, vacio = "No hay rutas asignad
   return (
     <>
       <table className={comun.tabla} aria-label={rotulo}>
-        <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span hidden>Acciones</span></th></tr></thead>
+        <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
         <tbody>{rutas.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA).map((r) => <Fila key={r.id} r={r} incidente={conIncidencia?.has(r.id) ?? false} />)}</tbody>
       </table>
       <Paginacion pagina={actual} total={rutas.length} porPagina={POR_PAGINA} ir={setPagina} />

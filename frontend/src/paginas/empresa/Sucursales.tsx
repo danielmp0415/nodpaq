@@ -60,7 +60,7 @@ function Tabla({ sucursales, editar }: { sucursales: Sucursal[]; editar: (s: Suc
   return (
     <div className={tablas.tarjeta}>
       <table className={tablas.tabla}>
-        <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos del mes</th><th><span hidden>Acciones</span></th></tr></thead>
+        <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos del mes</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
         <tbody>
           {sucursales.map((s) => (
             <tr key={s.id}>
