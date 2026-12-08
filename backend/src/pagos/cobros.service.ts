@@ -39,7 +39,7 @@ export const cobrarFactura = (facturaId: number, opciones: { simularFallo?: bool
 export async function cobrarRutaCompletada(rutaId: number): Promise<void> {
   const ruta = await prisma.ruta.findUnique({ where: { id: rutaId }, select: { estado: true } });
   if (ruta?.estado !== EstadoRuta.COMPLETADA) return;
-  const facturas = await prisma.factura.findMany({ where: { pedido: { rutaId }, estado: EstadoFactura.EMITIDA }, select: { id: true } });
+  const facturas = await prisma.factura.findMany({ where: { pedido: { rutaId }, estado: { in: COBRABLES } }, select: { id: true } });
   for (const { id } of facturas) {
     try {
       await cobrarFactura(id);

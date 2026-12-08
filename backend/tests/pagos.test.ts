@@ -104,6 +104,35 @@ describe("POST /pedidos/:id/factura/pagar", () => {
     expect(otra.body).toEqual({ error: "La factura no tiene un cobro pendiente" });
   });
 
+  it("antes de la entrega no se puede pagar (ni simular fallo): la factura sigue EMITIDA y se cobra al completar", async () => {
+    const p = await cerrado();
+    const r = await pagar(p.id, { simularFallo: true });
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ error: "La factura se cobra al completar la ruta" });
+    expect(await factura(p.id)).toMatchObject({ estado: "EMITIDA", pago: null });
+    await completar(p.id);
+    expect(await factura(p.id)).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
+  });
+
+  it("al completar la ruta también se cobra una factura que ya estaba PENDIENTE_PAGO", async () => {
+    const p = await cerrado();
+    await prisma.factura.updateMany({ where: { pedidoId: p.id }, data: { estado: "PENDIENTE_PAGO" } });
+    await completar(p.id);
+    expect(await factura(p.id)).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
+  });
+
+  it("cancelar un pedido con la factura ya pagada → 409 sin tocar el pago ni cobrar otra vez", async () => {
+    const p = await cerrado();
+    await prisma.factura.updateMany({ where: { pedidoId: p.id }, data: { estado: "PAGADA" } });
+    const cobrar = vi.fn((d: Parameters<typeof pasarelaSimulada.cobrar>[0]) => pasarelaSimulada.cobrar(d));
+    usarPasarela({ ...pasarelaSimulada, cobrar });
+    const r = await request(app).post(`/pedidos/${p.id}/cancelar`).set(auth(cliente.token));
+    expect(r.status).toBe(409);
+    expect(cobrar).not.toHaveBeenCalled();
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id: p.id } })).estado).not.toBe("CANCELADO");
+    expect((await factura(p.id)).estado).toBe("PAGADA");
+  });
+
   it("sin factura → 409; pedido ajeno → 404; transportista → 403; cuerpo inválido → 400", async () => {
     const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
     const p = (r.body as { pedido: Pedido }).pedido;

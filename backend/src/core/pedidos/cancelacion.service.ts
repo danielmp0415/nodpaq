@@ -38,6 +38,9 @@ async function ajustarRuta(tx: Prisma.TransactionClient, a: Ajuste): Promise<voi
 
 /** La factura del pedido pasa a ser el cargo por cancelar; sin cargo, la que hubiera queda ANULADA. */
 async function facturarCargo(tx: Prisma.TransactionClient, { pedidoId, cargo, ahora }: { pedidoId: number; cargo: Cargo; ahora: Date }): Promise<number | null> {
+  // shortcut: sin reembolsos; una factura ya pagada no se reemplaza por el cargo (se perdería el pago y se cobraría de nuevo).
+  const previa = await tx.factura.findUnique({ where: { pedidoId }, select: { estado: true } });
+  if (previa?.estado === EstadoFactura.PAGADA) throw new AppError(409, "El pedido ya está pagado: no se puede cancelar");
   if (cargo.monto === 0) {
     await tx.factura.updateMany({ where: { pedidoId }, data: { estado: EstadoFactura.ANULADA } });
     return null;

@@ -1,6 +1,8 @@
 import { cobrarFactura } from "../../pagos/cobros.service.js";
 import { prisma } from "../../db.js";
 import { facturaDePedido } from "../../ruteo/rutas.consultas.js";
+import { AppError } from "../../http/errores.js";
+import { EstadoPedido } from "../estados.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { obtenerPedidoVisible } from "./pedidos.service.js";
 
@@ -30,6 +32,9 @@ export type FacturaDTO = Awaited<ReturnType<typeof facturaDelPedido>>;
 /** Reintento de pago desde la pantalla de la pasarela simulada; devuelve la factura con su nuevo estado. */
 export async function pagarFactura(u: UsuarioSesion, pedidoId: number, simularFallo: boolean): Promise<FacturaDTO> {
   const pedido = await obtenerPedidoVisible(u, pedidoId);
+  // Antes de la entrega la factura se cobra sola al completar la ruta. Pagar antes permitía sacarla de ese
+  // cobro (con un intento fallido) o cancelar un pedido ya pagado y que se reescribiera su factura.
+  if (pedido.estado !== EstadoPedido.ENTREGADO && pedido.estado !== EstadoPedido.CANCELADO) throw new AppError(409, "La factura se cobra al completar la ruta");
   const { id } = await facturaDePedido(pedidoId, pedido.rutaId);
   await cobrarFactura(id, { simularFallo });
   return facturaDelPedido(u, pedidoId);
