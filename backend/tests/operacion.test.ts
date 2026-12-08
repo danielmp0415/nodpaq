@@ -15,7 +15,11 @@ import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuev
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
 const app = createApp();
-const FOTO = "data:image/jpeg;base64," + Buffer.from("jpeg-falso").toString("base64");
+// Archivos con la firma real de JPEG/PNG (el backend revisa los bytes iniciales, no solo el prefijo).
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const png = (cuerpo: Buffer) => "data:image/png;base64," + Buffer.concat([PNG, cuerpo]).toString("base64");
+const FOTO = "data:image/jpeg;base64," + Buffer.concat([JPEG, Buffer.from("jpeg-falso")]).toString("base64");
 const cercano = {
   origen: { direccion: "Calle A", provincia: "Santo Domingo", lat: 18.49, lng: -69.955 },
   destino: { direccion: "Calle B", provincia: "Santo Domingo", lat: 18.545, lng: -69.91 },
@@ -170,7 +174,7 @@ describe("recogida y entrega", () => {
     expect(auth413.body).toEqual({ error: "La solicitud es demasiado grande" });
     const enorme = await entregar(id, { foto: "data:image/png;base64," + "A".repeat(16 * 1024 * 1024) });
     expect(enorme.status).toBe(413);
-    expect((await entregar(id, { foto: "data:image/png;base64," + Buffer.alloc(1024 * 1024).toString("base64") })).status).toBe(204);
+    expect((await entregar(id, { foto: png(Buffer.alloc(1024 * 1024)) })).status).toBe(204);
   });
 
   it("sin token, la entrega responde 401 antes de leer el cuerpo (ni 413 ni parseo de 15 MB)", async () => {
@@ -191,7 +195,7 @@ describe("recogida y entrega", () => {
   it("PNG se sirve como image/png; las fotos FIRMA o DANO no cuentan como foto de entrega", async () => {
     const { id } = await cerrado();
     await recoger(id);
-    await entregar(id, { foto: "data:image/png;base64," + Buffer.from("png-falso").toString("base64") });
+    await entregar(id, { foto: png(Buffer.from("png-falso")) });
     expect((await get(`/pedidos/${id}/foto-entrega`)).headers["content-type"]).toBe("image/png");
     await prisma.fotoEntrega.updateMany({ data: { tipo: "FIRMA" } });
     expect((await get(`/pedidos/${id}/foto-entrega`)).status).toBe(404);
@@ -212,8 +216,9 @@ describe("recogida y entrega", () => {
   it("foto que no es JPG/PNG o > 10 MB → 400; recibidoPor vacío → 400; nada en disco", async () => {
     const { id } = await cerrado();
     await recoger(id);
-    const grande = "data:image/png;base64," + Buffer.alloc(10 * 1024 * 1024 + 1).toString("base64");
-    for (const foto of ["data:image/gif;base64,R0lG", grande, "data:image/png;base64,"]) {
+    const grande = png(Buffer.alloc(10 * 1024 * 1024 + 1 - PNG.length));
+    const html = "data:image/jpeg;base64," + Buffer.from("<html>no soy imagen</html>").toString("base64");
+    for (const foto of ["data:image/gif;base64,R0lG", grande, "data:image/png;base64,", html]) {
       const r = await entregar(id, { foto });
       expect(r.status).toBe(400);
       expect(r.body).toEqual({ error: "La foto debe ser JPG o PNG de hasta 10 MB" });

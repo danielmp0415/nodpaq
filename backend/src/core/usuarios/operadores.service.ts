@@ -43,7 +43,9 @@ export async function cambiarOperador({ empresaId, id }: Alcance, d: CambioOpera
   return prisma.$transaction(async (tx) => {
     const u = await tx.usuarioCliente.update({ where: { id }, data: { sucursalId: d.sucursalId, estado }, select });
     // shortcut: la sucursal viaja en el token y por eso se revoca la sesión; si molesta, que requireAuth la lea de la fila.
-    if (d.sucursalId !== undefined && d.sucursalId !== actual.sucursalId) await revocarSesiones({ tabla: "cliente", id }, tx);
+    // Al desactivar también: si luego lo reactivan, sus tokens viejos no deben volver a valer.
+    const cambiaSucursal = d.sucursalId !== undefined && d.sucursalId !== actual.sucursalId;
+    if (cambiaSucursal || estado === EstadoUsuario.INACTIVO) await revocarSesiones({ tabla: "cliente", id }, tx);
     return dto(u);
   });
 }

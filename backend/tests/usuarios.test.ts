@@ -81,6 +81,7 @@ describe("operadores de la empresa", () => {
     expect((await perfil(nuevo)).status).toBe(401);
     expect((await login("ana@ozama.do", "nueva12345")).status).toBe(401);
     await cambiar({ activo: true });
+    expect((await perfil(nuevo)).status).toBe(401); // el token de antes de desactivarlo no revive
     expect((await login("ana@ozama.do", "nueva12345")).status).toBe(200);
   });
 
@@ -135,6 +136,17 @@ describe("conductores del transportista", () => {
     expect(await buscarCamionDisponible(busqueda)).toBeNull();
     expect((await activo(t.token, id, true)).status).toBe(204);
     expect(await buscarCamionDisponible(busqueda)).toMatchObject({ conductorId: id });
+  });
+
+  it("al desactivar un conductor su token deja de valer, también si luego lo reactivan", async () => {
+    const t = await crearTransportista(app);
+    const { id } = (await request(app).post("/conductores").set(auth(t.token)).send(conductor())).body as { id: number };
+    const { token } = await aceptarInvitacion("luis@carga.do");
+    const rutas = () => request(app).get("/rutas").set(auth(token));
+    expect((await rutas()).status).toBe(200);
+    await activo(t.token, id, false);
+    await activo(t.token, id, true);
+    expect((await rutas()).status).toBe(401);
   });
 
   it("solo sus propios conductores, y solo los que tienen usuario", async () => {

@@ -45,5 +45,7 @@ export async function activarConductor({ transportistaId, id }: Alcance, activo:
   if (!activo && (await prisma.ruta.count({ where: { conductorId: id, estado: { in: PENDIENTES } } })) > 0) {
     throw new AppError(409, "Tiene rutas sin completar; reasígnalas antes de desactivarlo");
   }
-  await prisma.usuarioTransportista.update({ where: { id: c.usuario.id }, data: { estado: activo ? EstadoUsuario.ACTIVO : EstadoUsuario.INACTIVO } });
+  // Al desactivar se invalidan sus tokens: si luego lo reactivan, los viejos no deben volver a valer.
+  const data = activo ? { estado: EstadoUsuario.ACTIVO } : { estado: EstadoUsuario.INACTIVO, versionSesion: { increment: 1 } };
+  await prisma.usuarioTransportista.update({ where: { id: c.usuario.id }, data });
 }
