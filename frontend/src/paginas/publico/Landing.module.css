@@ -63,7 +63,7 @@
 .perfiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-24); }
 .perfil { position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: flex-start; gap: var(--space-16); min-height: 560px; padding: var(--space-48); overflow: hidden; border-radius: var(--radio-foto); color: var(--color-base-blanco); isolation: isolate; }
 .perfil img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
-.perfil::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 30%, rgb(21 24 30 / 0.85) 100%); }
+.perfil::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, transparent 20%, rgb(21 24 30 / 0.6) 50%, rgb(21 24 30 / 0.9) 100%); }
 .perfil h3 { margin: 0; font: 600 40px/1.1 var(--font-sans); letter-spacing: -0.025em; }
 .perfil p { max-width: 40ch; margin: 0; font: 400 18px/1.5 var(--font-sans); }
 
@@ -82,7 +82,7 @@
 
 .cta { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-32); min-height: 560px; padding: var(--space-96) var(--gutter); text-align: center; color: var(--color-base-blanco); isolation: isolate; }
 .cta::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(21 24 30 / 0.68); }
-.cta h2 { max-width: 16ch; margin: 0; font: 600 clamp(40px, 5.6vw, 88px)/0.98 var(--font-sans); letter-spacing: -0.04em; }
+.cta h2 { max-width: 16ch; margin: 0; text-wrap: balance; font: 600 clamp(40px, 5.6vw, 88px)/0.98 var(--font-sans); letter-spacing: -0.04em; }
 
 .pie { display: flex; align-items: center; justify-content: space-between; gap: var(--space-24); padding: var(--space-32) var(--gutter); background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
 .pie p { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-100); }
@@ -107,6 +107,7 @@
   .cuenta { gap: var(--space-16); }
   .cuenta .pastilla { min-height: 44px; padding: 0 var(--space-16); font-size: 15px; } /* que quepa junto a «Iniciar sesión» */
   .hero { padding-top: 110px; padding-bottom: var(--space-32); }
+  .titular h1 { font-size: min(9.6vw, 64px); } /* «Comparte el camión.» en una línea desde 360 px */
   .hero .fondo { object-position: 40% 100%; }
   .hero::before { background: linear-gradient(180deg, rgb(4 37 42 / 0.5) 0%, transparent 35%, rgb(21 24 30 / 0.75) 72%, rgb(21 24 30 / 0.95) 90%); }
   .datoHero { display: none; }
