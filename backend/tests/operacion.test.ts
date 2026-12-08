@@ -77,7 +77,7 @@ describe("recogida y entrega", () => {
     expect(foto.headers["content-type"]).toBe("image/jpeg");
     expect(await prisma.fotoEntrega.findMany({ select: { tipo: true } })).toEqual([{ tipo: "CARGA" }]);
     expect(foto.headers["x-content-type-options"]).toBe("nosniff");
-    expect((foto.body as Buffer).toString()).toBe("jpeg-falso");
+    expect(foto.body as Buffer).toEqual(Buffer.concat([JPEG, Buffer.from("jpeg-falso")]));
     const ruta = await prisma.ruta.findUniqueOrThrow({ where: { id: rutaId } });
     expect(ruta).toMatchObject({ estado: "COMPLETADA", llegadaReal: expect.any(Date) as Date });
     expect(asuntos()).toEqual([`Recogimos tu pedido PED-${pad(id)}`, `Tu pedido PED-${pad(id)} fue entregado`]);
