@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { cargarGoogle } from "../lib/google";
 import { googleFalso } from "../test/googleFalso";
 import { paradasFalsas } from "../test/pedido";
@@ -40,7 +40,8 @@ describe("MapaRuta: carga", () => {
     const creados = conGoogle();
     await montarListo();
     expect(creados.mapas[0].opciones).toMatchObject({ mapId: "DEMO_MAP_ID", gestureHandling: "cooperative", fullscreenControl: false });
-    expect(creados.marcadores).toHaveLength(4);
+    // Los marcadores se dibujan en un efecto posterior al botón: esperarlos (con la máquina cargada llegan tarde).
+    await waitFor(() => expect(creados.marcadores).toHaveLength(4));
     expect(creados.mapas[0].fitBounds).toHaveBeenCalledTimes(1);
   });
 
@@ -61,7 +62,7 @@ describe("MapaRuta: interacción", () => {
     const { rerender } = await montarListo();
     rerender(<MapaRuta paradas={paradasFalsas.slice(0, 3)} />);
     expect(creados.mapas).toHaveLength(1);
-    expect(creados.marcadores.filter((m) => m.map !== null)).toHaveLength(3);
+    await waitFor(() => expect(creados.marcadores.filter((m) => m.map !== null)).toHaveLength(3));
   });
 
   it("pantalla completa: un dedo mueve el mapa, reencuadra sin recrear marcadores y Esc sale", async () => {
