@@ -38,15 +38,26 @@ camionesRouter.get("/", async (req, res) => {
   res.json(filas.map(dto));
 });
 
-/** 404 si el camión no es del transportista; 409 si la nueva capacidad queda por debajo de la carga de una ruta no completada. Todo en una transacción. */
+const pendiente = (clave: string) => ({ camionPlaca: clave, estado: { notIn: [EstadoRuta.COMPLETADA, EstadoRuta.CANCELADA] } });
+
+/**
+ * 404 si el camión no es del transportista. 409 si cambia el costo por km con una ruta pendiente
+ * (se recotizarían pedidos ya cotizados de otras empresas) o si la nueva capacidad queda por debajo
+ * de la carga de una ruta pendiente. Todo en una transacción.
+ */
 async function actualizarCamion(clave: string, transportistaId: number, datos: z.infer<typeof cambios>): Promise<Camion> {
   return prisma.$transaction(async (tx) => {
-    if (!(await tx.camion.findFirst({ where: { placa: clave, transportistaId }, select: { placa: true } }))) throw new AppError(404, "Camión no encontrado");
+    const actual = await tx.camion.findFirst({ where: { placa: clave, transportistaId }, select: { costoPorKm: true } });
+    if (!actual) throw new AppError(404, "Camión no encontrado");
+    // El formulario reenvía el costo aunque no cambie: solo cuenta si cambia el valor guardado (2 decimales).
+    const cambiaCosto = datos.costoPorKm !== undefined && !actual.costoPorKm.equals(new Prisma.Decimal(datos.costoPorKm).toDecimalPlaces(2));
+    if (cambiaCosto && (await tx.ruta.findFirst({ where: pendiente(clave), select: { id: true } })))
+      throw new AppError(409, "No se puede cambiar el costo por km mientras el camión tenga rutas pendientes");
     const excedidas = [
       ...(datos.capacidadPesoKg === undefined ? [] : [{ pesoOcupadoKg: { gt: datos.capacidadPesoKg } }]),
       ...(datos.capacidadVolumenM3 === undefined ? [] : [{ volumenOcupadoM3: { gt: datos.capacidadVolumenM3 } }]),
     ];
-    const ruta = excedidas.length === 0 ? null : await tx.ruta.findFirst({ where: { camionPlaca: clave, estado: { notIn: [EstadoRuta.COMPLETADA, EstadoRuta.CANCELADA] }, OR: excedidas } });
+    const ruta = excedidas.length === 0 ? null : await tx.ruta.findFirst({ where: { ...pendiente(clave), OR: excedidas } });
     if (ruta) throw new AppError(409, "La capacidad es menor que la carga de una ruta pendiente de este camión");
     return tx.camion.update({ where: { placa: clave }, data: datos });
   });

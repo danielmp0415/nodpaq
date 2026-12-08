@@ -66,6 +66,22 @@ describe("camiones", () => {
     expect((await patch({ capacidadPesoKg: 100 })).status).toBe(200);
   });
 
+  it("PATCH del costo por km con una ruta pendiente → 409 (no recotiza pedidos ya cotizados); mismo costo o ruta completada → 200", async () => {
+    const f = await flota();
+    const data = { origenProvincia: "A", destinoProvincia: "B", fechaSalida: new Date(), llegadaEstimada: new Date(), tarifaKg: 1, tarifaM3: 1, camionPlaca: f.c1.placa, conductorId: f.conductor.id };
+    const ruta = await prisma.ruta.create({ data: { ...data, estado: "ABIERTA" } });
+    const patch = (body: object) => request(app).patch(`/camiones/${f.c1.placa}`).set(auth(f.token)).send(body);
+    const r = await patch({ costoPorKm: 50000 });
+    expect(r.status).toBe(409);
+    expect((await obtenerCamion(f.c1.placa)).costoPorKm).toBe(5000);
+    // El formulario reenvía el costo sin cambios junto con la capacidad.
+    expect((await patch({ costoPorKm: 5000, capacidadPesoKg: 6000 })).status).toBe(200);
+    await prisma.ruta.update({ where: { id: ruta.id }, data: { estado: "PROGRAMADA" } });
+    expect((await patch({ costoPorKm: 50000 })).status).toBe(409);
+    await prisma.ruta.update({ where: { id: ruta.id }, data: { estado: "COMPLETADA" } });
+    expect((await patch({ costoPorKm: 50000 })).body).toMatchObject({ costoPorKm: 50000 });
+  });
+
   it("no lista camiones de otro transportista", async () => {
     const a = await crearTransportista(app);
     const b = await crearTransportista(app);

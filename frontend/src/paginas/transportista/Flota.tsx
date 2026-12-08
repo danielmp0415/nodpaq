@@ -60,7 +60,7 @@ function ModalCamion({ camion, alGuardar, alCerrar }: PropsModal) {
     <Modal titulo={camion ? `Editar camión ${camion.placa}` : "Registrar camión"} abierto alCerrar={alCerrar}>
       <form className={estilos.formulario} onSubmit={enviar} noValidate>
         <Campos t={t} errores={errores} cambiar={setT} fijarPlaca={!!camion} />
-        {camion && <p className={estilos.nota}>Los cambios de capacidad aplican a rutas nuevas; no cambian las que ya están asignadas.</p>}
+        {camion && <p className={estilos.nota}>Los cambios de capacidad aplican a rutas nuevas. El costo por km solo se puede cambiar cuando el camión no tiene rutas pendientes.</p>}
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <div className={estilos.acciones}>
           <Boton type="button" variante="secundario" onClick={alCerrar}>Cancelar</Boton>
