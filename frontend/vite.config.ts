@@ -10,6 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    pool: "vmThreads", // un jsdom por worker y no por archivo: la suite tarda menos y falla menos con la máquina cargada
     env: { TZ: "America/Santo_Domingo", NODE_ENV: "test" }, // TZ: fechas; NODE_ENV: React no carga su build de producción
     testTimeout: 15000,
     setupFiles: ["src/test/setup.ts"],

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { rutas } from "../../rutas";
 import { SesionProvider } from "../../sesion/sesion";
@@ -41,7 +41,7 @@ describe("Landing", () => {
 
   it("con sesión, / redirige al panel del rol", async () => {
     const { router } = await montarConSesion("CONDUCTOR", "/");
-    expect(router.state.location.pathname).toBe("/conductor");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
   });
 
   it("mientras carga la sesión muestra 'Cargando…' y no la landing", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Rol } from "../api/tipos";
 import { montarConSesion } from "../test/montar";
@@ -49,7 +49,7 @@ describe("Layout", () => {
     const { router } = await montarConSesion("CONDUCTOR", "/conductor");
     await userEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
     expect(localStorage.getItem("token")).toBeNull();
-    expect(router.state.location.pathname).toBe("/login");
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
   });
 
   it("ADMIN_TRANSPORTISTA pendiente ve la franja de aprobación", async () => {
