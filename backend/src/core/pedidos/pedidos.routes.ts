@@ -2,6 +2,7 @@ import express, { Router } from "express";
 import { AppError } from "../../http/errores.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
+import { limitar } from "../../http/limite.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, fotoDeEntrega } from "./operacion.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
@@ -21,7 +22,10 @@ pedidosRouter.post("/", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res
   res.status(201).json(await crearPedido(req.usuario, esquemaNuevoPedido.parse(req.body)));
 });
 
-pedidosRouter.post("/cotizacion", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res) => {
+// Cada cotización pide distancias a Google (de pago): tope por empresa para que nadie gaste la cuota de todos.
+const cotizaciones = limitar({ max: 30, ventanaMs: 15 * 60_000, mensaje: "Demasiadas cotizaciones; espera unos minutos", clave: (req) => `empresa:${req.usuario.clienteId ?? -1}` });
+
+pedidosRouter.post("/cotizacion", requireAuth("ADMIN_CLIENTE", "CLIENTE"), cotizaciones, async (req, res) => {
   res.json(await cotizarPedido(req.usuario, esquemaNuevoPedido.parse(req.body)));
 });
 

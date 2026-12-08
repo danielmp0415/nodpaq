@@ -337,4 +337,14 @@ describe("ventanas horarias", () => {
     expect((await request(app).post("/pedidos/cotizacion").set(auth(t.token)).send(nuevoPedido())).status).toBe(403);
     expect((await request(app).post("/pedidos/cotizacion").set(auth(cliente.token)).send({})).status).toBe(400);
   });
+
+  it("POST /pedidos/cotizacion tiene tope por empresa (30 cada 15 min, compartido entre sus usuarios)", async () => {
+    const cotizar = (token: string) => request(app).post("/pedidos/cotizacion").set(auth(token)).send({});
+    const operador = await crearUsuario("CLIENTE", { clienteId: cliente.clienteId });
+    for (let i = 0; i < 29; i++) expect((await cotizar(cliente.token)).status).toBe(400);
+    expect((await cotizar(operador.token)).status).toBe(400);
+    expect((await cotizar(operador.token)).status).toBe(429);
+    const otra = await crearEmpresa(app);
+    expect((await cotizar(otra.token)).status).toBe(400);
+  });
 });
