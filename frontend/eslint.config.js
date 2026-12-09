@@ -14,7 +14,7 @@ const calidad = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "*.config.*"] },
+  { ignores: ["dist", "coverage", "*.config.*", "public"] }, // public/: se sirve tal cual (sw.js es JS de navegador, sin tsconfig)
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   reactHooks.configs.flat.recommended,
