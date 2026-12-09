@@ -12,6 +12,7 @@ import { EstadoFactura, EstadoPedido, EstadoRuta } from "../estados.js";
 import { CANCELABLES, cargoCancelacion, type Cargo } from "./cancelacion.js";
 import { datosRuteo, pedidosDeRuta } from "./pedidos.consultas.js";
 import { obtenerPedidoVisible, type PedidoDTO } from "./pedidos.service.js";
+import { registrarError } from "../../lib/registro.js";
 
 /** Cómo queda la ruta sin el pedido; `null` en `abierta`/`horario` = no le quedan pedidos. */
 type Ajuste = { ruta: Ruta; abierta?: RutaArmada | null; horario?: HorarioPendiente | null };
@@ -85,7 +86,7 @@ export async function cancelarPedido(u: UsuarioSesion, pedidoId: number, ahora =
     try {
       await cobrarFactura(facturaId);
     } catch (e) {
-      console.error(`No se pudo cobrar el cargo de cancelación del pedido ${pedidoId}:`, e instanceof Error ? e.message : e);
+      registrarError(`No se pudo cobrar el cargo de cancelación del pedido ${pedidoId}:`, e instanceof Error ? e.message : e);
     }
   }
   return { pedido: await obtenerPedidoVisible(u, pedidoId), cargo };

@@ -3,6 +3,7 @@ import { config } from "../../config.js";
 import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
 import { EstadoTransportista } from "../estados.js";
+import { registrarError } from "../../lib/registro.js";
 
 export type Revision = typeof EstadoTransportista.APROBADO | typeof EstadoTransportista.RECHAZADO;
 
@@ -46,7 +47,7 @@ async function avisar(id: number, estado: Revision): Promise<void> {
     try {
       await enviarCorreo({ para, ...contenido });
     } catch (e) {
-      console.error(`No se pudo avisar de la revisión del transportista ${id}:`, e instanceof Error ? e.message : e);
+      registrarError(`No se pudo avisar de la revisión del transportista ${id}:`, e instanceof Error ? e.message : e);
     }
   }
 }

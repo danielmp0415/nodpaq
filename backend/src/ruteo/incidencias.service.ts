@@ -12,6 +12,7 @@ import { AppError } from "../http/errores.js";
 import { enviarCorreo, type Correo } from "../lib/correo.js";
 import { avisarCreadores, mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
 import { rutaDePedidoVisible } from "./rutas.consultas.js";
+import { registrarError } from "../lib/registro.js";
 
 const id = z.number().int().positive();
 export const esquemaIncidencia = z.object({
@@ -75,7 +76,7 @@ type AvisoIncidencia = { rutaId: number; tipo: string; detalle: string; ahora: D
 
 async function avisarAdmins(correo: Omit<Correo, "para">): Promise<void> {
   for (const para of await correosAdminsPlataforma()) {
-    await enviarCorreo({ ...correo, para }).catch((e: unknown) => console.error("No se pudo avisar la incidencia a un administrador:", mensajeDe(e)));
+    await enviarCorreo({ ...correo, para }).catch((e: unknown) => registrarError("No se pudo avisar la incidencia a un administrador:", mensajeDe(e)));
   }
 }
 
@@ -88,7 +89,7 @@ async function avisarIncidencia({ rutaId, tipo, detalle, ahora }: AvisoIncidenci
     const pedidoIds = [...contactos].filter(([, c]) => c.estado !== EstadoPedido.ENTREGADO).map(([p]) => p);
     await avisarCreadores({ pedidoIds, tipo: "INCIDENCIA", correo, ahora });
   } catch (e) {
-    console.error(`No se pudo avisar la incidencia de la ruta ${rutaId}:`, mensajeDe(e));
+    registrarError(`No se pudo avisar la incidencia de la ruta ${rutaId}:`, mensajeDe(e));
   }
 }
 

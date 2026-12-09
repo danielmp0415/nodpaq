@@ -2,6 +2,7 @@ import { cerrarRutasVencidas } from "./ruteo/cierre.service.js";
 import { enviarNotificacionesPendientes } from "./notificaciones/notificaciones.service.js";
 import { limpiarLimites } from "./http/limite.js";
 import { pagarLiquidaciones } from "./pagos/liquidaciones.service.js";
+import { registrarError } from "./lib/registro.js";
 
 export type ResultadoJobs = { rutasCerradas: number; enviadas: number; fallidas: number; liquidacionesPagadas: number };
 
@@ -27,7 +28,7 @@ export function iniciarJobs(intervaloMs = 60_000): NodeJS.Timeout {
     if (corriendo) return;
     corriendo = true;
     ejecutarJobs()
-      .catch((error: unknown) => console.error("Falló la ejecución de los jobs:", error))
+      .catch((error: unknown) => registrarError("Falló la ejecución de los jobs:", error))
       .finally(() => {
         corriendo = false;
       });

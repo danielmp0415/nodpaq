@@ -7,6 +7,7 @@ import { crearCola } from "../lib/serializar.js";
 import { mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
 import { round2 } from "../ruteo/pricing.js";
 import { obtenerPasarela } from "./pasarela.js";
+import { registrarError } from "../lib/registro.js";
 
 /** Bruto = subtotales de las facturas de la ruta (sin ITBIS; los cancelados ya no son de la ruta). Una sola vez por ruta. */
 async function liquidarRuta(rutaId: number): Promise<void> {
@@ -56,7 +57,7 @@ async function avisar({ filas, monto, referencia }: Aviso): Promise<void> {
   const detalle = filas.map((l) => `Ruta R-${pad4(l.rutaId)}: RD$ ${l.montoNeto.toFixed(2)}`).join("\n");
   const texto = `Transferimos RD$ ${monto.toFixed(2)} a tu cuenta terminada en ${t.cuentaBancaria?.slice(-4) ?? ""} (ref. ${referencia}).\n\n${detalle}`;
   // Un fallo del correo no deshace el pago: solo se registra.
-  await enviarCorreo({ para: t.correo, asunto: "Te pagamos tus liquidaciones", texto }).catch((e: unknown) => console.error("No se pudo avisar la liquidación:", mensajeDe(e)));
+  await enviarCorreo({ para: t.correo, asunto: "Te pagamos tus liquidaciones", texto }).catch((e: unknown) => registrarError("No se pudo avisar la liquidación:", mensajeDe(e)));
 }
 
 /** Una transferencia por transportista con el neto de todas sus liquidaciones del grupo. */

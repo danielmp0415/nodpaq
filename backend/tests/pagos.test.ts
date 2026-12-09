@@ -71,7 +71,7 @@ describe("cobro al completar la ruta", () => {
     await prisma.tarjeta.deleteMany({ where: { empresaId: cliente.clienteId } });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await completar(p.id);
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^No se pudo cobrar la factura/), "La empresa no tiene una tarjeta predeterminada");
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/"No se pudo cobrar la factura \d+:","error":"La empresa no tiene una tarjeta predeterminada"/));
     expect(await factura(p.id)).toMatchObject({ estado: "PENDIENTE_PAGO", pago: null, tarjeta: null });
     expect((await pagar(p.id)).body).toEqual({ error: "La empresa no tiene una tarjeta predeterminada" });
     await request(app).post("/tarjetas").set(auth(cliente.token)).send({ numero: "5555555555554444", mes: 1, anio: 2099, cvv: "321", titular: "Ana" }).expect(201);
@@ -83,7 +83,7 @@ describe("cobro al completar la ruta", () => {
     usarPasarela({ ...pasarelaSimulada, cobrar: () => Promise.reject(new Error("caída")) });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     await completar(p.id);
-    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^No se pudo cobrar la factura/), "caída");
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/"No se pudo cobrar la factura \d+:","error":"caída"/));
     expect((await factura(p.id)).estado).toBe("EMITIDA");
   });
 });

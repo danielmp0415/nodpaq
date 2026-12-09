@@ -4,6 +4,7 @@ import { enviarCorreo } from "../../lib/correo.js";
 import { prisma } from "../../db.js";
 import { buscarVigente, buscarVigentePorHash, columna, consumir, guardarCodigo, iguales, invalidar, sha256 } from "./codigos.js";
 import { actualizarUsuario, datosUsuario, exigirClave, type Cliente, type UsuarioRef } from "./usuarios.js";
+import { registrarError } from "../../lib/registro.js";
 
 const MAX_INTENTOS = 5;
 const MAX_CODIGOS_POR_VENTANA = 3; // cada código nuevo da 5 intentos nuevos: se limita cuántos se emiten
@@ -35,7 +36,7 @@ export async function enviarCodigo(ref: UsuarioRef, ahora = new Date()): Promise
   try {
     await enviarCorreo({ para: correo, asunto: "Tu código de verificación", texto: `Tu código de verificación: ${codigo}\nVence en 10 minutos.` });
   } catch (e) {
-    console.error("No se pudo enviar el código de verificación", e);
+    registrarError("No se pudo enviar el código de verificación", e);
     await consumir(filaId, ahora); // que no quede un código usable que el usuario nunca recibió
     throw new AppError(502, "No pudimos enviar el código, intenta de nuevo");
   }

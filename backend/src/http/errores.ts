@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import { registrarError } from "../lib/registro.js";
 
 export class AppError extends Error {
   constructor(
@@ -28,7 +29,7 @@ export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => 
     const status = status4xx(err)!;
     res.status(status).json({ error: status === 413 ? "La solicitud es demasiado grande" : "Solicitud inválida" });
   } else {
-    console.error(err);
+    registrarError("Error no controlado en una petición", err);
     res.status(500).json({ error: "Error interno" });
   }
 };

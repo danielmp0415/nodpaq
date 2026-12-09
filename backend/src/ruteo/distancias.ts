@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { config } from "../config.js";
 import { AppError } from "../http/errores.js";
+import { registrarError } from "../lib/registro.js";
 
 export type Coordenada = { lat: number; lng: number };
 export type Matriz = { km: number[][]; minutos: number[][] };
@@ -73,10 +74,10 @@ async function pedirGoogle(apiKey: string, fetchFn: typeof fetch, puntos: Coorde
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return await res.json();
-    console.error(`Distancias: Google respondió HTTP ${res.status}`);
+    registrarError(`Distancias: Google respondió HTTP ${res.status}`);
   } catch (e) {
     // error de red, timeout o JSON ilegible: se informa abajo como 502 (solo el tipo de error en el log: nada de la solicitud)
-    console.error(`Distancias: fallo al consultar Google (${e instanceof Error ? e.name : "error"})`);
+    registrarError(`Distancias: fallo al consultar Google (${e instanceof Error ? e.name : "error"})`);
   }
   throw new AppError(502, "No se pudo consultar el servicio de distancias");
 }

@@ -8,6 +8,7 @@ import { prisma } from "../../db.js";
 import { buscarVigentePorHash, columna, guardarCodigo, invalidar, refDeFila } from "./codigos.js";
 import { actualizarUsuario, revocarSesiones, type UsuarioRef } from "./usuarios.js";
 import { EstadoUsuario } from "../estados.js";
+import { registrarError } from "../../lib/registro.js";
 
 const VIGENCIA_MS = 60 * 60_000;
 
@@ -26,7 +27,7 @@ async function enlaceClave({ ref, correo, vigenciaMs, ahora }: Enlace): Promise<
 // Un fallo de SMTP solo se registra: quien no reciba el correo puede pedir «¿Olvidaste tu contraseña?».
 function enviarSinEsperar(correo: Parameters<typeof enviarCorreo>[0]): void {
   enviarCorreo(correo).catch((e: unknown) => {
-    console.error(`No se pudo enviar el correo «${correo.asunto}»`, e);
+    registrarError(`No se pudo enviar el correo «${correo.asunto}»`, e);
   });
 }
 

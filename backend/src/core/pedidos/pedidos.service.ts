@@ -16,6 +16,7 @@ import { filtroPedidos } from "../alcance.js";
 import { EstadoPedido, EstadoRuta } from "../estados.js";
 import { cargoCancelacion } from "./cancelacion.js";
 import { resumenesDePedidos, type ResumenPedido } from "./pedidos.consultas.js";
+import { registrarError } from "../../lib/registro.js";
 
 const punto = z.object({
   direccion: texto(200), provincia: texto(80), lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180),
@@ -99,7 +100,7 @@ async function cerrarSiLlena(plan: PlanInsercion, fila: Fila, ahora: Date): Prom
   try {
     await cerrarRuta(fila.rutaId, ahora);
   } catch (e) {
-    console.error(`No se pudo cerrar la ruta llena ${fila.rutaId}:`, e);
+    registrarError(`No se pudo cerrar la ruta llena ${fila.rutaId}:`, e);
     return fila;
   }
   return prisma.pedido.findUniqueOrThrow({ where: { id: fila.id }, include: incluir });

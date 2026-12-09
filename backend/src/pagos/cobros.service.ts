@@ -3,6 +3,7 @@ import { EstadoFactura, EstadoRuta } from "../core/estados.js";
 import { AppError } from "../http/errores.js";
 import { serializar } from "../lib/serializar.js";
 import { obtenerPasarela } from "./pasarela.js";
+import { registrarError } from "../lib/registro.js";
 
 const COBRABLES: string[] = [EstadoFactura.EMITIDA, EstadoFactura.PENDIENTE_PAGO];
 
@@ -44,7 +45,7 @@ export async function cobrarRutaCompletada(rutaId: number): Promise<void> {
     try {
       await cobrarFactura(id);
     } catch (e) {
-      console.error(`No se pudo cobrar la factura ${id}:`, e instanceof Error ? e.message : e);
+      registrarError(`No se pudo cobrar la factura ${id}:`, e instanceof Error ? e.message : e);
     }
   }
 }

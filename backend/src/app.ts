@@ -19,6 +19,7 @@ import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
 import { rutasRouter } from "./ruteo/rutas.routes.js";
 import { calificacionesRouter } from "./core/calificaciones/calificaciones.routes.js";
 import { incidenciasRouter, tiposIncidenciaRouter } from "./ruteo/incidencias.routes.js";
+import { registrarError } from "./lib/registro.js";
 
 // POST /pedidos/:id/entrega lee su cuerpo (con la foto) en su propia ruta, después de autenticar.
 const json = express.json();
@@ -30,7 +31,7 @@ const salud: RequestHandler = async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: "ok", database: "connected" });
   } catch (error) {
-    console.error("Health check failed:", error);
+    registrarError("Health check failed:", error);
     res.status(503).json({ status: "error", database: "unreachable" });
   }
 };

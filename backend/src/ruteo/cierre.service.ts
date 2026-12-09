@@ -8,6 +8,7 @@ import { serializar } from "../lib/serializar.js";
 import { cargarRuta, horarioDe, medir } from "./consolidacion.service.js";
 import type { Parada } from "./insercion.js";
 import { round2 } from "./pricing.js";
+import { registrarError } from "../lib/registro.js";
 
 type Cierre = { ruta: Ruta; secuencia: Parada[]; horas: Date[]; llegada: Date; precios: Map<number, number>; ahora: Date };
 
@@ -54,7 +55,7 @@ export async function cerrarRutasVencidas(ahora: Date): Promise<number> {
     try {
       if (await serializar(() => cerrarRuta(r.id, ahora))) cerradas++;
     } catch (e) {
-      console.error(`No se pudo cerrar la ruta ${r.id}:`, e);
+      registrarError(`No se pudo cerrar la ruta ${r.id}:`, e);
     }
   }
   return cerradas;

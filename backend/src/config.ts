@@ -25,6 +25,7 @@ const esquema = z.object({
   FACTOR_VOLUMETRICO: z.coerce.number().positive().default(250),
   ITBIS: z.coerce.number().min(0).max(1).default(0.18),
   COMISION_PLATAFORMA: z.coerce.number().min(0).max(1).default(0.1),
+  NODE_ENV: z.string().default("development"),
 });
 
 export function cargarConfig(env: NodeJS.ProcessEnv) {
@@ -38,6 +39,7 @@ export function cargarConfig(env: NodeJS.ProcessEnv) {
     uploadsDir: e.UPLOADS_DIR,
     itbis: e.ITBIS,
     comision: e.COMISION_PLATAFORMA,
+    alertasCorreo: e.NODE_ENV === "production", // errores graves por correo a los admins de plataforma
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.MAIL_FROM },
     ruteo: {
       maxDesvioKm: e.MAX_DESVIO_KM,

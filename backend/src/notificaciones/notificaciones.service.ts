@@ -3,6 +3,7 @@ import { correosDeCreadores, pendientesDeNotificar, type PedidoPorNotificar } fr
 import { enviarCorreo, type Correo } from "../lib/correo.js";
 import { fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { horasDeRecogida, planDeRuta } from "../ruteo/rutas.consultas.js";
+import { registrarError } from "../lib/registro.js";
 
 export type TipoNotificacion = "RECORDATORIO_RECOGIDA" | "RECOGIDA" | "ENTREGA" | "INCIDENCIA" | "CAMBIO_CAMION";
 type Registro = { pedidoId: number; tipo: TipoNotificacion; mensaje: string; ahora: Date };
@@ -69,7 +70,7 @@ export async function enviarNotificacionesPendientes(ahora: Date): Promise<{ env
       await notificar({ pedido, hora: horas.get(pedido.id)?.estimada, paradas: paradasPorRuta.get(pedido.rutaId)! }, ahora);
       enviadas++;
     } catch (error) {
-      console.error(`No se pudo notificar el pedido ${pedido.id}:`, error);
+      registrarError(`No se pudo notificar el pedido ${pedido.id}:`, error);
       fallidas++;
     }
   }
@@ -83,7 +84,7 @@ async function enviarYRegistrar(para: string, ids: number[], { tipo, correo, aho
     await enviarCorreo({ ...correo, para });
     for (const pedidoId of ids) await registrarNotificacion({ pedidoId, tipo, mensaje: correo.asunto, ahora });
   } catch (e) {
-    console.error(`No se pudo enviar el aviso ${tipo} de los pedidos ${ids.join(", ")}:`, mensajeDe(e));
+    registrarError(`No se pudo enviar el aviso ${tipo} de los pedidos ${ids.join(", ")}:`, mensajeDe(e));
   }
 }
 
@@ -92,6 +93,6 @@ export async function avisarCreadores({ pedidoIds, ...aviso }: AvisoCreadores): 
   try {
     for (const [para, ids] of await correosDeCreadores(pedidoIds)) await enviarYRegistrar(para, ids, aviso);
   } catch (e) {
-    console.error(`No se pudo enviar el aviso ${aviso.tipo} de los pedidos ${pedidoIds.join(", ")}:`, mensajeDe(e));
+    registrarError(`No se pudo enviar el aviso ${aviso.tipo} de los pedidos ${pedidoIds.join(", ")}:`, mensajeDe(e));
   }
 }

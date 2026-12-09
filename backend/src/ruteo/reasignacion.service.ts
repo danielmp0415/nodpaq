@@ -13,6 +13,7 @@ import { medir } from "./consolidacion.service.js";
 import { simularHorario, ventanasDe } from "./horario.js";
 import { obtenerIncidencia, type IncidenciaDTO } from "./incidencias.service.js";
 import type { Parada } from "./insercion.js";
+import { registrarError } from "../lib/registro.js";
 
 const REASIGNABLES: string[] = [EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
 
@@ -102,7 +103,7 @@ async function avisarPedido({ pedido, para, placa, hora, ahora }: Aviso): Promis
     await enviarCorreo({ para, asunto, texto });
     await registrarNotificacion({ pedidoId: pedido.id, tipo: "CAMBIO_CAMION", mensaje: asunto, ahora });
   } catch (e) {
-    console.error(`No se pudo avisar el cambio de camión del pedido ${pedido.id}:`, mensajeDe(e));
+    registrarError(`No se pudo avisar el cambio de camión del pedido ${pedido.id}:`, mensajeDe(e));
   }
 }
 
@@ -119,7 +120,7 @@ async function avisarCambio({ caso, camion, horario }: Omit<Cambio, "adminId">, 
       await avisarPedido({ pedido, para: correo, placa: camion.camion.placa, hora: hora.get(`${pedido.id}:${tipo}`), ahora });
     }
   } catch (e) {
-    console.error(`No se pudo avisar el cambio de camión de la ruta ${caso.ruta.id}:`, mensajeDe(e));
+    registrarError(`No se pudo avisar el cambio de camión de la ruta ${caso.ruta.id}:`, mensajeDe(e));
   }
 }
 
