@@ -39,7 +39,8 @@ export function estadoRuta(r: RutaEstado): Estado {
   return RUTAS[r.estadoOperativo] ?? { tono: "neutro", texto: r.estadoOperativo };
 }
 
-export function estadoParada(p: { hecha: boolean }, esLaSiguiente: boolean): Estado {
+export function estadoParada(p: { hecha: boolean; porEnviar?: boolean }, esLaSiguiente: boolean): Estado {
+  if (p.porEnviar) return { tono: "primario", texto: "POR ENVIAR" }; // confirmada sin señal, aún no llega al servidor
   if (p.hecha) return { tono: "exito", texto: "HECHA" };
   return esLaSiguiente ? { tono: "secundario", texto: "AHORA" } : { tono: "neutro", texto: "PENDIENTE" };
 }

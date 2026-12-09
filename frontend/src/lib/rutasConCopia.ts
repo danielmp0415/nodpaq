@@ -32,6 +32,6 @@ export async function rutasConCopia(): Promise<RutasConCopia> {
 export function marcarPendiente(pedidoId: number, tipo: "RECOGIDA" | "ENTREGA", hechaEn: string): void {
   const copia = leer();
   if (!copia) return;
-  for (const p of copia.rutas.flatMap((r) => r.paradas)) if (p.pedidoId === pedidoId && p.tipo === tipo) p.completadaEn = hechaEn;
+  for (const p of copia.rutas.flatMap((r) => r.paradas)) if (p.pedidoId === pedidoId && p.tipo === tipo) Object.assign(p, { completadaEn: hechaEn, porEnviar: true });
   guardar(copia);
 }

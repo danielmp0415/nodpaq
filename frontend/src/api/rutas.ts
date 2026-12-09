@@ -6,6 +6,7 @@ export type ParadaRutaDTO = {
   horaEstimada: string | null; completadaEn: string | null; pesoKg: number; volumenM3: number; estadoPedido: string;
   contacto: { empresa: string; sucursal: string; telefono: string | null };
   recibidoPor: string | null; // solo en entregas hechas
+  porEnviar?: boolean; // solo en la copia local: confirmada sin señal, falta enviarla
 };
 
 export type RutaDTO = {

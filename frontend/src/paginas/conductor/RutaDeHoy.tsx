@@ -86,7 +86,7 @@ function ListaParadas({ paradas, actual }: { paradas: ParadaRutaDTO[]; actual: n
   return (
     <ol className={estilos.lista} aria-label="Paradas">
       {paradas.map((p, i) => {
-        const e = estadoParada({ hecha: p.completadaEn !== null }, i === actual);
+        const e = estadoParada({ hecha: p.completadaEn !== null, porEnviar: p.porEnviar }, i === actual);
         return (
           <li key={p.orden}>
             <span className={estilos.numero}>{i + 1}</span>

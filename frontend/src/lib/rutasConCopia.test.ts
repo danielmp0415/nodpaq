@@ -46,5 +46,6 @@ describe("rutas del conductor: errores y paradas pendientes", () => {
     sinRed();
     const { rutas } = await rutasConCopia();
     expect(rutas[0].paradas[0].completadaEn).toBe("2026-12-08T10:00:00.000Z");
+    expect(rutas[0].paradas[0].porEnviar).toBe(true);
   });
 });

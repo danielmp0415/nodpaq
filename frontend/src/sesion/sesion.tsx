@@ -27,10 +27,11 @@ export const panelDeRol = (rol: Rol) => PANELES[rol];
 
 const Contexto = createContext<Sesion | null>(null);
 
-function rolDelToken(token: string): Rol {
+function datosDelToken(token: string): { rol: Rol; id?: number } {
   const payload = (token.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
-  return (JSON.parse(atob(payload)) as { rol: Rol }).rol;
+  return JSON.parse(atob(payload)) as { rol: Rol; id?: number };
 }
+const rolDelToken = (token: string): Rol => datosDelToken(token).rol;
 
 function aUsuario(token: string, p: PerfilDTO): Usuario {
   const org = p.organizacion;
@@ -49,8 +50,10 @@ const PERFIL = "perfil";
 const guardarPerfil = (token: string, p: PerfilDTO) => { if (rolDelToken(token) === "CONDUCTOR") localStorage.setItem(PERFIL, JSON.stringify(p)); };
 function perfilSinRed(token: string, e: unknown): PerfilDTO | null {
   const guardado = localStorage.getItem(PERFIL);
-  if (!(e instanceof ErrorApi && e.status === 0) || !guardado || rolDelToken(token) !== "CONDUCTOR") return null;
-  return JSON.parse(guardado) as PerfilDTO;
+  if (!(e instanceof ErrorApi && e.status === 0) || !guardado) return null;
+  const { rol, id } = datosDelToken(token);
+  const perfil = JSON.parse(guardado) as PerfilDTO;
+  return rol === "CONDUCTOR" && perfil.id === id ? perfil : null; // solo el perfil de quien tiene la sesión
 }
 
 // La cola de confirmaciones no se borra: se envía cuando vuelve a entrar el mismo conductor.

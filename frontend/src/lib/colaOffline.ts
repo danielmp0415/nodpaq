@@ -26,7 +26,11 @@ function decidir(status: number | null): "quitar" | "avisar" | "esperar" | "sesi
   // la ruta) no se arregla reintentando: se avisa y sigue la cola, para que no quede trabada para siempre.
   return status === 0 || status === 429 || status >= 500 ? "esperar" : "avisar";
 }
-const textoAviso = (status: number) => AVISOS[status] ?? `no se pudo registrar (Error ${status}), avisa a tu transportista`;
+const HORA_INVALIDA = "La hora de la confirmación no es válida"; // el único 400 que es por el tiempo sin señal
+function textoAviso(status: number, e: unknown): string {
+  const porHora = status !== 400 || (e instanceof Error && e.message === HORA_INVALIDA);
+  return (porHora && AVISOS[status]) || `no se pudo registrar (Error ${status}), avisa a tu transportista`;
+}
 
 type Cambio = (d: Datos) => Datos;
 type Contexto = { enviar: (p: Pendiente) => Promise<void>; cambiar: (f: Cambio) => Promise<void>; leer: () => Promise<Datos> };
@@ -41,11 +45,12 @@ function quitar(c: Contexto, p: Pendiente, aviso?: string) {
 // Uno a la vez y en orden: la entrega de un pedido nunca sale antes que su recogida.
 async function vuelta(c: Contexto, usuarioId: number): Promise<"listo" | "sesion"> {
   for (const p of (await c.leer()).pendientes.filter((x) => x.usuarioId === usuarioId)) {
-    const status = await c.enviar(p).then(() => null, statusDe);
+    const error: unknown = await c.enviar(p).then(() => null, (e: unknown) => e ?? new Error("Error"));
+    const status = error === null ? null : statusDe(error);
     const accion = decidir(status);
     if (accion === "sesion") return "sesion";
     if (accion === "esperar") return "listo";
-    await quitar(c, p, accion === "avisar" ? textoAviso(status!) : undefined);
+    await quitar(c, p, accion === "avisar" ? textoAviso(status!, error) : undefined);
   }
   return "listo";
 }

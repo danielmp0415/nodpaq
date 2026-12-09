@@ -127,6 +127,14 @@ describe("Ruta de hoy: ruta completa en Maps", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("R-0026");
   });
 
+  it("una parada confirmada sin señal se ve como POR ENVIAR en la ruta guardada", async () => {
+    const ruta = rutaFalsa(26);
+    Object.assign(ruta.paradas[0], { completadaEn: "2026-12-08T13:00:00.000Z", porEnviar: true });
+    localStorage.setItem("rutas-conductor", JSON.stringify({ guardadoEn: "2026-12-08T13:15:00.000Z", rutas: [ruta] }));
+    montar({ "GET /rutas": { sinRed: true } });
+    expect(await screen.findByText("POR ENVIAR")).toBeTruthy();
+  });
+
   it("sin señal la recogida se guarda en el teléfono y el botón queda desactivado", async () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "POST /pedidos/140/recogida": { sinRed: true } });
     await userEvent.click(await screen.findByRole("button", { name: "Confirmar recogida" }));

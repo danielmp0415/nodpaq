@@ -21,7 +21,7 @@ export function simularApi(rutas: Record<string, Respuesta>) {
 
 export function jwtFalso(rol: Rol): string {
   const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  return `${b64({ alg: "none" })}.${b64({ rol })}.`;
+  return `${b64({ alg: "none" })}.${b64({ rol, id: 1 })}.`; // id 1 = el de perfilFalso
 }
 
 export function perfilFalso(rol: Rol, extra: Partial<PerfilDTO> = {}): PerfilDTO {

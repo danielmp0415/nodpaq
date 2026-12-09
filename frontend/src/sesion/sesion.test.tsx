@@ -68,6 +68,15 @@ describe("sesión", () => {
     expect(localStorage.getItem("perfil")).toBeNull();
   });
 
+  it("sin señal no usa un perfil guardado de otro usuario", async () => {
+    const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=/g, "");
+    localStorage.setItem("token", `${b64({ alg: "none" })}.${b64({ rol: "CONDUCTOR", id: 7 })}.`);
+    localStorage.setItem("perfil", JSON.stringify(perfilFalso("CONDUCTOR", { id: 8, nombre: "Otro" })));
+    simularApi({ "GET /perfil": { sinRed: true } });
+    montar();
+    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
+  });
+
   it("restaurar con token malformado: quita el token y avisa", async () => {
     localStorage.setItem("token", "basura");
     simularApi({ "GET /perfil": { cuerpo: perfilFalso("CLIENTE") } });

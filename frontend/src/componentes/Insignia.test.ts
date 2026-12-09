@@ -30,4 +30,8 @@ describe("estados", () => {
     expect(estadoParada({ hecha: false }, true).texto).toBe("AHORA");
     expect(estadoParada({ hecha: false }, false).texto).toBe("PENDIENTE");
   });
+
+  it("una parada guardada sin señal se ve como POR ENVIAR", () => {
+    expect(estadoParada({ hecha: true, porEnviar: true }, false)).toEqual({ tono: "primario", texto: "POR ENVIAR" });
+  });
 });

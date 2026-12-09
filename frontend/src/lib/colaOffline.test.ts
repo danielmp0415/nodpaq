@@ -11,7 +11,8 @@ function preparar(respuestas: (number | null)[] = []) {
   const enviar = vi.fn((p: Pendiente) => {
     void p;
     const status = respuestas.shift() ?? null;
-    return status === null ? Promise.resolve() : Promise.reject(new ErrorApi(status, `Error ${status}`));
+    const mensaje = status === 400 ? "La hora de la confirmación no es válida" : `Error ${status}`;
+    return status === null ? Promise.resolve() : Promise.reject(new ErrorApi(status, mensaje));
   });
   return { cola: crearCola(almacenEnMemoria(), enviar), enviar };
 }
@@ -122,3 +123,12 @@ describe("cola: escrituras simultáneas", () => {
   });
 });
 
+describe("cola: textos de aviso", () => {
+  it("un 400 que no es de la hora no dice que pasó demasiado tiempo", async () => {
+    const enviar = vi.fn((p: Pendiente) => { void p; return Promise.reject(new ErrorApi(400, "Datos inválidos")); });
+    const cola = crearCola(almacenEnMemoria(), enviar);
+    await cola.encolar(entrega());
+    await cola.sincronizar(1);
+    expect((await cola.estado(1)).avisos[0].texto).toBe("PED-0148 · Distribuidora Ozama: no se pudo registrar (Error 400), avisa a tu transportista");
+  });
+});
