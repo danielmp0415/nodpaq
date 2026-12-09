@@ -36,6 +36,11 @@ Son equivalentes, o matarlos no protege nada. Se dejan anotados en el reporte fi
 - `cancelacion.service.ts:56,57` (`?.` y `horasDeRecogida([])`), `:60` `if (!cargo)` y `:74` `if (true)`. En el `:60`, si se quita la guarda, la comprobación del `:72` lanza el mismo 409; en el `:74`, nunca hay un pedido sin ruta.
 - `liquidaciones.service.ts:17` y `:57` (`?.`), `:67` `.catch(() => undefined)` y `:14` `select: { camion: {} }`. El último falla al compilar con los tipos de Prisma, y Stryker lo cuenta porque no corre `tsc`.
 
+Agregados al ejecutar (2026-12-09, segunda corrida): `cancelacion.service.ts:33` `else if (true)` (si la ruta no está abierta,
+`horario` siempre existe), `cobros.service.ts:42` `estado: {}` (una factura ya pagada se rechaza al cobrar y solo queda un log),
+`liquidaciones.service.ts:30,31` `ruta: {}` y `transportista: {}` (en un `include` de Prisma, `{}` trae todos los campos),
+`:56` el separador del detalle del correo y `:59` el texto del log.
+
 ## Review Focus
 
 1. **Dos empresas con tarjetas a la vez.** Ninguna acción de una empresa cambia las tarjetas de otra: ni listar, ni marcar la predeterminada, ni borrar, ni registrar la primera.

@@ -48,7 +48,10 @@ Aparte, a mano y fuera de la CI porque tarda (unas 2 h 20 min la primera vez; de
 **mutation testing con Stryker** (`cd backend && npm run mutacion`) sobre la lógica de dinero: `src/pagos/` y la
 cancelación de pedidos. Stryker introduce errores pequeños en el código (un `>` por `>=`, un filtro vacío) y cuenta
 cuántos detectan los tests. Primera corrida (2026-12-09): **81,7 %** (413 detectados, 85 sobrevivieron de 508).
-El reporte queda en `backend/reports/mutation/index.html`; la corrida falla por debajo del 75 %.
+Segunda corrida (2026-12-09), tras agregar tests de aislamiento entre empresas, Luhn, cancelación, cobros y
+liquidaciones: **93,7 %** (476 detectados, 27 sobrevivieron); después se mataron 2 más a mano. Los que quedan son
+equivalentes o no cambian nada observable (lista en `docs/superpowers/plans/2026-12-09-mutantes-pagos.md`).
+El reporte queda en `backend/reports/mutation/index.html`; la corrida falla por debajo del 90 %.
 
 ## 3. Entorno y datos de prueba
 

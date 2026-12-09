@@ -29,6 +29,7 @@ describe("validaciones de tarjeta", () => {
     expect(luhnValido("4242424242424241")).toBe(false);
     expect(luhnValido("79927398713")).toBe(true); // tiene 9 sin duplicar: no vale restar 9 a un 9
     expect(marcaDe("6034")).toBeNull(); // AMEX solo si empieza por 34 o 37
+    expect(marcaDe("6555")).toBeNull(); // Mastercard solo si empieza por 51-55 o 22-27
     const hoy = new Date(2026, 10, 15);
     expect([vencida(11, 2026, hoy), vencida(10, 2026, hoy), vencida(1, 2027, hoy), vencida(12, 2025, hoy)]).toEqual([false, true, false, true]);
   });
@@ -116,5 +117,9 @@ describe("/tarjetas entre empresas y orden", () => {
     expect((await listar()).map((t) => t.id)).toEqual([visa1.id, visa2.id, master.id]);
     await request(app).delete(`/tarjetas/${master.id}`).set(auth(token)).expect(200);
     expect(await predeterminadas(token)).toEqual([visa1.id]);
+    const amex = (await registrar({ ...VISA, numero: "378282246310005", cvv: "1234" })).body as Tarjeta;
+    await request(app).delete(`/tarjetas/${visa1.id}`).set(auth(token)).expect(200);
+    expect(await predeterminadas(token)).toEqual([amex.id]); // pasa a la más reciente que quede, no a la primera
+    expect(visa2.predeterminada).toBe(false);
   });
 });

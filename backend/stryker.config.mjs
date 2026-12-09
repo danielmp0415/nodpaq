@@ -19,7 +19,7 @@ export default {
   concurrency: 1, // los tests comparten una BD: en paralelo se pisarían
   reporters: ["clear-text", "progress", "html"],
   htmlReporter: { fileName: "reports/mutation/index.html" },
-  thresholds: { high: 80, low: 60, break: 75 }, // primera corrida: 81,7 %
+  thresholds: { high: 90, low: 80, break: 90 }, // 81,7 % la primera corrida; 93,7 % tras los tests de mutantes (2026-12-09)
   incremental: true, // solo vuelve a probar los mutantes del código o los tests que cambiaron
   incrementalFile: "reports/stryker-incremental.json",
   tempDirName: ".stryker-tmp",
