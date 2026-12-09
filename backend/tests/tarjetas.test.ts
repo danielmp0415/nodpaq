@@ -27,6 +27,8 @@ describe("validaciones de tarjeta", () => {
     expect([marcaDe("4242"), marcaDe("5555"), marcaDe("2221"), marcaDe("3782"), marcaDe("6011")]).toEqual(["VISA", "MASTERCARD", "MASTERCARD", "AMEX", null]);
     expect(luhnValido("4242424242424242")).toBe(true);
     expect(luhnValido("4242424242424241")).toBe(false);
+    expect(luhnValido("79927398713")).toBe(true); // tiene 9 sin duplicar: no vale restar 9 a un 9
+    expect(marcaDe("6034")).toBeNull(); // AMEX solo si empieza por 34 o 37
     const hoy = new Date(2026, 10, 15);
     expect([vencida(11, 2026, hoy), vencida(10, 2026, hoy), vencida(1, 2027, hoy), vencida(12, 2025, hoy)]).toEqual([false, true, false, true]);
   });
@@ -73,5 +75,46 @@ describe("/tarjetas", () => {
     expect((await request(app).patch(`/tarjetas/${t.id}/predeterminada`).set(auth(otra))).status).toBe(404);
     const transp = (await crearTransportista(app)).token;
     expect((await request(app).get("/tarjetas").set(auth(transp))).status).toBe(403);
+  });
+});
+
+describe("/tarjetas: formato del número y del CVV", () => {
+  it("número y CVV solo con dígitos de principio a fin; mensajes de zod", async () => {
+    for (const numero of ["x4242424242424242", "4242424242424242x", "42424242424242424242"]) {
+      expect((await registrar({ ...VISA, numero })).body).toMatchObject({ error: "Datos inválidos", detalles: [{ message: "Número de tarjeta inválido" }] });
+    }
+    for (const cvv of ["x123", "123x", "12345"]) {
+      expect((await registrar({ ...VISA, cvv })).body).toMatchObject({ error: "Datos inválidos", detalles: [{ message: "CVV inválido" }] });
+    }
+    expect(await listar()).toEqual([]);
+  });
+});
+
+describe("/tarjetas entre empresas y orden", () => {
+  const predeterminadas = async (t: string) => (await listar(t)).filter((x) => x.predeterminada).map((x) => x.id);
+
+  it("dos empresas: listar, predeterminar, borrar y registrar la primera no cruzan datos", async () => {
+    const visaA = (await registrar(VISA)).body as Tarjeta;
+    const masterA = (await registrar(MASTER)).body as Tarjeta;
+    const b = (await crearEmpresa(app)).token;
+    const visaB = (await registrar(VISA, b)).body as Tarjeta; // la más nueva de la BD
+    expect(visaB.predeterminada).toBe(true);
+    expect((await listar()).map((t) => t.id)).toEqual([visaA.id, masterA.id]);
+    await request(app).patch(`/tarjetas/${masterA.id}/predeterminada`).set(auth(token)).expect(200);
+    expect(await predeterminadas(b)).toEqual([visaB.id]);
+    await request(app).delete(`/tarjetas/${masterA.id}`).set(auth(token)).expect(200);
+    expect(await predeterminadas(token)).toEqual([visaA.id]);
+    expect(await predeterminadas(b)).toEqual([visaB.id]);
+    expect((await prisma.tarjeta.findUniqueOrThrow({ where: { id: visaB.id } })).predeterminada).toBe(true);
+    expect((await request(app).delete("/tarjetas/999999").set(auth(token))).body).toEqual({ error: "Tarjeta no encontrada" });
+  });
+
+  it("orden: primero la predeterminada y luego de la más nueva a la más vieja; borrar una no predeterminada no cambia la predeterminada", async () => {
+    const visa1 = (await registrar(VISA)).body as Tarjeta;
+    const master = (await registrar(MASTER)).body as Tarjeta;
+    const visa2 = (await registrar({ ...VISA, numero: "4012888888881881" })).body as Tarjeta;
+    expect((await listar()).map((t) => t.id)).toEqual([visa1.id, visa2.id, master.id]);
+    await request(app).delete(`/tarjetas/${master.id}`).set(auth(token)).expect(200);
+    expect(await predeterminadas(token)).toEqual([visa1.id]);
   });
 });
