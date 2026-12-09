@@ -99,6 +99,7 @@ describe("sesión", () => {
       },
     });
     localStorage.setItem("dispositivo", "d1");
+    localStorage.setItem("rutas-conductor", "{}"); // datos de clientes de la ruta: no deben quedar para el siguiente usuario
     montar();
     act(() => screen.getByText("entrar").click());
     expect(await screen.findByText("CLIENTE|Usuario de prueba|Acme|Norte|null")).toBeTruthy();
@@ -109,6 +110,7 @@ describe("sesión", () => {
     expect(screen.getByText("anonimo")).toBeTruthy();
     expect(localStorage.getItem("token")).toBeNull();
     expect(localStorage.getItem("dispositivo")).toBe("d1");
+    expect(localStorage.getItem("rutas-conductor")).toBeNull();
   });
 
   it("sesion-expirada cierra la sesión y avisa", async () => {

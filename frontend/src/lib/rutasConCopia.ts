@@ -11,6 +11,8 @@ const leer = (): Copia | null => {
   const crudo = localStorage.getItem(CLAVE);
   return crudo ? (JSON.parse(crudo) as Copia) : null;
 };
+/** Al cerrar sesión: la copia tiene datos de clientes (nombres, direcciones, teléfonos) y no es del siguiente usuario. */
+export const borrarCopiaRutas = () => localStorage.removeItem(CLAVE);
 const guardar = (c: Copia) => localStorage.setItem(CLAVE, JSON.stringify(c));
 
 /** Las rutas del conductor; sin señal, la última copia guardada en este teléfono. */

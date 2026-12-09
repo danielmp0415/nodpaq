@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, ErrorApi } from "../api/cliente";
+import { borrarCopiaRutas } from "../lib/rutasConCopia";
 import type { PerfilDTO, Rol } from "../api/tipos";
 
 type Usuario = { id: number; rol: Rol; nombre: string; organizacion: string | null; sucursal: string | null; estadoTransportista: string | null };
@@ -52,6 +53,9 @@ function perfilSinRed(token: string, e: unknown): PerfilDTO | null {
   return JSON.parse(guardado) as PerfilDTO;
 }
 
+// La cola de confirmaciones no se borra: se envía cuando vuelve a entrar el mismo conductor.
+const olvidarDatosLocales = () => { localStorage.removeItem(PERFIL); borrarCopiaRutas(); };
+
 type Acciones = { setUsuario: (u: Usuario) => void; cerrar: () => void; setAviso: (a: string) => void; setCargando: (c: boolean) => void };
 
 // Restaura la sesión guardada y escucha la expiración que emite el cliente de API.
@@ -65,7 +69,7 @@ function useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando }: Accio
           const guardado = perfilSinRed(token, e);
           if (guardado) return setUsuario(aUsuario(token, guardado));
           localStorage.removeItem("token");
-          localStorage.removeItem(PERFIL);
+          olvidarDatosLocales();
           // un 401 ya avisa con el evento "sesion-expirada"
           if (!(e instanceof ErrorApi && e.status === 401)) setAviso("No se pudo restaurar la sesión, vuelve a iniciar sesión");
         })
@@ -88,7 +92,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   const cerrar = useCallback(() => {
     localStorage.removeItem("token");
-    localStorage.removeItem(PERFIL);
+    olvidarDatosLocales();
     setUsuario(null);
     guardarDesafio(null);
   }, []);
