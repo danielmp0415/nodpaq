@@ -13,13 +13,16 @@ export class ErrorApi extends Error {
 // `blob`: la respuesta es un archivo (p. ej. la foto de entrega), no JSON.
 type Opciones = { metodo?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; cuerpo?: unknown; ignorar401?: boolean; blob?: boolean };
 
-function cabeceras(conCuerpo: boolean): Headers {
+function cabeceras(conJson: boolean): Headers {
   const h = new Headers();
   const token = localStorage.getItem("token");
   if (token) h.set("Authorization", `Bearer ${token}`);
-  if (conCuerpo) h.set("Content-Type", "application/json");
+  if (conJson) h.set("Content-Type", "application/json");
   return h;
 }
+
+// FormData (multipart, p. ej. con la foto de entrega) va tal cual: el navegador pone el Content-Type con su separador.
+const cuerpoDe = (cuerpo: unknown) => (cuerpo === undefined ? null : cuerpo instanceof FormData ? cuerpo : JSON.stringify(cuerpo));
 
 async function lanzarError(res: Response, ignorar401: boolean): Promise<never> {
   // Aunque el token ya no exista (p. ej. lo borró el usuario) un 401 sigue siendo sesión expirada.
@@ -38,8 +41,8 @@ const mensajeTiempo = (metodo: string) =>
 export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 = false, blob = false }: Opciones = {}): Promise<T> {
   const res = await fetch(`${BASE}${ruta}`, {
     method: metodo,
-    headers: cabeceras(cuerpo !== undefined),
-    body: cuerpo === undefined ? null : JSON.stringify(cuerpo),
+    headers: cabeceras(typeof cuerpoDe(cuerpo) === "string"),
+    body: cuerpoDe(cuerpo),
     signal: AbortSignal.timeout(60_000),
   }).catch((e: unknown) => {
     if (e instanceof DOMException && e.name === "TimeoutError") throw new ErrorApi(0, mensajeTiempo(metodo));

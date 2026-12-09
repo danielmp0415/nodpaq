@@ -37,8 +37,8 @@ export function conSesion(rol: Rol, extra: Partial<PerfilDTO> = {}) {
   return simularApi({ "GET /perfil": { cuerpo: perfilFalso(rol, extra) } });
 }
 
-// Cuerpos JSON enviados por POST a `ruta`, en orden.
+// Cuerpos enviados por POST a `ruta`, en orden: JSON, o un formulario (multipart) como objeto con sus campos.
 export const cuerpos = (mock: ReturnType<typeof simularApi>, ruta: string) =>
   mock.mock.calls
     .filter(([url, init]) => url.endsWith(ruta) && init?.body != null) // un GET a la misma ruta no tiene cuerpo
-    .map(([, init]) => JSON.parse(init?.body as string) as Record<string, unknown>);
+    .map(([, init]) => (init?.body instanceof FormData ? Object.fromEntries(init.body) : (JSON.parse(init?.body as string) as Record<string, unknown>)));

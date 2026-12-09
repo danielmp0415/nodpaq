@@ -42,9 +42,12 @@ describe("Confirmar entrega", () => {
     expect(await screen.findByAltText("Vista previa de la foto")).toBeTruthy();
     await confirmar();
     await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
-    expect(cuerpos(fetchMock, "/pedidos/140/entrega")).toEqual([
-      { codigo: "123456", recibidoPor: "María Pérez", bultosCompletos: false, nota: "Dejado en recepción", foto: "data:image/jpeg;base64,FOTO" },
-    ]);
+    const [enviado] = cuerpos(fetchMock, "/pedidos/140/entrega");
+    // Formulario (multipart): la foto va como archivo, no como texto dentro del JSON.
+    expect(enviado).toEqual({ codigo: "123456", recibidoPor: "María Pérez", bultosCompletos: "false", nota: "Dejado en recepción", foto: expect.any(Blob) as Blob });
+    const foto = enviado.foto as Blob;
+    expect(foto.type).toBe("image/jpeg");
+    expect(new Uint8Array(await foto.arrayBuffer())).toEqual(Uint8Array.from(atob("FOTO"), (c) => c.charCodeAt(0)));
     expect(await screen.findByText("Entrega de PED-0140 confirmada")).toBeTruthy();
   });
 
@@ -59,7 +62,7 @@ describe("Confirmar entrega", () => {
     expect(cuerpos(fetchMock, "/pedidos/140/entrega")).toHaveLength(0);
     await escribirCodigo();
     await confirmar();
-    await waitFor(() => expect(cuerpos(fetchMock, "/pedidos/140/entrega")).toEqual([{ codigo: "123456", recibidoPor: "María", bultosCompletos: true }]));
+    await waitFor(() => expect(cuerpos(fetchMock, "/pedidos/140/entrega")).toEqual([{ codigo: "123456", recibidoPor: "María", bultosCompletos: "true" }]));
   });
 
   it("doble clic en Confirmar envía una sola vez", async () => {

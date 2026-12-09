@@ -19,8 +19,8 @@ const app = createApp();
 // Archivos con la firma real de JPEG/PNG (el backend revisa los bytes iniciales, no solo el prefijo).
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-const png = (cuerpo: Buffer) => "data:image/png;base64," + Buffer.concat([PNG, cuerpo]).toString("base64");
-const FOTO = "data:image/jpeg;base64," + Buffer.concat([JPEG, Buffer.from("jpeg-falso")]).toString("base64");
+const png = (cuerpo: Buffer) => Buffer.concat([PNG, cuerpo]);
+const FOTO = Buffer.concat([JPEG, Buffer.from("jpeg-falso")]);
 const cercano = {
   origen: { direccion: "Calle A", provincia: "Santo Domingo", lat: 18.49, lng: -69.955 },
   destino: { direccion: "Calle B", provincia: "Santo Domingo", lat: 18.545, lng: -69.91 },
@@ -53,9 +53,14 @@ async function cerrado(): Promise<Pedido> {
   return p;
 }
 const recoger = (id: number, token = conductor, cuerpo?: object) => request(app).post(`/pedidos/${id}/recogida`).set(auth(token)).send(cuerpo);
-const entregar = (id: number, extra: Record<string, unknown> = {}) =>
-  request(app).post(`/pedidos/${id}/entrega`).set(auth(conductor))
-    .send({ codigo: codigoEntrega(id), recibidoPor: "María Rosario", bultosCompletos: true, ...extra });
+/** Sin foto, JSON; con foto, multipart como el teléfono (campos de texto + archivo "foto"). */
+function entregar(id: number, extra: Record<string, unknown> = {}) {
+  const { foto, ...campos }: Record<string, unknown> = { codigo: codigoEntrega(id), recibidoPor: "María Rosario", bultosCompletos: true, ...extra };
+  const req = request(app).post(`/pedidos/${id}/entrega`).set(auth(conductor));
+  if (!(foto instanceof Buffer)) return req.send(campos);
+  for (const [k, v] of Object.entries(campos)) void req.field(k, String(v));
+  return req.attach("foto", foto, "foto");
+}
 const get = (ruta: string, token = cliente.token) => request(app).get(ruta).set(auth(token));
 const enDisco = () => readdir(config.uploadsDir).catch(() => []);
 const asuntos = () => vi.mocked(enviarCorreo).mock.calls.map((c) => c[0].asunto);
@@ -224,19 +229,23 @@ describe("recogida y entrega", () => {
     expect((await entregar(id)).status).toBe(204);
   });
 
-  it("solo la entrega acepta cuerpos grandes: foto de ~1 MB → 204; > 15 MB → 413; /auth con 200 KB → 413", async () => {
+  it("la foto va como archivo: ~1 MB → 204; > 10 MB → 400; JSON de 200 KB (también en la entrega) → 413", async () => {
     const { id } = await cerrado();
     await recoger(id);
     const auth413 = await request(app).post("/auth/login").send({ email: "x".repeat(200 * 1024), password: "y" });
     expect(auth413.status).toBe(413);
     expect(auth413.body).toEqual({ error: "La solicitud es demasiado grande" });
-    const enorme = await entregar(id, { foto: "data:image/png;base64," + "A".repeat(16 * 1024 * 1024) });
-    expect(enorme.status).toBe(413);
+    const jsonGrande = await entregar(id, { nota: "x".repeat(200 * 1024) });
+    expect(jsonGrande.status).toBe(413);
+    const enorme = await entregar(id, { foto: png(Buffer.alloc(11 * 1024 * 1024)) });
+    expect(enorme.status).toBe(400);
+    expect(enorme.body).toEqual({ error: "La foto debe ser JPG o PNG de hasta 10 MB" });
+    expect(await enDisco()).toEqual([]);
     expect((await entregar(id, { foto: png(Buffer.alloc(1024 * 1024)) })).status).toBe(204);
   });
 
-  it("sin token, la entrega responde 401 antes de leer el cuerpo (ni 413 ni parseo de 15 MB)", async () => {
-    const r = await request(app).post("/pedidos/1/entrega").send({ foto: "A".repeat(200 * 1024) });
+  it("sin token, la entrega responde 401 antes de leer la foto", async () => {
+    const r = await request(app).post("/pedidos/1/entrega").attach("foto", png(Buffer.alloc(1024)), "foto");
     expect(r.status).toBe(401);
   });
 
@@ -275,8 +284,8 @@ describe("recogida y entrega", () => {
     const { id } = await cerrado();
     await recoger(id);
     const grande = png(Buffer.alloc(10 * 1024 * 1024 + 1 - PNG.length));
-    const html = "data:image/jpeg;base64," + Buffer.from("<html>no soy imagen</html>").toString("base64");
-    for (const foto of ["data:image/gif;base64,R0lG", grande, "data:image/png;base64,", html]) {
+    const html = Buffer.from("<html>no soy imagen</html>");
+    for (const foto of [Buffer.from("GIF89a"), grande, Buffer.alloc(0), html]) {
       const r = await entregar(id, { foto });
       expect(r.status).toBe(400);
       expect(r.body).toEqual({ error: "La foto debe ser JPG o PNG de hasta 10 MB" });

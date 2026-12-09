@@ -4,25 +4,25 @@ import { basename, resolve } from "node:path";
 import { config } from "../config.js";
 import { AppError } from "../http/errores.js";
 
-// shortcut: base64 en JSON pesa +33 %; si las fotos crecen, pasar a multipart y almacenamiento de objetos
+// shortcut: las fotos van al disco del servidor (volumen uploads); si crecen mucho, pasar a almacenamiento de objetos
 const FORMATOS = [
-  { prefijo: "data:image/jpeg;base64,", tipo: "image/jpeg", extension: ".jpg", firma: [0xff, 0xd8, 0xff] },
-  { prefijo: "data:image/png;base64,", tipo: "image/png", extension: ".png", firma: [0x89, 0x50, 0x4e, 0x47] },
+  { tipo: "image/jpeg", extension: ".jpg", firma: [0xff, 0xd8, 0xff] },
+  { tipo: "image/png", extension: ".png", firma: [0x89, 0x50, 0x4e, 0x47] },
 ];
-const MAX_BYTES = 10 * 1024 * 1024;
+export const MAX_BYTES_FOTO = 10 * 1024 * 1024;
+export const fotoInvalida = () => new AppError(400, "La foto debe ser JPG o PNG de hasta 10 MB");
 
 export type Imagen = { nombre: string; tipo: string; tamanoBytes: number };
 
 /** Ruta absoluta del archivo; `basename` impide salir de la carpeta de subidas. */
 export const rutaImagen = (nombre: string): string => resolve(config.uploadsDir, basename(nombre));
 
-/** Guarda una foto JPG o PNG (data URL en base64, ≤ 10 MB) con un nombre aleatorio. */
-export async function guardarImagen(dataUrl: string): Promise<Imagen> {
-  const formato = FORMATOS.find((f) => dataUrl.startsWith(f.prefijo));
-  const datos = formato && Buffer.from(dataUrl.slice(formato.prefijo.length), "base64");
-  // La firma (bytes iniciales) evita guardar y reenviar por correo como .jpg algo que no es una imagen.
-  const esImagen = formato && datos && formato.firma.every((b, i) => datos[i] === b);
-  if (!formato || !esImagen || datos.length > MAX_BYTES) throw new AppError(400, "La foto debe ser JPG o PNG de hasta 10 MB");
+/** Guarda una foto JPG o PNG (≤ 10 MB) con un nombre aleatorio. */
+export async function guardarImagen(datos: Buffer): Promise<Imagen> {
+  // El formato sale de la firma (bytes iniciales), no del nombre ni del tipo que diga el cliente:
+  // así no se guarda ni se reenvía por correo como .jpg algo que no es una imagen.
+  const formato = FORMATOS.find((f) => f.firma.every((b, i) => datos[i] === b));
+  if (!formato || datos.length > MAX_BYTES_FOTO) throw fotoInvalida();
   const nombre = randomUUID() + formato.extension;
   await mkdir(config.uploadsDir, { recursive: true });
   await writeFile(rutaImagen(nombre), datos);

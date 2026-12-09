@@ -21,10 +21,6 @@ import { calificacionesRouter } from "./core/calificaciones/calificaciones.route
 import { incidenciasRouter, tiposIncidenciaRouter } from "./ruteo/incidencias.routes.js";
 import { registrarError } from "./lib/registro.js";
 
-// POST /pedidos/:id/entrega lee su cuerpo (con la foto) en su propia ruta, después de autenticar.
-const json = express.json();
-const esEntrega = /^\/pedidos\/[^/]+\/entrega\/?$/;
-const jsonSalvoEntrega: RequestHandler = (req, res, next) => (req.method === "POST" && esEntrega.test(req.path) ? next() : json(req, res, next));
 
 const salud: RequestHandler = async (_req, res) => {
   try {
@@ -41,7 +37,7 @@ export function createApp(): Express {
 
   app.use(helmet()); // headers de seguridad (nosniff, HSTS, frameguard, sin X-Powered-By)
   app.use(cors({ origin: config.frontendUrl }));
-  app.use(jsonSalvoEntrega);
+  app.use(express.json()); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
 
   app.get("/health", salud);
 

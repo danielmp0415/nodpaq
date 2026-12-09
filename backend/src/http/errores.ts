@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from "express";
+import multer from "multer";
 import { ZodError } from "zod";
 import { registrarError } from "../lib/registro.js";
 
@@ -23,6 +24,8 @@ function status4xx(err: unknown): number | null {
 export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
     res.status(err.status).json({ error: err.message });
+  } else if (err instanceof multer.MulterError) {
+    res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "La foto debe ser JPG o PNG de hasta 10 MB" : "Solicitud inválida" });
   } else if (err instanceof ZodError) {
     res.status(400).json({ error: "Datos inválidos", detalles: err.issues });
   } else if (status4xx(err) !== null) {

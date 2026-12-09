@@ -22,11 +22,10 @@ export const esquemaEntrega = z.object({
   hechaEn,
   codigo: z.string(),
   recibidoPor: z.string().trim().min(1).max(100),
-  bultosCompletos: z.boolean(),
+  bultosCompletos: z.union([z.boolean(), z.stringbool()]), // en multipart los campos llegan como texto
   nota: z.string().trim().max(255).optional(),
-  foto: z.string().optional(),
 });
-export type DatosEntrega = Omit<z.infer<typeof esquemaEntrega>, "hechaEn"> & { pedidoId: number };
+export type DatosEntrega = Omit<z.infer<typeof esquemaEntrega>, "hechaEn"> & { pedidoId: number; foto?: Buffer };
 
 const FUTURO_MAX_MS = 2 * 60_000; // relojes de teléfono algo adelantados
 const PASADO_MAX_MS = 12 * 3600_000;

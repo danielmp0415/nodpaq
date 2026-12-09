@@ -1,8 +1,10 @@
-import express, { Router } from "express";
+import { Router } from "express";
+import multer from "multer";
 import { AppError } from "../../http/errores.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { limitar } from "../../http/limite.js";
+import { MAX_BYTES_FOTO } from "../../lib/archivos.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, esquemaRecogida, fotoDeEntrega, horaConfirmacion } from "./operacion.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
@@ -74,10 +76,11 @@ pedidosRouter.post("/:id/recogida", conductor, async (req, res) => {
   res.status(204).end();
 });
 
-// shortcut: límite alto por la foto en base64 (solo aquí y tras autenticar); con multipart vuelve a 100kb
-pedidosRouter.post("/:id/entrega", conductor, express.json({ limit: "15mb" }), async (req, res) => {
+// La foto llega como archivo (multipart), en memoria y con tope; se lee solo después de autenticar.
+const subida = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES_FOTO, files: 1, fields: 10 } }).single("foto");
+pedidosRouter.post("/:id/entrega", conductor, subida, async (req, res) => {
   const { id } = parametros.parse(req.params);
   const { hechaEn, ...datos } = esquemaEntrega.parse(req.body);
-  await confirmarEntrega(req.usuario, { ...datos, pedidoId: id }, horaConfirmacion(hechaEn));
+  await confirmarEntrega(req.usuario, { ...datos, foto: req.file?.buffer, pedidoId: id }, horaConfirmacion(hechaEn));
   res.status(204).end();
 });
