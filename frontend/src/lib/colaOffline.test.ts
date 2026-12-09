@@ -1,0 +1,104 @@
+import { describe, expect, it, vi } from "vitest";
+import { ErrorApi } from "../api/cliente";
+import { crearCola, type Almacen, type Pendiente } from "./colaOffline";
+
+function almacenEnMemoria(): Almacen {
+  let datos = { pendientes: [] as Pendiente[], avisos: [] as { id: string; usuarioId: number; texto: string }[] };
+  return { leer: () => Promise.resolve(structuredClone(datos)), guardar: (d) => { datos = structuredClone(d); return Promise.resolve(); } };
+}
+
+const base = { rutaId: 3, etiqueta: "PED-0148 · Distribuidora Ozama", hechaEn: "2026-12-08T10:00:00-04:00" };
+const recogida = (usuarioId = 1, pedidoId = 148) => ({ ...base, usuarioId, pedidoId, tipo: "RECOGIDA" as const });
+const entrega = (usuarioId = 1, pedidoId = 148) => ({ ...base, usuarioId, pedidoId, tipo: "ENTREGA" as const, cuerpo: { codigo: "123456", recibidoPor: "Ana", bultosCompletos: true } });
+
+function preparar(respuestas: (number | null)[] = []) {
+  const enviar = vi.fn((p: Pendiente) => {
+    void p;
+    const status = respuestas.shift() ?? null;
+    return status === null ? Promise.resolve() : Promise.reject(new ErrorApi(status, `Error ${status}`));
+  });
+  return { cola: crearCola(almacenEnMemoria(), enviar), enviar };
+}
+
+describe("cola: orden y respuestas del servidor", () => {
+  it("envía en orden de encolado, la recogida antes que su entrega, y vacía la cola", async () => {
+    const { cola, enviar } = preparar();
+    await cola.encolar(recogida());
+    await cola.encolar(entrega());
+    expect(await cola.sincronizar(1)).toBe("listo");
+    expect(enviar.mock.calls.map(([p]) => p.tipo)).toEqual(["RECOGIDA", "ENTREGA"]);
+    expect((await cola.estado(1)).pendientes).toEqual([]);
+  });
+
+  it("409 se quita sin aviso: ya estaba registrada", async () => {
+    const { cola } = preparar([409]);
+    await cola.encolar(entrega());
+    await cola.sincronizar(1);
+    expect(await cola.estado(1)).toEqual({ pendientes: [], avisos: [] });
+  });
+
+  it("422 y 400 se quitan y dejan un aviso que nombra la parada", async () => {
+    const { cola } = preparar([422, 400]);
+    await cola.encolar(entrega(1, 148));
+    await cola.encolar(entrega(1, 149));
+    await cola.sincronizar(1);
+    const { pendientes, avisos } = await cola.estado(1);
+    expect(pendientes).toEqual([]);
+    expect(avisos.map((a) => a.texto)).toEqual([
+      "PED-0148 · Distribuidora Ozama: código incorrecto, vuelve a confirmar la entrega",
+      "PED-0148 · Distribuidora Ozama: pasó demasiado tiempo sin señal, vuelve a confirmar",
+    ]);
+    await cola.cerrarAviso(avisos[0].id);
+    expect((await cola.estado(1)).avisos).toHaveLength(1);
+  });
+
+});
+
+describe("cola: reintentos y sesión", () => {
+  it.each([0, 429, 500])("%i deja el elemento y no intenta los siguientes", async (status) => {
+    const { cola, enviar } = preparar([status]);
+    await cola.encolar(recogida());
+    await cola.encolar(entrega());
+    expect(await cola.sincronizar(1)).toBe("listo");
+    expect(enviar).toHaveBeenCalledTimes(1);
+    expect((await cola.estado(1)).pendientes).toHaveLength(2);
+  });
+
+  it("401 devuelve 'sesion' y no borra nada", async () => {
+    const { cola } = preparar([401]);
+    await cola.encolar(entrega());
+    expect(await cola.sincronizar(1)).toBe("sesion");
+    expect((await cola.estado(1)).pendientes).toHaveLength(1);
+  });
+
+});
+
+describe("cola: usuarios, concurrencia y suscriptores", () => {
+  it("solo ve y envía lo del usuario con sesión", async () => {
+    const { cola, enviar } = preparar();
+    await cola.encolar(entrega(1));
+    expect(await cola.estado(2)).toEqual({ pendientes: [], avisos: [] });
+    await cola.sincronizar(2);
+    expect(enviar).not.toHaveBeenCalled();
+    expect((await cola.estado(1)).pendientes).toHaveLength(1);
+  });
+
+  it("dos sincronizaciones a la vez no envían dos veces lo mismo", async () => {
+    const { cola, enviar } = preparar();
+    await cola.encolar(entrega());
+    await Promise.all([cola.sincronizar(1), cola.sincronizar(1)]);
+    expect(enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it("avisa a los suscriptores cuando cambia", async () => {
+    const { cola } = preparar();
+    const oyente = vi.fn();
+    const quitar = cola.suscribir(oyente);
+    await cola.encolar(entrega());
+    expect(oyente).toHaveBeenCalled();
+    quitar();
+    oyente.mockClear();
+    await cola.sincronizar(1);
+    expect(oyente).not.toHaveBeenCalled();
+  });
+});

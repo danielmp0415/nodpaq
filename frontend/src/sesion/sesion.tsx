@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, ErrorApi } from "../api/cliente";
 import type { PerfilDTO, Rol } from "../api/tipos";
 
-type Usuario = { rol: Rol; nombre: string; organizacion: string | null; sucursal: string | null; estadoTransportista: string | null };
+type Usuario = { id: number; rol: Rol; nombre: string; organizacion: string | null; sucursal: string | null; estadoTransportista: string | null };
 export type Desafio = { desafio: string; email: string };
 type Sesion = {
   usuario: Usuario | null;
@@ -34,6 +34,7 @@ function rolDelToken(token: string): Rol {
 function aUsuario(token: string, p: PerfilDTO): Usuario {
   const org = p.organizacion;
   return {
+    id: p.id,
     rol: rolDelToken(token),
     nombre: p.nombre,
     organizacion: org?.nombre ?? null,
