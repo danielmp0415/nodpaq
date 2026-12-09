@@ -27,7 +27,7 @@ Demostrar que el MVP cumple los requerimientos funcionales (RF-01 a RF-08) y no 
 | 1.6.2 | Integración | API + base de datos real (PostgreSQL de prueba): endpoints, permisos, transacciones, jobs | Vitest + Supertest + Prisma | `npm test` en backend (automático) | Hecho |
 | 1.6.2 | Integración UI | Pantallas React con la API simulada: formularios, navegación, errores, roles | Vitest + Testing Library | `npm test` en frontend (automático) | Hecho |
 | 1.6.3 | Funcionales / E2E | Flujos completos de punta a punta en el navegador, con el conductor en un teléfono | **Playwright** + Mailpit (sección 6) | Automático (`e2e/`), también en la CI | Hecho |
-| 1.6.3 | API de caja negra | Endpoints del sistema levantado: contrato, códigos de error, permisos por rol | **Postman** + Newman | Colección ejecutable por línea de comandos | Pendiente |
+| 1.6.3 | API de caja negra | Endpoints del sistema levantado: contrato, códigos de error, permisos por rol | **Postman** + Newman | Automático (`e2e/postman/`, `npm run postman`), también en la CI | Hecho |
 | 1.6.4 | No funcionales | Rendimiento, confiabilidad, móvil y accesibilidad (RNF) | Tests automáticos + **Lighthouse** + mediciones (sección 7) | Mixto | Parcial |
 | 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y pruebas manuales de ataque (sección 7.1) | **OWASP ZAP** (automático) + **Burp Suite Community** (manual) | Contra Docker en local, nunca contra un servidor ajeno | Pendiente |
 | 1.6.5 | Usabilidad | Facilidad de uso con usuarios reales | Tareas guiadas + cuestionario SUS (sección 8) | Manual, 5 participantes | Pendiente |
@@ -163,7 +163,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `06-ruteo-precios.spec.ts` | E2E-30 a E2E-34 |
 | `07-consultas.spec.ts` | E2E-35 a E2E-38 |
 
-**Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba con cada rol que los recursos ajenos respondan 404 (RNF-08). Se ejecuta con `npx newman run`, y el reporte HTML sirve de evidencia.
+**Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba que un recurso de otra empresa responda 404 y un rol sin permiso 403 (RNF-08). Se ejecuta con `cd e2e && npm run postman`, que levanta un backend aislado y corre la colección con Newman; el reporte HTML (`e2e/postman/reporte/`) sirve de evidencia. Cómo abrirla en la app de Postman: `e2e/postman/README.md`.
 
 | ID | Rol | Flujo | Resultado esperado | Req. | Prioridad | Resultado |
 |---|---|---|---|---|---|---|
@@ -323,6 +323,7 @@ se agregaron los tests del modo sin conexión del conductor y los de mutation te
 | Playwright (E2E y accesibilidad) | 48 de 48 tests pasan (~2,3 min): los 38 casos E2E en 40 tests, 3 de humo y 5 de accesibilidad con axe (A11Y-01 a A11Y-05, cero violaciones WCAG 2.1 A y AA en 27 pantallas) |
 | Mutation testing (Stryker) | `src/pagos/` y la cancelación de pedidos: **93,7 %** (476 de 508 mutantes detectados; 27 sobreviven, equivalentes o justificados). Primera corrida: 81,7 % |
 | SonarCloud | Quality gate en verde: 0 bugs, 0 vulnerabilidades abiertas, duplicación 0,4 % |
+| Postman / Newman | 40 peticiones (39 de la colección y 1 de limpieza), 170 de 170 aserciones pasan · tiempo medio 36 ms (máx. 159 ms). Hallazgo: un pedido con campos de más no se rechaza, se descartan; el precio enviado por el cliente se ignora y lo calcula el servidor |
 
 Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07. Los E2E cubren los 49 requerimientos funcionales.
 
@@ -330,7 +331,6 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 
 | Prueba | Resultado |
 |---|---|
-| Postman / Newman | __ peticiones, __ aserciones pasan · tiempo medio __ ms |
 | No funcionales (sección 7) | Login __ s · Pedido __ s · Inserción __ s · Lighthouse: Accesibilidad __, Buenas prácticas __, Rendimiento __ |
 | OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
 | Burp Suite (SEC-01 a SEC-11) | __ de 11 pasan |

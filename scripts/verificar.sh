@@ -16,6 +16,10 @@ echo "==> Pruebas E2E"
 # Binarios locales y sin scripts de instalación: npx podría bajar paquetes que no están en el lockfile.
 (cd e2e && npm ci --silent --ignore-scripts && ./node_modules/.bin/playwright install chromium && ./node_modules/.bin/playwright test)
 
+# API de caja negra (Postman/Newman): mismo backend aislado en 3100 con la BD recién sembrada; reporte en e2e/postman/reporte/.
+echo "==> Pruebas de API (Newman)"
+(cd e2e && npm run postman --silent)
+
 echo "==> Compilando backend"
 (cd backend && npm run build)
 

@@ -1,0 +1,1583 @@
+{
+  "info": {
+    "name": "Carga compartida — API",
+    "description": "Pruebas de API de caja negra (plan de pruebas, WBS 1.6.3). Corre en orden: los logins guardan los tokens y el ciclo del pedido guarda pedidoId. Usa las cuentas de los datos semilla (clave demo1234). Con `cd e2e && npm run postman` corre contra un backend aislado con la BD recién sembrada; en la app de Postman, elige el entorno «Docker local».",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Para todas las peticiones: tiempo de respuesta (RNF-01: login en menos de 2 s) y respuesta JSON.",
+          "pm.test(\"responde en menos de 2 s\", () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+          "pm.test(\"responde JSON\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^application\\/json/));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "tokenEmpresa",
+      "value": ""
+    },
+    {
+      "key": "tokenCliente",
+      "value": ""
+    },
+    {
+      "key": "tokenTransportista",
+      "value": ""
+    },
+    {
+      "key": "tokenConductor",
+      "value": ""
+    },
+    {
+      "key": "tokenPlataforma",
+      "value": ""
+    },
+    {
+      "key": "tokenOtraEmpresa",
+      "value": ""
+    },
+    {
+      "key": "pedidoId",
+      "value": ""
+    },
+    {
+      "key": "fechaRecogida",
+      "value": ""
+    },
+    {
+      "key": "tokenFalso",
+      "value": "eyJhbGciOiJIUzI1NiJ9.eyJpZCI6MX0.firma-falsa"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Salud",
+      "item": [
+        {
+          "name": "Salud del sistema y la base de datos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"API y base de datos arriba\", () => pm.expect(pm.response.json()).to.eql({ status: \"ok\", database: \"connected\" }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Autenticación",
+      "item": [
+        {
+          "name": "Login admin de empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"entra como ADMIN_CLIENTE\", () => pm.expect(r.rol).to.eql(\"ADMIN_CLIENTE\"));",
+                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
+                  "pm.collectionVariables.set(\"tokenEmpresa\", r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoEmpresa}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login operador de sucursal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"entra como CLIENTE\", () => pm.expect(r.rol).to.eql(\"CLIENTE\"));",
+                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
+                  "pm.collectionVariables.set(\"tokenCliente\", r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoCliente}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login admin de transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"entra como ADMIN_TRANSPORTISTA\", () => pm.expect(r.rol).to.eql(\"ADMIN_TRANSPORTISTA\"));",
+                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
+                  "pm.collectionVariables.set(\"tokenTransportista\", r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoTransportista}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login conductor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"entra como CONDUCTOR\", () => pm.expect(r.rol).to.eql(\"CONDUCTOR\"));",
+                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
+                  "pm.collectionVariables.set(\"tokenConductor\", r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoConductor}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login admin de plataforma",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"entra como ADMIN_PLATAFORMA\", () => pm.expect(r.rol).to.eql(\"ADMIN_PLATAFORMA\"));",
+                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
+                  "pm.collectionVariables.set(\"tokenPlataforma\", r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoPlataforma}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login admin de otra empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"entra como ADMIN_CLIENTE\", () => pm.expect(r.rol).to.eql(\"ADMIN_CLIENTE\"));",
+                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
+                  "pm.collectionVariables.set(\"tokenOtraEmpresa\", r.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoOtraEmpresa}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login con clave incorrecta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"mensaje: Credenciales inválidas\", () => pm.expect(pm.response.json().error).to.eql(\"Credenciales inválidas\"));",
+                  "pm.test(\"no devuelve token\", () => pm.expect(pm.response.json()).to.not.have.property(\"token\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoEmpresa}}\",\n  \"password\": \"clave-incorrecta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Perfil sin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"mensaje: No autenticado\", () => pm.expect(pm.response.json().error).to.eql(\"No autenticado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/perfil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "perfil"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perfil con token falso",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenFalso}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/perfil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "perfil"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Perfil del admin de empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"forma del perfil\", () => { pm.expect(r).to.include.keys(\"id\", \"nombre\", \"email\", \"rol\", \"organizacion\", \"sucursal\"); pm.expect(r.organizacion.tipo).to.eql(\"EMPRESA\"); });",
+                  "pm.test(\"no expone la clave\", () => pm.expect(JSON.stringify(r)).to.not.match(/clave|password|\\$2[ab]\\$/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/perfil",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "perfil"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Ciclo del pedido",
+      "item": [
+        {
+          "name": "Cotizar antes de crear",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Recogida en 10 días hábiles: más de 72 h, así cancelar es gratis y el pedido va a una ruta abierta.",
+                  "const d = new Date(); d.setDate(d.getDate() + 10);",
+                  "while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);",
+                  "const p = (n) => String(n).padStart(2, \"0\");",
+                  "pm.collectionVariables.set(\"fechaRecogida\", `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"precio positivo y nunca mayor que el envío individual\", () => { pm.expect(r.precio).to.be.above(0); pm.expect(r.precio).to.be.at.most(r.precioIndividual); });",
+                  "pm.test(\"ventana de recogida\", () => pm.expect(new Date(r.ventana.inicio)).to.be.below(new Date(r.ventana.fin)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/cotizacion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "cotizacion"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Crear pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 201\", () => pm.response.to.have.status(201));",
+                  "const { pedido } = pm.response.json();",
+                  "pm.test(\"queda ASIGNADO a una ruta\", () => { pm.expect(pedido.estado).to.eql(\"ASIGNADO\"); pm.expect(pedido.rutaId).to.be.a(\"number\"); });",
+                  "pm.test(\"fecha pedida\", () => pm.expect(pedido.fechaRecogida).to.eql(pm.collectionVariables.get(\"fechaRecogida\")));",
+                  "pm.test(\"precio cotizado ≤ individual\", () => pm.expect(pedido.precioCotizado).to.be.at.most(pedido.precioIndividual));",
+                  "pm.test(\"confirmación en menos de 3 s (RNF-02)\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+                  "pm.collectionVariables.set(\"pedidoId\", pedido.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Consultar el pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"es el pedido creado\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"pedidoId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar pedidos de la empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"pedidos: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));",
+                  "pm.test(\"incluye el pedido creado\", () => pm.expect(pm.response.json().map((p) => p.id)).to.include(Number(pm.collectionVariables.get(\"pedidoId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Plan de ruta del pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const id = Number(pm.collectionVariables.get(\"pedidoId\"));",
+                  "const propias = pm.response.json().paradas.filter((p) => p.pedidoId === id);",
+                  "pm.test(\"recoge antes de entregar\", () => pm.expect(propias.map((p) => p.tipo)).to.eql([\"RECOGIDA\", \"ENTREGA\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}/ruta",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}",
+                "ruta"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Factura antes de cerrar la ruta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: La factura se emite cuando la ruta cierra\", () => pm.expect(pm.response.json().error).to.eql(\"La factura se emite cuando la ruta cierra\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}/factura",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}",
+                "factura"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Panel de la empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cuenta pedidos activos\", () => pm.expect(pm.response.json().pedidosActivos).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/panel/empresa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "panel",
+                "empresa"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancelar el pedido (gratis a más de 72 h)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"queda CANCELADO y fuera de la ruta\", () => { pm.expect(r.pedido.estado).to.eql(\"CANCELADO\"); pm.expect(r.pedido.rutaId).to.eql(null); });",
+                  "pm.test(\"sin cargo\", () => pm.expect(r.cargo).to.eql({ porcentaje: 0, monto: 0 }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}",
+                "cancelar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancelar otra vez",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: El pedido ya está cancelado\", () => pm.expect(pm.response.json().error).to.eql(\"El pedido ya está cancelado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}",
+                "cancelar"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Consultas por rol",
+      "item": [
+        {
+          "name": "Transportista: sus rutas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"rutas: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));",
+                  "pm.test(\"cada ruta trae placa, estado y paradas\", () => pm.response.json().forEach((r) => pm.expect(r).to.include.keys(\"id\", \"estado\", \"placa\", \"paradas\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rutas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transportista: su flota",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"camiones: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/camiones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "camiones"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transportista: sus conductores",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"conductores: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/conductores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conductores"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transportista: sus liquidaciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"liquidaciones: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/liquidaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "liquidaciones"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Conductor: sus rutas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"rutas: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));",
+                  "pm.test(\"el conductor no ve precios (RNF-08)\", () => pm.response.json().forEach((r) => pm.expect(r).to.not.have.any.keys(\"costoTotal\", \"costoPorKm\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenConductor}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rutas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "rutas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Plataforma: panel",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/panel/plataforma",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "panel",
+                "plataforma"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Plataforma: transportistas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"transportistas: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/transportistas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "transportistas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Plataforma: incidencias",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"incidencias: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/incidencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "incidencias"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Plataforma: todas las liquidaciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"liquidaciones: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/liquidaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "liquidaciones"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Permisos y alcance (RNF-08)",
+      "item": [
+        {
+          "name": "Otra empresa no ve el pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: Pedido no encontrado\", () => pm.expect(pm.response.json().error).to.eql(\"Pedido no encontrado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOtraEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Otra empresa no puede cancelarlo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOtraEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}",
+                "cancelar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Transportista no consulta pedidos de empresas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/{{pedidoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "{{pedidoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operador de sucursal no gestiona tarjetas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenCliente}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tarjetas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tarjetas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Conductor no entra al panel de plataforma",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenConductor}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/panel/plataforma",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "panel",
+                "plataforma"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Empresa no paga liquidaciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/liquidaciones/pagar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "liquidaciones",
+                "pagar"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Validación de datos",
+      "item": [
+        {
+          "name": "Pedido con peso negativo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));",
+                  "pm.test(\"señala el campo pesoKg\", () => pm.expect(pm.response.json().detalles.map((d) => d.path.join(\".\"))).to.include(\"pesoKg\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": -1,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Un precio enviado por el cliente se ignora",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 201\", () => pm.response.to.have.status(201));",
+                  "const { pedido } = pm.response.json();",
+                  "pm.test(\"el precio lo calcula el servidor\", () => pm.expect(pedido.precioCotizado).to.be.above(1));",
+                  "// Limpieza: se cancela gratis para no dejarlo activo.",
+                  "pm.sendRequest({ url: `${pm.environment.get(\"baseUrl\")}/pedidos/${pedido.id}/cancelar`, method: \"POST\", header: { Authorization: `Bearer ${pm.collectionVariables.get(\"tokenEmpresa\")}` } }, (err, res) => pm.test(\"limpieza: pedido cancelado\", () => { pm.expect(err).to.eql(null); pm.expect(res.code).to.eql(200); }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"precioCotizado\": 1,\n  \"precio\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Tarjeta con número inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/tarjetas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tarjetas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": \"1234\",\n  \"mes\": 12,\n  \"anio\": 2099,\n  \"cvv\": \"123\",\n  \"titular\": \"Ana Pérez\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Id de pedido que no es un número",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pedidos/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "pedidos",
+                "abc"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

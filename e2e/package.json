@@ -4,11 +4,14 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
-    "reporte": "playwright show-report"
+    "reporte": "playwright show-report",
+    "postman": "cd ../backend && npx tsx ../e2e/postman/correr.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.1",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "newman": "6.2.3",
+    "newman-reporter-htmlextra": "1.23.1"
   }
 }
