@@ -188,7 +188,9 @@ describe("POST /pedidos/:id/cancelar: facturas, horario y carreras", () => {
     await cerrarRuta(a.rutaId, new Date());
     // La recogida llega justo después de calcular el cargo y antes de la transacción de la cancelación.
     const transaccion = prisma.$transaction.bind(prisma);
+    let alEntrar = "";
     const espia = vi.spyOn(prisma, "$transaction").mockImplementationOnce((async (...args: Parameters<typeof transaccion>) => {
+      alEntrar = (await pedido(a.id)).estado;
       await prisma.pedido.update({ where: { id: a.id }, data: { estado: "EN_TRANSITO" } });
       return transaccion(...args);
     }));
@@ -200,6 +202,8 @@ describe("POST /pedidos/:id/cancelar: facturas, horario y carreras", () => {
       espia.mockRestore();
     }
     expect((await pedido(a.id)).estado).toBe("EN_TRANSITO");
+    // Si la transacción se usara antes de calcular el cargo, cortaría la otra guarda y el test pasaría sin probar esta.
+    expect(["ASIGNADO", "PROGRAMADO"]).toContain(alEntrar);
   });
 });
 

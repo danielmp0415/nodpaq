@@ -164,10 +164,12 @@ describe("cobro: qué ruta y qué tarjeta", () => {
   });
 
   it("cobra a la tarjeta predeterminada aunque no sea la primera", async () => {
-    await prisma.tarjeta.updateMany({ where: { empresaId: cliente.clienteId }, data: { predeterminada: false } });
-    await prisma.tarjeta.create({
-      data: { empresaId: cliente.clienteId, marca: "MASTERCARD", ultimos4: "0005", mesVencimiento: 12, anioVencimiento: 2099, titular: "Ana Pérez", token: "tok_pred", predeterminada: true },
-    });
+    // La consulta de cobro no ordena: la no predeterminada se inserta primero para que sin el filtro se elija esa.
+    // shortcut: depende del orden en que Postgres devuelve una tabla recién llenada; si se vuelve inestable, ordenar en la consulta.
+    await prisma.tarjeta.deleteMany({ where: { empresaId: cliente.clienteId } });
+    const tarjeta = { empresaId: cliente.clienteId, mesVencimiento: 12, anioVencimiento: 2099, titular: "Ana Pérez" };
+    await prisma.tarjeta.create({ data: { ...tarjeta, marca: "VISA", ultimos4: "4242", token: "tok_otra", predeterminada: false } });
+    await prisma.tarjeta.create({ data: { ...tarjeta, marca: "MASTERCARD", ultimos4: "0005", token: "tok_pred", predeterminada: true } });
     const cobrar = vi.fn((d: Parameters<typeof pasarelaSimulada.cobrar>[0]) => pasarelaSimulada.cobrar(d));
     usarPasarela({ ...pasarelaSimulada, cobrar });
     const p = await cerrado();

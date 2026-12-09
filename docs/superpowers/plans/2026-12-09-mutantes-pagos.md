@@ -39,7 +39,7 @@ Son equivalentes, o matarlos no protege nada. Se dejan anotados en el reporte fi
 Agregados al ejecutar (2026-12-09, segunda corrida): `cancelacion.service.ts:33` `else if (true)` (si la ruta no está abierta,
 `horario` siempre existe), `cobros.service.ts:42` `estado: {}` (una factura ya pagada se rechaza al cobrar y solo queda un log),
 `liquidaciones.service.ts:30,31` `ruta: {}` y `transportista: {}` (en un `include` de Prisma, `{}` trae todos los campos),
-`:56` el separador del detalle del correo y `:59` el texto del log.
+y `:59` el texto del log. (El separador del detalle del correo, `:56`, lo mata un test agregado después de la revisión final.)
 
 ## Review Focus
 

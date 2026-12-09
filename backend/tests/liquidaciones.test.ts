@@ -120,14 +120,14 @@ describe("liquidaciones", () => {
 });
 
 describe("liquidaciones de dos rutas del mismo transportista", () => {
-  const otroDia = { fechaRecogida: fechaEnDias(3) };
+  const otroDia = () => ({ fechaRecogida: fechaEnDias(3) }); // al correr el test, no al cargar el archivo
   const subtotalDe = async (rutaId: number) =>
     (await prisma.factura.aggregate({ where: { pedido: { rutaId } }, _sum: { subtotal: true } }))._sum.subtotal?.toNumber();
   const linea = (l: Liquidacion) => `Ruta R-${String(l.rutaId).padStart(4, "0")}: RD$ ${l.neto.toFixed(2)}`;
 
   it("dos rutas: cada liquidación suma solo sus facturas y una ruta sin completar no se liquida", async () => {
     const r1 = await rutaCompletada();
-    const r2 = await rutaCompletada(otroDia);
+    const r2 = await rutaCompletada(otroDia());
     const r = await request(app).post("/pedidos").set(auth(cliente)).send(nuevoPedido({ fechaRecogida: fechaEnDias(4) }));
     const abierta = (r.body as { pedido: { rutaId: number } }).pedido.rutaId;
     await cerrarRuta(abierta, new Date());
@@ -146,7 +146,7 @@ describe("liquidaciones de dos rutas del mismo transportista", () => {
   it("paga ambas en una sola transferencia por transportista, con el monto sumado, y avisa con el detalle", async () => {
     await darCuenta();
     await rutaCompletada();
-    await rutaCompletada(otroDia);
+    await rutaCompletada(otroDia());
     expect((await listar(transp.token)).map((l) => l.transportista.tieneCuenta)).toEqual([true, true]);
     const transferir = vi.fn((t: Transferencia) => pasarelaSimulada.transferir(t));
     usarPasarela({ ...pasarelaSimulada, transferir });
@@ -163,14 +163,13 @@ describe("liquidaciones de dos rutas del mismo transportista", () => {
     const { texto, asunto } = vi.mocked(enviarCorreo).mock.calls[0][0];
     expect(asunto).toBe("Te pagamos tus liquidaciones");
     expect(texto).toContain("terminada en 4567");
-    expect(texto).toContain(linea(a));
-    expect(texto).toContain(linea(b));
+    expect(texto.split("\n")).toEqual(expect.arrayContaining([linea(a), linea(b)])); // una ruta por renglón
   });
 
   it("pagar solo una deja la otra pendiente; sin correo no se avisa; si el correo falla el pago queda", async () => {
     await darCuenta();
     const r1 = await rutaCompletada();
-    await rutaCompletada(otroDia);
+    await rutaCompletada(otroDia());
     const id1 = (await listar(plataforma)).find((l) => l.rutaId === r1)!.id;
     await pagar({ ids: [id1] }).expect(200);
     expect((await listar(plataforma)).map((l) => [l.id === id1, l.estado])).toEqual([[false, "PENDIENTE"], [true, "PAGADA"]]);
@@ -180,8 +179,10 @@ describe("liquidaciones de dos rutas del mismo transportista", () => {
     expect(vi.mocked(enviarCorreo)).not.toHaveBeenCalled();
     await prisma.transportista.update({ where: { id: transp.transportistaId }, data: { correo: "t@x.do" } });
     await rutaCompletada({ fechaRecogida: fechaEnDias(4) });
+    vi.mocked(enviarCorreo).mockClear();
     vi.mocked(enviarCorreo).mockRejectedValueOnce(new Error("smtp"));
     expect((await pagar()).body).toMatchObject({ pagadas: 1 });
+    expect(vi.mocked(enviarCorreo)).toHaveBeenCalledTimes(1); // se intentó, y el rechazo no queda pendiente para otro test
     expect(await listar(plataforma, "?estado=PENDIENTE")).toEqual([]);
   });
 });

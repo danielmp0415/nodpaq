@@ -106,7 +106,6 @@ describe("/tarjetas entre empresas y orden", () => {
     await request(app).delete(`/tarjetas/${masterA.id}`).set(auth(token)).expect(200);
     expect(await predeterminadas(token)).toEqual([visaA.id]);
     expect(await predeterminadas(b)).toEqual([visaB.id]);
-    expect((await prisma.tarjeta.findUniqueOrThrow({ where: { id: visaB.id } })).predeterminada).toBe(true);
     expect((await request(app).delete("/tarjetas/999999").set(auth(token))).body).toEqual({ error: "Tarjeta no encontrada" });
   });
 
