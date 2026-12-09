@@ -47,12 +47,12 @@ export const authRouter = Router();
 // Por IP, además de los topes por cuenta (5 claves erróneas por correo, 3 códigos 2FA por ventana):
 // frena registros en masa, probar claves con muchos correos y usar «recuperar» para llenar buzones ajenos.
 const MIN = 60_000;
-const registros = limitar({ max: 10, ventanaMs: 60 * MIN, mensaje: "Demasiados registros desde tu red; intenta en una hora" });
-const logins = limitar({ max: 100, ventanaMs: 15 * MIN, mensaje: "Demasiados intentos de inicio de sesión; espera 15 minutos" });
-const recuperaciones = limitar({ max: 5, ventanaMs: 15 * MIN, mensaje: "Demasiadas solicitudes; espera 15 minutos" });
+const registros = limitar({ nombre: "registro", max: 10, ventanaMs: 60 * MIN, mensaje: "Demasiados registros desde tu red; intenta en una hora" });
+const logins = limitar({ nombre: "login", max: 100, ventanaMs: 15 * MIN, mensaje: "Demasiados intentos de inicio de sesión; espera 15 minutos" });
+const recuperaciones = limitar({ nombre: "recuperar", max: 5, ventanaMs: 15 * MIN, mensaje: "Demasiadas solicitudes; espera 15 minutos" });
 // Misma normalización que el esquema: «A@x.do » y «a@x.do» son la misma cuenta y comparten el tope.
 const correoDelCuerpo = (req: { body?: { email?: unknown } }) => email.safeParse(req.body?.email).data ?? "";
-const recuperacionesPorCorreo = limitar({ max: 3, ventanaMs: 15 * MIN, mensaje: "Ya te enviamos varios enlaces; revisa tu correo o espera 15 minutos", clave: correoDelCuerpo });
+const recuperacionesPorCorreo = limitar({ nombre: "recuperar-correo", max: 3, ventanaMs: 15 * MIN, mensaje: "Ya te enviamos varios enlaces; revisa tu correo o espera 15 minutos", clave: correoDelCuerpo });
 
 authRouter.post("/registro/empresa", registros, async (req, res) => {
   res.status(201).json(await registrarEmpresa(empresa.parse(req.body)));

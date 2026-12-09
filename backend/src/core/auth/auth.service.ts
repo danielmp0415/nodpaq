@@ -58,11 +58,11 @@ export async function buscarPorEmail(email: string): Promise<Encontrado | null> 
 export type ResultadoLogin = Resultado | { requiereCodigo: true; desafio: string };
 
 export async function iniciarSesion(email: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
-  reservarIntento(email);
+  await reservarIntento(email);
   const u = await buscarPorEmail(email);
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si el correo existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
-  if (ok) loginCorrecto(email);
+  if (ok) await loginCorrecto(email);
   if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw credencialesInvalidas();
   if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
     await enviarCodigo(u.sesion);

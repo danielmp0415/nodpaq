@@ -3,7 +3,8 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { manejadorErrores } from "../src/http/errores.js";
-import { limitar } from "../src/http/limite.js";
+import { prisma } from "../src/db.js";
+import { limitar, limpiarLimites } from "../src/http/limite.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
@@ -11,8 +12,8 @@ vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
 const mini = () => {
   const app = express();
   app.use(express.json());
-  app.post("/ip", limitar({ max: 2, ventanaMs: 60_000, mensaje: "Para" }), (_req, res) => void res.status(204).end());
-  app.post("/clave", limitar({ max: 1, ventanaMs: 60_000, mensaje: "Para", clave: (req) => String((req.body as { k?: string }).k) }), (_req, res) => void res.status(204).end());
+  app.post("/ip", limitar({ nombre: "prueba-ip", max: 2, ventanaMs: 60_000, mensaje: "Para" }), (_req, res) => void res.status(204).end());
+  app.post("/clave", limitar({ nombre: "prueba-clave", max: 1, ventanaMs: 60_000, mensaje: "Para", clave: (req) => String((req.body as { k?: string }).k) }), (_req, res) => void res.status(204).end());
   app.use(manejadorErrores);
   return app;
 };
@@ -39,20 +40,18 @@ describe("limitar", () => {
     expect((await request(app).post("/ip")).status).toBe(204);
   });
 
-  it("con 10 000 claves guardadas libera las vencidas y, si no alcanza, la más antigua", () => {
+  it("los contadores sobreviven a un reinicio del backend (están en la base de datos)", async () => {
+    await request(mini()).post("/ip");
+    await request(mini()).post("/ip");
+    expect((await request(mini()).post("/ip")).status).toBe(429); // cada mini() es un backend recién arrancado
+  });
+
+  it("los vencidos se borran con la limpieza", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const mw = limitar({ max: 1, ventanaMs: 60_000, mensaje: "Para" });
-    const pedir = (ip: string) => {
-      const next = vi.fn();
-      mw({ ip } as express.Request, {} as express.Response, next);
-      return next.mock.calls[0]?.[0] === undefined; // pasó
-    };
-    for (let i = 0; i < 10_000; i++) pedir(`v${i}`);
-    vi.setSystemTime(Date.now() + 60_000); // todas vencen
-    for (let i = 0; i < 10_000; i++) pedir(`n${i}`); // la primera nueva purga las vencidas
-    expect(pedir("n0")).toBe(false); // la nueva sigue contada
-    pedir("extra"); // tope sin vencidas: sale la más antigua (n0)
-    expect(pedir("n0")).toBe(true);
+    await request(mini()).post("/ip");
+    vi.setSystemTime(Date.now() + 25 * 60 * 60_000);
+    await limpiarLimites(new Date());
+    expect(await prisma.$queryRaw<unknown[]>`SELECT 1 FROM limite_peticion`).toEqual([]);
   });
 
   it("con una clave propia cuenta por esa clave", async () => {

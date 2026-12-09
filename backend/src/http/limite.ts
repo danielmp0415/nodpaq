@@ -1,35 +1,37 @@
 import type { Request, RequestHandler } from "express";
+import { prisma } from "../db.js";
 import { AppError } from "./errores.js";
 
-// shortcut: contadores en memoria (se pierden al reiniciar; con varias instancias, guardarlos en BD o Redis).
+// Contadores en la base de datos: sobreviven a reinicios y despliegues, y valen con varias instancias.
 // shortcut: req.ip es la IP del cliente porque el backend no va detrás de un proxy; al poner uno (HTTPS),
 // activar `app.set("trust proxy", 1)` o todos compartirán la IP del proxy.
-const MAX_CLAVES = 10_000; // tope de memoria por limitador ante IPs o correos inventados
-const limitadores: Map<string, Cuenta>[] = [];
-export const reiniciarLimites = () => limitadores.forEach((m) => m.clear());
+const MAX_CLAVE = 200; // largo de clave_limite
 
-type Cuenta = { n: number; desde: number };
-type Opciones = { max: number; ventanaMs: number; mensaje: string; clave?: (req: Request) => string };
-
-// Libera memoria cuando se llega al tope: primero las vencidas y, si no alcanza, la más antigua.
-function hacerSitio(cuentas: Map<string, Cuenta>, ahora: number, ventanaMs: number): void {
-  if (cuentas.size < MAX_CLAVES) return;
-  for (const [c, v] of cuentas) if (ahora - v.desde >= ventanaMs) cuentas.delete(c);
-  if (cuentas.size >= MAX_CLAVES) cuentas.delete(cuentas.keys().next().value!);
+/** Suma una petición a `clave` en su ventana fija y devuelve cuántas lleva. Atómico: en paralelo no se salta el tope. */
+export async function contar(clave: string, ventanaMs: number, ahora = new Date()): Promise<number> {
+  const vencida = new Date(ahora.getTime() - ventanaMs);
+  const [fila] = await prisma.$queryRaw<{ cuenta: number }[]>`
+    INSERT INTO limite_peticion AS l (clave_limite, cuenta_limite, desde_limite)
+    VALUES (${clave.slice(0, MAX_CLAVE)}, 1, ${ahora})
+    ON CONFLICT (clave_limite) DO UPDATE SET
+      cuenta_limite = CASE WHEN l.desde_limite <= ${vencida} THEN 1 ELSE l.cuenta_limite + 1 END,
+      desde_limite  = CASE WHEN l.desde_limite <= ${vencida} THEN ${ahora} ELSE l.desde_limite END
+    RETURNING cuenta_limite AS cuenta`;
+  return fila.cuenta;
 }
 
+export const olvidar = async (clave: string) => void (await prisma.$executeRaw`DELETE FROM limite_peticion WHERE clave_limite = ${clave.slice(0, MAX_CLAVE)}`);
+
+/** Job: borra los contadores viejos (la ventana más larga es de 1 h; se deja un día de margen). */
+export const limpiarLimites = async (ahora: Date) =>
+  void (await prisma.$executeRaw`DELETE FROM limite_peticion WHERE desde_limite < ${new Date(ahora.getTime() - 24 * 60 * 60_000)}`);
+
+type Opciones = { nombre: string; max: number; ventanaMs: number; mensaje: string; clave?: (req: Request) => string };
+
 /** Ventana fija: a partir de `max` peticiones con la misma clave (por defecto la IP) responde 429 hasta que pase `ventanaMs`. */
-export function limitar({ max, ventanaMs, mensaje, clave = (req) => req.ip ?? "" }: Opciones): RequestHandler {
-  const cuentas = new Map<string, Cuenta>();
-  limitadores.push(cuentas);
-  return (req, _res, next) => {
-    const ahora = Date.now();
-    const k = clave(req);
-    const previa = cuentas.get(k);
-    const vigente = previa && ahora - previa.desde < ventanaMs ? previa : undefined;
-    if (vigente && vigente.n >= max) return next(new AppError(429, mensaje));
-    if (!vigente) hacerSitio(cuentas, ahora, ventanaMs);
-    cuentas.set(k, { n: (vigente?.n ?? 0) + 1, desde: vigente?.desde ?? ahora });
+export function limitar({ nombre, max, ventanaMs, mensaje, clave = (req) => req.ip ?? "" }: Opciones): RequestHandler {
+  return async (req, _res, next) => {
+    if ((await contar(`${nombre}:${clave(req)}`, ventanaMs)) > max) throw new AppError(429, mensaje);
     next();
   };
 }

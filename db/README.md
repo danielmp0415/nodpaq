@@ -41,6 +41,11 @@ pónganse de acuerdo sobre cuál versión subir, porque el archivo de datos es u
 ## Cambiar el esquema
 
 Edita `01_plataforma_logistica_3FN.sql` (y el diagrama), luego `./scripts/desarrollo/db-reiniciar.sh`.
+
+Para que el cambio llegue a una BD que ya tiene datos (la de producción o la de un compañero) sin
+reiniciarla, agrega también un archivo **idempotente** en `db/cambios/` (`CREATE TABLE IF NOT EXISTS`,
+`ADD COLUMN IF NOT EXISTS`...). `levantar.sh` de desarrollo y de producción los aplican en cada arranque
+(`./scripts/aplicar-cambios-bd.sh`).
 Si la BD ya tenía datos que importan, expórtalos antes y ajusta el archivo de datos
 a las columnas nuevas.
 

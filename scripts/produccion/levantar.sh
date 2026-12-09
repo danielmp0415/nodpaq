@@ -9,5 +9,6 @@ prod=(docker compose -p carga-prod -f docker-compose.prod.yml --env-file .env.pr
 
 if [[ "${1:-}" = stop ]]; then "${prod[@]}" stop; exit 0; fi
 "${prod[@]}" up -d --build
+./scripts/aplicar-cambios-bd.sh "${prod[@]}"
 echo "Frontend: http://localhost:8080 | Backend: http://localhost:3001/health"
 echo "Logs: docker compose -p carga-prod logs -f"

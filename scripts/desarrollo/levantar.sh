@@ -6,5 +6,6 @@ cd "$(dirname "$0")/../.."
 
 [[ -f .env ]] || { echo "Falta .env: cp .env.example .env"; exit 1; }
 docker compose up -d --build
+./scripts/aplicar-cambios-bd.sh docker compose
 echo "Frontend: http://localhost:5173 | Backend: http://localhost:3000/health"
 echo "Logs: docker compose logs -f"

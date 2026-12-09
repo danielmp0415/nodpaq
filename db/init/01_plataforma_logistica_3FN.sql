@@ -406,3 +406,12 @@ CREATE INDEX ix_calificacion_conductor  ON calificacion (id_conductor_calificaci
 CREATE INDEX ix_codigo_vigente          ON codigo_verificacion (proposito_codigo, fecha_expiracion_codigo);
 -- A lo sumo una tarjeta predeterminada por cliente.
 CREATE UNIQUE INDEX ux_tarjeta_predeterminada ON tarjeta (id_cliente_tarjeta) WHERE es_predeterminada_tarjeta;
+
+-- ---------------------------------------------------------------------
+-- 11. Límites de peticiones (antiabuso). También en db/cambios/ para las BD que ya existían.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS limite_peticion (
+    clave_limite  VARCHAR(200) PRIMARY KEY,   -- "<limitador>:<ip, correo o empresa>"
+    cuenta_limite INTEGER      NOT NULL,
+    desde_limite  TIMESTAMP(3) NOT NULL       -- inicio de la ventana vigente
+);

@@ -1,5 +1,6 @@
 import { cerrarRutasVencidas } from "./ruteo/cierre.service.js";
 import { enviarNotificacionesPendientes } from "./notificaciones/notificaciones.service.js";
+import { limpiarLimites } from "./http/limite.js";
 import { pagarLiquidaciones } from "./pagos/liquidaciones.service.js";
 
 export type ResultadoJobs = { rutasCerradas: number; enviadas: number; fallidas: number; liquidacionesPagadas: number };
@@ -13,6 +14,7 @@ let ultimoPago = ""; // una vez por lunes; lo que falle o quede sin cuenta lo pa
 export async function ejecutarJobs(ahora: Date = new Date()): Promise<ResultadoJobs> {
   const rutasCerradas = await cerrarRutasVencidas(ahora);
   const avisos = await enviarNotificacionesPendientes(ahora);
+  await limpiarLimites(ahora);
   const toca = esHoraDePagar(ahora) && ultimoPago !== ahora.toDateString();
   if (toca) ultimoPago = ahora.toDateString();
   const liquidacionesPagadas = toca ? (await pagarLiquidaciones()).pagadas : 0;

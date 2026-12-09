@@ -119,6 +119,9 @@ describe("login", () => {
     const bloqueado = await login(d.email, d.password);
     expect(bloqueado.status).toBe(429);
     expect(bloqueado.body).toEqual({ error: "Demasiados intentos fallidos; espera 15 minutos" });
+    // En la base de datos: el bloqueo sigue aunque el backend se reinicie.
+    const claves = await prisma.$queryRaw<{ clave_limite: string }[]>`SELECT clave_limite FROM limite_peticion`;
+    expect(claves.map((f) => f.clave_limite)).toContain(`login-fallido:${d.email.toLowerCase()}`);
   });
 
   it("10 claves erróneas en paralelo no se saltan el tope de 5", async () => {

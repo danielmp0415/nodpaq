@@ -23,7 +23,7 @@ pedidosRouter.post("/", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res
 });
 
 // Cada cotización pide distancias a Google (de pago): tope por empresa para que nadie gaste la cuota de todos.
-const cotizaciones = limitar({ max: 30, ventanaMs: 15 * 60_000, mensaje: "Demasiadas cotizaciones; espera unos minutos", clave: (req) => `empresa:${req.usuario.clienteId ?? -1}` });
+const cotizaciones = limitar({ nombre: "cotizar", max: 30, ventanaMs: 15 * 60_000, mensaje: "Demasiadas cotizaciones; espera unos minutos", clave: (req) => `empresa:${req.usuario.clienteId ?? -1}` });
 
 pedidosRouter.post("/cotizacion", requireAuth("ADMIN_CLIENTE", "CLIENTE"), cotizaciones, async (req, res) => {
   res.json(await cotizarPedido(req.usuario, esquemaNuevoPedido.parse(req.body)));
