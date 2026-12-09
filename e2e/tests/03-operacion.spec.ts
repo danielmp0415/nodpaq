@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
-  API, apiGet, cerrarRutasDe, codigoPedido, conductorDeRuta, correo, CUENTAS, crearPedido, diaHabil, entrar, paginaMovil, token,
+  API, apiGet, cerrarRutasDe, codigoPedido, conductorDeRuta, correo, CUENTAS, crearPedido, crearPedidoApi, diaHabil, entrar, paginaMovil, token,
 } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
@@ -94,4 +94,35 @@ test("E2E-20 un recurso de otra empresa responde como inexistente y el conductor
 
   const rutasConductor = JSON.stringify(await apiGet<unknown>(CUENTAS.conductor, "/rutas"));
   expect(rutasConductor).not.toMatch(/costo|precio/i);
+});
+
+test("E2E-21 sin señal la entrega se guarda en el teléfono y se envía al volver, con la hora real", async ({ browser }) => {
+  const fecha = diaHabil(29); // fecha propia: no comparte ruta con otros casos
+  const { pedido } = await crearPedidoApi(CUENTAS.cliente, { destino: "zonaFranca", pesoKg: 200, volumenM3: 1, fecha });
+  await cerrarRutasDe(fecha);
+  const conductor = await conductorDeRuta(pedido.rutaId ?? 0);
+  const recogida = await fetch(`${API}/pedidos/${pedido.id}/recogida`, { method: "POST", headers: { Authorization: `Bearer ${await token(conductor)}` } });
+  expect(recogida.status).toBe(204);
+  const codigo = /Código de entrega: (\d{6})/.exec(await correo(CUENTAS.cliente, `Recogimos tu pedido ${codigoPedido(pedido.id)}`))?.[1] ?? "";
+
+  // Sin reloj fijo: la hora del teléfono es la que se registra y el backend la valida contra la suya.
+  const movil = await paginaMovil(browser);
+  await entrar(movil, conductor);
+  await movil.goto(`/conductor/rutas/${pedido.rutaId}/paradas/${pedido.id}/entrega`);
+  await movil.getByLabel("Recibido por").fill("Recepción sin señal");
+  await movil.context().setOffline(true);
+  await movil.getByLabel("Dígito 1").click();
+  await movil.keyboard.type(codigo);
+  const toque = Date.now();
+  await movil.getByRole("button", { name: "Confirmar entrega" }).click();
+  await expect(movil.getByText("Guardada sin conexión: se enviará al volver la señal")).toBeVisible();
+  await expect(movil.getByText("1 confirmación pendiente de enviar")).toBeVisible();
+  await movil.waitForTimeout(10_000); // para distinguir la hora del toque de la de reconexión
+  await movil.context().setOffline(false);
+  await expect(movil.getByText("1 confirmación pendiente de enviar")).toHaveCount(0, { timeout: 20_000 });
+
+  const entregado = await apiGet<{ estado: string; entrega: { en: string; recibidoPor: string } }>(CUENTAS.cliente, `/pedidos/${pedido.id}`);
+  expect(entregado).toMatchObject({ estado: "ENTREGADO", entrega: { recibidoPor: "Recepción sin señal" } });
+  expect(Math.abs(new Date(entregado.entrega.en).getTime() - toque)).toBeLessThan(5_000);
+  await movil.context().close();
 });
