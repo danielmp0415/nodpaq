@@ -136,8 +136,11 @@ export async function completarParada(tx: Prisma.TransactionClient, { rutaId, pe
   // de la misma ruta a la vez, espera aquí y su conteo de pendientes (siguiente sentencia) ya ve la hora real de esta.
   const enCurso = [EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
   await tx.ruta.updateMany({ where: { id: rutaId, estado: { in: enCurso } }, data: { estado: EstadoRuta.EN_CURSO } });
-  const pendientes = await tx.paradaRuta.count({ where: { pedidoId: { in: await pedidosDeRuta(rutaId, tx) }, horaReal: null } });
-  if (pendientes === 0) await tx.ruta.update({ where: { id: rutaId }, data: { estado: EstadoRuta.COMPLETADA, llegadaReal: ahora } });
+  const paradas = { pedidoId: { in: await pedidosDeRuta(rutaId, tx) } };
+  if ((await tx.paradaRuta.count({ where: { ...paradas, horaReal: null } })) > 0) return;
+  // La parada más tardía y no la última en llegar: las confirmadas sin señal llegan después con su hora real.
+  const { _max } = await tx.paradaRuta.aggregate({ where: paradas, _max: { horaReal: true } });
+  await tx.ruta.update({ where: { id: rutaId }, data: { estado: EstadoRuta.COMPLETADA, llegadaReal: _max.horaReal ?? ahora } });
 }
 
 export type FacturaRuteo = {

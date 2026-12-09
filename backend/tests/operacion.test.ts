@@ -91,6 +91,33 @@ describe("hechaEn: hora real del teléfono (confirmaciones sin conexión)", () =
   });
 });
 
+describe("hechaEn: tolerancia de reloj y llegada de la ruta", () => {
+  const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+  it("una entrega hasta 2 min antes de la recogida (relojes desfasados) se acepta y queda a la hora de la recogida", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    const recogida = (await prisma.paradaRuta.findUniqueOrThrow({ where: { pedidoId_tipo: { pedidoId: id, tipo: "RECOGIDA" } } })).horaReal!;
+    expect((await entregar(id, { hechaEn: new Date(recogida.getTime() - 60_000).toISOString() })).status).toBe(204);
+    expect((await prisma.entrega.findUniqueOrThrow({ where: { pedidoId: id } })).confirmadaEn.getTime()).toBe(recogida.getTime());
+  });
+
+  it("la llegada real de la ruta es la parada más tardía, no la última que llegó al servidor", async () => {
+    const a = await crear();
+    const b = await crear();
+    expect(b.rutaId).toBe(a.rutaId);
+    await cerrarRuta(a.rutaId, new Date());
+    await recoger(a.id);
+    await recoger(b.id);
+    const masTarde = iso(60_000);
+    await entregar(a.id, { hechaEn: masTarde }); // encolada con el reloj del teléfono algo adelantado
+    await entregar(b.id); // llega después, con la hora del servidor (anterior)
+    const ruta = await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } });
+    expect(ruta.estado).toBe("COMPLETADA");
+    expect(ruta.llegadaReal?.getTime()).toBe(new Date(masTarde).getTime());
+  });
+});
+
 describe("recogida y entrega", () => {
   it("recoger y entregar con foto: ENTREGADO, paradas hechas, ruta COMPLETADA, foto visible y dos correos", async () => {
     const { id, rutaId } = await cerrado();

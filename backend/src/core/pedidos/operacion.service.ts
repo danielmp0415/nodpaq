@@ -116,12 +116,21 @@ async function avisarEntrega(d: DatosEntrega, foto: Imagen | null, ahora: Date):
 }
 
 /** El conductor entrega con el código del cliente. La foto se guarda antes de la transacción y se borra si la entrega no queda. */
-export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, ahora = new Date()): Promise<void> {
+/** La entrega no puede ser antes de su recogida; hasta FUTURO_MAX_MS antes se toma como relojes desfasados (teléfono vs
+ *  servidor) y queda a la hora de la recogida. */
+async function horaDeEntrega(pedidoId: number, hora: Date): Promise<Date> {
+  const recogida = await prisma.paradaRuta.findUnique({ where: { pedidoId_tipo: { pedidoId, tipo: "RECOGIDA" } }, select: { horaReal: true } });
+  const minima = recogida?.horaReal;
+  if (!minima || hora >= minima) return hora;
+  if (minima.getTime() - hora.getTime() > FUTURO_MAX_MS) throw horaInvalida();
+  return minima;
+}
+
+export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, hora = new Date()): Promise<void> {
   const ruta = await rutaDelConductor(u, d.pedidoId);
   const { estado } = await prisma.pedido.findUniqueOrThrow({ where: { id: d.pedidoId }, select: { estado: true } });
   validarEntrega(estado, d);
-  const recogida = await prisma.paradaRuta.findUnique({ where: { pedidoId_tipo: { pedidoId: d.pedidoId, tipo: "RECOGIDA" } }, select: { horaReal: true } });
-  if (recogida?.horaReal && ahora < recogida.horaReal) throw horaInvalida();
+  const ahora = await horaDeEntrega(d.pedidoId, hora);
   const foto = d.foto ? await guardarImagen(d.foto) : null;
   let entregado = false;
   try {
