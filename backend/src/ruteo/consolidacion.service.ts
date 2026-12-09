@@ -3,7 +3,7 @@ import { config } from "../config.js";
 import { prisma } from "../db.js";
 import { buscarCamionDisponible, obtenerCamion, type CamionRuteo } from "../core/camiones/camiones.service.js";
 import { EstadoRuta, rutaVigente } from "../core/estados.js";
-import { datosRuteo, pedidosDeRuta, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
+import { datosRuteo, pedidosDeRuta, recotizarPedidos, type DatosRuteoPedido, type Recotizacion } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { diaLocal } from "../lib/fechas.js";
 import { MAX_PUNTOS, obtenerProveedor } from "./distancias.js";
@@ -238,11 +238,11 @@ async function actualizarAbierta(tx: Prisma.TransactionClient, rutaId: number, d
 
 /** Precio vigente y km dentro del camión de los pedidos que ya estaban en la ruta (el nuevo lo guarda quien llama). */
 async function recotizarAnteriores(tx: Prisma.TransactionClient, ruta: RutaArmada): Promise<void> {
+  const cambios = new Map<number, Recotizacion>();
   for (const [id, c] of ruta.cotizaciones) {
-    if (id === PEDIDO_NUEVO) continue;
-    const data = { precioCotizado: c.precio, precioIndividual: c.precioIndividual, distanciaCompartidaKm: round2(c.distanciaPedidoKm) };
-    await tx.pedido.update({ where: { id }, data });
+    if (id !== PEDIDO_NUEVO) cambios.set(id, { precioCotizado: c.precio, precioIndividual: c.precioIndividual, distanciaCompartidaKm: round2(c.distanciaPedidoKm) });
   }
+  await recotizarPedidos(tx, cambios);
 }
 
 /** Reemplaza las paradas (orden y hora) de los pedidos de la ruta y recotiza los que ya estaban. */

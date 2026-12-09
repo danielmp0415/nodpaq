@@ -55,6 +55,19 @@ export async function marcarProgramados(tx: Prisma.TransactionClient, ids: numbe
   await tx.pedido.updateMany({ where: { id: { in: ids }, estado: EstadoPedido.ASIGNADO }, data: { estado: EstadoPedido.PROGRAMADO } });
 }
 
+export type Recotizacion = { precioCotizado: number; precioIndividual: number; distanciaCompartidaKm: number };
+
+/** Al rearmar una ruta (dentro de su transacción): precio vigente y km compartidos de cada pedido. */
+export async function recotizarPedidos(tx: Prisma.TransactionClient, cambios: Map<number, Recotizacion>): Promise<void> {
+  for (const [id, data] of cambios) await tx.pedido.update({ where: { id }, data });
+}
+
+/** Quién recibió cada pedido entregado (para mostrarlo en la ruta). */
+export async function recibidosDePedidos(ids: number[]): Promise<Map<number, string>> {
+  const filas = await prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, select: { pedidoId: true, recibidoPor: true } });
+  return new Map(filas.map((e) => [e.pedidoId, e.recibidoPor]));
+}
+
 /** Ids de los pedidos de cada ruta, en una sola consulta. */
 export async function pedidosDeRutas(rutaIds: number[]): Promise<Map<number, number[]>> {
   const filas = await prisma.pedido.findMany({ where: { rutaId: { in: rutaIds } }, select: { id: true, rutaId: true }, orderBy: { id: "asc" } });

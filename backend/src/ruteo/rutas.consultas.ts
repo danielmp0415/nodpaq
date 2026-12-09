@@ -4,7 +4,7 @@ import { camionesPorPlaca, type CamionRuteo } from "../core/camiones/camiones.se
 import { conductoresPorId, type ConductorRuta } from "../core/camiones/conductores.service.js";
 import { EstadoRuta, rutaVigente, type EstadoPedido } from "../core/estados.js";
 import {
-  contactosDePedidos, datosRuteo, pedidosDeRuta, pedidosDeRutas, rutasDePedidos, type ContactoPedido, type DatosRuteoPedido,
+  contactosDePedidos, datosRuteo, pedidosDeRuta, pedidosDeRutas, recibidosDePedidos, rutasDePedidos, type ContactoPedido, type DatosRuteoPedido,
 } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
@@ -105,11 +105,9 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
 export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
   const planes = await cargarPlanes(rutas);
   const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
-  const [contactos, conductores, entregas] = await Promise.all([
-    contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)),
-    prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, select: { pedidoId: true, recibidoPor: true } }),
+  const [contactos, conductores, recibidos] = await Promise.all([
+    contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)), recibidosDePedidos(ids),
   ]);
-  const recibidos = new Map(entregas.map((e) => [e.pedidoId, e.recibidoPor]));
   return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos }));
 }
 
