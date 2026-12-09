@@ -14,14 +14,30 @@ import { rutasVisibles } from "../alcance.js";
 import { EstadoPedido, EstadoRuta } from "../estados.js";
 import { CATEGORIA_FOTO, obtenerPedidoVisible } from "./pedidos.service.js";
 
+// Confirmaciones hechas sin señal: el teléfono manda la hora real del toque (ISO con zona).
+const hechaEn = z.iso.datetime({ offset: true }).optional();
+export const esquemaRecogida = z.object({ hechaEn }).optional();
 export const esquemaEntrega = z.object({
+  hechaEn,
   codigo: z.string(),
   recibidoPor: z.string().trim().min(1).max(100),
   bultosCompletos: z.boolean(),
   nota: z.string().trim().max(255).optional(),
   foto: z.string().optional(),
 });
-export type DatosEntrega = z.infer<typeof esquemaEntrega> & { pedidoId: number };
+export type DatosEntrega = Omit<z.infer<typeof esquemaEntrega>, "hechaEn"> & { pedidoId: number };
+
+const FUTURO_MAX_MS = 2 * 60_000; // relojes de teléfono algo adelantados
+const PASADO_MAX_MS = 12 * 3600_000;
+const horaInvalida = () => new AppError(400, "La hora de la confirmación no es válida");
+
+/** La hora a registrar: la del teléfono si viene y está en margen; si no viene, la del servidor. */
+export function horaConfirmacion(hecha: string | undefined, ahora = new Date()): Date {
+  if (hecha === undefined) return ahora;
+  const t = new Date(hecha);
+  if (t.getTime() > ahora.getTime() + FUTURO_MAX_MS || t.getTime() < ahora.getTime() - PASADO_MAX_MS) throw horaInvalida();
+  return t;
+}
 
 // shortcut: contador en memoria (se pierde al reiniciar el servidor; si importa, guardarlo en BD); el bloqueo vence solo a los 15 min
 const MAX_INTENTOS_CODIGO = 5;
@@ -104,6 +120,8 @@ export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, ahora 
   const ruta = await rutaDelConductor(u, d.pedidoId);
   const { estado } = await prisma.pedido.findUniqueOrThrow({ where: { id: d.pedidoId }, select: { estado: true } });
   validarEntrega(estado, d);
+  const recogida = await prisma.paradaRuta.findUnique({ where: { pedidoId_tipo: { pedidoId: d.pedidoId, tipo: "RECOGIDA" } }, select: { horaReal: true } });
+  if (recogida?.horaReal && ahora < recogida.horaReal) throw horaInvalida();
   const foto = d.foto ? await guardarImagen(d.foto) : null;
   let entregado = false;
   try {

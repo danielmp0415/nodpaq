@@ -9,6 +9,7 @@ import { reiniciarIntentosDeCodigo } from "../src/core/pedidos/operacion.service
 import { rutaImagen } from "../src/lib/archivos.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
+import { horaLocal } from "../src/notificaciones/notificaciones.service.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
 
@@ -51,7 +52,7 @@ async function cerrado(): Promise<Pedido> {
   await cerrarRuta(p.rutaId, new Date());
   return p;
 }
-const recoger = (id: number, token = conductor) => request(app).post(`/pedidos/${id}/recogida`).set(auth(token));
+const recoger = (id: number, token = conductor, cuerpo?: object) => request(app).post(`/pedidos/${id}/recogida`).set(auth(token)).send(cuerpo);
 const entregar = (id: number, extra: Record<string, unknown> = {}) =>
   request(app).post(`/pedidos/${id}/entrega`).set(auth(conductor))
     .send({ codigo: codigoEntrega(id), recibidoPor: "María Rosario", bultosCompletos: true, ...extra });
@@ -59,6 +60,36 @@ const get = (ruta: string, token = cliente.token) => request(app).get(ruta).set(
 const enDisco = () => readdir(config.uploadsDir).catch(() => []);
 const asuntos = () => vi.mocked(enviarCorreo).mock.calls.map((c) => c[0].asunto);
 const pad = (id: number) => String(id).padStart(4, "0");
+
+describe("hechaEn: hora real del teléfono (confirmaciones sin conexión)", () => {
+  const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+  it("la recogida y la entrega guardan la hora del teléfono, también en el correo", async () => {
+    const { id } = await cerrado();
+    const recogidaEn = new Date(Date.now() - 3 * 3600_000);
+    const entregaEn = new Date(Date.now() - 2 * 3600_000);
+    expect((await recoger(id, conductor, { hechaEn: recogidaEn.toISOString() })).status).toBe(204);
+    expect((await entregar(id, { hechaEn: entregaEn.toISOString() })).status).toBe(204);
+    const paradas = await prisma.paradaRuta.findMany({ where: { pedidoId: id }, orderBy: { tipo: "desc" } });
+    expect(paradas.map((p) => p.horaReal?.getTime())).toEqual([recogidaEn.getTime(), entregaEn.getTime()]);
+    expect((await prisma.entrega.findUniqueOrThrow({ where: { pedidoId: id } })).confirmadaEn.getTime()).toBe(entregaEn.getTime());
+    const correo = vi.mocked(enviarCorreo).mock.calls.map((c) => c[0]).find((c) => c.asunto.includes("fue entregado"));
+    expect(correo?.texto).toContain(`a las ${horaLocal(entregaEn)}`);
+  });
+
+  it("fuera de margen (futuro, > 12 h, mal formada o antes de la recogida) → 400 y no cambia nada", async () => {
+    const { id } = await cerrado();
+    for (const hechaEn of [iso(3 * 60_000), iso(-13 * 3600_000), "ayer"]) {
+      expect((await recoger(id, conductor, { hechaEn })).status).toBe(400);
+    }
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id } })).estado).toBe("PROGRAMADO");
+    expect((await recoger(id, conductor, { hechaEn: iso(-60_000) })).status).toBe(204);
+    const r = await entregar(id, { hechaEn: iso(-5 * 60_000) });
+    expect(r.status).toBe(400);
+    expect(r.body).toEqual({ error: "La hora de la confirmación no es válida" });
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id } })).estado).toBe("EN_TRANSITO");
+  });
+});
 
 describe("recogida y entrega", () => {
   it("recoger y entregar con foto: ENTREGADO, paradas hechas, ruta COMPLETADA, foto visible y dos correos", async () => {

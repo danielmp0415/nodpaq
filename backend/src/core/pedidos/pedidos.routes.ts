@@ -3,7 +3,7 @@ import { AppError } from "../../http/errores.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { limitar } from "../../http/limite.js";
-import { confirmarEntrega, confirmarRecogida, esquemaEntrega, fotoDeEntrega } from "./operacion.service.js";
+import { confirmarEntrega, confirmarRecogida, esquemaEntrega, esquemaRecogida, fotoDeEntrega, horaConfirmacion } from "./operacion.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
 import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
@@ -70,13 +70,14 @@ pedidosRouter.get("/:id/foto-entrega", lectores, async (req, res, next) => {
 });
 
 pedidosRouter.post("/:id/recogida", conductor, async (req, res) => {
-  await confirmarRecogida(req.usuario, parametros.parse(req.params).id);
+  await confirmarRecogida(req.usuario, parametros.parse(req.params).id, horaConfirmacion(esquemaRecogida.parse(req.body)?.hechaEn));
   res.status(204).end();
 });
 
 // shortcut: límite alto por la foto en base64 (solo aquí y tras autenticar); con multipart vuelve a 100kb
 pedidosRouter.post("/:id/entrega", conductor, express.json({ limit: "15mb" }), async (req, res) => {
   const { id } = parametros.parse(req.params);
-  await confirmarEntrega(req.usuario, { ...esquemaEntrega.parse(req.body), pedidoId: id });
+  const { hechaEn, ...datos } = esquemaEntrega.parse(req.body);
+  await confirmarEntrega(req.usuario, { ...datos, pedidoId: id }, horaConfirmacion(hechaEn));
   res.status(204).end();
 });
