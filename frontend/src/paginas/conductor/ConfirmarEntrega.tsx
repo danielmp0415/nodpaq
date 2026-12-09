@@ -5,6 +5,8 @@ import { ErrorApi } from "../../api/cliente";
 import { type ParadaRutaDTO } from "../../api/rutas";
 import { rutasConCopia } from "../../lib/rutasConCopia";
 import { AvisoCopia } from "./AvisoCopia";
+import { AVISO_ENCOLADA, enviarOEncolar, etiquetaParada } from "../../lib/confirmarOffline";
+import { useSesion } from "../../sesion/sesion";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { CampoCodigo } from "../../componentes/CampoCodigo";
@@ -20,12 +22,16 @@ import estilos from "./Formulario.module.css";
 type Valores = { recibidoPor: string; codigo: string; bultos: boolean; nota: string };
 const INICIAL: Valores = { recibidoPor: "", codigo: "", bultos: true, nota: "" };
 
-async function entregar(pedidoId: number, v: Valores, foto: string | null) {
+type Destino = { p: ParadaRutaDTO; rutaId: number; usuarioId: number };
+
+async function entregar({ p, rutaId, usuarioId }: Destino, v: Valores, foto: string | null) {
   if (!v.recibidoPor.trim()) throw new Error("Indica quién recibió");
   if (!/^\d{6}$/.test(v.codigo)) throw new Error("Escribe el código de 6 dígitos");
   const nota = v.nota.trim();
+  const cuerpo = { codigo: v.codigo, recibidoPor: v.recibidoPor.trim(), bultosCompletos: v.bultos, ...(nota && { nota }), ...(foto && { foto }) };
+  const datos = { tipo: "ENTREGA" as const, pedidoId: p.pedidoId, rutaId, etiqueta: etiquetaParada(p), cuerpo };
   try {
-    await confirmarEntrega(pedidoId, { codigo: v.codigo, recibidoPor: v.recibidoPor.trim(), bultosCompletos: v.bultos, ...(nota && { nota }), ...(foto && { foto }) });
+    return await enviarOEncolar(usuarioId, datos, () => confirmarEntrega(p.pedidoId, cuerpo));
   } catch (e) {
     if (e instanceof ErrorApi && e.status === 422) throw new Error("Código incorrecto, pídelo de nuevo a quien recibe", { cause: e });
     throw e;
@@ -100,14 +106,15 @@ function Campos({ v, cambiar, f }: { v: Valores; cambiar: (c: Partial<Valores>) 
   );
 }
 
-function Formulario({ p }: { p: ParadaRutaDTO }) {
+function Formulario({ p, rutaId }: { p: ParadaRutaDTO; rutaId: number }) {
   const navegar = useNavigate();
   const toast = useToast();
+  const { usuario } = useSesion();
   const [v, setV] = useState(INICIAL);
   const f = useFoto();
   const { error, cargando, enviar } = useEnvio(async () => {
-    await entregar(p.pedidoId, v, f.foto);
-    toast(`Entrega de ${codigoPedido(p.pedidoId)} confirmada`);
+    const resultado = await entregar({ p, rutaId, usuarioId: usuario!.id }, v, f.foto);
+    toast(resultado === "encolada" ? AVISO_ENCOLADA : `Entrega de ${codigoPedido(p.pedidoId)} confirmada`);
     void navegar("/conductor");
   });
   return (
@@ -134,7 +141,7 @@ export function ConfirmarEntrega() {
     <div className={estilos.pagina}>
       <AvisoCopia copiaDe={datos.copiaDe} />
       <header><h1>Confirmar entrega</h1><p>{`${codigoPedido(parada.pedidoId)} · ${parada.contacto.empresa}`}</p></header>
-      <div className={estilos.columnas}><Formulario p={parada} /><Resumen p={parada} /></div>
+      <div className={estilos.columnas}><Formulario p={parada} rutaId={Number(rutaId)} /><Resumen p={parada} /></div>
     </div>
   );
 }

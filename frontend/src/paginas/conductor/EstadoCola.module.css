@@ -1,0 +1,4 @@
+.cola { display: flex; flex-direction: column; gap: var(--space-8); margin-bottom: var(--space-16); }
+.cola > p { margin: 0; padding: var(--space-8) var(--space-12); border-radius: var(--radius-input); background: var(--color-neutral-100); font: 500 14px/1.4 var(--font-sans); }
+.aviso { display: flex; align-items: center; justify-content: space-between; gap: var(--space-12); padding: var(--space-8) var(--space-12); border: 1px solid var(--color-semantic-error); border-radius: var(--radius-input); font: 500 14px/1.4 var(--font-sans); }
+.aviso button { flex-shrink: 0; padding: var(--space-4) var(--space-12); border: 1px solid var(--color-neutral-300); border-radius: var(--radius-input); background: var(--color-base-blanco); font: 600 14px/1.4 var(--font-sans); cursor: pointer; }

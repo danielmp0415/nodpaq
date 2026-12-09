@@ -5,12 +5,15 @@ import { reducirFoto } from "../../lib/reducirFoto";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 import { paradaFalsa, rutaFalsa } from "../../test/ruta";
+import { almacenCompartido } from "../../test/colaFalsa";
+import { cola } from "../../lib/colaOffline";
 
+vi.mock("../../lib/colaOffline", async () => (await import("../../test/colaFalsa")).colaEnMemoria(() => vi.importActual("../../lib/colaOffline")));
 vi.mock("../../lib/reducirFoto", () => ({ reducirFoto: vi.fn(() => Promise.resolve("data:image/jpeg;base64,FOTO")) }));
 
 const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(1, ["ENTREGA", 140])];
 const URL_ENTREGA = "/conductor/rutas/26/paradas/140/entrega";
-const montar = (post: { status?: number; cuerpo?: unknown; espera?: Promise<void> } = { status: 204 }) =>
+const montar = (post: { status?: number; cuerpo?: unknown; espera?: Promise<void>; sinRed?: boolean } = { status: 204 }) =>
   montarConApi({ rol: "CONDUCTOR", ruta: URL_ENTREGA, api: { "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] }, "POST /pedidos/140/entrega": post } });
 
 const escribirCodigo = async () => {
@@ -21,7 +24,7 @@ const confirmar = () => userEvent.click(screen.getByRole("button", { name: "Conf
 const subirFoto = (tipo = "image/jpeg") =>
   userEvent.upload(screen.getByLabelText("Agregar foto del recibido (opcional)"), new File(["x"], "r", { type: tipo }));
 
-beforeEach(() => vi.mocked(reducirFoto).mockClear());
+beforeEach(() => { vi.mocked(reducirFoto).mockClear(); almacenCompartido.vaciar(); });
 
 describe("Confirmar entrega", () => {
   it("el grupo del código se llama 'Código de entrega'", async () => {
@@ -125,5 +128,30 @@ describe("Confirmar entrega", () => {
   it("una parada que no es de la ruta → 'Parada no encontrada'", async () => {
     montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas/26/paradas/999/entrega", api: { "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] } } });
     expect(await screen.findByText("Parada no encontrada")).toBeTruthy();
+  });
+
+  it("sin señal la entrega se guarda en el teléfono con la hora del toque y vuelve a Ruta de hoy", async () => {
+    const { router } = montar({ sinRed: true });
+    await userEvent.type(await screen.findByLabelText("Recibido por"), "Ana");
+    await escribirCodigo();
+    await subirFoto();
+    await screen.findByAltText("Vista previa de la foto");
+    const antes = Date.now();
+    await confirmar();
+    expect(await screen.findByText("Guardada sin conexión: se enviará al volver la señal")).toBeTruthy();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
+    const [p] = (await cola.estado(1)).pendientes;
+    expect(p).toMatchObject({ tipo: "ENTREGA", pedidoId: 140, rutaId: 26, etiqueta: expect.stringContaining("PED-0140") as string });
+    expect(p.cuerpo).toMatchObject({ codigo: "123456", recibidoPor: "Ana", foto: "data:image/jpeg;base64,FOTO" });
+    expect(new Date(p.hechaEn).getTime()).toBeGreaterThanOrEqual(antes - 1000);
+  });
+
+  it("con señal, un código incorrecto no se encola", async () => {
+    montar({ status: 422, cuerpo: { error: "Código de entrega incorrecto" } });
+    await userEvent.type(await screen.findByLabelText("Recibido por"), "Ana");
+    await escribirCodigo();
+    await confirmar();
+    expect((await screen.findByRole("alert")).textContent).toContain("Código incorrecto");
+    expect((await cola.estado(1)).pendientes).toEqual([]);
   });
 });

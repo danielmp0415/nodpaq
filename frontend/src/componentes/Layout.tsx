@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
 import logo from "../assets/logo.svg";
 import { useSesion } from "../sesion/sesion";
+import { EstadoCola } from "../paginas/conductor/EstadoCola";
 import estilos from "./Layout.module.css";
 
 export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[]> = {
@@ -118,6 +119,7 @@ export function Layout() {
       </aside>
       <main className={estilos.contenido}>
         {pendiente && <div role="status" className={estilos.franja}>{AVISO}</div>}
+        {usuario.rol === "CONDUCTOR" && <EstadoCola />}
         <Outlet />
       </main>
     </div>

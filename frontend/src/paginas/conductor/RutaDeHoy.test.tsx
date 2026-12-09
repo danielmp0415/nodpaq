@@ -1,10 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { montarConApi } from "../../test/montar";
 import { urlRutaEnMaps } from "../../lib/mapaRuta";
 import { hora } from "../../lib/formato";
 import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
+import { almacenCompartido } from "../../test/colaFalsa";
+import { cola } from "../../lib/colaOffline";
+
+vi.mock("../../lib/colaOffline", async () => (await import("../../test/colaFalsa")).colaEnMemoria(() => vi.importActual("../../lib/colaOffline")));
+beforeEach(() => almacenCompartido.vaciar());
 
 const montar = (api: Parameters<typeof montarConApi>[0]["api"]) => montarConApi({ rol: "CONDUCTOR", ruta: "/conductor", api });
 
@@ -120,5 +125,13 @@ describe("Ruta de hoy: ruta completa en Maps", () => {
     montar({ "GET /rutas": { sinRed: true } });
     expect(await screen.findByText(`Sin conexión: datos de las ${hora(guardadoEn)}`)).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("R-0026");
+  });
+
+  it("sin señal la recogida se guarda en el teléfono y el botón queda desactivado", async () => {
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "POST /pedidos/140/recogida": { sinRed: true } });
+    await userEvent.click(await screen.findByRole("button", { name: "Confirmar recogida" }));
+    expect(await screen.findByText("Guardada sin conexión: se enviará al volver la señal")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar recogida" }).disabled).toBe(true);
+    expect((await cola.estado(1)).pendientes).toMatchObject([{ tipo: "RECOGIDA", pedidoId: 140, rutaId: 26 }]);
   });
 });

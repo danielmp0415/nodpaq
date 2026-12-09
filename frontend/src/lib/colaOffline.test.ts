@@ -1,11 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
-import { crearCola, type Almacen, type Pendiente } from "./colaOffline";
-
-function almacenEnMemoria(): Almacen {
-  let datos = { pendientes: [] as Pendiente[], avisos: [] as { id: string; usuarioId: number; texto: string }[] };
-  return { leer: () => Promise.resolve(structuredClone(datos)), guardar: (d) => { datos = structuredClone(d); return Promise.resolve(); } };
-}
+import { almacenEnMemoria } from "../test/colaFalsa";
+import { crearCola, type Pendiente } from "./colaOffline";
 
 const base = { rutaId: 3, etiqueta: "PED-0148 · Distribuidora Ozama", hechaEn: "2026-12-08T10:00:00-04:00" };
 const recogida = (usuarioId = 1, pedidoId = 148) => ({ ...base, usuarioId, pedidoId, tipo: "RECOGIDA" as const });

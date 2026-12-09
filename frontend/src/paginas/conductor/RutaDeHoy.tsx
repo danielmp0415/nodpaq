@@ -1,9 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { confirmarRecogida } from "../../api/operacion";
 import { type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
 import { rutasConCopia } from "../../lib/rutasConCopia";
 import { AvisoCopia } from "./AvisoCopia";
+import { AVISO_ENCOLADA, enviarOEncolar, etiquetaParada } from "../../lib/confirmarOffline";
+import { useSesion } from "../../sesion/sesion";
 import { Boton } from "../../componentes/Boton";
 import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
 import { MapaRuta } from "../../componentes/MapaRuta";
@@ -21,13 +23,15 @@ export const hoy = () => diaLocal(new Date().toISOString());
 export const tipoParada = (p: ParadaRutaDTO) => (p.tipo === "RECOGIDA" ? "Recogida" : "Entrega");
 export const carga = (p: ParadaRutaDTO) => `${kg(p.pesoKg)} · ${m3(p.volumenM3)}`;
 
-function Recoger({ p, alConfirmar }: { p: ParadaRutaDTO; alConfirmar: () => void }) {
+function Recoger({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
   const toast = useToast();
+  const { usuario } = useSesion();
   const [hecha, setHecha] = useState(false); // sigue desactivado hasta que llegue la ruta recargada
   const { error, cargando, enviar } = useEnvio(async () => {
-    await confirmarRecogida(p.pedidoId);
+    const datos = { tipo: "RECOGIDA" as const, pedidoId: p.pedidoId, rutaId: r.id, etiqueta: etiquetaParada(p) };
+    const resultado = await enviarOEncolar(usuario!.id, datos, () => confirmarRecogida(p.pedidoId));
     setHecha(true);
-    toast(`Recogida de ${codigoPedido(p.pedidoId)} confirmada`);
+    toast(resultado === "encolada" ? AVISO_ENCOLADA : `Recogida de ${codigoPedido(p.pedidoId)} confirmada`);
     alConfirmar();
   });
   return (
@@ -40,7 +44,7 @@ function Recoger({ p, alConfirmar }: { p: ParadaRutaDTO; alConfirmar: () => void
 
 function Recogida({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
   if (r.estadoOperativo === "EN_CONSOLIDACION") return <p className={estilos.aviso}>La ruta aún no está cerrada; podrás confirmar cuando salga la hora de recogida.</p>;
-  return <Recoger key={p.orden} p={p} alConfirmar={alConfirmar} />;
+  return <Recoger key={p.orden} r={r} p={p} alConfirmar={alConfirmar} />;
 }
 
 function Contacto({ p }: { p: ParadaRutaDTO }) {
@@ -126,6 +130,10 @@ function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
 // Ruta del día del conductor (RF-06): la parada actual arriba, con su acción.
 export function RutaDeHoy() {
   const { datos, error, recargar } = useDatos(() => rutasConCopia(), []);
+  useEffect(() => { // al enviarse la cola, la ruta guardada queda vieja
+    window.addEventListener("cola-enviada", recargar);
+    return () => window.removeEventListener("cola-enviada", recargar);
+  }, [recargar]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const ruta = rutaDelConductor(datos.rutas, hoy());
