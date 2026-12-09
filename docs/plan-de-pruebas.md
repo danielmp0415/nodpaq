@@ -308,20 +308,28 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 
 ## 11. Resultados (WBS 1.7.7)
 
-### Pruebas automáticas, ejecutadas el 2026-11-29 sobre `main`
+### Pruebas automáticas, ejecutadas el 2026-12-09 sobre `main` (`541ca9a`)
 
 | Paquete | Archivos de prueba | Tests | Pasan | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|---|
-| Backend | 34 | 285 | 285 (100 %) | 97,94 % | 89,85 % | 98,83 % | 98,64 % |
-| Frontend | 49 | 360 | 360 (100 %) | 98,26 % | 92,42 % | 98,33 % | 99,12 % |
+| Backend | 38 | 337 | 337 (100 %) | 98,24 % | 90,11 % | 98,81 % | 98,84 % |
+| Frontend | 55 | 434 | 434 (100 %) | 97,87 % | 92,47 % | 97,08 % | 98,94 % |
 
-Las dos coberturas superan el mínimo del 80 % en las cuatro métricas.
+Las dos coberturas superan el mínimo del 80 % en las cuatro métricas. Desde la medición anterior (2026-11-29: 285 y 360 tests)
+se agregaron los tests del modo sin conexión del conductor y los de mutation testing de pagos y cancelación.
+
+| Prueba | Resultado |
+|---|---|
+| Playwright (E2E y accesibilidad) | 48 de 48 tests pasan (~2,3 min): los 38 casos E2E en 40 tests, 3 de humo y 5 de accesibilidad con axe (A11Y-01 a A11Y-05, cero violaciones WCAG 2.1 A y AA en 27 pantallas) |
+| Mutation testing (Stryker) | `src/pagos/` y la cancelación de pedidos: **93,7 %** (476 de 508 mutantes detectados; 27 sobreviven, equivalentes o justificados). Primera corrida: 81,7 % |
+| SonarCloud | Quality gate en verde: 0 bugs, 0 vulnerabilidades abiertas, duplicación 0,4 % |
+
+Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07. Los E2E cubren los 49 requerimientos funcionales.
 
 ### Pendiente de completar
 
 | Prueba | Resultado |
 |---|---|
-| Playwright | 38 de 38 casos pasan, más 3 de humo (40 tests; 2026-11-30, ~1,1 min). Cubren los 49 requerimientos funcionales. Defecto encontrado y corregido: el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07 |
 | Postman / Newman | __ peticiones, __ aserciones pasan · tiempo medio __ ms |
 | No funcionales (sección 7) | Login __ s · Pedido __ s · Inserción __ s · Lighthouse: Accesibilidad __, Buenas prácticas __, Rendimiento __ |
 | OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
