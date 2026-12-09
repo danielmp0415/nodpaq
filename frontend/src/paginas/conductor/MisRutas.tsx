@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { listarRutas, type RutaDTO } from "../../api/rutas";
+import { type RutaDTO } from "../../api/rutas";
+import { rutasConCopia } from "../../lib/rutasConCopia";
+import { AvisoCopia } from "./AvisoCopia";
 import { estadoRuta, Insignia } from "../../componentes/Insignia";
 import { codigoRuta, fechaCorta, hora, km } from "../../lib/formato";
 import { paradaActual } from "../../lib/paradaActual";
@@ -101,12 +103,13 @@ function separar(rutas: RutaDTO[]) {
 
 // C1: mi ruta de hoy, las próximas y el historial de completadas (cada una abre su detalle).
 export function MisRutas() {
-  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
+  const { datos, error, recargar } = useDatos(() => rutasConCopia(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const g = separar(datos);
+  const g = separar(datos.rutas);
   return (
     <div className={estilos.pagina}>
+      <AvisoCopia copiaDe={datos.copiaDe} />
       <header className={estilos.encabezado}><div><h1>Mis rutas</h1><p>Solo las rutas que te asignaron.</p></div></header>
       <section aria-label="Ruta de hoy" className={estilos.seccion}>
         <h2>Ruta de hoy</h2>

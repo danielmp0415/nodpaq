@@ -3,6 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { montarConApi } from "../../test/montar";
 import { urlRutaEnMaps } from "../../lib/mapaRuta";
+import { hora } from "../../lib/formato";
 import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 const montar = (api: Parameters<typeof montarConApi>[0]["api"]) => montarConApi({ rol: "CONDUCTOR", ruta: "/conductor", api });
@@ -111,5 +112,13 @@ describe("Ruta de hoy: ruta completa en Maps", () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "COMPLETADA", paradas })] } });
     expect(await screen.findByText("Todas las paradas de la ruta están hechas")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Abrir ruta completa en Maps" })).toBeNull();
+  });
+
+  it("sin señal muestra la última ruta guardada y desde cuándo", async () => {
+    const guardadoEn = "2026-12-08T13:15:00.000Z";
+    localStorage.setItem("rutas-conductor", JSON.stringify({ guardadoEn, rutas: [rutaFalsa(26)] }));
+    montar({ "GET /rutas": { sinRed: true } });
+    expect(await screen.findByText(`Sin conexión: datos de las ${hora(guardadoEn)}`)).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("R-0026");
   });
 });

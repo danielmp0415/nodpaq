@@ -2,13 +2,14 @@ import { vi } from "vitest";
 import type { PerfilDTO, Rol } from "../api/tipos";
 
 // `espera`: la respuesta llega cuando esa promesa se resuelve (simula un backend lento).
-type Respuesta = { status?: number; cuerpo?: unknown; espera?: Promise<void> };
+type Respuesta = { status?: number; cuerpo?: unknown; espera?: Promise<void>; sinRed?: boolean };
 
 // Responde según la clave "METODO /ruta"; sin coincidencia, 404.
 export function simularApi(rutas: Record<string, Respuesta>) {
   const mock = vi.fn((url: string, init?: RequestInit) => {
     const ruta = new URL(url).pathname;
     const r = rutas[`${init?.method ?? "GET"} ${ruta}`] ?? { status: 404, cuerpo: { error: "No encontrado" } };
+    if (r.sinRed) return Promise.reject(new TypeError("Failed to fetch")); // como fetch sin conexión
     const status = r.status ?? 200;
     const cuerpo = status === 204 ? null : JSON.stringify(r.cuerpo ?? {});
     const respuesta = new Response(cuerpo, { status });

@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { confirmarRecogida } from "../../api/operacion";
-import { listarRutas, type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
+import { type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
+import { rutasConCopia } from "../../lib/rutasConCopia";
+import { AvisoCopia } from "./AvisoCopia";
 import { Boton } from "../../componentes/Boton";
 import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
 import { MapaRuta } from "../../componentes/MapaRuta";
@@ -123,15 +125,15 @@ function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
 
 // Ruta del día del conductor (RF-06): la parada actual arriba, con su acción.
 export function RutaDeHoy() {
-  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
+  const { datos, error, recargar } = useDatos(() => rutasConCopia(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const ruta = rutaDelConductor(datos, hoy());
-  return ruta ? <Vista r={ruta} recargar={recargar} /> : (
+  const ruta = rutaDelConductor(datos.rutas, hoy());
+  return <><AvisoCopia copiaDe={datos.copiaDe} />{ruta ? <Vista r={ruta} recargar={recargar} /> : (
     <div className={estilos.vacio}>
       <h1>No tienes rutas para hoy</h1>
       <span>Cuando tu transportista te asigne una ruta para hoy, aparece aquí con sus paradas.</span>
       <Link to="/conductor/rutas">Ver mis próximas rutas</Link>
     </div>
-  );
+  )}</>;
 }

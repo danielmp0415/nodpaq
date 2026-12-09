@@ -2,7 +2,9 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { confirmarEntrega } from "../../api/operacion";
 import { ErrorApi } from "../../api/cliente";
-import { listarRutas, type ParadaRutaDTO } from "../../api/rutas";
+import { type ParadaRutaDTO } from "../../api/rutas";
+import { rutasConCopia } from "../../lib/rutasConCopia";
+import { AvisoCopia } from "./AvisoCopia";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { CampoCodigo } from "../../componentes/CampoCodigo";
@@ -123,13 +125,14 @@ function Formulario({ p }: { p: ParadaRutaDTO }) {
 // 13c: el conductor confirma la entrega con el código que le da quien recibe.
 export function ConfirmarEntrega() {
   const { rutaId, pedidoId } = useParams();
-  const { datos, error, recargar } = useDatos(() => listarRutas(), []);
+  const { datos, error, recargar } = useDatos(() => rutasConCopia(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const parada = datos.find((r) => String(r.id) === rutaId)?.paradas.find((p) => p.tipo === "ENTREGA" && String(p.pedidoId) === pedidoId);
+  const parada = datos.rutas.find((r) => String(r.id) === rutaId)?.paradas.find((p) => p.tipo === "ENTREGA" && String(p.pedidoId) === pedidoId);
   if (!parada) return <p>Parada no encontrada</p>;
   return (
     <div className={estilos.pagina}>
+      <AvisoCopia copiaDe={datos.copiaDe} />
       <header><h1>Confirmar entrega</h1><p>{`${codigoPedido(parada.pedidoId)} · ${parada.contacto.empresa}`}</p></header>
       <div className={estilos.columnas}><Formulario p={parada} /><Resumen p={parada} /></div>
     </div>
