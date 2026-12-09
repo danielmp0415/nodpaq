@@ -21,26 +21,31 @@ const statusDe = (e: unknown) => (e instanceof ErrorApi ? e.status : 0);
 /** Qué hacer con un pendiente según cómo respondió el servidor (null = salió bien). */
 function decidir(status: number | null): "quitar" | "avisar" | "esperar" | "sesion" {
   if (status === null || status === 409) return "quitar"; // 409: ya estaba registrada (se perdió la respuesta de un envío anterior)
-  if (status in AVISOS) return "avisar";
-  return status === 401 ? "sesion" : "esperar";
+  if (status === 401) return "sesion";
+  // Sin red, demasiados intentos o fallo del servidor: se reintenta. Cualquier otro rechazo (p. ej. 404 si reasignaron
+  // la ruta) no se arregla reintentando: se avisa y sigue la cola, para que no quede trabada para siempre.
+  return status === 0 || status === 429 || status >= 500 ? "esperar" : "avisar";
 }
+const textoAviso = (status: number) => AVISOS[status] ?? `no se pudo registrar (Error ${status}), avisa a tu transportista`;
 
-type Contexto = { almacen: Almacen; enviar: (p: Pendiente) => Promise<void>; guardar: (d: Datos) => Promise<void> };
+type Cambio = (d: Datos) => Datos;
+type Contexto = { enviar: (p: Pendiente) => Promise<void>; cambiar: (f: Cambio) => Promise<void>; leer: () => Promise<Datos> };
 
-async function quitar({ almacen, guardar }: Contexto, p: Pendiente, aviso?: string) {
-  const d = await almacen.leer();
-  const avisos = aviso ? [...d.avisos, { id: crypto.randomUUID(), usuarioId: p.usuarioId, texto: `${p.etiqueta}: ${aviso}` }] : d.avisos;
-  await guardar({ pendientes: d.pendientes.filter((x) => x.id !== p.id), avisos });
+function quitar(c: Contexto, p: Pendiente, aviso?: string) {
+  return c.cambiar((d) => ({
+    pendientes: d.pendientes.filter((x) => x.id !== p.id),
+    avisos: aviso ? [...d.avisos, { id: crypto.randomUUID(), usuarioId: p.usuarioId, texto: `${p.etiqueta}: ${aviso}` }] : d.avisos,
+  }));
 }
 
 // Uno a la vez y en orden: la entrega de un pedido nunca sale antes que su recogida.
 async function vuelta(c: Contexto, usuarioId: number): Promise<"listo" | "sesion"> {
-  for (const p of (await c.almacen.leer()).pendientes.filter((x) => x.usuarioId === usuarioId)) {
+  for (const p of (await c.leer()).pendientes.filter((x) => x.usuarioId === usuarioId)) {
     const status = await c.enviar(p).then(() => null, statusDe);
     const accion = decidir(status);
     if (accion === "sesion") return "sesion";
     if (accion === "esperar") return "listo";
-    await quitar(c, p, accion === "avisar" ? AVISOS[status!] : undefined);
+    await quitar(c, p, accion === "avisar" ? textoAviso(status!) : undefined);
   }
   return "listo";
 }
@@ -48,13 +53,16 @@ async function vuelta(c: Contexto, usuarioId: number): Promise<"listo" | "sesion
 export function crearCola(almacen: Almacen, enviar: (p: Pendiente) => Promise<void> = enviarReal) {
   const oyentes = new Set<() => void>();
   let enCurso: Promise<"listo" | "sesion"> | null = null;
-  const guardar = async (d: Datos) => { await almacen.guardar(d); oyentes.forEach((f) => f()); };
-  const c: Contexto = { almacen, enviar, guardar };
+  // Leer-modificar-guardar de a uno: si no, encolar mientras se sincroniza podía pisar (y perder) lo recién encolado.
+  let turno = Promise.resolve();
+  const cambiar = (f: Cambio) => {
+    const hecho = turno.then(async () => { await almacen.guardar(f(await almacen.leer())); oyentes.forEach((o) => o()); });
+    turno = hecho.catch(() => undefined);
+    return hecho;
+  };
+  const c: Contexto = { enviar, cambiar, leer: () => almacen.leer() };
   return {
-    async encolar(p: Omit<Pendiente, "id">) {
-      const d = await almacen.leer();
-      await guardar({ ...d, pendientes: [...d.pendientes, { ...p, id: crypto.randomUUID() }] });
-    },
+    encolar: (p: Omit<Pendiente, "id">) => cambiar((d) => ({ ...d, pendientes: [...d.pendientes, { ...p, id: crypto.randomUUID() }] })),
     sincronizar(usuarioId: number) {
       enCurso ??= vuelta(c, usuarioId).finally(() => { enCurso = null; });
       return enCurso;
@@ -63,10 +71,7 @@ export function crearCola(almacen: Almacen, enviar: (p: Pendiente) => Promise<vo
       const d = await almacen.leer();
       return { pendientes: d.pendientes.filter((p) => p.usuarioId === usuarioId), avisos: d.avisos.filter((a) => a.usuarioId === usuarioId) };
     },
-    async cerrarAviso(id: string) {
-      const d = await almacen.leer();
-      await guardar({ ...d, avisos: d.avisos.filter((a) => a.id !== id) });
-    },
+    cerrarAviso: (id: string) => cambiar((d) => ({ ...d, avisos: d.avisos.filter((a) => a.id !== id) })),
     suscribir(f: () => void) { oyentes.add(f); return () => { oyentes.delete(f); }; },
   };
 }

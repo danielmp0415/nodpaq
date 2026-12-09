@@ -98,3 +98,27 @@ describe("cola: usuarios, concurrencia y suscriptores", () => {
     expect(oyente).not.toHaveBeenCalled();
   });
 });
+
+describe("cola: escrituras simultáneas", () => {
+  it("encolar mientras se sincroniza no pisa lo nuevo", async () => {
+    const memoria = almacenEnMemoria();
+    const lento = { leer: () => new Promise<Awaited<ReturnType<typeof memoria.leer>>>((ok) => setTimeout(() => void memoria.leer().then(ok), 5)),
+      guardar: (d: Parameters<typeof memoria.guardar>[0]) => new Promise<void>((ok) => setTimeout(() => void memoria.guardar(d).then(ok), 5)) };
+    const cola = crearCola(lento, () => Promise.resolve());
+    await cola.encolar(entrega(1, 148));
+    await Promise.all([cola.sincronizar(1), cola.encolar(entrega(1, 149))]);
+    expect((await cola.estado(1)).pendientes.map((p) => p.pedidoId)).toContain(149);
+  });
+
+  it.each([403, 404, 413])("%i no bloquea la cola: se quita con aviso y sigue con el siguiente", async (status) => {
+    const { cola, enviar } = preparar([status]);
+    await cola.encolar(entrega(1, 148));
+    await cola.encolar(entrega(1, 149));
+    await cola.sincronizar(1);
+    expect(enviar).toHaveBeenCalledTimes(2);
+    const { pendientes, avisos } = await cola.estado(1);
+    expect(pendientes).toEqual([]);
+    expect(avisos.map((a) => a.texto)).toEqual(["PED-0148 · Distribuidora Ozama: no se pudo registrar (Error " + status + "), avisa a tu transportista"]);
+  });
+});
+
