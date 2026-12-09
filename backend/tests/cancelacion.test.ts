@@ -1,10 +1,15 @@
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
+import type { UsuarioSesion } from "../src/core/auth/sesion.js";
 import { cargoCancelacion, porcentajeCancelacion } from "../src/core/pedidos/cancelacion.js";
-import { parsearFecha } from "../src/lib/fechas.js";
+import { cancelarPedido } from "../src/core/pedidos/cancelacion.service.js";
+import { config } from "../src/config.js";
+import { aHoraLocal, parsearFecha } from "../src/lib/fechas.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
+import { horasDeRecogida } from "../src/ruteo/rutas.consultas.js";
 import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
@@ -195,5 +200,22 @@ describe("POST /pedidos/:id/cancelar: facturas, horario y carreras", () => {
       espia.mockRestore();
     }
     expect((await pedido(a.id)).estado).toBe("EN_TRANSITO");
+  });
+});
+
+describe("cargo de cancelación con la ruta cerrada", () => {
+  it("se calcula desde la hora estimada de recogida de la parada, no desde el inicio de la jornada", async () => {
+    const a = await crear();
+    const b = await crear(cercano);
+    await cerrarRuta(a.rutaId, new Date());
+    const horas = await horasDeRecogida([a.id, b.id]);
+    const [id, estimada] = [...horas].map(([k, v]) => [k, v.estimada!] as const).sort((x, y) => y[1].getTime() - x[1].getTime())[0];
+    const inicio = aHoraLocal((await pedido(id)).fechaRecogida, config.ruteo.jornadaInicio);
+    expect(estimada.getTime() - inicio.getTime()).toBeGreaterThan(2 * 60_000); // la segunda recogida es después del inicio
+    // 24 h y 1 min antes de la recogida estimada: 20 %. Desde el inicio de la jornada faltarían menos de 24 h (30 %).
+    const ahora = new Date(estimada.getTime() - 24 * 3_600_000 - 60_000);
+    const u = jwt.decode(cliente.token) as UsuarioSesion;
+    const { cargo } = await cancelarPedido(u, id, ahora);
+    expect(cargo.porcentaje).toBe(0.2);
   });
 });

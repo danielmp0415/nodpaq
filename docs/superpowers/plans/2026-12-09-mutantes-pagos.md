@@ -32,8 +32,8 @@ Son equivalentes, o matarlos no protege nada. Se dejan anotados en el reporte fi
 - `tarjetas.service.ts:19` `acc + …` → `acc - …`: da la suma negada, y `-s % 10 === 0` vale igual que `s % 10 === 0`.
 - `tarjetas.service.ts:44` `tokenizar({})`: la pasarela simulada no usa los datos.
 - `tarjetas.routes.ts:19,23` y `liquidaciones.routes.ts:14` `"/"` → `""`: en un `Router` de Express significan lo mismo.
-- `cancelacion.service.ts:24`, el filtro de la última parada con `horaReal`: con los datos de prueba no hay otra parada con hora real.
-- `cancelacion.service.ts:56,57` (`?.` y `horasDeRecogida([])`), `:60` `if (!cargo)` y `:74` `if (true)`. En el `:60`, si se quita la guarda, la comprobación del `:72` lanza el mismo 409; en el `:74`, nunca hay un pedido sin ruta.
+- `cancelacion.service.ts:24`, el filtro de la última parada con `horaReal`. **No es equivalente: es un hueco aceptado.** Sin el filtro, en una ruta ya iniciada las horas estimadas se recalcularían desde la salida y no desde la última recogida real. Afecta solo las horas mostradas, no el dinero.
+- `cancelacion.service.ts:56,57` (`?.`), `:60` `if (!cargo)` y `:74` `if (true)`. El `horasDeRecogida([])` del `:57` no es equivalente, porque cambia el porcentaje del cargo: lo mata el test "se calcula desde la hora estimada de recogida" (revisión final). En el `:60`, si se quita la guarda, la comprobación del `:72` lanza el mismo 409; en el `:74`, nunca hay un pedido sin ruta.
 - `liquidaciones.service.ts:17` y `:57` (`?.`), `:67` `.catch(() => undefined)` y `:14` `select: { camion: {} }`. El último falla al compilar con los tipos de Prisma, y Stryker lo cuenta porque no corre `tsc`.
 
 Agregados al ejecutar (2026-12-09, segunda corrida): `cancelacion.service.ts:33` `else if (true)` (si la ruta no está abierta,
