@@ -3,8 +3,19 @@
 // shortcut: los assets de builds viejos se quedan en la cache (pocos KB cada uno); si crece, borrar los que index.html ya no nombra.
 const CACHE = "app";
 
+// Guarda index.html y los assets que nombra: en la primera visita el bundle se cargó antes de que el SW controlara
+// la página, así que si no se guarda aquí la app abriría en blanco sin señal.
+async function instalar() {
+  const cache = await caches.open(CACHE);
+  const respuesta = await fetch("/");
+  const html = await respuesta.clone().text();
+  await cache.put("/", respuesta);
+  const assets = [...new Set(html.match(/\/assets\/[^"'\s)]+/g) ?? [])];
+  await cache.addAll(assets);
+}
+
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.add("/")).then(() => self.skipWaiting()));
+  e.waitUntil(instalar().then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
@@ -26,7 +37,8 @@ async function navegar(request) {
 // assets/ lleva hash en el nombre: lo que ya está guardado nunca cambia.
 async function asset(request) {
   const cache = await caches.open(CACHE);
-  const guardado = await cache.match(request);
+  // ignoreVary: los scripts de módulo se piden con Origin y lo guardado en install sin él (el servidor manda Vary: Origin).
+  const guardado = await cache.match(request, { ignoreVary: true });
   if (guardado) return guardado;
   const respuesta = await fetch(request);
   if (respuesta.ok) await cache.put(request, respuesta.clone());
