@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
+import { cobrarRutaCompletada } from "../src/pagos/cobros.service.js";
 import { pasarelaSimulada, usarPasarela } from "../src/pagos/pasarela.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -143,5 +144,36 @@ describe("POST /pedidos/:id/factura/pagar", () => {
     const t = await crearTransportista(app);
     expect((await pagar(p.id, {}, t.token)).status).toBe(403);
     expect((await pagar(p.id, { simularFallo: "sí" })).status).toBe(400);
+  });
+});
+
+describe("cobro: qué ruta y qué tarjeta", () => {
+  const estado = async (id: number) => (await prisma.factura.findUniqueOrThrow({ where: { pedidoId: id } })).estado;
+
+  it("completar una ruta cobra solo sus facturas; una ruta sin completar o inexistente no cobra", async () => {
+    const p1 = await cerrado();
+    const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido({ fechaRecogida: fechaEnDias(3) }));
+    const p2 = (r.body as { pedido: Pedido }).pedido;
+    await cerrarRuta(p2.rutaId, new Date());
+    expect(p2.rutaId).not.toBe(p1.rutaId);
+    await cobrarRutaCompletada(p2.rutaId);
+    expect(await estado(p2.id)).toBe("EMITIDA");
+    await expect(cobrarRutaCompletada(999_999)).resolves.toBeUndefined();
+    await completar(p1.id);
+    expect([await estado(p1.id), await estado(p2.id)]).toEqual(["PAGADA", "EMITIDA"]);
+  });
+
+  it("cobra a la tarjeta predeterminada aunque no sea la primera", async () => {
+    await prisma.tarjeta.updateMany({ where: { empresaId: cliente.clienteId }, data: { predeterminada: false } });
+    await prisma.tarjeta.create({
+      data: { empresaId: cliente.clienteId, marca: "MASTERCARD", ultimos4: "0005", mesVencimiento: 12, anioVencimiento: 2099, titular: "Ana Pérez", token: "tok_pred", predeterminada: true },
+    });
+    const cobrar = vi.fn((d: Parameters<typeof pasarelaSimulada.cobrar>[0]) => pasarelaSimulada.cobrar(d));
+    usarPasarela({ ...pasarelaSimulada, cobrar });
+    const p = await cerrado();
+    await completar(p.id);
+    const f = await factura(p.id);
+    expect(f.pago).toMatchObject({ estado: "APROBADO", metodo: "MASTERCARD •••• 0005", referencia: expect.stringMatching(/^SIM-/) as string });
+    expect(cobrar).toHaveBeenCalledWith(expect.objectContaining({ token: "tok_pred" }));
   });
 });
