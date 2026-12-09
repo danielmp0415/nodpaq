@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { defineConfig, loadEnv } from "vite";
+import { configDefaults } from "vitest/config";
 
 // BD de pruebas: la de desarrollo con sufijo _test (en el contenedor viene DATABASE_URL; en el host se arma desde ../.env).
 function urlPruebas(mode: string): string {
@@ -23,6 +24,7 @@ export default defineConfig(({ mode }) => {
   process.env.DATABASE_URL = urlPruebas(mode); // lo lee también globalSetup, que corre fuera de test.env
   return { test: {
     fileParallelism: false, // BD compartida
+    exclude: [...configDefaults.exclude, ".stryker-tmp/**"], // copias de Stryker (npm run mutacion)
     globalSetup: "tests/global-setup.ts",
     setupFiles: ["tests/setup.ts"],
     env: {

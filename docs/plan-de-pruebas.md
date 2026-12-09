@@ -44,6 +44,12 @@ Cada cambio entra a `main` solo por un pull request con la CI de GitHub Actions 
 4. **Levantamiento con Docker y prueba de humo.** `/health` debe confirmar la conexión a la base de datos y el frontend debe responder.
 5. **Análisis estático con SonarCloud** sobre `main`.
 
+Aparte, a mano y fuera de la CI porque tarda (unas 2 h 20 min la primera vez; después es incremental):
+**mutation testing con Stryker** (`cd backend && npm run mutacion`) sobre la lógica de dinero: `src/pagos/` y la
+cancelación de pedidos. Stryker introduce errores pequeños en el código (un `>` por `>=`, un filtro vacío) y cuenta
+cuántos detectan los tests. Primera corrida (2026-12-09): **81,7 %** (413 detectados, 85 sobrevivieron de 508).
+El reporte queda en `backend/reports/mutation/index.html`; la corrida falla por debajo del 75 %.
+
 ## 3. Entorno y datos de prueba
 
 - **Automáticas:**

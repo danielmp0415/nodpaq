@@ -13,7 +13,7 @@ const calidad = {
 };
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "*.config.*"] },
+  { ignores: ["dist", "coverage", "*.config.*", ".stryker-tmp", "reports"] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {

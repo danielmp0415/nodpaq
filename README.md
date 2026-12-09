@@ -49,6 +49,7 @@ Export, share and reset data: [`db/README.md`](db/README.md).
 cd backend  && npm run lint && npm test   # same in frontend/
 cd e2e      && npm test                   # E2E: uses ports 3100/5174 and a separate <db>_e2e database
 ./scripts/verificar.sh                    # what CI runs: builds, starts Docker and checks /health
+cd backend  && npm run mutacion           # mutation testing (Stryker) of payments and cancellation; slow, not in CI
 ```
 
 ESLint requires zero warnings (functions ≤ 30 lines, complexity ≤ 10, no `any`, …) and
@@ -128,6 +129,7 @@ Exportar, compartir y reiniciar datos: [`db/README.md`](db/README.md).
 cd backend  && npm run lint && npm test   # igual en frontend/
 cd e2e      && npm test                   # E2E: usa puertos 3100/5174 y una BD <db>_e2e aparte
 ./scripts/verificar.sh                    # lo que corre la CI: compila, levanta Docker y revisa /health
+cd backend  && npm run mutacion           # mutation testing (Stryker) de pagos y cancelación; lento, no va en la CI
 ```
 
 ESLint exige cero warnings (funciones ≤ 30 líneas, complejidad ≤ 10, sin `any`, …) y la

@@ -37,3 +37,7 @@ Thumbs.db
 
 # Config local de Claude Code
 .claude/settings.local.json
+
+# Mutation testing (Stryker)
+reports/
+.stryker-tmp/
