@@ -43,6 +43,31 @@ describe("sesión", () => {
     expect(localStorage.getItem("token")).toBeNull();
   });
 
+  it("conductor sin señal: restaura con el último perfil guardado y conserva el token", async () => {
+    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
+    simularApi({ "GET /perfil": { cuerpo: perfilFalso("CONDUCTOR", { nombre: "Juan" }) } });
+    const { unmount } = montar();
+    expect(await screen.findByText(/^CONDUCTOR\|Juan/)).toBeTruthy();
+    unmount();
+    simularApi({ "GET /perfil": { sinRed: true } });
+    montar();
+    expect(await screen.findByText(/^CONDUCTOR\|Juan/)).toBeTruthy();
+    expect(localStorage.getItem("token")).not.toBeNull();
+  });
+
+  it("sin señal no restaura otros roles ni sin perfil guardado, y cerrar sesión borra la copia", async () => {
+    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
+    simularApi({ "GET /perfil": { sinRed: true } });
+    const { unmount } = montar();
+    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
+    unmount();
+    localStorage.setItem("token", jwtFalso("CLIENTE"));
+    localStorage.setItem("perfil", JSON.stringify(perfilFalso("CLIENTE")));
+    montar();
+    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
+    expect(localStorage.getItem("perfil")).toBeNull();
+  });
+
   it("restaurar con token malformado: quita el token y avisa", async () => {
     localStorage.setItem("token", "basura");
     simularApi({ "GET /perfil": { cuerpo: perfilFalso("CLIENTE") } });

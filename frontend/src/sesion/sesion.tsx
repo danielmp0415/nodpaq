@@ -43,6 +43,15 @@ function aUsuario(token: string, p: PerfilDTO): Usuario {
   };
 }
 
+// Último perfil del conductor: sin señal, la app reabre con él en vez de cerrar la sesión (modo sin conexión).
+const PERFIL = "perfil";
+const guardarPerfil = (token: string, p: PerfilDTO) => { if (rolDelToken(token) === "CONDUCTOR") localStorage.setItem(PERFIL, JSON.stringify(p)); };
+function perfilSinRed(token: string, e: unknown): PerfilDTO | null {
+  const guardado = localStorage.getItem(PERFIL);
+  if (!(e instanceof ErrorApi && e.status === 0) || !guardado || rolDelToken(token) !== "CONDUCTOR") return null;
+  return JSON.parse(guardado) as PerfilDTO;
+}
+
 type Acciones = { setUsuario: (u: Usuario) => void; cerrar: () => void; setAviso: (a: string) => void; setCargando: (c: boolean) => void };
 
 // Restaura la sesión guardada y escucha la expiración que emite el cliente de API.
@@ -51,9 +60,12 @@ function useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando }: Accio
     const token = localStorage.getItem("token");
     if (token) {
       api<PerfilDTO>("/perfil")
-        .then((perfil) => setUsuario(aUsuario(token, perfil)))
+        .then((perfil) => { guardarPerfil(token, perfil); setUsuario(aUsuario(token, perfil)); })
         .catch((e: unknown) => {
+          const guardado = perfilSinRed(token, e);
+          if (guardado) return setUsuario(aUsuario(token, guardado));
           localStorage.removeItem("token");
+          localStorage.removeItem(PERFIL);
           // un 401 ya avisa con el evento "sesion-expirada"
           if (!(e instanceof ErrorApi && e.status === 401)) setAviso("No se pudo restaurar la sesión, vuelve a iniciar sesión");
         })
@@ -76,6 +88,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   const cerrar = useCallback(() => {
     localStorage.removeItem("token");
+    localStorage.removeItem(PERFIL);
     setUsuario(null);
     guardarDesafio(null);
   }, []);
@@ -83,7 +96,9 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const iniciar = useCallback(async (token: string) => {
     localStorage.setItem("token", token);
     try {
-      const usuario = aUsuario(token, await api<PerfilDTO>("/perfil"));
+      const perfil = await api<PerfilDTO>("/perfil");
+      const usuario = aUsuario(token, perfil);
+      guardarPerfil(token, perfil);
       setAviso(null);
       guardarDesafio(null);
       setUsuario(usuario);
