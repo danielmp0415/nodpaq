@@ -128,6 +128,7 @@ describe("POST /pedidos/:id/factura/pagar", () => {
     usarPasarela({ ...pasarelaSimulada, cobrar });
     const r = await request(app).post(`/pedidos/${p.id}/cancelar`).set(auth(cliente.token));
     expect(r.status).toBe(409);
+    expect(r.body).toEqual({ error: "El pedido ya está pagado: no se puede cancelar" });
     expect(cobrar).not.toHaveBeenCalled();
     expect((await prisma.pedido.findUniqueOrThrow({ where: { id: p.id } })).estado).not.toBe("CANCELADO");
     expect((await factura(p.id)).estado).toBe("PAGADA");

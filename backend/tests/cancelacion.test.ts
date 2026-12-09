@@ -25,6 +25,8 @@ describe("porcentajeCancelacion", () => {
     const ahora = new Date(2026, 11, 9, 9); // 24 h antes de las 9:00
     expect(cargoCancelacion({ estado: "ASIGNADO", precio: 1000, fechaRecogida, rutaIniciada: false }, ahora)).toEqual({ porcentaje: 0.3, monto: 300 });
     expect(cargoCancelacion({ estado: "EN_TRANSITO", precio: 1000, fechaRecogida, rutaIniciada: false }, ahora)).toBeNull();
+    const recogida = { estimada: null, real: new Date() };
+    expect(cargoCancelacion({ estado: "ASIGNADO", precio: 1000, fechaRecogida, rutaIniciada: false, recogida }, ahora)).toBeNull();
   });
 });
 
@@ -138,5 +140,60 @@ describe("POST /pedidos/:id/cancelar", () => {
     await cancelar(a.id).expect(200);
     const panel = await request(app).get("/panel/empresa").set(auth(cliente.token));
     expect(panel.body).toMatchObject({ pedidosActivos: 0, gastoMes: 0 });
+  });
+});
+
+describe("POST /pedidos/:id/cancelar: facturas, horario y carreras", () => {
+  const facturaDe = async (id: number) => (await prisma.factura.findUniqueOrThrow({ where: { pedidoId: id } })).estado;
+  const ruta = (id: number) => prisma.ruta.findUniqueOrThrow({ where: { id } });
+
+  it("gratis con factura emitida: la anula sin cobrar y no toca las facturas de otros pedidos", async () => {
+    const x = await crear();
+    await cerrarRuta(x.rutaId, new Date());
+    const y = await crear({ fechaRecogida: fechaEnDias(6) });
+    await cerrarRuta(y.rutaId, new Date());
+    expect([await facturaDe(x.id), await facturaDe(y.id)]).toEqual(["EMITIDA", "EMITIDA"]);
+    const errores = vi.spyOn(console, "error");
+    try {
+      expect((await cancelar(y.id)).body).toMatchObject({ cargo: { porcentaje: 0, monto: 0 } });
+      expect(errores).not.toHaveBeenCalled();
+    } finally {
+      errores.mockRestore();
+    }
+    expect([await facturaDe(x.id), await facturaDe(y.id)]).toEqual(["EMITIDA", "ANULADA"]);
+  });
+
+  it("ruta cerrada: al cancelar un pedido se recalcula la llegada; si era el único, la ruta queda CANCELADA", async () => {
+    const a = await crear();
+    const b = await crear(cercano);
+    await cerrarRuta(a.rutaId, new Date());
+    const antes = (await ruta(a.rutaId)).llegadaEstimada;
+    await cancelar(b.id).expect(200);
+    const despues = await ruta(a.rutaId);
+    expect(despues.estado).toBe("PROGRAMADA");
+    expect(despues.llegadaEstimada.getTime()).toBeLessThan(antes.getTime());
+    const c = await crear({ fechaRecogida: fechaEnDias(3) });
+    await cerrarRuta(c.rutaId, new Date());
+    await cancelar(c.id).expect(200);
+    expect((await ruta(c.rutaId)).estado).toBe("CANCELADA");
+  });
+
+  it("si el conductor recoge mientras se cancela, el pedido queda recogido y responde 409", async () => {
+    const a = await crear();
+    await cerrarRuta(a.rutaId, new Date());
+    // La recogida llega justo después de calcular el cargo y antes de la transacción de la cancelación.
+    const transaccion = prisma.$transaction.bind(prisma);
+    const espia = vi.spyOn(prisma, "$transaction").mockImplementationOnce((async (...args: Parameters<typeof transaccion>) => {
+      await prisma.pedido.update({ where: { id: a.id }, data: { estado: "EN_TRANSITO" } });
+      return transaccion(...args);
+    }));
+    try {
+      const r = await cancelar(a.id);
+      expect(r.status).toBe(409);
+      expect(r.body).toEqual({ error: "La carga ya fue recogida: el pedido no se puede cancelar" });
+    } finally {
+      espia.mockRestore();
+    }
+    expect((await pedido(a.id)).estado).toBe("EN_TRANSITO");
   });
 });
