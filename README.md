@@ -1,12 +1,95 @@
 # Carga compartida
 
+[English](#english) · [Español](#español)
+
+## English
+
+Web B2B platform that connects companies that need to move freight with independent
+carriers, and consolidates orders from different companies into the same truck when
+their routes allow it, splitting the trip's cost among them.
+Working prototype for a degree project. More context (in Spanish) in
+[`docs/descripcion-sistema.md`](docs/descripcion-sistema.md).
+
+### Stack
+
+| Part | Technology |
+|------|------------|
+| Backend | Node.js, Express 5, Prisma, TypeScript (`backend/`) |
+| Frontend | React 19, Vite, React Router, TypeScript (`frontend/`) |
+| Database | PostgreSQL 16 (`db/`) |
+| Maps and routing | Google Maps (Distance Matrix, Directions, Maps JS) |
+| Testing | Vitest (unit), Playwright (E2E, `e2e/`), axe-core (accessibility) |
+
+### Requirements
+
+- Docker Desktop (running)
+- Node.js 22 and npm, only to run lint/tests outside Docker
+- Google Maps keys (server and browser) and a test SMTP server (e.g. Mailtrap)
+
+### Run in development
+
+```bash
+cp .env.example .env          # fill in keys and secrets
+./scripts/desarrollo/levantar.sh
+```
+
+- Frontend: http://localhost:5173
+- Backend: http://localhost:3000/health
+- Logs: `docker compose logs -f` · Stop without deleting data: `docker compose stop`
+
+The database is created on first start from `db/init/` with demo data. Every demo
+account uses the password `demo1234` (see `db/init/02_plataforma_logistica_seed.sql`).
+
+Browse the database with Prisma Studio: `./scripts/desarrollo/db-ui.sh` (http://localhost:5555).
+Export, share and reset data: [`db/README.md`](db/README.md).
+
+### Testing and quality
+
+```bash
+cd backend  && npm run lint && npm test   # same in frontend/
+cd e2e      && npm test                   # E2E: uses ports 3100/5174 and a separate <db>_e2e database
+./scripts/verificar.sh                    # what CI runs: builds, starts Docker and checks /health
+```
+
+ESLint requires zero warnings (functions ≤ 30 lines, complexity ≤ 10, no `any`, …) and
+minimum coverage is 80 %.
+
+### Local production
+
+Runs alongside development without clashing (frontend :8080, backend :3001), with its own database and no demo data:
+
+```bash
+cp produccion.env.example .env.production
+./scripts/produccion/levantar.sh          # ... stop to shut it down
+```
+
+Create the first admin: see [`db/README.md`](db/README.md#producción-convive-con-desarrollo).
+
+### Structure
+
+```
+backend/    API (src/core by domain, routing, payments, notifications) and tests
+frontend/   React SPA (src/paginas by role)
+db/         SQL schema, seed data and templates
+e2e/        end-to-end Playwright tests
+docs/       requirements, plans and test plan (in Spanish)
+scripts/    start, verify and database utilities
+```
+
+### Contributing
+
+Branches `feat/…`, `fix/…`, `docs/…` from `main`; everything goes in through a PR with green CI.
+Commits: `type(scope): lowercase description` (descriptions in Spanish). Details in [`CLAUDE.md`](CLAUDE.md).
+
+## Español
+
 Plataforma web B2B que conecta empresas que necesitan mover carga con transportistas
 independientes, y consolida pedidos de distintas empresas en un mismo camión cuando
 sus rutas lo permiten, repartiendo el costo del viaje entre ellos.
 Prototipo funcional de proyecto de grado. Más contexto en
 [`docs/descripcion-sistema.md`](docs/descripcion-sistema.md).
 
-## Stack
+### Stack
 
 | Parte | Tecnología |
 |-------|------------|
@@ -14,15 +97,15 @@ Prototipo funcional de proyecto de grado. Más contexto en
 | Frontend | React 19, Vite, React Router, TypeScript (`frontend/`) |
 | Base de datos | PostgreSQL 16 (`db/`) |
 | Mapas y rutas | Google Maps (Distance Matrix, Directions, Maps JS) |
-| Pruebas | Vitest (unitarias), Playwright (E2E, `e2e/`) |
+| Pruebas | Vitest (unitarias), Playwright (E2E, `e2e/`), axe-core (accesibilidad) |
 
-## Requisitos
+### Requisitos
 
 - Docker Desktop (abierto)
 - Node.js 22 y npm, solo para correr lint/tests fuera de Docker
 - Claves de Google Maps (servidor y navegador) y un SMTP de pruebas (p. ej. Mailtrap)
 
-## Levantar en desarrollo
+### Levantar en desarrollo
 
 ```bash
 cp .env.example .env          # completar claves y secretos
@@ -39,7 +122,7 @@ demo usan la clave `demo1234` (ver `db/init/02_plataforma_logistica_seed.sql`).
 Ver la BD con Prisma Studio: `./scripts/desarrollo/db-ui.sh` (http://localhost:5555).
 Exportar, compartir y reiniciar datos: [`db/README.md`](db/README.md).
 
-## Pruebas y calidad
+### Pruebas y calidad
 
 ```bash
 cd backend  && npm run lint && npm test   # igual en frontend/
@@ -50,7 +133,7 @@ cd e2e      && npm test                   # E2E: usa puertos 3100/5174 y una BD 
 ESLint exige cero warnings (funciones ≤ 30 líneas, complejidad ≤ 10, sin `any`, …) y la
 cobertura mínima es 80 %.
 
-## Producción local
+### Producción local
 
 Corre junto a desarrollo sin chocar (frontend :8080, backend :3001), con su propia BD sin datos de demo:
 
@@ -61,7 +144,7 @@ cp produccion.env.example .env.production
 
 Crear el primer admin: ver [`db/README.md`](db/README.md#producción-convive-con-desarrollo).
 
-## Estructura
+### Estructura
 
 ```
 backend/    API (src/core por dominio, ruteo, pagos, notificaciones) y tests
@@ -72,7 +155,7 @@ docs/       requerimientos, planes y plan de pruebas
 scripts/    levantar, verificar y utilidades de BD
 ```
 
-## Contribuir
+### Contribuir
 
 Ramas `feat/…`, `fix/…`, `docs/…` desde `main`; todo entra por PR con la CI en verde.
 Commits: `tipo(alcance): descripción en minúscula`. Detalle en [`CLAUDE.md`](CLAUDE.md).
