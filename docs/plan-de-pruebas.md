@@ -214,15 +214,18 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | RNF-02 Usabilidad | Formulario de una sola pantalla | Confirmación en menos de 3 s | `NuevoPedido.test.tsx` | Medir 10 envíos de pedido en DevTools |
 | RNF-03 Rendimiento | Inserción más barata con Google Maps real | Segundos, no minutos | `insercion.test.ts` (lógica) | Medir 10 pedidos contra rutas de 5 o más paradas con la clave de Google real |
 | RNF-04 Seguridad y confiabilidad de pagos | La tarjeta guarda solo marca, últimos 4 y token; la pasarela es una interfaz reemplazable; una liquidación se paga una sola vez; el precio nunca supera el envío individual | Sin número ni CVV guardados; sin pagos dobles | `tarjetas.test.ts`, `liquidaciones.test.ts`, `pricing.test.ts` | E2E-21, E2E-24, E2E-25, E2E-31 |
-| RNF-05 Mantenibilidad | Ruteo no accede a las tablas de Core | Ningún acceso cruzado | — | Revisar que `ruteo/` use las funciones de `core/` (por ejemplo `pedidos.consultas`) y no consulte con Prisma las tablas de Core |
+| RNF-05 Mantenibilidad | Ruteo no accede a las tablas de Core | Ningún acceso cruzado | Chequeo de frontera en `scripts/verificar.sh` (también en la CI) | Revisar que `ruteo/` use las funciones de `core/` (por ejemplo `pedidos.consultas`) y no consulte con Prisma las tablas de Core |
 | RNF-06 Dependencias externas | Un fallo de SMTP no bloquea el cierre de la ruta | Se registra en el log y la ruta cierra | `notificaciones.test.ts` | Apagar el SMTP y cerrar una ruta |
 | RNF-07 Móvil e integridad | Pantallas del conductor en un teléfono; la foto se reduce; la entrega es idempotente | Usable a 360 px; foto de 10 MB o menos; un solo registro | `reducirFoto.test.ts`, `operacion.test.ts` | E2E-11 y E2E-12 en un teléfono real |
 | RNF-08 Control de acceso | Filtrar por rol y organización; 404 fuera del alcance; el conductor no ve precios | Sin fugas | `alcance.test.ts`, `errores.test.ts`, `MisRutas.test.tsx` | E2E-20, E2E-35, E2E-37, E2E-38 |
 
-**Lighthouse** (Chrome DevTools, o `npx lighthouse <url> --preset=desktop|--form-factor=mobile`):
+**Lighthouse y tiempos** (`cd e2e && npm run mediciones`; `-- --google` para usar distancias reales de Google Maps con la clave del `.env`, consume cuota):
 
-- Se corre en el login, la lista de pedidos, la creación de pedido y la ruta del conductor (en modo móvil).
-- Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más. El Rendimiento se mide en el entorno de desarrollo, que no está optimizado.
+- Levanta el backend aislado (puerto 3100, BD `_e2e` recién sembrada) y el frontend compilado para producción.
+- Mide 10 logins (RNF-01) y 10 pedidos del mismo día y zona (RNF-02). Los pedidos se consolidan en una ruta que crece; los que entran a una ruta que ya tenía 5 o más paradas son la medición de inserción (RNF-03).
+- Corre Lighthouse en el login (escritorio y móvil), la lista de pedidos, la creación de pedido y las rutas del conductor (lista y detalle, en móvil), con la sesión iniciada. Falla si una pantalla termina redirigida al login.
+- Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más.
+- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla: es la evidencia.
 
 **Accesibilidad automática (axe-core)**, en `e2e/tests/08-accesibilidad.spec.ts`. Corre con los E2E en la CI y bloquea `main` si falla:
 
@@ -331,7 +334,7 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 
 | Prueba | Resultado |
 |---|---|
-| No funcionales (sección 7) | Login __ s · Pedido __ s · Inserción __ s · Lighthouse: Accesibilidad __, Buenas prácticas __, Rendimiento __ |
+| No funcionales (sección 7) | Login 0,13 s promedio y 0,19 s máximo · Pedido 0,08 s y 0,17 s · Inserción en ruta de 5 o más paradas 0,07 s y 0,12 s (sin Google, línea recta; la ruta llegó a 20 paradas) · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 92 (falta `robots.txt`). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
 | Burp Suite (SEC-01 a SEC-11) | __ de 11 pasan |
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |

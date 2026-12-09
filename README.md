@@ -49,6 +49,7 @@ Export, share and reset data: [`db/README.md`](db/README.md).
 cd backend  && npm run lint && npm test   # same in frontend/
 cd e2e      && npm test                   # E2E: uses ports 3100/5174 and a separate <db>_e2e database
 cd e2e      && npm run postman            # API tests (Postman collection with Newman); HTML report in e2e/postman/reporte/
+cd e2e      && npm run mediciones         # response times and Lighthouse; report in e2e/mediciones/reporte/
 ./scripts/verificar.sh                    # what CI runs: builds, starts Docker and checks /health
 cd backend  && npm run mutacion           # mutation testing (Stryker) of payments and cancellation; slow, not in CI
 ```
@@ -130,6 +131,7 @@ Exportar, compartir y reiniciar datos: [`db/README.md`](db/README.md).
 cd backend  && npm run lint && npm test   # igual en frontend/
 cd e2e      && npm test                   # E2E: usa puertos 3100/5174 y una BD <db>_e2e aparte
 cd e2e      && npm run postman            # pruebas de API (colección de Postman con Newman); reporte HTML en e2e/postman/reporte/
+cd e2e      && npm run mediciones         # tiempos de respuesta y Lighthouse; reporte en e2e/mediciones/reporte/
 ./scripts/verificar.sh                    # lo que corre la CI: compila, levanta Docker y revisa /health
 cd backend  && npm run mutacion           # mutation testing (Stryker) de pagos y cancelación; lento, no va en la CI
 ```

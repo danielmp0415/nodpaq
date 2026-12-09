@@ -11,6 +11,12 @@ echo "==> Lint y tests"
 (cd backend && npm run lint && npm test)
 (cd frontend && npm run lint && npm test)
 
+# RNF-05: ruteo/ lee y escribe las tablas de Core solo a través de core/ (por ejemplo pedidos.consultas.ts).
+echo "==> Frontera de módulos (RNF-05)"
+if grep -rnE "(prisma|tx)\.(pedido|camion|empresa|sucursal|usuario[A-Za-z]*|transportista|conductor|entrega)\b" backend/src/ruteo --include='*.ts' --exclude='*.test.ts'; then
+  echo "ruteo/ accede directo a tablas de Core: usa las funciones de core/" >&2; exit 1
+fi
+
 # E2E (Playwright): backend y frontend propios en 3100/5174 con la BD <POSTGRES_DB>_e2e y Mailpit; no tocan la BD de desarrollo.
 echo "==> Pruebas E2E"
 # Binarios locales y sin scripts de instalación: npx podría bajar paquetes que no están en el lockfile.
