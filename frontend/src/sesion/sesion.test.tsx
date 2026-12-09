@@ -16,6 +16,7 @@ function Sonda() {
     </div>
   );
 }
+const usuarioGuardado = (o: object) => ({ id: 1, rol: "CONDUCTOR", nombre: "Juan", organizacion: null, sucursal: null, estadoTransportista: null, ...o });
 const montar = () => render(<SesionProvider><Sonda /></SesionProvider>);
 
 describe("sesión", () => {
@@ -53,6 +54,7 @@ describe("sesión", () => {
     montar();
     expect(await screen.findByText(/^CONDUCTOR\|Juan/)).toBeTruthy();
     expect(localStorage.getItem("token")).not.toBeNull();
+    expect(localStorage.getItem("usuario")).not.toContain("@"); // no guarda el correo del perfil
   });
 
   it("sin señal no restaura otros roles ni sin perfil guardado, y cerrar sesión borra la copia", async () => {
@@ -62,16 +64,16 @@ describe("sesión", () => {
     expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
     unmount();
     localStorage.setItem("token", jwtFalso("CLIENTE"));
-    localStorage.setItem("perfil", JSON.stringify(perfilFalso("CLIENTE")));
+    localStorage.setItem("usuario", JSON.stringify(usuarioGuardado({ rol: "CLIENTE" })));
     montar();
     expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
-    expect(localStorage.getItem("perfil")).toBeNull();
+    expect(localStorage.getItem("usuario")).toBeNull();
   });
 
   it("sin señal no usa un perfil guardado de otro usuario", async () => {
     const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=/g, "");
     localStorage.setItem("token", `${b64({ alg: "none" })}.${b64({ rol: "CONDUCTOR", id: 7 })}.`);
-    localStorage.setItem("perfil", JSON.stringify(perfilFalso("CONDUCTOR", { id: 8, nombre: "Otro" })));
+    localStorage.setItem("usuario", JSON.stringify(usuarioGuardado({ id: 8, nombre: "Otro" })));
     simularApi({ "GET /perfil": { sinRed: true } });
     montar();
     expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();

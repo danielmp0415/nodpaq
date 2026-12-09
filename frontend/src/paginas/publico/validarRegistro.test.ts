@@ -43,3 +43,13 @@ describe("erroresRegistro", () => {
     expect(errores({}, { acepta: false }).acepta).toMatch(/aceptar los términos/);
   });
 });
+
+describe("formato del correo", () => {
+  it("correo con dominio de una o más partes; rechaza sin punto, con '..' y no tarda con entradas largas", () => {
+    expect(errores({ email: "a@b.co.uk" })).toEqual({});
+    for (const malo of ["a@b", "a@b..com", "a b@c.com", "a@b.com."]) expect(errores({ email: malo }).email).toMatch(/correo válido/);
+    const inicio = performance.now();
+    errores({ email: `a@${"b".repeat(50_000)}` });
+    expect(performance.now() - inicio).toBeLessThan(500);
+  });
+});

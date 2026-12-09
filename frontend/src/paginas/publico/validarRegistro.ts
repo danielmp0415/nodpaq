@@ -8,7 +8,7 @@ export type Errores = Record<string, string>;
 export type DatosRegistro = { valores: Valores; esEmpresa: boolean; camiones: Valores[]; acepta: boolean };
 
 export const OBLIGATORIO = "Este campo es obligatorio";
-const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CORREO = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/; // clases sin "." para que no haga backtracking
 const MAL_CORREO = "Escribe un correo válido, como nombre@empresa.com";
 
 const OBLIGATORIOS = ["razonSocial", "rnc", "contacto", "correoEmpresa", "provincia", "direccion", "nombreUsuario", "email", "password", "confirmar"];

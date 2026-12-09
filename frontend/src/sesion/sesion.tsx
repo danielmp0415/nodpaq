@@ -45,19 +45,21 @@ function aUsuario(token: string, p: PerfilDTO): Usuario {
   };
 }
 
-// Último perfil del conductor: sin señal, la app reabre con él en vez de cerrar la sesión (modo sin conexión).
-const PERFIL = "perfil";
-const guardarPerfil = (token: string, p: PerfilDTO) => { if (rolDelToken(token) === "CONDUCTOR") localStorage.setItem(PERFIL, JSON.stringify(p)); };
-function perfilSinRed(token: string, e: unknown): PerfilDTO | null {
-  const guardado = localStorage.getItem(PERFIL);
+// Último usuario del conductor: sin señal, la app reabre con él en vez de cerrar la sesión (modo sin conexión).
+// Se guarda solo lo que muestra la app (no el perfil entero con correo, cédula y licencia).
+const USUARIO = "usuario";
+const guardarUsuario = (u: Usuario) => { if (u.rol === "CONDUCTOR") localStorage.setItem(USUARIO, JSON.stringify(u)); };
+function usuarioSinRed(token: string, e: unknown): Usuario | null {
+  const guardado = localStorage.getItem(USUARIO);
   if (!(e instanceof ErrorApi && e.status === 0) || !guardado) return null;
   const { rol, id } = datosDelToken(token);
-  const perfil = JSON.parse(guardado) as PerfilDTO;
-  return rol === "CONDUCTOR" && perfil.id === id ? perfil : null; // solo el perfil de quien tiene la sesión
+  const usuario = JSON.parse(guardado) as Usuario;
+  return rol === "CONDUCTOR" && usuario.id === id ? { ...usuario, rol } : null; // solo el de quien tiene la sesión
 }
 
 // La cola de confirmaciones no se borra: se envía cuando vuelve a entrar el mismo conductor.
-const olvidarDatosLocales = () => { localStorage.removeItem(PERFIL); borrarCopiaRutas(); };
+// "perfil" es la clave de versiones anteriores, que guardaban el perfil entero.
+const olvidarDatosLocales = () => { localStorage.removeItem(USUARIO); localStorage.removeItem("perfil"); borrarCopiaRutas(); };
 
 type Acciones = { setUsuario: (u: Usuario) => void; cerrar: () => void; setAviso: (a: string) => void; setCargando: (c: boolean) => void };
 
@@ -67,10 +69,10 @@ function useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando }: Accio
     const token = localStorage.getItem("token");
     if (token) {
       api<PerfilDTO>("/perfil")
-        .then((perfil) => { guardarPerfil(token, perfil); setUsuario(aUsuario(token, perfil)); })
+        .then((perfil) => { const usuario = aUsuario(token, perfil); guardarUsuario(usuario); setUsuario(usuario); })
         .catch((e: unknown) => {
-          const guardado = perfilSinRed(token, e);
-          if (guardado) return setUsuario(aUsuario(token, guardado));
+          const guardado = usuarioSinRed(token, e);
+          if (guardado) return setUsuario(guardado);
           localStorage.removeItem("token");
           olvidarDatosLocales();
           // un 401 ya avisa con el evento "sesion-expirada"
@@ -105,7 +107,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     try {
       const perfil = await api<PerfilDTO>("/perfil");
       const usuario = aUsuario(token, perfil);
-      guardarPerfil(token, perfil);
+      guardarUsuario(usuario);
       setAviso(null);
       guardarDesafio(null);
       setUsuario(usuario);
