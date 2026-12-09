@@ -215,6 +215,18 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 - Se corre en el login, la lista de pedidos, la creación de pedido y la ruta del conductor (en modo móvil).
 - Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más. El Rendimiento se mide en el entorno de desarrollo, que no está optimizado.
 
+**Accesibilidad automática (axe-core)**, en `e2e/tests/08-accesibilidad.spec.ts`. Corre con los E2E en la CI y bloquea `main` si falla:
+
+| ID | Rol | Pantallas revisadas | Criterio | Estado |
+|---|---|---|---|---|
+| A11Y-01 | Sin sesión | Inicio, login, registro, recuperar clave, términos, privacidad, página no encontrada | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-02 | Admin empresa | Panel, pedidos, nuevo pedido, sucursales, usuarios, perfil | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-03 | Admin transportista | Panel, rutas, flota, conductores, ganancias | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-04 | Conductor (teléfono) | Ruta de hoy, mis rutas, perfil | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-05 | Plataforma | Panel, aprobaciones, pedidos, rutas, incidencias, liquidaciones | Cero violaciones WCAG 2.1 A y AA | Pasa |
+
+axe solo detecta lo que se puede revisar por código (contraste, etiquetas, roles, nombres de botones e imágenes). El resto, como el orden del foco o si un texto se entiende, queda para Lighthouse y para las pruebas con usuarios (sección 8).
+
 ### 7.1 Pruebas de seguridad (OWASP ZAP y Burp Suite)
 
 Todas se hacen contra el sistema en local (`localhost`), nunca contra un servidor que no sea del proyecto.
