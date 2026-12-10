@@ -24,4 +24,13 @@ describe("cargarConfig", () => {
     expect(() => cargarConfig({ CODIGO_ENTREGA_SECRET: "y" })).toThrow();
     expect(() => cargarConfig({ JWT_SECRET: "x" })).toThrow();
   });
+
+  it("en producción exige secretos de 32 caracteres o más", () => {
+    const largo = "x".repeat(32);
+    const prod = { NODE_ENV: "production", JWT_SECRET: largo, CODIGO_ENTREGA_SECRET: largo };
+    expect(cargarConfig(prod).simulaciones).toBe(false);
+    expect(() => cargarConfig({ ...prod, JWT_SECRET: "corto" })).toThrow(/JWT_SECRET/);
+    expect(() => cargarConfig({ ...prod, CODIGO_ENTREGA_SECRET: "x".repeat(31) })).toThrow(/CODIGO_ENTREGA_SECRET/);
+    expect(cargarConfig({ JWT_SECRET: "x", CODIGO_ENTREGA_SECRET: "y" }).simulaciones).toBe(true);
+  });
 });

@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
+import { config } from "../src/config.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { cobrarRutaCompletada } from "../src/pagos/cobros.service.js";
@@ -103,6 +104,19 @@ describe("POST /pedidos/:id/factura/pagar", () => {
     const otra = await pagar(p.id);
     expect(otra.status).toBe(409);
     expect(otra.body).toEqual({ error: "La factura no tiene un cobro pendiente" });
+  });
+
+  it("en producción «Simular fallo» se ignora y la factura se cobra", async () => {
+    const p = await cerrado();
+    rechazar();
+    await completar(p.id);
+    usarPasarela(null);
+    config.simulaciones = false;
+    try {
+      expect((await pagar(p.id, { simularFallo: true })).body).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
+    } finally {
+      config.simulaciones = true;
+    }
   });
 
   it("antes de la entrega no se puede pagar (ni simular fallo): la factura sigue EMITIDA y se cobra al completar", async () => {

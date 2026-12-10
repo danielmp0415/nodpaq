@@ -27,7 +27,10 @@ const montar = (ruta: string, { pedido = {}, api = {} }: Extra = {}) =>
 const fila = (rotulo: string) => screen.getByText(rotulo).parentElement!;
 
 describe("Detalle del pedido (09a–09c)", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
 
   it("encabezado común: código, estado, trayecto, precio ESTIMADO y pestañas", async () => {
     montar("/empresa/pedidos/148", { pedido: { precioCotizado: 2369.83 } });
@@ -200,6 +203,16 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     const pagos = fetchMock.mock.calls.filter(([url]) => String(url).endsWith("/factura/pagar"));
     expect(JSON.parse(pagos[0][1]?.body as string)).toEqual({ simularFallo: true });
+  });
+
+  it("en la versión de producción la pasarela no ofrece «Simular fallo»", async () => {
+    vi.stubEnv("PROD", true);
+    const pendiente = { ...factura, estado: "PENDIENTE_PAGO" as const };
+    montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: pendiente } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Reintentar pago" }));
+    const pasarela = screen.getByRole("dialog");
+    expect(within(pasarela).queryByRole("button", { name: "Simular fallo" })).toBeNull();
+    expect(within(pasarela).getByRole("button", { name: "Pagar" })).toBeTruthy();
   });
 
   it("sin tarjeta predeterminada la pasarela lo dice y no deja pagar; el recibo muestra el último intento", async () => {

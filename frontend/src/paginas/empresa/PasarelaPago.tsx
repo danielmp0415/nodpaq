@@ -16,7 +16,7 @@ function TarjetaACobrar({ tarjeta }: { tarjeta: FacturaDTO["tarjeta"] }) {
   return <div className={estilos.dato}><span>Se cobra a</span><span>{nombreTarjeta(tarjeta)}</span></div>;
 }
 
-// Pasarela simulada: «Simular fallo» deja la factura pendiente para mostrar el flujo de reintento en la demo.
+// Pasarela simulada: «Simular fallo» (fuera de producción) deja la factura pendiente para mostrar el reintento en la demo.
 export function PasarelaPago({ pedidoId, factura, alCerrar, alTerminar }: Props) {
   const [estado, setEstado] = useState({ cargando: false, error: "" });
   const hayTarjeta = factura.tarjeta !== null;
@@ -32,7 +32,7 @@ export function PasarelaPago({ pedidoId, factura, alCerrar, alTerminar }: Props)
         <p className={estilos.tenue}>Prototipo académico: no se procesa ningún pago real.</p>
         {estado.error && <p role="alert" className={estilos.error}>{estado.error}</p>}
         <div className={estilos.botones}>
-          <Boton variante="secundario" disabled={estado.cargando || !hayTarjeta} onClick={() => intentar(true)}>Simular fallo</Boton>
+          {!import.meta.env.PROD && <Boton variante="secundario" disabled={estado.cargando || !hayTarjeta} onClick={() => intentar(true)}>Simular fallo</Boton>}
           <Boton cargando={estado.cargando} disabled={!hayTarjeta} onClick={() => intentar(false)}>Pagar</Boton>
         </div>
       </div>

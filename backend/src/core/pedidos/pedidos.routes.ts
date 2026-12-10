@@ -1,5 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
+import { config } from "../../config.js";
 import { AppError } from "../../http/errores.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
@@ -59,7 +60,7 @@ pedidosRouter.post("/:id/calificacion", clientes, async (req, res) => {
 const pago = z.object({ simularFallo: z.boolean().default(false) });
 
 pedidosRouter.post("/:id/factura/pagar", clientes, async (req, res) => {
-  res.json(await pagarFactura(req.usuario, parametros.parse(req.params).id, pago.parse(req.body).simularFallo));
+  res.json(await pagarFactura(req.usuario, parametros.parse(req.params).id, pago.parse(req.body).simularFallo && config.simulaciones));
 });
 
 pedidosRouter.get("/:id/foto-entrega", lectores, async (req, res, next) => {

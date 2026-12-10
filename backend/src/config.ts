@@ -26,6 +26,11 @@ const esquema = z.object({
   ITBIS: z.coerce.number().min(0).max(1).default(0.18),
   COMISION_PLATAFORMA: z.coerce.number().min(0).max(1).default(0.1),
   NODE_ENV: z.string().default("development"),
+}).superRefine((e, ctx) => {
+  if (e.NODE_ENV !== "production") return;
+  for (const clave of ["JWT_SECRET", "CODIGO_ENTREGA_SECRET"] as const) {
+    if (e[clave].length < 32) ctx.addIssue({ code: "custom", path: [clave], message: `${clave} debe tener al menos 32 caracteres en producción` });
+  }
 });
 
 export function cargarConfig(env: NodeJS.ProcessEnv) {
@@ -40,6 +45,7 @@ export function cargarConfig(env: NodeJS.ProcessEnv) {
     itbis: e.ITBIS,
     comision: e.COMISION_PLATAFORMA,
     alertasCorreo: e.NODE_ENV === "production", // errores graves por correo a los admins de plataforma
+    simulaciones: e.NODE_ENV !== "production", // «Simular fallo» del pago, solo para la demo
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.MAIL_FROM },
     ruteo: {
       maxDesvioKm: e.MAX_DESVIO_KM,
