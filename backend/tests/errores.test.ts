@@ -20,6 +20,10 @@ app.get("/expuesto", () => {
 app.get("/oculto", () => {
   throw Object.assign(new Error("detalle interno"), { status: 400, expose: false });
 });
+app.get("/abortado", () => {
+  // Lo que lanza res.sendFile cuando el cliente cierra la conexión a mitad de la descarga.
+  throw Object.assign(new Error("Request aborted"), { code: "ECONNABORTED" });
+});
 app.use(manejadorErrores);
 
 describe("manejadorErrores", () => {
@@ -50,5 +54,11 @@ describe("manejadorErrores", () => {
     const res = await request(app).get("/boom");
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: "Error interno" });
+  });
+
+  it("si el cliente cortó la conexión no se registra como error (ni alerta)", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await request(app).get("/abortado");
+    expect(consola).not.toHaveBeenCalled();
   });
 });

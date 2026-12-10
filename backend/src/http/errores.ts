@@ -22,7 +22,9 @@ function status4xx(err: unknown): number | null {
 // Express reconoce un manejador de errores solo si declara 4 parámetros.
 // eslint-disable-next-line max-params, @typescript-eslint/no-unused-vars -- firma obligatoria de Express
 export const manejadorErrores: ErrorRequestHandler = (err, _req, res, _next) => {
-  if (err instanceof AppError) {
+  if ((err as { code?: unknown } | null)?.code === "ECONNABORTED") {
+    res.end(); // el cliente cerró la conexión (p. ej. bajando la foto): no es un fallo del servidor
+  } else if (err instanceof AppError) {
     res.status(err.status).json({ error: err.message });
   } else if (err instanceof multer.MulterError) {
     res.status(400).json({ error: err.code === "LIMIT_FILE_SIZE" ? "La foto debe ser JPG o PNG de hasta 10 MB" : "Solicitud inválida" });
