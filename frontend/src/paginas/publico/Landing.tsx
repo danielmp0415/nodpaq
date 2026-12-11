@@ -1,7 +1,5 @@
 import { useEffect, useId, useState } from "react";
 import { Link, Navigate } from "react-router";
-import logoSinFondo from "../../assets/logo-sin-fondo.svg";
-import logo from "../../assets/logo.svg";
 import acuerdo from "../../assets/landing/acuerdo.webp";
 import paquete from "../../assets/landing/paquete.webp";
 import pedido from "../../assets/landing/pedido.webp";
@@ -10,6 +8,7 @@ import carreteraVacia from "../../assets/landing/carretera-vacia.webp";
 import edificio from "../../assets/landing/edificio.webp";
 import hero from "../../assets/landing/hero.webp";
 import tormenta from "../../assets/landing/tormenta.webp";
+import { Logo } from "../../componentes/Logo";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import estilos from "./Landing.module.css";
 
@@ -32,11 +31,11 @@ const PREGUNTAS = [
   { p: "¿Cómo empiezo como transportista?", r: "Crea tu cuenta, registra tus camiones y su capacidad. La plataforma revisa tus datos y, al aprobarte, empiezas a recibir rutas. Las ganancias se liquidan por transferencia cada semana." },
 ];
 
-function Marca({ sinFondo = false }: { sinFondo?: boolean }) {
+// El nav siempre va sobre la foto o sobre rojo: el logo toma el blanco del texto.
+function Marca({ animado = false }: { animado?: boolean }) {
   return (
     <Link to="/" className={estilos.marca}>
-      <img src={sinFondo ? logoSinFondo : logo} alt="" />
-      <span><small>Plataforma digital de</small>Optimización Logística</span>
+      <Logo animado={animado} className={estilos.logo} />
     </Link>
   );
 }
@@ -57,7 +56,7 @@ function Navegacion() {
   const bajado = useBajado();
   return (
     <nav className={`${estilos.nav} ${bajado ? estilos.solido : ""}`}>
-      <Marca sinFondo={!bajado} />
+      <Marca animado />
       <div className={estilos.enlaces}>
         <a href="#como-funciona">Cómo funciona</a>
         <a href="#para-quien">Para quién</a>

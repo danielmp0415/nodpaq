@@ -38,7 +38,7 @@ describe("Login", () => {
   it("el logo lleva a la página principal", async () => {
     simularApi({});
     const router = montarSinSesion("/login");
-    await userEvent.click(screen.getByRole("link", { name: /Optimización Logística/ }));
+    await userEvent.click(screen.getByRole("link", { name: "FullRoad" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 

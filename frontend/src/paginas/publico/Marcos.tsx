@@ -1,14 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import logo from "../../assets/logo.svg";
 import camion from "../../assets/landing/camion-estacionado.webp";
+import { Logo } from "../../componentes/Logo";
 import estilos from "./Marcos.module.css";
 
 function Marca() {
   return (
     <Link to="/" className={estilos.marca}>
-      <img src={logo} alt="" />
-      <span><small>Plataforma digital de</small>Optimización Logística</span>
+      <Logo animado className={estilos.logo} />
     </Link>
   );
 }

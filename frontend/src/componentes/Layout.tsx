@@ -2,9 +2,9 @@ import { BadgeCheck, Banknote, Building2, Map, Menu, Navigation, X, Package, Pac
 import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
-import logo from "../assets/logo.svg";
 import { useSesion } from "../sesion/sesion";
 import { EstadoCola } from "../paginas/conductor/EstadoCola";
+import { Logo } from "./Logo";
 import estilos from "./Layout.module.css";
 
 export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[]> = {
@@ -83,11 +83,7 @@ function PieUsuario() {
 function Marca({ plegable, abierto, alternar }: { plegable: boolean; abierto: boolean; alternar: () => void }) {
   return (
     <div className={estilos.marca}>
-      <img src={logo} alt="" width={32} height={32} />
-      <span>
-        <small>PLATAFORMA DIGITAL</small>
-        Optimización Logística
-      </span>
+      <Logo className={estilos.logo} />
       {plegable && (
         <button type="button" className={estilos.alternar} aria-expanded={abierto} aria-label="Menú" onClick={alternar}>
           {abierto ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}

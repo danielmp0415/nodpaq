@@ -45,7 +45,7 @@ export async function invitarUsuario(ref: UsuarioRef, d: { correo: string; organ
   const enlace = await enlaceClave({ ref, correo: d.correo, vigenciaMs: VIGENCIA_INVITACION_MS, ahora });
   enviarSinEsperar({
     para: d.correo,
-    asunto: "Te invitaron a la plataforma de Optimización Logística",
+    asunto: "Te invitaron a FullRoad",
     texto: `${d.organizacion} te creó una cuenta. Elige tu contraseña con este enlace (vence en 72 horas):\n${enlace}\n\nSi vence, usa «¿Olvidaste tu contraseña?» al iniciar sesión.`,
   });
 }

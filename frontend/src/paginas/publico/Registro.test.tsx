@@ -107,7 +107,7 @@ describe("Registro", () => {
     expect(campos.map((c) => c.type)).toEqual(["password", "password"]);
     await userEvent.click(screen.getByLabelText("Mostrar contraseña"));
     expect(campos.map((c) => c.type)).toEqual(["text", "text"]);
-    await userEvent.click(screen.getByRole("link", { name: /Optimización Logística/ }));
+    await userEvent.click(screen.getByRole("link", { name: "FullRoad" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
   });
 

@@ -17,8 +17,8 @@ function Encabezado({ f }: { f: FacturaDTO }) {
       <div className={estilos.emisor}>
         <img src={logo} alt="" width={40} height={40} />
         <div>
-          <strong>Optimización Logística</strong>
-          <span>Plataforma digital de transporte de carga compartido</span>
+          <strong>FullRoad</strong>
+          <span>Plataforma digital de optimización logística y carga compartida</span>
           <span>Santo Domingo, República Dominicana</span>
         </div>
       </div>
