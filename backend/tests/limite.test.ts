@@ -30,9 +30,9 @@ describe("limitar", () => {
     expect(res.body).toEqual({ error: "Para" });
   });
 
-  it("detrás de un proxy cuenta por la IP del cliente, no por la del proxy", async () => {
+  it("detrás de un proxy cuenta por la IP del cliente, y no acepta una inventada", async () => {
     const app = createApp();
-    const pedir = (ip: string, i: number) => request(app).post("/auth/recuperar").set("X-Forwarded-For", `${ip}, 172.20.0.5`).send({ email: `nadie${i}@x.do` });
+    const pedir = (ip: string, i: number) => request(app).post("/auth/recuperar").set("X-Forwarded-For", `198.51.100.${i}, ${ip}`).send({ email: `nadie${i}@x.do` });
     for (let i = 0; i < 5; i++) expect((await pedir("203.0.113.1", i)).status).not.toBe(429);
     expect((await pedir("203.0.113.1", 5)).status).toBe(429);
     expect((await pedir("203.0.113.2", 6)).status).not.toBe(429);

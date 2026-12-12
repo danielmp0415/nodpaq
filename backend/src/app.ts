@@ -35,8 +35,8 @@ const salud: RequestHandler = async (_req, res) => {
 export function createApp(): Express {
   const app = express();
 
-  // Los proxies (nginx y Caddy) están en la red privada de Docker: req.ip es la del cliente, no la del proxy.
-  app.set("trust proxy", "loopback, uniquelocal");
+  // Un solo salto de confianza: nginx, que fija la IP del cliente (frontend/nginx.conf). Más saltos dejarían falsearla.
+  app.set("trust proxy", 1);
   app.use(helmet()); // headers de seguridad (nosniff, HSTS, frameguard, sin X-Powered-By)
   app.use(cors({ origin: config.frontendUrl }));
   app.use(express.json()); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
