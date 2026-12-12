@@ -18,7 +18,7 @@ ARG VITE_GOOGLE_MAPS_API_KEY
 RUN npm run build
 
 # Producción (docker-compose.prod.yml): archivos estáticos servidos por nginx sin root (usuario nginx, puerto 8080)
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS prod
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS prod
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 8080
