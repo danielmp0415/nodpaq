@@ -1,4 +1,4 @@
-// Service worker de la app (solo producción): deja abrir la app sin señal. El API está en otro origen y no se toca:
+// Service worker de la app (solo producción): deja abrir la app sin señal. El API no se toca:
 // la última ruta del conductor la guarda la propia app (lib/rutasConCopia.ts).
 // shortcut: los assets de builds viejos se quedan en la cache (pocos KB cada uno); si crece, borrar los que index.html ya no nombra.
 const CACHE = "app";

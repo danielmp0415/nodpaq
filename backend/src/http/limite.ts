@@ -3,8 +3,7 @@ import { prisma } from "../db.js";
 import { AppError } from "./errores.js";
 
 // Contadores en la base de datos: sobreviven a reinicios y despliegues, y valen con varias instancias.
-// shortcut: req.ip es la IP del cliente porque el backend no va detrás de un proxy; al poner uno (HTTPS),
-// activar `app.set("trust proxy", 1)` o todos compartirán la IP del proxy.
+// req.ip es la IP del cliente también detrás de los proxies de producción ("trust proxy" en app.ts).
 const MAX_CLAVE = 200; // largo de clave_limite
 
 /** Suma una petición a `clave` en su ventana fija y devuelve cuántas lleva. Atómico: en paralelo no se salta el tope. */

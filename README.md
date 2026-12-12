@@ -57,16 +57,15 @@ cd backend  && npm run mutacion           # mutation testing (Stryker) of paymen
 ESLint requires zero warnings (functions ≤ 30 lines, complexity ≤ 10, no `any`, …) and
 minimum coverage is 80 %.
 
-### Local production
+### Production (local or server)
 
-Runs alongside development without clashing (frontend :8080, backend :3001), with its own database and no demo data:
+Same setup on your machine (http://localhost:8080, alongside development) or on a server with a domain and automatic HTTPS. Own database, no demo data:
 
 ```bash
-cp produccion.env.example .env.production
-./scripts/produccion/levantar.sh          # ... stop to shut it down
+./scripts/produccion/levantar.sh          # first run creates .env.production; fill it in and run again
 ```
 
-Create the first admin: see [`db/README.md`](db/README.md#producción-convive-con-desarrollo).
+Server setup, first admin and backups: [`scripts/produccion/README.md`](scripts/produccion/README.md).
 
 ### Structure
 
@@ -139,16 +138,15 @@ cd backend  && npm run mutacion           # mutation testing (Stryker) de pagos 
 ESLint exige cero warnings (funciones ≤ 30 líneas, complejidad ≤ 10, sin `any`, …) y la
 cobertura mínima es 80 %.
 
-### Producción local
+### Producción (local o servidor)
 
-Corre junto a desarrollo sin chocar (frontend :8080, backend :3001), con su propia BD sin datos de demo:
+El mismo montaje sirve en tu máquina (http://localhost:8080, junto a desarrollo) o en un servidor con dominio y HTTPS automático. BD propia, sin datos de demo:
 
 ```bash
-cp produccion.env.example .env.production
-./scripts/produccion/levantar.sh          # ... stop para detener
+./scripts/produccion/levantar.sh          # la primera vez crea .env.production; complétalo y repite
 ```
 
-Crear el primer admin: ver [`db/README.md`](db/README.md#producción-convive-con-desarrollo).
+Servidor, primer admin y respaldos: [`scripts/produccion/README.md`](scripts/produccion/README.md).
 
 ### Estructura
 
