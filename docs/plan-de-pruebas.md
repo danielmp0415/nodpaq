@@ -278,6 +278,13 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 | SEC-10 | A05 Configuración insegura | Revisar las cabeceras de respuesta | `X-Content-Type-Options`, sin `X-Powered-By` (helmet) | RNF-01 |
 | SEC-11 | A08 Integridad | Subir como foto de entrega un archivo que no es imagen o que pesa más de 10 MB | Rechazado | RNF-07 |
 
+**Dependencias vulnerables (A06:2021)**, con `npm audit` en `backend`, `frontend` y `e2e`:
+
+- Criterio: 0 vulnerabilidades en lo que llega a producción (`npm audit --omit=dev`). Las de herramientas de prueba se corrigen o se justifican.
+- Vigilancia continua: alertas y PRs de Dependabot (`.github/dependabot.yml`), también para las imágenes de Docker y las acciones de GitHub.
+- Resultado (2026-12-12): de 33 paquetes afectados a 7. Backend, de 10 a 0 (4 llegaban a producción a través de Prisma); frontend, de 2 a 0; `e2e`, de 21 a 7.
+- Justificación de los 7: son Newman y sus dependencias, por dos avisos (`@faker-js/faker` y `csv-parse`). Newman no tiene versión corregida. Solo corre en pruebas, con nuestra propia colección, que no usa datos aleatorios ni archivos CSV.
+
 ## 8. Pruebas de usabilidad (WBS 1.6.5)
 
 - **Participantes:** 5. Bastan para detectar alrededor del 85 % de los problemas, según Nielsen. Deben representar los roles cliente, transportista y conductor.

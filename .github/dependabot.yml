@@ -1,0 +1,34 @@
+# Dependencias vulnerables o desactualizadas (OWASP A06:2021). Los arreglos de seguridad llegan en cuanto hay
+# versión corregida; el resto, en un solo PR semanal por ecosistema. Nada se fusiona solo: se revisa y pasa la CI.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/backend", "/frontend", "/e2e"]
+    schedule:
+      interval: weekly
+    groups:
+      menores:
+        update-types: [minor, patch]
+    ignore:
+      # Las mayores se hacen a mano, como tarea propia. No afecta a los arreglos de seguridad.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: docker
+    directories: ["/backend", "/frontend"]
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    commit-message:
+      prefix: chore(docker)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(ci)

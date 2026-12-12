@@ -21,7 +21,10 @@ Al terminar una tarea, sin preguntar al usuario:
    y `git branch -d <rama>`.
 - Si se agregan tests o lint al proyecto, se añaden a `scripts/verificar.sh`.
 - La CI corre en cada PR y en cada push a `main`. Todo cambio a `main` entra por PR.
-- No se actualizan dependencias salvo que haga falta (proyecto corto y privado; sin Dependabot).
+- Dependencias (OWASP A06): Dependabot abre PRs de seguridad y uno semanal de menores y parches. No se
+  fusionan solos: se revisan con la CI en verde. Las mayores se hacen a mano, como tarea propia.
+- `overrides` en `package.json` fuerza versiones corregidas de dependencias indirectas: quitarlos cuando
+  el paquete que las trae ya las use.
 
 ## Calidad del código
 - ESLint (`eslint.config.js` en backend y frontend) impone: funciones ≤ 30 líneas,
