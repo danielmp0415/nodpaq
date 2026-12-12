@@ -6,7 +6,8 @@
     "test": "playwright test",
     "reporte": "playwright show-report",
     "postman": "cd ../backend && npx tsx ../e2e/postman/correr.ts",
-    "mediciones": "cd ../backend && npx tsx ../e2e/mediciones/medir.ts"
+    "mediciones": "cd ../backend && npx tsx ../e2e/mediciones/medir.ts",
+    "simulacion": "cd ../backend && npx tsx ../e2e/simulacion/simular.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

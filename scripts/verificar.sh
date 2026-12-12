@@ -26,6 +26,10 @@ echo "==> Pruebas E2E"
 echo "==> Pruebas de API (Newman)"
 (cd e2e && npm run postman --silent)
 
+# CP-11: el motor debe ganarle al envío individual en costo, km y capacidad ociosa con 30, 60 y 120 pedidos.
+echo "==> Simulación comparativa (CP-11)"
+(cd e2e && npm run simulacion --silent)
+
 echo "==> Compilando backend"
 (cd backend && npm run build)
 

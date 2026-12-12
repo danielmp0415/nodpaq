@@ -227,6 +227,15 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 - Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más.
 - Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla: es la evidencia.
 
+**Simulación comparativa, CP-11** (`cd e2e && npm run simulacion`, unos 20 s; corre también en `verificar.sh`):
+
+- Compara el mismo conjunto de pedidos con un vehículo dedicado por pedido y consolidado por el motor real, con el procedimiento del apartado 6.10.5 del informe. Cumple si el consolidado tiene menor costo, menos km y menor capacidad ociosa con 30, 60 y 120 pedidos; si no, el comando falla.
+- Los datos semilla solo traen 10 pedidos, así que los conjuntos se generan en `e2e/simulacion/pedidos.ts` con una semilla fija: 5 empresas, eje de Santo Domingo, de 100 a 1,200 kg. El de 30 está dentro del de 60, y este dentro del de 120. Cada conjunto se reparte en 4 días con la flota de la semilla (6 camiones aprobados).
+- En el individual, cada pedido va en el mismo camión que le tocó en el consolidado, con el mismo costo por km. La capacidad ociosa es el promedio de peso y volumen sin usar, ponderado por los km de cada tramo. Ningún escenario cuenta el viaje del camión hasta la primera recogida ni el regreso.
+- Como referencia más exigente, también se compara contra el camión más pequeño donde cabe cada pedido. Esta no decide si CP-11 pasa.
+- Las distancias son en línea recta × 1,3 (sin Google), para que la corrida sea repetible.
+- Deja en `e2e/simulacion/reporte/` la tabla (`resumen.md`) y cada pedido con su ruta, su costo individual y su monto consolidado (`pedidos.csv`).
+
 **Accesibilidad automática (axe-core)**, en `e2e/tests/08-accesibilidad.spec.ts`. Corre con los E2E en la CI y bloquea `main` si falla:
 
 | ID | Rol | Pantallas revisadas | Criterio | Estado |
@@ -335,6 +344,7 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 | Prueba | Resultado |
 |---|---|
 | No funcionales (sección 7) | Login 0,13 s promedio y 0,19 s máximo · Pedido 0,08 s y 0,17 s · Inserción en ruta de 5 o más paradas 0,07 s y 0,12 s (sin Google, línea recta; la ruta llegó a 20 paradas) · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 92 (falta `robots.txt`). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
+| Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-12; consolidado frente a individual). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 95,4 % a 86,9 %. 60: −33,6 %, −34,1 %, de 94,9 % a 83,8 %. 120: −44,8 %, −44,9 %, de 94,2 % a 78,4 %. También cumple con otras 5 semillas. Límite: contra el camión más pequeño donde cabe cada pedido solo gana en todo con 120; con 30 y 60 pierde en costo (+24,8 % y +0,4 %), y con 30 también en capacidad ociosa (84,7 % frente a 86,9 %), porque el motor abre cada ruta con el camión libre más grande |
 | OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
 | Burp Suite (SEC-01 a SEC-11) | __ de 11 pasan |
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
