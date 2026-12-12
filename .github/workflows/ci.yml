@@ -17,7 +17,7 @@ permissions:
 jobs:
   verificar:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       # Solo un booleano: el token va únicamente al paso de Sonar, no a npm ci ni a Docker.
       # Sonar corre solo en main: el plan gratuito en repo privado no analiza otras ramas.
