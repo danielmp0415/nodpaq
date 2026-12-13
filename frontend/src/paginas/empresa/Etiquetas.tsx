@@ -14,6 +14,7 @@ const FORMATOS = {
 };
 type Formato = keyof typeof FORMATOS;
 const POR_TANDA = 100; // un pedido admite hasta 32,767 bultos: todos a la vez congelarían el navegador
+const LARGA = 80; // caracteres: desde aquí la dirección (hasta 200) va más pequeña para caber sin recortarse
 
 // Sin el código de entrega (es la prueba de quién recibe) ni la placa (la ruta puede cambiar de camión).
 function Etiqueta({ p, empresa, bulto }: { p: PedidoDTO; empresa: string; bulto: number }) {
@@ -24,7 +25,7 @@ function Etiqueta({ p, empresa, bulto }: { p: PedidoDTO; empresa: string; bulto:
       <p className={estilos.empresa}>{empresa}</p>
       <div className={estilos.destino}>
         <p className={estilos.rotulo}>ENTREGAR EN</p>
-        <p className={estilos.direccion}>{p.destino.direccion}</p>
+        <p className={`${estilos.direccion} ${p.destino.direccion.length > LARGA ? estilos.larga : ""}`}>{p.destino.direccion}</p>
         <p>{p.destino.provincia}</p>
       </div>
       <div>

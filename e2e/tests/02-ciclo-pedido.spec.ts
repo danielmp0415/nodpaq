@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
-  apiGet, cerrarRutasDe, codigoPedido, conductorDeRuta, contarCorreos, correo, CUENTAS, crearPedido, diaHabil, entrar, paginaMovil,
+  API, apiGet, cerrarRutasDe, codigoPedido, conductorDeRuta, contarCorreos, correo, CUENTAS, crearPedido, diaHabil, entrar, paginaMovil,
 } from "./helpers";
 
 // Ciclo completo de un pedido; cada caso usa lo que dejó el anterior.
@@ -41,7 +41,7 @@ test("E2E-07 un pedido compatible se consolida en la ruta existente (ruta ganado
 /** Páginas del PDF que saldría al imprimir, con el tamaño de papel que pide la propia página. */
 const paginasImpresas = async (page: Page) => (await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type \/Page\b/g)?.length;
 
-test("E2E-39 el cliente imprime una etiqueta por bulto, en térmica o en hoja carta", async ({ page }) => {
+test("E2E-41 el cliente imprime una etiqueta por bulto, en térmica o en hoja carta", async ({ page }) => {
   await entrar(page, CUENTAS.cliente);
   await page.goto(`/empresa/pedidos/${s.b}`);
   await page.getByRole("link", { name: "Etiquetas" }).click();
@@ -51,6 +51,21 @@ test("E2E-39 el cliente imprime una etiqueta por bulto, en térmica o en hoja ca
   expect(await paginasImpresas(page)).toBe(6); // una por página, sin hojas en blanco
   await page.getByLabel("Formato").selectOption({ label: "Hoja carta (4 por hoja)" });
   expect(await paginasImpresas(page)).toBe(2);
+
+  // El peor caso (direcciones de 200 caracteres y 67 etiquetas) cabe sin recortes ni una hoja en blanco al final.
+  await page.route(`${API}/pedidos/${s.b}`, async (r) => {
+    const respuesta = await r.fetch();
+    const pedido = (await respuesta.json()) as { origen: object; destino: object };
+    const direccion = "Avenida Circunvalación, nave industrial 14, ".repeat(5).slice(0, 200);
+    await r.fulfill({ response: respuesta, json: { ...pedido, bultos: 67, origen: { ...pedido.origen, direccion }, destino: { ...pedido.destino, direccion } } });
+  });
+  await page.reload();
+  await expect(etiquetas).toHaveCount(67);
+  const sinRecortes = () => etiquetas.first().evaluate((e) => e.scrollHeight <= e.clientHeight);
+  expect(await sinRecortes()).toBe(true);
+  await page.getByLabel("Formato").selectOption({ label: "Hoja carta (4 por hoja)" });
+  expect(await sinRecortes()).toBe(true);
+  expect(await paginasImpresas(page)).toBe(17);
 });
 
 test("E2E-09 cancelar desde el menú ⋮ pide confirmación, informa el cargo y saca el pedido de la ruta", async ({ page }) => {

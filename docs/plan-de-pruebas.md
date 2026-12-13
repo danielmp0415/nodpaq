@@ -110,7 +110,7 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-02.4 | `pedidos-consultar.test.ts` | `componentes/MapaRuta.test.tsx`, `lib/mapaRuta.test.ts`, `lib/dibujarRuta.test.ts` | E2E-07 |
 | RF-02.5 | `panel.test.ts` | `paginas/empresa/PanelEmpresa.test.tsx` | E2E-17 |
 | RF-02.6 | `calificaciones.test.ts` | `paginas/empresa/CalificarPedido.test.tsx`, `paginas/plataforma/Plataforma.test.tsx` | E2E-16, E2E-19, E2E-38 |
-| RF-02.7 | `rutas.test.ts` | `paginas/empresa/Etiquetas.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx` | E2E-39 |
+| RF-02.7 | `rutas.test.ts` | `paginas/empresa/Etiquetas.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx` | E2E-41 |
 | RF-03.1 a RF-03.6 | `insercion.test.ts`, `distancias.test.ts`, `rutas.test.ts` | `paginas/empresa/EvaluacionRutas.test.tsx`, `paginas/empresa/PedidoAsignado.test.tsx` | E2E-07, E2E-08, E2E-31, E2E-32 |
 | RF-03.7 | `horario.test.ts`, `fechas.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-30 |
 | RF-04.1, RF-04.2 | `pricing.test.ts` | `paginas/empresa/PedidoAsignado.estricto.test.tsx` | E2E-31 |
@@ -143,7 +143,7 @@ Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el 
 
 ```bash
 cd e2e
-npx playwright test            # los 39 casos + 3 de humo (41 tests), ~1 minuto
+npx playwright test            # los casos E2E + 3 de humo (44 tests), ~1 minuto
 npx playwright test --ui       # modo visual, paso a paso
 npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
 ```
@@ -157,7 +157,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 |---|---|
 | `00-humo.spec.ts` | Humo: cada panel principal abre |
 | `01-cuentas.spec.ts` | E2E-01 a E2E-06, E2E-27 a E2E-29 |
-| `02-ciclo-pedido.spec.ts` | E2E-07 a E2E-12, E2E-15 a E2E-17, E2E-39 |
+| `02-ciclo-pedido.spec.ts` | E2E-07 a E2E-12, E2E-15 a E2E-17, E2E-41 |
 | `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20 |
 | `04-pagos.spec.ts` | E2E-21 a E2E-23 |
 | `05-liquidaciones.spec.ts` | E2E-24 a E2E-26 |
@@ -206,7 +206,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-36 | Plataforma | Abrir la lista de pedidos, un pedido y la lista de rutas | Ve los pedidos y las rutas de todas las empresas | RF-08.2 | Media | Pasa |
 | E2E-37 | Cliente / Admin empresa | Consultar el historial de pedidos con cada rol | El usuario de sucursal ve solo su sucursal; el admin, toda la empresa | RF-02.3, RF-01.8 | Alta | Pasa |
 | E2E-38 | Admin transportista | Ver las calificaciones de sus conductores | Ve el promedio por conductor sin saber qué empresa calificó; la plataforma sí lo ve | RF-02.6 | Baja | Pasa |
-| E2E-39 | Cliente | Abrir las etiquetas de un pedido de 6 bultos e imprimirlas en térmica y en hoja carta | Una etiqueta por bulto: 6 páginas en térmica y 2 en carta, sin hojas en blanco | RF-02.7 | Media | Pasa |
+| E2E-41 | Cliente | Abrir las etiquetas de un pedido de 6 bultos e imprimirlas en térmica y en hoja carta | Una etiqueta por bulto: 6 páginas en térmica y 2 en carta, sin hojas en blanco | RF-02.7 | Media | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
