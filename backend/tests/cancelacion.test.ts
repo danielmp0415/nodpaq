@@ -7,6 +7,7 @@ import type { UsuarioSesion } from "../src/core/auth/sesion.js";
 import { cargoCancelacion, porcentajeCancelacion } from "../src/core/pedidos/cancelacion.js";
 import { cancelarPedido } from "../src/core/pedidos/cancelacion.service.js";
 import { config } from "../src/config.js";
+import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { aHoraLocal, parsearFecha } from "../src/lib/fechas.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { horasDeRecogida } from "../src/ruteo/rutas.consultas.js";
@@ -121,6 +122,26 @@ describe("POST /pedidos/:id/cancelar", () => {
     const recogido = await cancelar(a.id);
     expect(recogido.status).toBe(409);
     expect(recogido.body).toEqual({ error: "La carga ya fue recogida: el pedido no se puede cancelar" });
+  });
+
+  it("cancelar el último pedido sin entregar completa la ruta: cobra lo entregado y liquida al transportista", async () => {
+    const a = await crear();
+    const b = await crear(cercano);
+    await cerrarRuta(a.rutaId, new Date());
+    await request(app).post(`/pedidos/${a.id}/recogida`).set(auth(conductor)).expect(204);
+    const entrega = { codigo: codigoEntrega(a.id), recibidoPor: "Ana", bultosCompletos: true };
+    await request(app).post(`/pedidos/${a.id}/entrega`).set(auth(conductor)).send(entrega).expect(204);
+    expect((await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } })).estado).toBe("EN_CURSO");
+
+    await cancelar(b.id).expect(200);
+
+    const { horaReal } = await prisma.paradaRuta.findFirstOrThrow({ where: { pedidoId: a.id, tipo: "ENTREGA" } });
+    expect(await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } })).toMatchObject({ estado: "COMPLETADA", llegadaReal: horaReal });
+    const factura = await prisma.factura.findUniqueOrThrow({ where: { pedidoId: a.id } });
+    expect(factura.estado).toBe("PAGADA");
+    // El cargo de B no entra en la liquidación: ya no es de la ruta.
+    const liquidacion = await prisma.liquidacion.findUniqueOrThrow({ where: { rutaId: a.rutaId } });
+    expect(liquidacion.montoBruto).toEqual(factura.subtotal);
   });
 
   it("si la pasarela falla el cargo queda PENDIENTE_PAGO; ya cancelado → 409; ajeno → 404; transporte → 403", async () => {

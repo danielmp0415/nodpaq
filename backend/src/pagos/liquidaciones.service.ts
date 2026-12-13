@@ -6,6 +6,7 @@ import { enviarCorreo } from "../lib/correo.js";
 import { crearCola } from "../lib/serializar.js";
 import { mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
 import { round2 } from "../ruteo/pricing.js";
+import { cobrarRutaCompletada } from "./cobros.service.js";
 import { obtenerPasarela } from "./pasarela.js";
 import { registrarError } from "../lib/registro.js";
 
@@ -25,6 +26,13 @@ async function liquidarRuta(rutaId: number): Promise<void> {
 export async function liquidarCompletadas(): Promise<void> {
   const rutas = await prisma.ruta.findMany({ where: { estado: EstadoRuta.COMPLETADA, liquidacion: null }, select: { id: true } });
   for (const { id } of rutas) await liquidarRuta(id);
+}
+
+/** Tras la última entrega o cancelación de la ruta (no hace nada si no quedó COMPLETADA): se cobra a los clientes y se le debe
+ * al transportista aunque algún cobro quede pendiente (ese riesgo es de la plataforma). Si falla, la repara el próximo pago. */
+export async function cobrarYLiquidarRuta(rutaId: number): Promise<void> {
+  await cobrarRutaCompletada(rutaId);
+  await liquidarCompletadas().catch((e: unknown) => registrarError("No se pudo liquidar la ruta:", mensajeDe(e)));
 }
 
 const incluir = {

@@ -5,15 +5,13 @@ import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { borrarImagen, guardarImagen, rutaImagen, type Imagen } from "../../lib/archivos.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
-import { avisarCreadores, horaLocal, mensajeDe, pad4 } from "../../notificaciones/notificaciones.service.js";
-import { cobrarRutaCompletada } from "../../pagos/cobros.service.js";
-import { liquidarCompletadas } from "../../pagos/liquidaciones.service.js";
+import { avisarCreadores, horaLocal, pad4 } from "../../notificaciones/notificaciones.service.js";
+import { cobrarYLiquidarRuta } from "../../pagos/liquidaciones.service.js";
 import { completarParada, rutaDePedidoVisible } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { rutasVisibles } from "../alcance.js";
 import { EstadoPedido, EstadoRuta } from "../estados.js";
 import { CATEGORIA_FOTO, obtenerPedidoVisible } from "./pedidos.service.js";
-import { registrarError } from "../../lib/registro.js";
 
 // Confirmaciones hechas sin señal: el teléfono manda la hora real del toque (ISO con zona).
 const hechaEn = z.iso.datetime({ offset: true }).optional();
@@ -141,9 +139,7 @@ export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, hora =
   if (!entregado) throw new AppError(409, "El pedido no está en tránsito");
   intentosFallidos.delete(d.pedidoId);
   await avisarEntrega(d, foto, ahora);
-  await cobrarRutaCompletada(ruta.id); // la última entrega completa la ruta: se cobra a los clientes
-  // y se le debe al transportista aunque algún cobro quede pendiente (ese riesgo es de la plataforma). Si falla, la repara el próximo pago.
-  await liquidarCompletadas().catch((e: unknown) => registrarError("No se pudo liquidar la ruta:", mensajeDe(e)));
+  await cobrarYLiquidarRuta(ruta.id);
 }
 
 /** Última foto de entrega de un pedido visible para el usuario. */

@@ -134,6 +134,11 @@ export async function completarParada(tx: Prisma.TransactionClient, { rutaId, pe
   // de la misma ruta a la vez, espera aquí y su conteo de pendientes (siguiente sentencia) ya ve la hora real de esta.
   const enCurso = [EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
   await tx.ruta.updateMany({ where: { id: rutaId, estado: { in: enCurso } }, data: { estado: EstadoRuta.EN_CURSO } });
+  await completarSiTermino(tx, rutaId, ahora);
+}
+
+/** Pasa la ruta a COMPLETADA si ya no quedan paradas. Quien llama ya actualizó la fila de la ruta en `tx` (su bloqueo). */
+export async function completarSiTermino(tx: Prisma.TransactionClient, rutaId: number, ahora: Date): Promise<void> {
   const paradas = { pedidoId: { in: await pedidosDeRuta(rutaId, tx) } };
   if ((await tx.paradaRuta.count({ where: { ...paradas, horaReal: null } })) > 0) return;
   // La parada más tardía y no la última en llegar: las confirmadas sin señal llegan después con su hora real.

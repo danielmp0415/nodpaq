@@ -3,10 +3,11 @@ import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { serializar } from "../../lib/serializar.js";
 import { cobrarFactura } from "../../pagos/cobros.service.js";
+import { cobrarYLiquidarRuta } from "../../pagos/liquidaciones.service.js";
 import { datosFactura } from "../../ruteo/cierre.service.js";
 import { guardarRutaAbierta, rutaSinPedido, type RutaArmada } from "../../ruteo/consolidacion.service.js";
 import { guardarHoras, nuevoHorario, type HorarioPendiente } from "../../ruteo/reasignacion.service.js";
-import { horasDeRecogida } from "../../ruteo/rutas.consultas.js";
+import { completarSiTermino, horasDeRecogida } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { EstadoFactura, EstadoPedido, EstadoRuta } from "../estados.js";
 import { CANCELABLES, cargoCancelacion, type Cargo } from "./cancelacion.js";
@@ -26,7 +27,7 @@ async function prepararRuta(ruta: Ruta, pedidoId: number): Promise<Ajuste> {
   return { ruta, horario: await nuevoHorario(await datosRuteo(ids), ultima?.horaReal ?? ruta.fechaSalida) };
 }
 
-async function ajustarRuta(tx: Prisma.TransactionClient, a: Ajuste): Promise<void> {
+async function ajustarRuta(tx: Prisma.TransactionClient, a: Ajuste, ahora: Date): Promise<void> {
   if (a.abierta === null || a.horario === null) {
     await tx.ruta.update({ where: { id: a.ruta.id }, data: { estado: EstadoRuta.CANCELADA } });
   } else if (a.abierta) {
@@ -34,6 +35,7 @@ async function ajustarRuta(tx: Prisma.TransactionClient, a: Ajuste): Promise<voi
   } else if (a.horario) {
     await tx.ruta.update({ where: { id: a.ruta.id }, data: { llegadaEstimada: a.horario.llegada } });
     await guardarHoras(tx, a.horario);
+    await completarSiTermino(tx, a.ruta.id, ahora); // los demás ya estaban entregados: no habrá otra entrega que la complete
   }
 }
 
@@ -62,7 +64,7 @@ async function cargoActual(pedidoId: number, ahora: Date): Promise<{ cargo: Carg
   return { cargo, ruta: p.ruta };
 }
 
-async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; facturaId: number | null }> {
+async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; facturaId: number | null; rutaId: number | null }> {
   const { cargo, ruta } = await cargoActual(pedidoId, ahora);
   const ajuste = ruta ? await prepararRuta(ruta, pedidoId) : null;
   return prisma.$transaction(async (tx) => {
@@ -72,8 +74,8 @@ async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; 
     });
     if (count !== 1) throw new AppError(409, "La carga ya fue recogida: el pedido no se puede cancelar");
     await tx.paradaRuta.deleteMany({ where: { pedidoId } });
-    if (ajuste) await ajustarRuta(tx, ajuste);
-    return { cargo, facturaId: await facturarCargo(tx, { pedidoId, cargo, ahora }) };
+    if (ajuste) await ajustarRuta(tx, ajuste, ahora);
+    return { cargo, rutaId: ruta?.id ?? null, facturaId: await facturarCargo(tx, { pedidoId, cargo, ahora }) };
   });
 }
 
@@ -81,7 +83,7 @@ async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; 
  * lo rechaza, la factura queda PENDIENTE_PAGO y se reintenta desde el recibo. */
 export async function cancelarPedido(u: UsuarioSesion, pedidoId: number, ahora = new Date()): Promise<{ pedido: PedidoDTO; cargo: Cargo }> {
   await obtenerPedidoVisible(u, pedidoId);
-  const { cargo, facturaId } = await serializar(() => cancelar(pedidoId, ahora));
+  const { cargo, facturaId, rutaId } = await serializar(() => cancelar(pedidoId, ahora));
   if (facturaId !== null) {
     try {
       await cobrarFactura(facturaId);
@@ -89,5 +91,6 @@ export async function cancelarPedido(u: UsuarioSesion, pedidoId: number, ahora =
       registrarError(`No se pudo cobrar el cargo de cancelación del pedido ${pedidoId}:`, e instanceof Error ? e.message : e);
     }
   }
+  if (rutaId !== null) await cobrarYLiquidarRuta(rutaId);
   return { pedido: await obtenerPedidoVisible(u, pedidoId), cargo };
 }
