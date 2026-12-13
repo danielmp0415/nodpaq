@@ -25,6 +25,9 @@ corre la colección y lo apaga. Necesita la base de datos de Docker arriba (`doc
 El reporte HTML queda en `e2e/postman/reporte/index.html`: es la evidencia para el informe.
 También corre en `scripts/verificar.sh` y en la CI, así que un cambio que rompa el contrato de la API no entra a `main`.
 
+Por seguridad, aquí Newman corre sin `faker` y con un `csv-parse` más nuevo que el suyo (`overrides` en `e2e/package.json`).
+Por eso la colección no puede usar las variables `{{$random...}}` ni datos de un CSV; `{{$guid}}`, `{{$timestamp}}` y los datos en JSON sí funcionan.
+
 ## Abrirla en la app de Postman
 
 1. **Import** → elige `carga-compartida.postman_collection.json` y `docker-local.postman_environment.json`.

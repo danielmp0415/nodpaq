@@ -1,0 +1,7 @@
+{
+  "name": "@faker-js/faker",
+  "version": "10.6.0-sustituto",
+  "description": "Sustituto local de faker para Newman (ver locale/en.js)",
+  "private": true,
+  "license": "UNLICENSED"
+}
