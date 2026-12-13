@@ -1,7 +1,9 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import { config } from "../config.js";
 
-export type Correo = { para: string; asunto: string; texto: string; adjuntos?: { nombre: string; ruta: string }[] };
+/** Un archivo en disco (`ruta`) o generado en memoria (`contenido`). */
+export type Adjunto = { nombre: string; ruta: string } | { nombre: string; contenido: Buffer };
+export type Correo = { para: string; asunto: string; texto: string; adjuntos?: Adjunto[] };
 
 let transporte: Transporter | undefined;
 
@@ -13,6 +15,6 @@ export async function enviarCorreo({ para, asunto, texto, adjuntos }: Correo): P
   });
   await transporte.sendMail({
     from, to: para, subject: asunto, text: texto,
-    attachments: adjuntos?.map((a) => ({ filename: a.nombre, path: a.ruta })),
+    attachments: adjuntos?.map((a) => ({ filename: a.nombre, ...("ruta" in a ? { path: a.ruta } : { content: a.contenido }) })),
   });
 }

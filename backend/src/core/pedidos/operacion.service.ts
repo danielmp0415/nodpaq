@@ -5,12 +5,16 @@ import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { borrarImagen, guardarImagen, rutaImagen, type Imagen } from "../../lib/archivos.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
+import type { Adjunto } from "../../lib/correo.js";
+import { registrarError } from "../../lib/registro.js";
 import { avisarCreadores, horaLocal, pad4 } from "../../notificaciones/notificaciones.service.js";
 import { cobrarYLiquidarRuta } from "../../pagos/liquidaciones.service.js";
 import { completarParada, rutaDePedidoVisible } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { rutasVisibles } from "../alcance.js";
 import { EstadoPedido, EstadoRuta } from "../estados.js";
+import { moneda } from "./factura.pdf.js";
+import { facturaAdjunta } from "./pedidos.factura.js";
 import { CATEGORIA_FOTO, obtenerPedidoVisible } from "./pedidos.service.js";
 
 // Confirmaciones hechas sin señal: el teléfono manda la hora real del toque (ISO con zona).
@@ -101,15 +105,29 @@ async function guardarEntrega(tx: Prisma.TransactionClient, { d, rutaId, foto, a
   return true;
 }
 
+/** La entrega ya quedó: si la factura falla, el aviso sale sin ella y el cliente la ve en la app. */
+async function facturaDeEntrega(pedidoId: number): Promise<{ lineas: string[]; adjuntos: Adjunto[] }> {
+  try {
+    const { factura, adjunto } = await facturaAdjunta(pedidoId);
+    const lineas = ["", `Te adjuntamos la factura ${factura.numero} por ${moneda(factura.desglose.total)}.`, "El cobro a tu tarjeta se hace cuando el camión completa la ruta."];
+    return { lineas, adjuntos: [adjunto] };
+  } catch (e) {
+    registrarError(`No se pudo adjuntar la factura del pedido ${pedidoId}:`, e);
+    return { lineas: [], adjuntos: [] };
+  }
+}
+
 async function avisarEntrega(d: DatosEntrega, foto: Imagen | null, ahora: Date): Promise<void> {
   const codigo = `PED-${pad4(d.pedidoId)}`;
+  const factura = await facturaDeEntrega(d.pedidoId);
   const texto = [
     `Entregamos tu pedido ${codigo} a las ${horaLocal(ahora)}.`,
     `Recibió: ${d.recibidoPor}`,
     `Bultos: ${d.bultosCompletos ? "completos" : "incompletos: revisa con el transportista"}`,
     ...(d.nota ? [`Nota: ${d.nota}`] : []),
+    ...factura.lineas,
   ].join("\n");
-  const adjuntos = foto ? [{ nombre: foto.nombre, ruta: rutaImagen(foto.nombre) }] : undefined;
+  const adjuntos = [...(foto ? [{ nombre: foto.nombre, ruta: rutaImagen(foto.nombre) }] : []), ...factura.adjuntos];
   await avisarCreadores({ pedidoIds: [d.pedidoId], tipo: "ENTREGA", correo: { asunto: `Tu pedido ${codigo} fue entregado`, texto, adjuntos }, ahora });
 }
 

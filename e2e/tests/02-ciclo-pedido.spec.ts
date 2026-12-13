@@ -142,7 +142,8 @@ test("E2E-11 y E2E-12 el conductor, desde el teléfono, recoge y entrega con có
 
   // RNF-07: una sola entrega registrada → un solo correo de entrega aunque se tocó dos veces.
   const primero = entregados[0];
-  await correo(CUENTAS.cliente, `Tu pedido ${codigoPedido(primero)} fue entregado`);
+  const aviso = await correo(CUENTAS.cliente, `Tu pedido ${codigoPedido(primero)} fue entregado`);
+  expect(aviso).toMatch(/Te adjuntamos la factura REC-\d{4}/); // RF-06.2
   expect(await contarCorreos(CUENTAS.cliente, `Tu pedido ${codigoPedido(primero)} fue entregado`)).toBe(1);
   await movil.context().close();
 });

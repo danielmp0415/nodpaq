@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { config } from "../src/config.js";
 import { prisma } from "../src/db.js";
+import { moneda } from "../src/core/pedidos/factura.pdf.js";
 import { reiniciarIntentosDeCodigo } from "../src/core/pedidos/operacion.service.js";
 import { rutaImagen } from "../src/lib/archivos.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
@@ -148,9 +149,36 @@ describe("recogida y entrega", () => {
     expect(recogida.texto).toContain(`Código de entrega: ${codigoEntrega(id)}`);
     for (const t of ["María Rosario", "Bultos: completos", "Nota: Almacén 2"]) expect(entrega.texto).toContain(t);
     const [archivo] = await enDisco();
-    expect(entrega.adjuntos).toEqual([{ nombre: archivo, ruta: join(config.uploadsDir, archivo) }]);
+    expect(entrega.adjuntos?.[0]).toEqual({ nombre: archivo, ruta: join(config.uploadsDir, archivo) });
     const tipos = (await prisma.notificacion.findMany({ where: { pedidoId: id }, orderBy: { id: "asc" } })).map((n) => n.tipo);
     expect(tipos).toEqual(["RECOGIDA", "ENTREGA"]);
+  });
+
+  it("el correo de entrega lleva la factura en PDF con el número y el total que el cliente ve en la app", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    expect((await entregar(id)).status).toBe(204);
+    const { numero, desglose } = (await get(`/pedidos/${id}/factura`)).body as { numero: string; desglose: { total: number } };
+    const correo = vi.mocked(enviarCorreo).mock.calls[1][0];
+    const { creadoPor } = await prisma.pedido.findUniqueOrThrow({ where: { id }, select: { creadoPor: { select: { correo: true } } } });
+    expect(correo.para).toBe(creadoPor.correo);
+    expect(correo.texto).toContain(`Te adjuntamos la factura ${numero} por ${moneda(desglose.total)}.`);
+    expect(correo.adjuntos).toEqual([{ nombre: `Factura ${numero} PED-${pad(id)}.pdf`, contenido: expect.any(Buffer) as Buffer }]);
+    const [pdf] = correo.adjuntos as { contenido: Buffer }[];
+    expect(pdf.contenido.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  it("si la factura no se puede armar, la entrega queda y el aviso sale sin ella", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    await prisma.factura.delete({ where: { pedidoId: id } });
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect((await entregar(id)).status).toBe(204);
+    const correo = vi.mocked(enviarCorreo).mock.calls[1][0];
+    expect(correo.asunto).toContain("fue entregado");
+    expect(correo.texto).not.toContain("factura");
+    expect(correo.adjuntos).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining(`No se pudo adjuntar la factura del pedido ${id}`));
   });
 
   it("el conductor sigue viendo la ruta completada, con quién recibió cada entrega", async () => {

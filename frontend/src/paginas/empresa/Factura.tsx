@@ -6,6 +6,7 @@ import estilos from "./Factura.module.css";
 
 // Documento de la factura (09c), con la forma de una factura comercial: emisor, cliente, líneas y totales.
 // Es lo único que sale al imprimir; el estado del pago y los botones quedan fuera.
+// El PDF que llega por correo al entregar repite este diseño (backend/src/core/pedidos/factura.pdf.ts): cambiar los dos.
 
 const Dato = ({ rotulo, valor }: { rotulo: string; valor: string }) => (
   <div className={estilos.dato}><dt>{rotulo}</dt><dd>{valor}</dd></div>

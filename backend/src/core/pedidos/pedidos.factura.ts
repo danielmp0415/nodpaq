@@ -4,21 +4,23 @@ import { facturaDePedido } from "../../ruteo/rutas.consultas.js";
 import { AppError } from "../../http/errores.js";
 import { EstadoPedido } from "../estados.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
-import { obtenerPedidoVisible } from "./pedidos.service.js";
+import type { Adjunto } from "../../lib/correo.js";
+import { pad4 } from "../../notificaciones/notificaciones.service.js";
+import { pdfDeFactura } from "./factura.pdf.js";
+import { buscarPedidos, obtenerPedidoVisible, type PedidoDTO } from "./pedidos.service.js";
 
 // La tarjeta a la que se cobra (solo marca y últimos 4), para que la pasarela la muestre.
 const tarjetaACobrar = { where: { predeterminada: true }, select: { marca: true, ultimos4: true } };
 
-/** Core verifica el alcance (404) y arma el DTO con la factura y la ruta que da ruteo. */
-export async function facturaDelPedido(u: UsuarioSesion, pedidoId: number) {
-  const pedido = await obtenerPedidoVisible(u, pedidoId);
-  const f = await facturaDePedido(pedidoId, pedido.rutaId);
+/** Arma el DTO con la factura y la ruta que da ruteo. El alcance lo verifica quien llama. */
+async function armarFactura(pedido: PedidoDTO) {
+  const f = await facturaDePedido(pedido.id, pedido.rutaId);
   const { distanciaCompartidaKm, creadoPor } = await prisma.pedido.findUniqueOrThrow({
-    where: { id: pedidoId },
+    where: { id: pedido.id },
     select: { distanciaCompartidaKm: true, creadoPor: { select: { empresa: { select: { nombre: true, rnc: true, tarjetas: tarjetaACobrar } } } } },
   });
   return {
-    numero: f.numero, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: { nombre: creadoPor.empresa.nombre, rnc: creadoPor.empresa.rnc }, tarjeta: creadoPor.empresa.tarjetas[0] ?? null, ruta: f.ruta, estado: f.estado,
+    numero: f.numero, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: { nombre: creadoPor.empresa.nombre, rnc: creadoPor.empresa.rnc }, tarjeta: creadoPor.empresa.tarjetas.at(0) ?? null, ruta: f.ruta, estado: f.estado,
     pago: f.pago && { ...f.pago, fecha: f.pago.fecha.toISOString() },
     desglose: {
       distanciaPedidoKm: distanciaCompartidaKm?.toNumber() ?? 0, tonKm: pedido.tonKm, costoRuta: f.costoRuta,
@@ -27,7 +29,17 @@ export async function facturaDelPedido(u: UsuarioSesion, pedidoId: number) {
     },
   };
 }
-export type FacturaDTO = Awaited<ReturnType<typeof facturaDelPedido>>;
+export type FacturaDTO = Awaited<ReturnType<typeof armarFactura>>;
+
+/** La factura de un pedido visible para el usuario; si no, 404. */
+export const facturaDelPedido = async (u: UsuarioSesion, pedidoId: number): Promise<FacturaDTO> => armarFactura(await obtenerPedidoVisible(u, pedidoId));
+
+/** La factura en PDF para el correo de entrega: la dispara el conductor, pero solo la recibe quien creó el pedido. */
+export async function facturaAdjunta(pedidoId: number): Promise<{ factura: FacturaDTO; adjunto: Adjunto }> {
+  const [pedido] = await buscarPedidos({ where: { id: pedidoId } });
+  const factura = await armarFactura(pedido);
+  return { factura, adjunto: { nombre: `Factura ${factura.numero} PED-${pad4(pedidoId)}.pdf`, contenido: await pdfDeFactura(factura) } };
+}
 
 /** Reintento de pago desde la pantalla de la pasarela simulada; devuelve la factura con su nuevo estado. */
 export async function pagarFactura(u: UsuarioSesion, pedidoId: number, simularFallo: boolean): Promise<FacturaDTO> {
