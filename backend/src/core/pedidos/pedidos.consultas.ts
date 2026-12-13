@@ -57,8 +57,8 @@ export async function marcarProgramados(tx: Prisma.TransactionClient, ids: numbe
 
 export type Recotizacion = { precioCotizado: number; precioIndividual: number; distanciaCompartidaKm: number };
 
-/** Al rearmar una ruta (dentro de su transacción): precio vigente y km compartidos de cada pedido. */
-export async function recotizarPedidos(tx: Prisma.TransactionClient, cambios: Map<number, Recotizacion>): Promise<void> {
+/** Al rearmar una ruta o cambiarle el camión (dentro de su transacción): precio vigente y km compartidos de cada pedido. */
+export async function recotizarPedidos(tx: Prisma.TransactionClient, cambios: Map<number, Partial<Recotizacion>>): Promise<void> {
   for (const [id, data] of cambios) await tx.pedido.update({ where: { id }, data });
 }
 

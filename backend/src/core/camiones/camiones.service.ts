@@ -42,9 +42,12 @@ type Busqueda = { carga: { pesoKg: number; volumenM3: number }; excluirPlacas: s
 
 export type CamionDisponible = { camion: CamionRuteo; transportista: string; conductor: { id: number; nombre: string } };
 
-// El conductor libre de menor id del transportista ese día, si el camión también está libre.
-async function conductorLibre(c: Camion, dia: { gte: Date; lt: Date }): Promise<{ id: number; nombre: string } | null> {
-  if ((await prisma.ruta.count({ where: { camionPlaca: c.placa, fechaSalida: dia, ...rutaVigente } })) > 0) return null;
+type Dia = { gte: Date; lt: Date };
+const camionOcupado = async (placa: string, dia: Dia): Promise<boolean> =>
+  (await prisma.ruta.count({ where: { camionPlaca: placa, fechaSalida: dia, ...rutaVigente } })) > 0;
+
+// El conductor libre de menor id del transportista ese día.
+function conductorLibre(c: Camion, dia: Dia): Promise<{ id: number; nombre: string } | null> {
   return prisma.conductor.findFirst({
     where: { transportistaId: c.transportistaId, rutas: { none: { fechaSalida: dia, ...rutaVigente } }, ...conductorHabilitado },
     orderBy: { id: "asc" },
@@ -67,7 +70,8 @@ function candidatos({ carga, excluirPlacas }: Omit<Busqueda, "fecha">) {
 }
 type Candidato = Awaited<ReturnType<typeof candidatos>>[number];
 
-async function disponible(c: Candidato, dia: { gte: Date; lt: Date }): Promise<CamionDisponible | null> {
+async function disponible(c: Candidato, dia: Dia): Promise<CamionDisponible | null> {
+  if (await camionOcupado(c.placa, dia)) return null;
   const conductor = await conductorLibre(c, dia);
   return conductor ? { camion: aRuteo(c), transportista: c.transportista.nombre, conductor } : null;
 }
@@ -79,12 +83,29 @@ export async function camionesDisponibles(busqueda: Busqueda): Promise<CamionDis
   return todos.filter((d) => d !== null);
 }
 
+type Asignacion = { camion: CamionRuteo; conductorId: number };
+
 /** El primero de `camionesDisponibles`, sin revisar los demás. */
-export async function buscarCamionDisponible(busqueda: Busqueda): Promise<{ camion: CamionRuteo; conductorId: number } | null> {
+export async function buscarCamionDisponible(busqueda: Busqueda): Promise<Asignacion | null> {
   const dia = diaLocal(busqueda.fecha);
   for (const c of await candidatos(busqueda)) {
     const d = await disponible(c, dia);
     if (d) return { camion: d.camion, conductorId: d.conductor.id };
+  }
+  return null;
+}
+
+/** El camión libre ese día de menor costo por km donde cabe la carga, si cuesta menos que el actual. Si es del mismo
+ * transportista sigue el conductor de la ruta; si no, hace falta uno libre. */
+export async function camionMasBarato(actual: Asignacion, { carga, fecha }: Omit<Busqueda, "excluirPlacas">): Promise<Asignacion | null> {
+  const dia = diaLocal(fecha);
+  const baratos = (await candidatos({ carga, excluirPlacas: [actual.camion.placa] }))
+    .filter((c) => c.costoPorKm.lt(actual.camion.costoPorKm))
+    .sort((a, b) => a.costoPorKm.comparedTo(b.costoPorKm));
+  for (const c of baratos) {
+    if (await camionOcupado(c.placa, dia)) continue;
+    const conductorId = c.transportistaId === actual.camion.transportistaId ? actual.conductorId : (await conductorLibre(c, dia))?.id;
+    if (conductorId !== undefined) return { camion: aRuteo(c), conductorId };
   }
   return null;
 }
