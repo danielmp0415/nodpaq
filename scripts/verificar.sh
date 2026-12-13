@@ -57,11 +57,12 @@ done
 # Producción en paralelo a desarrollo. Proyecto propio y desechable, en puertos que no usa
 # carga-prod (8180): funciona aunque producción esté corriendo y nunca toca sus datos.
 # /api/health pasa por nginx: prueba también el reenvío al backend.
-# Con .env.example basta para comprobar que arranca.
+# Usa .env.example con secretos al azar: en producción el backend rechaza los cortos de ejemplo.
 echo "==> Comprobando imágenes de producción"
-prod=(docker compose -p carga-verificar-prod -f docker-compose.prod.yml --env-file .env.example)
-export ENV_FILE=.env.example PUERTO_FRONTEND=8180
-trap '"${prod[@]}" down -v >/dev/null 2>&1 || true' EXIT
+export ENV_FILE="$(mktemp)" PUERTO_FRONTEND=8180
+prod=(docker compose -p carga-verificar-prod -f docker-compose.prod.yml --env-file "$ENV_FILE")
+trap '"${prod[@]}" down -v >/dev/null 2>&1 || true; rm -f "$ENV_FILE"' EXIT
+sed -E "s/^(JWT_SECRET|CODIGO_ENTREGA_SECRET)=.*/\\1=$(openssl rand -hex 32)/" .env.example > "$ENV_FILE"
 "${prod[@]}" up -d --build
 for i in $(seq 1 30); do
   if curl -fs http://localhost:8180/api/health | grep -q '"status":"ok"' && curl -fs -o /dev/null http://localhost:8180/login; then prodok=1; break; fi
