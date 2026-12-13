@@ -9,7 +9,7 @@ const santiago = {
   origen: { direccion: "Autopista Duarte Km 3", provincia: "Santiago", lat: 19.45, lng: -70.69 },
   destino: { direccion: "Av. 27 de Febrero, Santiago", provincia: "Santiago", lat: 19.48, lng: -70.7 },
 };
-type Parada = { orden: number; tipo: string; pedidoId: number; direccion: string; pesoKg: number; volumenM3: number; estadoPedido: string; contacto: object };
+type Parada = { orden: number; tipo: string; pedidoId: number; direccion: string; pesoKg: number; volumenM3: number; bultos: number; estadoPedido: string; contacto: object };
 type Ruta = { id: number; placa: string; costoPorKm?: number; costoTotal?: number; paradas: Parada[]; conductor: { nombre: string; telefono: string | null } };
 
 type Flota = { token: string; transportistaId: number; placa: string; conductor: { token: string; conductorId: number } };
@@ -64,7 +64,7 @@ describe("GET /rutas", () => {
       horaSalida: ruta.fechaSalida.toISOString(), capacidadPesoKg: 10000, capacidadVolumenM3: 30,
     });
     expect(rutas[0].paradas).toEqual([
-      expect.objectContaining({ orden: 0, tipo: "RECOGIDA", pedidoId: a.id, direccion: "Av. Isabel Aguiar 120, Herrera", pesoKg: 1000, volumenM3: 2, estadoPedido: "ASIGNADO" }),
+      expect.objectContaining({ orden: 0, tipo: "RECOGIDA", pedidoId: a.id, direccion: "Av. Isabel Aguiar 120, Herrera", pesoKg: 1000, volumenM3: 2, bultos: 10, estadoPedido: "ASIGNADO" }),
       expect.objectContaining({ orden: 1, tipo: "ENTREGA", pedidoId: a.id }),
     ]);
     expect(rutas[0].paradas[0].contacto).toEqual({ empresa: empresa.nombre, sucursal: "Principal", telefono: "8091112222" });

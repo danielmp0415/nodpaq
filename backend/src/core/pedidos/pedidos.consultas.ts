@@ -121,16 +121,16 @@ export async function resumenesDePedidos(ids: number[]): Promise<Map<number, Res
   }));
 }
 
-export type ContactoPedido = { estado: EstadoPedido; empresaId: number; contacto: { empresa: string; sucursal: string; telefono: string } };
+export type ContactoPedido = { estado: EstadoPedido; empresaId: number; bultos: number; contacto: { empresa: string; sucursal: string; telefono: string } };
 
-/** Estado y contacto (empresa, sucursal y teléfono de quien lo creó) de cada pedido, para las paradas de RutaDTO. */
+/** Estado, bultos y contacto (empresa, sucursal y teléfono de quien lo creó) de cada pedido, para las paradas de RutaDTO. */
 export async function contactosDePedidos(ids: number[]): Promise<Map<number, ContactoPedido>> {
   const filas = await prisma.pedido.findMany({
     where: { id: { in: ids } },
-    select: { id: true, estado: true, creadoPor: { select: { telefono: true, empresaId: true, empresa: { select: { nombre: true } }, sucursal: { select: { nombre: true } } } } },
+    select: { id: true, estado: true, bultos: true, creadoPor: { select: { telefono: true, empresaId: true, empresa: { select: { nombre: true } }, sucursal: { select: { nombre: true } } } } },
   });
-  return new Map(filas.map(({ id, estado, creadoPor: c }) => [
-    id, { estado: estado as EstadoPedido, empresaId: c.empresaId, contacto: { empresa: c.empresa.nombre, sucursal: c.sucursal?.nombre ?? "", telefono: c.telefono ?? "" } },
+  return new Map(filas.map(({ id, estado, bultos, creadoPor: c }) => [
+    id, { estado: estado as EstadoPedido, empresaId: c.empresaId, bultos, contacto: { empresa: c.empresa.nombre, sucursal: c.sucursal?.nombre ?? "", telefono: c.telefono ?? "" } },
   ]));
 }
 

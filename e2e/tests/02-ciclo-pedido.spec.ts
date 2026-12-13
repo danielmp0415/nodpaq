@@ -38,6 +38,21 @@ test("E2E-07 un pedido compatible se consolida en la ruta existente (ruta ganado
   await expect(page.getByText("Villa Mella, Santo Domingo Norte")).toHaveCount(0);
 });
 
+/** Páginas del PDF que saldría al imprimir, con el tamaño de papel que pide la propia página. */
+const paginasImpresas = async (page: Page) => (await page.pdf({ preferCSSPageSize: true })).toString("latin1").match(/\/Type \/Page\b/g)?.length;
+
+test("E2E-39 el cliente imprime una etiqueta por bulto, en térmica o en hoja carta", async ({ page }) => {
+  await entrar(page, CUENTAS.cliente);
+  await page.goto(`/empresa/pedidos/${s.b}`);
+  await page.getByRole("link", { name: "Etiquetas" }).click();
+  const etiquetas = page.getByRole("list", { name: "Etiquetas" }).getByRole("listitem");
+  await expect(etiquetas).toHaveCount(CARGA.bultos);
+  await expect(etiquetas.last()).toContainText(`BULTO 6 DE 6${codigoPedido(s.b)}`);
+  expect(await paginasImpresas(page)).toBe(6); // una por página, sin hojas en blanco
+  await page.getByLabel("Formato").selectOption({ label: "Hoja carta (4 por hoja)" });
+  expect(await paginasImpresas(page)).toBe(2);
+});
+
 test("E2E-09 cancelar desde el menú ⋮ pide confirmación, informa el cargo y saca el pedido de la ruta", async ({ page }) => {
   await entrar(page, CUENTAS.cliente);
   s.c = await crearPedido(page, { ...CARGA, destino: "San Isidro, Santo Domingo Este" });

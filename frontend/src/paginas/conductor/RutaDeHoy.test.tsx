@@ -37,7 +37,12 @@ describe("Ruta de hoy", () => {
     expect(como.getAttribute("href")).toBe("https://www.google.com/maps/dir/?api=1&destination=18.5,-69.9");
     expect(como.getAttribute("target")).toBe("_blank");
     expect(como.getAttribute("rel")).toBe("noopener noreferrer");
-    expect(screen.getAllByText(/1,200 kg · 4.5 m³/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1,200 kg · 4.5 m³ · 12 bultos").length).toBeGreaterThan(0);
+  });
+
+  it("una copia guardada sin el dato de bultos muestra solo peso y volumen", async () => {
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas: [paradaFalsa(0, ["RECOGIDA", 140], { bultos: undefined })] })] } });
+    expect(await screen.findByText("1,200 kg · 4.5 m³")).toBeTruthy();
   });
 
   it("en una recogida el botón es 'Confirmar recogida' y llama a POST /pedidos/:id/recogida", async () => {

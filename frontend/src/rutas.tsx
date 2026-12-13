@@ -2,6 +2,7 @@ import type { RouteObject } from "react-router";
 import { Layout } from "./componentes/Layout";
 import { RutaProtegida } from "./componentes/RutaProtegida";
 import { DetallePedido } from "./paginas/empresa/DetallePedido";
+import { Etiquetas } from "./paginas/empresa/Etiquetas";
 import { EvaluacionRutas } from "./paginas/empresa/EvaluacionRutas";
 import { NuevoPedido } from "./paginas/empresa/NuevoPedido";
 import { PanelEmpresa } from "./paginas/empresa/PanelEmpresa";
@@ -68,6 +69,7 @@ export const rutas: RouteObject[] = [
                 { index: true, element: <ResumenPedido /> },
                 { path: "ruta", element: <PlanDeRuta /> },
                 { path: "recibo", element: <Recibo /> },
+                { path: "etiquetas", element: <Etiquetas /> },
               ],
             },
             {

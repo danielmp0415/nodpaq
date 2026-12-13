@@ -10,7 +10,7 @@ import { Boton } from "../../componentes/Boton";
 import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
 import { MapaRuta } from "../../componentes/MapaRuta";
 import { useToast } from "../../componentes/Toast";
-import { codigoPedido, codigoRuta, diaLocal, fechaCorta, hora, km, kg, m3 } from "../../lib/formato";
+import { bultos, codigoPedido, codigoRuta, diaLocal, fechaCorta, hora, km, kg, m3 } from "../../lib/formato";
 import { urlRutaEnMaps } from "../../lib/mapaRuta";
 import { paradaActual } from "../../lib/paradaActual";
 import { rutaDelConductor } from "../../lib/rutaDelConductor";
@@ -21,7 +21,7 @@ import estilos from "./RutaDeHoy.module.css";
 
 export const hoy = () => diaLocal(new Date().toISOString());
 export const tipoParada = (p: ParadaRutaDTO) => (p.tipo === "RECOGIDA" ? "Recogida" : "Entrega");
-export const carga = (p: ParadaRutaDTO) => `${kg(p.pesoKg)} · ${m3(p.volumenM3)}`;
+export const carga = (p: ParadaRutaDTO) => [kg(p.pesoKg), m3(p.volumenM3), ...(p.bultos ? [bultos(p.bultos)] : [])].join(" · ");
 
 function Recoger({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
   const toast = useToast();

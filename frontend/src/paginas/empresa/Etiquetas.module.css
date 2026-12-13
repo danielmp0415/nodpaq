@@ -1,0 +1,23 @@
+/* Etiquetas por bulto. Medidas en mm: la vista previa es lo que sale impreso. Solo negro: las térmicas no imprimen grises. */
+.opciones { display: flex; flex-wrap: wrap; gap: var(--space-16); align-items: flex-end; }
+.hojas { display: flex; flex-wrap: wrap; gap: var(--space-16); margin: 0; padding: 0; list-style: none; }
+.etiqueta { display: flex; flex-direction: column; gap: 3mm; width: 100mm; height: 150mm; padding: 5mm; overflow: hidden; border: 1px solid #000; background: #fff; color: #000; font: 500 3.6mm/1.3 var(--font-sans); overflow-wrap: anywhere; }
+.carta .etiqueta { width: 98mm; height: 130mm; }
+.etiqueta p { margin: 0; }
+.arriba { display: flex; justify-content: space-between; font-size: 5mm; }
+.etiqueta .codigo { padding: 2mm 0; border-block: 0.6mm solid #000; font: 700 14mm/1.1 var(--font-mono); text-align: center; white-space: nowrap; }
+.empresa { font-size: 5mm; font-weight: 700; }
+.rotulo { font: 700 3mm/1.4 var(--font-mono); letter-spacing: 0.08em; }
+.destino { flex: 1; }
+.etiqueta .direccion { font-size: 6mm; font-weight: 700; line-height: 1.15; }
+.empresa, .origen { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.abajo { padding-top: 2mm; border-top: 0.3mm solid #000; }
+
+@media print {
+  .controles { display: none; }
+  .hojas { display: block; }
+  .etiqueta { break-inside: avoid; }
+  .termica .etiqueta { border: 0; }
+  .termica .etiqueta:not(:last-child) { break-after: page; }
+  .hojas.carta { display: grid; grid-template-columns: repeat(2, 98mm); gap: 2mm; }
+}

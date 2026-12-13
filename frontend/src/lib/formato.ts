@@ -7,6 +7,7 @@ const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "o
 export const moneda = (n: number) => `${Math.round(n * 100) < 0 ? "-" : ""}RD$ ${dinero.format(Math.abs(n))}`;
 export const kg = (n: number) => `${num.format(n)} kg`;
 export const m3 = (n: number) => `${num.format(n)} m³`;
+export const bultos = (n: number) => `${num.format(n)} ${n === 1 ? "bulto" : "bultos"}`;
 export const km = (n: number) => `${num.format(n)} km`;
 export const segundos = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 export const codigoPedido = (id: number) => `PED-${String(id).padStart(4, "0")}`;

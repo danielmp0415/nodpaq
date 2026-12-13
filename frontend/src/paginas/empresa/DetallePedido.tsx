@@ -17,6 +17,9 @@ import estilos from "./DetallePedido.module.css";
 /** El pedido que cargó el detalle, para las pestañas (Resumen, Plan de ruta, Recibo). */
 export const usePedido = () => useOutletContext<PedidoDTO>();
 
+/** Se pegan antes de la recogida o en el camino: un pedido entregado o cancelado ya no las necesita. */
+export const admiteEtiquetas = (p: PedidoDTO) => p.estado !== "ENTREGADO" && p.estado !== "CANCELADO";
+
 type PropsFila = { rotulo: string; children: ReactNode; className?: string };
 export const Fila = ({ rotulo, children, className = "" }: PropsFila) => (
   <div className={`${estilos.fila} ${className}`}><span>{rotulo}</span><span className={estilos.valor}>{children}</span></div>
@@ -40,7 +43,10 @@ function Encabezado({ pedido, recargar }: { pedido: PedidoDTO; recargar: () => v
           <Precio precio={pedido.precioCotizado} estado={pedido.estado} />
         </div>
       </header>
-      <Pestanas items={[{ texto: "Resumen", a: base }, { texto: "Plan de ruta", a: `${base}/ruta` }, { texto: "Recibo", a: `${base}/recibo` }]} />
+      <Pestanas items={[
+        { texto: "Resumen", a: base }, { texto: "Plan de ruta", a: `${base}/ruta` }, { texto: "Recibo", a: `${base}/recibo` },
+        ...(!plataforma && admiteEtiquetas(pedido) ? [{ texto: "Etiquetas", a: `${base}/etiquetas` }] : []),
+      ]} />
     </div>
   );
 }
