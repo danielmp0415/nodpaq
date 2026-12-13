@@ -13,7 +13,7 @@
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.65.2",
     "@types/node": "^22.0.0",
-    "lighthouse": "13.7.0",
+    "lighthouse": "13.8.0",
     "newman": "6.2.3",
     "newman-reporter-htmlextra": "1.23.1"
   },
