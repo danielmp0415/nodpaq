@@ -6,6 +6,7 @@ import {
 test.describe.configure({ mode: "serial" });
 
 const FECHA = diaHabil(22); // otra fecha que la del ciclo del pedido
+const FECHA_CONDUCTOR = diaHabil(36); // no cae en la de otro caso ni pasando el fin de semana al lunes
 type Pedido = { id: number; estado: string; rutaId: number | null };
 const s = { pedido: 0, rutaId: 0, conductor: "" };
 
@@ -56,19 +57,20 @@ test("E2E-14 la plataforma reasigna la carga a otro camión y resuelve la incide
 });
 
 test("E2E-18 el admin del transportista cambia el conductor de una ruta que no ha comenzado", async ({ page }) => {
+  // 8,500 kg abren la ruta en el camión de 15,000 kg; al cerrar pasa al más barato donde caben, el de 10,000 kg de Transportes Duarte.
+  const { pedido } = await crearPedidoApi(CUENTAS.cliente, { destino: "villaMella", pesoKg: 8500, volumenM3: 10, fecha: FECHA_CONDUCTOR });
+  await cerrarRutasDe(FECHA_CONDUCTOR);
   await entrar(page, CUENTAS.adminTransportista);
   await page.goto("/transportista/conductores");
   await page.getByRole("row", { name: /Carlos Guzmán/ }).getByRole("button", { name: /Asignar ruta|Cambiar/ }).click();
   const modal = page.getByRole("dialog");
-  const opcion = modal.getByRole("button", { name: /^R-\d+/ }).first();
-  const rutaId = Number(/R-(\d+)/.exec((await opcion.textContent()) ?? "")?.[1]);
-  await opcion.click();
+  await modal.getByRole("button", { name: new RegExp(`^R-${String(pedido.rutaId).padStart(4, "0")}`) }).click();
   await expect(modal).toHaveCount(0);
 
-  const rutas = await apiGet<{ id: number; estadoOperativo: string; conductor: { nombre: string } | null }[]>(CUENTAS.adminTransportista, "/rutas");
-  const ruta = rutas.find((r) => r.id === rutaId);
+  const rutas = await apiGet<{ id: number; placa: string; estadoOperativo: string; conductor: { nombre: string } | null }[]>(CUENTAS.adminTransportista, "/rutas");
+  const ruta = rutas.find((r) => r.id === pedido.rutaId);
   expect(ruta?.conductor?.nombre).toBe("Carlos Guzmán");
-  expect(["EN_CONSOLIDACION", "PROGRAMADA"]).toContain(ruta?.estadoOperativo);
+  expect(ruta).toMatchObject({ placa: "L000101", estadoOperativo: "PROGRAMADA" });
 });
 
 test("E2E-19 la plataforma ve su panel y la evolución de calificaciones", async ({ page }) => {
