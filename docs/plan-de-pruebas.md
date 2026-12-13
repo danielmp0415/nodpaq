@@ -233,6 +233,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 - Los datos semilla solo traen 10 pedidos, así que los conjuntos se generan en `e2e/simulacion/pedidos.ts` con una semilla fija: 5 empresas, eje de Santo Domingo, de 100 a 1,200 kg. El de 30 está dentro del de 60, y este dentro del de 120. Cada conjunto se reparte en 4 días con la flota de la semilla (6 camiones aprobados).
 - En el individual, cada pedido va en el mismo camión que le tocó en el consolidado, con el mismo costo por km. La capacidad ociosa es el promedio de peso y volumen sin usar, ponderado por los km de cada tramo. Ningún escenario cuenta el viaje del camión hasta la primera recogida ni el regreso.
 - Como referencia más exigente, también se compara contra el camión más pequeño donde cabe cada pedido. Esta no decide si CP-11 pasa.
+- Antes de medir se cierran las rutas, como al corte: cada una pasa al camión libre más barato donde cabe su carga (ver 11.1).
 - Las distancias son en línea recta × 1,3 (sin Google), para que la corrida sea repetible.
 - Deja en `e2e/simulacion/reporte/` la tabla (`resumen.md`) y cada pedido con su ruta, su costo individual y su monto consolidado (`pedidos.csv`).
 
@@ -351,7 +352,66 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 | Prueba | Resultado |
 |---|---|
 | No funcionales (sección 7) | Login 0,13 s promedio y 0,19 s máximo · Pedido 0,08 s y 0,17 s · Inserción en ruta de 5 o más paradas 0,07 s y 0,12 s (sin Google, línea recta; la ruta llegó a 20 paradas) · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 92 (falta `robots.txt`). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
-| Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-12; consolidado frente a individual). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 95,4 % a 86,9 %. 60: −33,6 %, −34,1 %, de 94,9 % a 83,8 %. 120: −44,8 %, −44,9 %, de 94,2 % a 78,4 %. También cumple con otras 5 semillas. Límite: contra el camión más pequeño donde cabe cada pedido solo gana en todo con 120; con 30 y 60 pierde en costo (+24,8 % y +0,4 %), y con 30 también en capacidad ociosa (84,7 % frente a 86,9 %), porque el motor abre cada ruta con el camión libre más grande |
+| Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-13; consolidado frente a individual en el mismo camión). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 88,2 % a 68,1 %. 60: −34,2 %, −34,1 %, de 89,5 % a 68,3 %. 120: −44,8 %, −44,9 %, de 91,7 % a 70,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −11,3 %, −22,4 % y −27,4 %. Cumple con otras 9 semillas (ver 11.1) |
 | OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
 | Burp Suite (SEC-01 a SEC-11) | __ de 11 pasan |
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
+
+### 11.1 Qué camión usa cada ruta (CP-11, 2026-12-13)
+
+El motor abría cada ruta con el camión libre más grande y la dejaba en él. Antes de cambiarlo se compararon cinco opciones con
+el motor real, 10 semillas (la 11 de CP-11 y las 1 a 9) y la misma flota. Promedio por semilla:
+
+| Pedidos | Opción | Costo (RD$) | Km | Capacidad ociosa | Rutas | Rechazados* | Costo frente a mismo camión | Costo frente a camión más pequeño |
+|---|---|---|---|---|---|---|---|---|
+| 30 | Motor anterior: el de mayor capacidad | 36.857 | 478 | 88,9 % | 8,6 | 0 | −21,7 % | +20,5 % |
+| 30 | A. El más pequeño donde cabe | 28.030 | 512 | 76,1 % | 9,7 | 0 | −16,6 % | −8,4 % |
+| 30 | B. El de menor costo por km | 28.030 | 512 | 76,1 % | 9,7 | 0 | −16,6 % | −8,4 % |
+| 30 | C. El más pequeño con 70 % libre | 27.855 | 508 | 75,9 % | 9,7 | 0 | −17,3 % | −9,0 % |
+| 30 | C. Con 80 % libre | 28.245 | 496 | 76,9 % | 9,2 | 0 | −19,4 % | −7,7 % |
+| 30 | C. Con 90 % libre | 31.511 | 485 | 81,6 % | 8,7 | 0 | −20,7 % | +3,0 % |
+| 30 | D. Crecer si no cabe | 27.681 | 504 | 74,7 % | 9,3 | 0 | −18,3 % | −9,5 % |
+| 30 | D. Crecer, sin cerrar al 90 % si hay uno mayor libre | 27.053 | 493 | 73,6 % | 8,6 | 0 | −20,4 % | −11,6 % |
+| 30 | D. Crecer solo si cuesta menos que una ruta nueva | 27.028 | 492 | 73,9 % | 9,0 | 0 | −20,2 % | −11,7 % |
+| 30 | **E. Mayor capacidad y cambio al cerrar (elegida)** | 26.578 | 478 | 73,5 % | 8,6 | 0 | −22,4 % | −13,1 % |
+| 60 | Motor anterior: el de mayor capacidad | 58.784 | 776 | 84,0 % | 11,4 | 0 | −38,0 % | −6,0 % |
+| 60 | A. El más pequeño donde cabe | 52.254 | 895 | 73,6 % | 14,9 | 0 | −28,5 % | −16,5 % |
+| 60 | B. El de menor costo por km | 52.254 | 895 | 73,6 % | 14,9 | 0 | −28,5 % | −16,5 % |
+| 60 | C. El más pequeño con 70 % libre | 51.981 | 890 | 73,2 % | 14,7 | 0 | −28,9 % | −16,9 % |
+| 60 | C. Con 80 % libre | 50.824 | 860 | 73,0 % | 13,4 | 0 | −31,4 % | −18,8 % |
+| 60 | C. Con 90 % libre | 54.058 | 818 | 77,5 % | 12,2 | 0 | −34,9 % | −13,6 % |
+| 60 | D. Crecer si no cabe | 51.979 | 881 | 72,8 % | 13,9 | 0 | −29,9 % | −16,9 % |
+| 60 | D. Crecer, sin cerrar al 90 % si hay uno mayor libre | 49.484 | 820 | 71,3 % | 11,2 | 0 | −35,3 % | −20,9 % |
+| 60 | D. Crecer solo si cuesta menos que una ruta nueva | 48.992 | 818 | 71,6 % | 13,0 | 0 | −35,3 % | −21,7 % |
+| 60 | **E. Mayor capacidad y cambio al cerrar (elegida)** | 46.752 | 776 | 71,0 % | 11,4 | 0 | −38,5 % | −25,3 % |
+| 120 | Motor anterior: el de mayor capacidad | 97.693 | 1.343 | 78,7 % | 16,3 | 0 | −47,5 % | −23,3 % |
+| 120 | A. El más pequeño donde cabe | 93.105 | 1.485 | 72,3 % | 20,3 | 7 | −41,7 % | −25,9 % |
+| 120 | B. El de menor costo por km | 93.105 | 1.485 | 72,3 % | 20,3 | 7 | −41,7 % | −25,9 % |
+| 120 | C. El más pequeño con 70 % libre | 93.959 | 1.498 | 72,2 % | 20,4 | 5 | −41,4 % | −25,4 % |
+| 120 | C. Con 80 % libre | 94.291 | 1.502 | 71,4 % | 20,0 | 1 | −41,3 % | −25,7 % |
+| 120 | C. Con 90 % libre | 94.933 | 1.428 | 74,5 % | 17,9 | 1 | −44,5 % | −25,2 % |
+| 120 | D. Crecer si no cabe | 92.837 | 1.474 | 71,4 % | 19,3 | 8 | −42,1 % | −26,0 % |
+| 120 | D. Crecer, sin cerrar al 90 % si hay uno mayor libre | 93.759 | 1.438 | 71,2 % | 16,0 | 0 | −44,0 % | −26,3 % |
+| 120 | D. Crecer solo si cuesta menos que una ruta nueva | 90.345 | 1.419 | 70,7 % | 18,6 | 5 | −44,3 % | −28,2 % |
+| 120 | **E. Mayor capacidad y cambio al cerrar (elegida)** | 87.568 | 1.343 | 71,7 % | 16,3 | 0 | −47,7 % | −31,2 % |
+
+\* Suma de las 10 semillas: con 120 pedidos son 1.200. Los rechazados no entran en el costo de ninguna columna.
+
+**Se eligió la E:** la ruta abre con el camión más grande, para que quepan más pedidos, y al cerrar pasa al camión libre más barato
+donde cabe la carga real. Es la de menor costo en los tres tamaños, con los mismos km y rutas que el motor anterior y ningún rechazo.
+Frente al camión más pequeño gana en costo, km y capacidad ociosa en las 30 corridas; el motor anterior, en 13. El precio solo
+puede bajar al cerrar.
+
+- **A y B dan lo mismo** porque en la flota de la semilla el camión más pequeño es también el más barato por km.
+- **A, B y C** llenan antes el camión: más rutas y más km. Con 120 pedidos rechazan algunos por falta de camión.
+- **D** sube el costo por km de una ruta que ya tiene pedidos: entre el 3 % y el 12 % de los pedidos terminaban pagando más que
+  el precio individual que se les mostró al crearlos.
+
+**Límites de la E:**
+
+- Con 120 pedidos, C (80 %) y D dejan algo menos de capacidad ociosa (hasta 1 punto).
+- El precio ESTIMADO se calcula con el camión grande, así que al pedir se ve más alto que el FINAL.
+- Una ruta en consolidación puede pasar a otro transportista al cerrar: el primero deja de verla.
+- Si la demanda satura la flota (240 pedidos, 10 semillas) casi no ahorra: no quedan camiones libres a los que pasar. Rechaza lo
+  mismo que el motor anterior (184 de 2.400); D, sin cerrar al 90 %, rechaza menos (154) pero cuesta más.
+- Los transportistas cobran menos por la misma carga, porque el precio se calcula con un camión más barato.

@@ -58,7 +58,7 @@ quien arma y optimiza las rutas a partir de los pedidos que van llegando.
    cierra; nunca supera el envío individual.
 6. Las rutas permanecen abiertas hasta que se cierran (por capacidad llena o por
    corte de tiempo para esa fecha). Al cerrarse una ruta:
-   - Se asigna un Camión/Transportista disponible.
+   - Pasa al camión libre más barato donde cabe su carga real (sección 5).
    - Se calcula el orden de paradas y la hora estimada de cada una.
    - Se envía un correo automático a cada Empresa un día antes de su fecha de
      recogida, informando la hora estimada.
@@ -106,6 +106,24 @@ Cuando llega un pedido nuevo:
 6. Se elige la ruta con el menor aumento de costo entre las candidatas válidas.
 7. Si ninguna ruta califica, se crea una ruta nueva con el pedido como único
    miembro.
+
+**Qué camión usa la ruta (cambio de alcance, 2026-12):** la ruta nueva se abre con
+el camión libre de **mayor capacidad**, para que quepan más pedidos. Al **cerrar**,
+cuando ya se conoce la carga real, pasa al camión libre ese día con **menor costo
+por km** donde cabe toda la carga, si cuesta menos que el actual:
+- Solo camiones de transportistas aprobados. Si es de otro transportista hace falta
+  un conductor libre; si es del mismo, sigue el conductor de la ruta.
+- El orden, los km y las horas de las paradas no cambian. El costo de la ruta, el
+  precio y el precio individual de cada pedido bajan en la misma proporción: el
+  precio **nunca sube al cerrar** ni supera el envío individual.
+- Las rutas que vencen juntas se cierran empezando por la del camión más barato,
+  para que el camión que libera sirva a las que van en uno más caro.
+- La reasignación por incidencias no usa esta regla: sigue ofreciendo primero los
+  camiones de mayor capacidad.
+
+Se eligió con una simulación de 10 semillas frente a otras cuatro opciones (ver
+`docs/plan-de-pruebas.md`, sección 11.1). Abrir con un camión pequeño lo llena
+antes: salen más rutas, se recorren más km y, con mucha demanda, se rechazan pedidos.
 
 Las distancias y tiempos de viaje se calculan usando la **API de Google Maps**
 (Distance Matrix / Directions), tanto para evaluar el costo de inserción como
@@ -262,7 +280,8 @@ alcance, no como limitaciones no consideradas:
   las 22:00. Si llega antes de una ventana, espera.
 - La hora estimada de cada parada se recalcula con cada cambio de la ruta y el
   cliente la ve siempre, no solo al cierre.
-- Cierre sin cambios: al corte (18:00 del día anterior) o al llenarse (90 %).
+- La ruta cierra al corte (18:00 del día anterior) o al llenarse (90 %).
+  Al cerrar puede cambiar de camión (sección 5), pero no de horas.
 
 ## 13. Pagos (simulados)
 

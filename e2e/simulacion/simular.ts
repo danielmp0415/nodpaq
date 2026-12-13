@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { EstadoTransportista } from "../../backend/src/core/estados";
+import { EstadoRuta, EstadoTransportista } from "../../backend/src/core/estados";
 import { entornoBackend } from "../entorno";
 import { CONJUNTOS, PEDIDOS } from "./pedidos";
 
@@ -16,6 +16,7 @@ const { prisma } = await import("../../backend/src/db");
 const { buscarPorEmail } = await import("../../backend/src/core/auth/auth.service");
 const { crearPedido } = await import("../../backend/src/core/pedidos/pedidos.service");
 const { cargarRuta, medir } = await import("../../backend/src/ruteo/consolidacion.service");
+const { cerrarRutasVencidas } = await import("../../backend/src/ruteo/cierre.service");
 const { aRuteo } = await import("../../backend/src/core/camiones/camiones.service");
 const { formatearFecha } = await import("../../backend/src/lib/fechas");
 
@@ -68,6 +69,8 @@ async function medirRuta(r: Parameters<typeof cargarRuta>[0]) {
     carga.volumenM3 += signo * p.volumenM3;
     return { km: km(parada, secuencia[i + 1]), carga: { ...carga }, camion };
   });
+  const total = { pesoKg: sumar(pedidos.map((p) => p.pesoKg)), volumenM3: sumar(pedidos.map((p) => p.volumenM3)) };
+  assert.ok(total.pesoKg <= camion.capacidadPesoKg && total.volumenM3 <= camion.capacidadVolumenM3, `ruta ${r.id}: camión sobrecargado`);
   assert.ok(Math.abs(sumar(tramos.map((t) => t.km)) - Number(r.distanciaTotalKm)) < 0.01, `ruta ${r.id}: los km no cuadran con los guardados`);
   const directos = pedidos.map((p) => ({
     id: p.id, carga: p, camion, km: km({ pedidoId: p.id, tipo: "RECOGIDA" }, { pedidoId: p.id, tipo: "ENTREGA" }),
@@ -78,7 +81,9 @@ async function medirRuta(r: Parameters<typeof cargarRuta>[0]) {
 async function simular(n: number, lunes: number) {
   const creados = await consolidar(n, lunes);
   const ids = creados.map((c) => c.id);
+  await cerrarRutasVencidas(new Date(2027, 0, lunes + 7)); // al cerrar, cada ruta pasa al camión más barato donde cabe su carga
   const rutas = await prisma.ruta.findMany({ where: { pedidos: { some: { id: { in: ids } } } }, orderBy: { id: "asc" } });
+  assert.ok(rutas.every((r) => r.estado === EstadoRuta.PROGRAMADA), "quedaron rutas sin cerrar");
   const medidas = await Promise.all(rutas.map(medirRuta));
   const directos = medidas.flatMap((m) => m.directos);
   assert.equal(directos.length, n);
