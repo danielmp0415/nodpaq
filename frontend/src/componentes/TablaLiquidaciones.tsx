@@ -36,7 +36,7 @@ export function TablaLiquidaciones({ lista, conTransportista = false, seleccion 
   if (lista.length === 0) return <p className={estilos.nota}>No hay liquidaciones.</p>;
   return (
     <div className={estilos.desplazable}>
-      <table className={comun.tabla} aria-label="Liquidaciones">
+      <table className={comun.tabla} aria-label="Liquidaciones" tabIndex={0}>
         <thead><tr>
           {seleccion && <th><span className="solo-lector">Elegir</span></th>}
           {conTransportista && <th>Transportista</th>}

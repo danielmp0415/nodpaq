@@ -28,6 +28,7 @@ describe("Mis rutas", () => {
     expect(within(secHoy).queryByRole("link", { name: "Ver paradas" })).toBeNull();
 
     const secProx = screen.getByRole("region", { name: "Próximas" });
+    expect(within(secProx).getByRole("table", { name: "Rutas próximas" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(within(secProx).getByText("L-111")).toBeTruthy();
     expect(within(secProx).getByText("Herrera → Santiago")).toBeTruthy();
     expect(within(secProx).getByText("2 · 74 km")).toBeTruthy();
@@ -57,6 +58,7 @@ describe("Mis rutas", () => {
     await userEvent.click(await screen.findByRole("link", { name: "R-0020" }));
     expect(router.state.location.pathname).toBe("/conductor/rutas/20");
     const paradas = within(await screen.findByRole("table", { name: "Paradas" }));
+    expect(screen.getByRole("table", { name: "Paradas" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(paradas.getByText("09:10")).toBeTruthy();
     expect(paradas.getByText("11:45 · recibió María Rosario")).toBeTruthy();
     expect(screen.queryByText("COSTO DE LA RUTA")).toBeNull();

@@ -41,7 +41,7 @@ function Hoy({ r }: { r: RutaDTO }) {
 
 function Proximas({ rutas }: { rutas: RutaDTO[] }) {
   return (
-    <table className={comun.tabla}>
+    <table className={comun.tabla} aria-label="Rutas próximas" tabIndex={0}>
       <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th><th>Recorrido</th><th>Paradas</th></tr></thead>
       <tbody>
         {rutas.map((r) => (

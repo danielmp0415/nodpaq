@@ -59,7 +59,7 @@ function Lineas({ f, cancelado }: { f: FacturaDTO; cancelado: boolean }) {
   const recogida = fechaLarga(f.ruta?.fechaRecogida ?? p.fechaRecogida);
   const [cantidad, unidad, precio] = cancelado ? ["1", "Servicio", d.precio] : [decimal1(d.tonKm), "ton-km", d.tonKm > 0 ? d.precio / d.tonKm : d.precio];
   return (
-    <table className={estilos.lineas}>
+    <table className={estilos.lineas} aria-label="Detalle de la factura" tabIndex={0}>
       <thead><tr><th>Descripción</th><th>Cant.</th><th>Unidad</th><th>Precio</th><th>ITBIS</th><th>Neto</th></tr></thead>
       <tbody>
         <tr>

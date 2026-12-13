@@ -29,7 +29,7 @@ export function ListaCalificaciones() {
       {error && <p role="alert">{error}</p>}
       {datos?.length === 0 && <p className={comun.tenue}>Todavía no hay calificaciones.</p>}
       {!!datos?.length && (
-        <table className={comun.tabla} aria-label="Calificaciones de clientes">
+        <table className={comun.tabla} aria-label="Calificaciones de clientes" tabIndex={0}>
           <thead><tr><th>Fecha</th><th>Pedido</th>{verTodo && <th>Empresa</th>}<th>Conductor</th><th>Nota conductor</th><th>Nota servicio</th><th>Comentario</th></tr></thead>
           <tbody>{datos.map((c) => <Fila key={c.id} c={c} verTodo={verTodo} />)}</tbody>
         </table>

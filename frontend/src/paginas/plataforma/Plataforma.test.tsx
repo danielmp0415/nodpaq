@@ -54,6 +54,7 @@ describe("Panel de plataforma", () => {
       "GET /calificaciones": { cuerpo: [{ id: 1, pedidoId: 148, fecha: hace(60), conductor: "Rafael Peña", notaConductor: 2, notaServicio: 3, comentario: null, empresa: "Ferretería Sur", transportista: "Transportes Yaque" }] },
     } });
     const tabla = within(await screen.findByRole("table", { name: "Calificaciones de clientes" }));
+    expect(screen.getByRole("table", { name: "Calificaciones de clientes" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(tabla.getByText("Empresa")).toBeTruthy();
     expect(tabla.getByText("Ferretería Sur")).toBeTruthy();
     expect(tabla.getByText("Transportes Yaque")).toBeTruthy();
@@ -68,6 +69,7 @@ describe("Panel de plataforma", () => {
       ] } },
     } });
     const tabla = within(await screen.findByRole("table", { name: "Evolución de calificaciones" }));
+    expect(screen.getByRole("table", { name: "Evolución de calificaciones" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(tabla.getAllByRole("columnheader").slice(4).map((th) => th.textContent)).toEqual(["jun", "jul", "ago", "sept", "oct", "nov"]);
     expect(tabla.getAllByRole("cell").map((td) => td.textContent)).toEqual(["Transportes Yaque", "4", "4.3", "3.5", "—", "—", "—", "2.5", "—", "4.5"]);
   });

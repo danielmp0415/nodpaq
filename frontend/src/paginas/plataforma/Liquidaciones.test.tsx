@@ -55,6 +55,7 @@ describe("Liquidaciones (plataforma)", () => {
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
     await userEvent.click(screen.getByRole("button", { name: "Pagadas" }));
     await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    expect(screen.getByRole("table", { name: "Liquidaciones" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/liquidaciones?estado=PAGADA"))).toBe(true);
   });
 

@@ -19,7 +19,7 @@ export function EvolucionCalificaciones() {
       {error && <p role="alert">{error}</p>}
       {datos?.transportistas.length === 0 && <p className={comun.tenue}>Sin calificaciones en los últimos 6 meses.</p>}
       {!!datos?.transportistas.length && (
-        <table className={comun.tabla} aria-label="Evolución de calificaciones">
+        <table className={comun.tabla} aria-label="Evolución de calificaciones" tabIndex={0}>
           <thead>
             <tr><th>Transportista</th><th>Calificaciones</th><th>Conductor</th><th>Servicio</th>{datos.meses.map((m) => <th key={m}>{mesCorto(m)}</th>)}</tr>
           </thead>

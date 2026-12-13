@@ -56,7 +56,7 @@ function Paradas({ r }: { r: RutaDTO }) {
   const conEstado = r.estadoOperativo === "EN_CURSO" || r.estadoOperativo === "COMPLETADA";
   const actual = r.estadoOperativo === "EN_CURSO" ? paradaActual(r.paradas) : null;
   return (
-    <table className={comun.tabla} aria-label="Paradas">
+    <table className={comun.tabla} aria-label="Paradas" tabIndex={0}>
       <thead><tr><th>#</th><th>Tipo</th><th>Pedido</th><th>Empresa</th><th>Peso</th><th>Volumen</th><th>Hora</th>{conEstado && <th>Estado</th>}</tr></thead>
       <tbody>{r.paradas.map((p, i) => <FilaParada key={p.orden} p={p} conEstado={conEstado} ahora={i === actual} />)}</tbody>
     </table>

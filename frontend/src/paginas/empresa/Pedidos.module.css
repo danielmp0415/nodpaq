@@ -15,7 +15,8 @@
 .tabla td { padding: var(--space-16) var(--space-12) var(--space-16) 0; border-top: 1px solid var(--color-neutral-200); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); vertical-align: middle; }
 .tabla .derecha { text-align: right; }
 .tabla td strong { display: block; font-weight: 600; }
-/* En el teléfono la tabla se desplaza de lado en vez de ensanchar la página. */
+/* En el teléfono la tabla se desplaza de lado en vez de ensanchar la página. Si no tiene enlaces ni botones
+   necesita tabIndex={0}: sin nada que enfocar no se puede desplazar con el teclado (WCAG 2.1.1). */
 @media screen and (max-width: 1023px) {
   .tabla { display: block; overflow-x: auto; }
   .tabla th, .tabla td { white-space: nowrap; }

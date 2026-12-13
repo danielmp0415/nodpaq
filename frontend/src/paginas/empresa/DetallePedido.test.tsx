@@ -246,6 +246,7 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(within(screen.getByText("ITBIS", { selector: "dt" }).parentElement!).getByText("RD$ 426.57")).toBeTruthy();
     expect(within(fila("TOTAL")).getByText("RD$ 2,796.40")).toBeTruthy();
     expect(within(screen.getByRole("table")).getByText("54.0")).toBeTruthy(); // cantidad en ton-km
+    expect(screen.getByRole("table", { name: "Detalle de la factura" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(within(fila("Participación")).getByText("38.57 %")).toBeTruthy();
     expect(within(fila("Costo total de la ruta")).getByText("RD$ 6,144.00")).toBeTruthy();
     expect(screen.queryByText(/PDF/)).toBeNull();
