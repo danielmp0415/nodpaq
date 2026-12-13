@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
+  <hashTree>
+    <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="Usuarios simultáneos creando pedidos" enabled="true"/>
+    <hashTree>
+      <ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="Servidor" enabled="true">
+        <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+        <stringProp name="HTTPSampler.protocol">http</stringProp><stringProp name="HTTPSampler.domain">${__P(servidor,localhost)}</stringProp><stringProp name="HTTPSampler.port">${__P(puerto,8180)}</stringProp>
+        <stringProp name="HTTPSampler.connect_timeout">10000</stringProp><stringProp name="HTTPSampler.response_timeout">60000</stringProp>
+      </ConfigTestElement><hashTree/>
+      <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="JSON" enabled="true"><collectionProp name="HeaderManager.headers">
+        <elementProp name="" elementType="Header"><stringProp name="Header.name">Content-Type</stringProp><stringProp name="Header.value">application/json</stringProp></elementProp>
+      </collectionProp></HeaderManager><hashTree/>
+      <CSVDataSet guiclass="TestBeanGUI" testclass="CSVDataSet" testname="Cuentas de la semilla" enabled="true">
+        <stringProp name="filename">cuentas.csv</stringProp><stringProp name="variableNames">correo</stringProp><stringProp name="delimiter">;</stringProp><boolProp name="ignoreFirstLine">false</boolProp>
+        <boolProp name="recycle">true</boolProp><boolProp name="stopThread">false</boolProp><stringProp name="shareMode">shareMode.all</stringProp>
+      </CSVDataSet><hashTree/>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="Usuarios" enabled="true">
+        <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController"><boolProp name="LoopController.continue_forever">false</boolProp><intProp name="LoopController.loops">-1</intProp></elementProp>
+        <stringProp name="ThreadGroup.num_threads">${__P(usuarios,10)}</stringProp><stringProp name="ThreadGroup.ramp_time">${__P(rampa,20)}</stringProp>
+        <boolProp name="ThreadGroup.scheduler">true</boolProp><stringProp name="ThreadGroup.duration">${__P(segundos,300)}</stringProp><boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+      </ThreadGroup>
+      <hashTree>
+        <OnceOnlyController guiclass="OnceOnlyControllerGui" testclass="OnceOnlyController" testname="Entrar una vez" enabled="true"/>
+        <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Iniciar sesión" enabled="true">
+          <stringProp name="HTTPSampler.path">/api/auth/login</stringProp><stringProp name="HTTPSampler.method">POST</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments">
+            <elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp>
+              <stringProp name="Argument.value">{"email":"${correo}","password":"demo1234"}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+          </collectionProp></elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar token" enabled="true">
+            <stringProp name="JSONPostProcessor.referenceNames">token</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+            <stringProp name="JSONPostProcessor.match_numbers">1</stringProp><stringProp name="JSONPostProcessor.defaultValues">NINGUNO</stringProp>
+          </JSONPostProcessor><hashTree/></hashTree>
+        </hashTree>
+      <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Sesión" enabled="true"><collectionProp name="HeaderManager.headers">
+        <elementProp name="" elementType="Header"><stringProp name="Header.name">Authorization</stringProp><stringProp name="Header.value">Bearer ${token}</stringProp></elementProp>
+      </collectionProp></HeaderManager><hashTree/>
+        <UniformRandomTimer guiclass="UniformRandomTimerGui" testclass="UniformRandomTimer" testname="Pausa de 2 a 5 s, como una persona" enabled="true">
+          <stringProp name="ConstantTimer.delay">2000</stringProp><stringProp name="RandomTimer.range">3000</stringProp>
+        </UniformRandomTimer><hashTree/>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Crear pedido" enabled="true">
+          <stringProp name="HTTPSampler.path">/api/pedidos</stringProp><stringProp name="HTTPSampler.method">POST</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <boolProp name="HTTPSampler.postBodyRaw">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments">
+            <elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp>
+              <stringProp name="Argument.value">${pedido}</stringProp><stringProp name="Argument.metadata">=</stringProp></elementProp>
+          </collectionProp></elementProp>
+        </HTTPSamplerProxy>
+        <hashTree>
+          <JSR223PreProcessor guiclass="TestBeanGUI" testclass="JSR223PreProcessor" testname="Datos del pedido" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">// Carga al azar en el Gran Santo Domingo, de 50 a 600 kg, en los próximos 2 a 60 días.
+def r = java.util.concurrent.ThreadLocalRandom.current()
+def punto = { [direccion: "Punto de carga " + r.nextInt(1000) + ", Santo Domingo", provincia: "Santo Domingo",
+  lat: Math.round(r.nextDouble(18.44, 18.56) * 10000) / 10000d, lng: Math.round(r.nextDouble(-70.0, -69.8) * 10000) / 10000d] }
+def kg = r.nextInt(50, 601)
+vars.put("pedido", groovy.json.JsonOutput.toJson([origen: punto(), destino: punto(), pesoKg: kg,
+  volumenM3: Math.max(0.1d, Math.round(kg / 25d) / 10d), bultos: r.nextInt(1, 11), fechaRecogida: java.time.LocalDate.now().plusDays(r.nextInt(2, 61)).toString()]))</stringProp>
+          </JSR223PreProcessor><hashTree/>
+          <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar id" enabled="true">
+            <stringProp name="JSONPostProcessor.referenceNames">id</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.pedido.id</stringProp>
+            <stringProp name="JSONPostProcessor.match_numbers">1</stringProp><stringProp name="JSONPostProcessor.defaultValues">NINGUNO</stringProp>
+          </JSONPostProcessor><hashTree/>
+          <JSR223PostProcessor guiclass="TestBeanGUI" testclass="JSR223PostProcessor" testname="Separar los 409 de negocio" enabled="true">
+            <stringProp name="scriptLanguage">groovy</stringProp><stringProp name="cacheKey">true</stringProp>
+            <stringProp name="script">// 409 «No hay un camión disponible» es una regla del negocio, no un fallo: se cuenta aparte.
+if (prev.responseCode == "409" &amp;&amp; prev.responseDataAsString.contains("No hay un camión")) { prev.successful = true; prev.sampleLabel = "Crear pedido (sin camión ese día)" }</stringProp>
+          </JSR223PostProcessor><hashTree/></hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Listar pedidos" enabled="true">
+          <stringProp name="HTTPSampler.path">/api/pedidos</stringProp><stringProp name="HTTPSampler.method">GET</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+        </HTTPSamplerProxy>
+        <hashTree></hashTree>
+        <IfController guiclass="IfControllerPanel" testclass="IfController" testname="Si se creó" enabled="true">
+          <stringProp name="IfController.condition">${__groovy(vars.get("id") != "NINGUNO")}</stringProp><boolProp name="IfController.evaluateAll">false</boolProp><boolProp name="IfController.useExpression">true</boolProp>
+        </IfController>
+        <hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Ver detalle" enabled="true">
+          <stringProp name="HTTPSampler.path">/api/pedidos/${id}</stringProp><stringProp name="HTTPSampler.method">GET</stringProp>
+          <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
+          <elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"/></elementProp>
+        </HTTPSamplerProxy>
+        <hashTree></hashTree>
+        </hashTree>
+      </hashTree>
+    </hashTree>
+  </hashTree>
+</jmeterTestPlan>
