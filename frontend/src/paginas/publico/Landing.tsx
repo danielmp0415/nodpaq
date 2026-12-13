@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Link, Navigate } from "react-router";
 import acuerdo from "../../assets/landing/acuerdo.webp";
-import paquete from "../../assets/landing/paquete.webp";
 import pedido from "../../assets/landing/pedido.webp";
 import camionFrente from "../../assets/landing/camion-frente.webp";
 import carreteraVacia from "../../assets/landing/carretera-vacia.webp";
@@ -10,6 +9,7 @@ import hero from "../../assets/landing/hero.webp";
 import tormenta from "../../assets/landing/tormenta.webp";
 import { Logo } from "../../componentes/Logo";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
+import { Consolidacion } from "./Consolidacion";
 import estilos from "./Landing.module.css";
 
 const DATOS_PROBLEMA = [
@@ -130,7 +130,7 @@ function Pasos() {
         <Paso paso={{ n: 1, titulo: "Crea tu pedido", texto: "Origen, destino, peso, volumen y fecha de recogida. Todo en una sola pantalla.",
           children: <img className={estilos.foto} src={pedido} alt="Un dispensador de cinta sobre una caja de cartón sellada, lista para enviar" loading="lazy" /> }} />
         <Paso paso={{ n: 2, titulo: "Lo juntamos con otros pedidos", texto: "El motor busca la ruta compartida más barata entre camiones con espacio y fecha compatible.",
-          children: <img className={estilos.foto} src={paquete} alt="Un repartidor acomoda cajas de varios envíos dentro de un camión" loading="lazy" /> }} />
+          children: <Consolidacion /> }} />
         <Paso paso={{ n: 3, titulo: "Pagas solo tu parte", texto: "El costo de la ruta se reparte por ton-km entre los pedidos que la comparten. Cada cliente paga por lo que envía, no por el camión completo.",
           children: <img className={estilos.foto} src={acuerdo} alt="Dos personas se dan la mano al cerrar un acuerdo" loading="lazy" /> }} />
       </ol>

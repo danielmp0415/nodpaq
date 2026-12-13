@@ -1,0 +1,42 @@
+/* Mismo tamaño y radio que las fotos de los pasos, para que la alternancia no se rompa. */
+.diagrama { display: grid; place-items: center; width: 100%; height: 480px; padding: var(--space-24); border-radius: var(--radio-foto, 20px); background: var(--color-base-papel); }
+.diagrama svg { width: 100%; height: 100%; overflow: visible; font-family: var(--font-sans); }
+
+.etiqueta { font-size: 18px; font-weight: 500; fill: var(--color-neutral-700); }
+.cifra { font-weight: 700; fill: var(--color-neutral-900); }
+.lema { font-size: 24px; font-weight: 600; fill: var(--color-neutral-900); letter-spacing: -0.01em; }
+.punto { fill: var(--color-base-blanco); stroke: var(--color-neutral-900); stroke-width: 3; }
+.carga { fill: var(--color-base-blanco); stroke: var(--color-neutral-900); stroke-width: 3; }
+.chasis { stroke: var(--color-neutral-900); stroke-width: 4; stroke-linecap: round; }
+.ruta { fill: none; stroke: var(--color-marca-rojo-700); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.parada circle { fill: var(--color-base-blanco); stroke: var(--color-marca-rojo-700); stroke-width: 4; }
+.parada text { font-size: 15px; font-weight: 700; fill: var(--color-marca-rojo-700); }
+
+/* Línea de tiempo (4.6 s, una vez): cada caja viaja de su cliente al camión, su tramo llena la
+   barra, aparece el 92 %, se dibuja la ruta, se marcan las entregas y cierra el lema.
+   El estado sin animar es el final, así que con «reducir movimiento» se ve el diagrama completo. */
+.caja, .tramo, .parada { transform-box: fill-box; }
+.caja { animation: viaje 800ms cubic-bezier(0.6, 0, 0.3, 1) both; animation-delay: calc(300ms + var(--i) * 550ms); }
+.tramo { transform-origin: left center; animation: llenar 400ms ease-out both; animation-delay: calc(1000ms + var(--i) * 550ms); }
+.cifra { animation: aparecer 400ms ease-out 2400ms both; }
+.ruta { animation: trazar 1400ms ease-in-out 2600ms both; }
+.parada { transform-origin: center; animation: marcar 380ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both; animation-delay: calc(2950ms + var(--i) * 420ms); }
+.lema { animation: aparecer 500ms ease-out 4100ms both; }
+
+/* En pausa hasta que el diagrama entra en pantalla. */
+.diagrama :is(.caja, .tramo, .cifra, .ruta, .parada, .lema) { animation-play-state: paused; }
+.activo :is(.caja, .tramo, .cifra, .ruta, .parada, .lema) { animation-play-state: running; }
+
+@keyframes viaje { from { transform: translate(var(--dx), var(--dy)); } to { transform: none; } }
+@keyframes llenar { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes trazar { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes marcar { from { opacity: 0; transform: scale(0.3); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .diagrama :is(.caja, .tramo, .cifra, .ruta, .parada, .lema) { animation: none; }
+}
+
+@media (max-width: 767px) {
+  .diagrama { height: auto; aspect-ratio: 4 / 3; padding: var(--space-8, 8px); }
+}
