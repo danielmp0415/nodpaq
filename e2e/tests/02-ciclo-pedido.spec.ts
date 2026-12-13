@@ -47,16 +47,16 @@ test("E2E-41 el cliente imprime una etiqueta por bulto, en térmica o en hoja ca
   await page.getByRole("link", { name: "Etiquetas" }).click();
   const etiquetas = page.getByRole("list", { name: "Etiquetas" }).getByRole("listitem");
   await expect(etiquetas).toHaveCount(CARGA.bultos);
-  await expect(etiquetas.last()).toContainText(`BULTO 6 DE 6${codigoPedido(s.b)}`);
+  await expect(etiquetas.last()).toContainText(`${codigoPedido(s.b)}Bulto 6 de 6`);
   expect(await paginasImpresas(page)).toBe(6); // una por página, sin hojas en blanco
   await page.getByLabel("Formato").selectOption({ label: "Hoja carta (4 por hoja)" });
   expect(await paginasImpresas(page)).toBe(2);
 
-  // El peor caso (direcciones de 200 caracteres y 67 etiquetas) cabe sin recortes ni una hoja en blanco al final.
+  // El peor caso (direcciones de 200 caracteres en mayúsculas y 67 etiquetas) cabe sin recortes ni una hoja en blanco al final.
   await page.route(`${API}/pedidos/${s.b}`, async (r) => {
     const respuesta = await r.fetch();
     const pedido = (await respuesta.json()) as { origen: object; destino: object };
-    const direccion = "Avenida Circunvalación, nave industrial 14, ".repeat(5).slice(0, 200);
+    const direccion = "AVENIDA CIRCUNVALACIÓN, NAVE INDUSTRIAL 14, ".repeat(5).slice(0, 200);
     await r.fulfill({ response: respuesta, json: { ...pedido, bultos: 67, origen: { ...pedido.origen, direccion }, destino: { ...pedido.destino, direccion } } });
   });
   await page.reload();

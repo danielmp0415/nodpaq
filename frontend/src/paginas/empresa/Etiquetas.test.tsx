@@ -18,9 +18,10 @@ describe("Etiquetas del pedido", () => {
     const todas = await etiquetas();
     expect(todas).toHaveLength(3);
     const segunda = within(todas[1]);
-    for (const texto of ["BULTO 2 DE 3", "PED-0148", "Distribuidora Ozama", "Villa Mella, Santo Domingo Norte", "Calle del Sol 5, Santiago", "Vie 20 nov 2026 · Total 800 kg · 3 m³"]) {
+    for (const texto of ["Bulto 2 de 3", "PED-0148", "Distribuidora Ozama", "Villa Mella, Santo Domingo Norte", "Calle del Sol 5, Santiago", "Vie 20 nov 2026", "800 kg", "3 m³"]) {
       expect(segunda.getByText(texto)).toBeTruthy();
     }
+    expect(segunda.getByRole("img", { name: "FullRoad" })).toBeTruthy();
     expect(document.body.textContent).not.toContain("123456");
   });
 
@@ -41,7 +42,7 @@ describe("Etiquetas del pedido", () => {
     await userEvent.selectOptions(screen.getByLabelText("Bultos"), "201 a 205");
     const ultimas = await etiquetas();
     expect(ultimas).toHaveLength(5);
-    expect(within(ultimas[4]).getByText("BULTO 205 DE 205")).toBeTruthy();
+    expect(within(ultimas[4]).getByText("Bulto 205 de 205")).toBeTruthy();
   });
 
   it.each(["ENTREGADO", "CANCELADO"] as const)("un pedido %s ya no tiene etiquetas", async (estado) => {

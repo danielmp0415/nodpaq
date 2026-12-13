@@ -7,7 +7,7 @@ papeles y baja el riesgo de entregar un bulto a otro cliente.
 
 **Qué se construye**
 - Pestaña «Etiquetas» en el detalle del pedido, solo para la empresa cliente y hasta que el pedido se entregue o se cancele.
-- Una etiqueta por bulto, con vista previa: `BULTO n DE N`, código del pedido, empresa, dirección de entrega, dirección de
+- Una etiqueta por bulto, con vista previa: logo de FullRoad, `Bulto n de N`, código del pedido, empresa, dirección de entrega, dirección de
   recogida, fecha de recogida, peso y volumen.
 - Dos formatos: térmica de 100 × 150 mm (una por página) y hoja carta (4 por hoja).
 - El conductor ve la cantidad de bultos junto a la carga, en la parada actual y al confirmar la entrega

@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { PedidoDTO } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import campo from "../../componentes/Campo.module.css";
+import { Logo } from "../../componentes/Logo";
 import { codigoPedido, fechaLarga, kg, m3 } from "../../lib/formato";
 import { useSesion } from "../../sesion/sesion";
 import { admiteEtiquetas, usePedido } from "./DetallePedido";
@@ -18,21 +19,29 @@ const LARGA = 80; // caracteres: desde aquí la dirección (hasta 200) va más p
 
 // Sin el código de entrega (es la prueba de quién recibe) ni la placa (la ruta puede cambiar de camión).
 function Etiqueta({ p, empresa, bulto }: { p: PedidoDTO; empresa: string; bulto: number }) {
+  const datos = [["Recogida", fechaLarga(p.fechaRecogida)], ["Peso total", kg(p.pesoKg)], ["Volumen total", m3(p.volumenM3)]];
   return (
     <li className={estilos.etiqueta}>
-      <p className={estilos.arriba}><strong>FullRoad</strong><strong>{`BULTO ${bulto} DE ${p.bultos}`}</strong></p>
-      <p className={estilos.codigo}>{codigoPedido(p.id)}</p>
-      <p className={estilos.empresa}>{empresa}</p>
+      <div className={estilos.arriba}>
+        <Logo className={estilos.logo} />
+        <p className={estilos.empresa}>{empresa}</p>
+      </div>
+      <div className={estilos.marco}>
+        <p className={estilos.codigo}>{codigoPedido(p.id)}</p>
+        <p className={estilos.bulto}>{`Bulto ${bulto} de ${p.bultos}`}</p>
+      </div>
+      <div className={estilos.origen}>
+        <p className={estilos.rotulo}>Recoger en</p>
+        <p className={estilos.recogida}>{p.origen.direccion}</p>
+      </div>
       <div className={estilos.destino}>
-        <p className={estilos.rotulo}>ENTREGAR EN</p>
+        <p className={estilos.rotulo}>Entregar en</p>
         <p className={`${estilos.direccion} ${p.destino.direccion.length > LARGA ? estilos.larga : ""}`}>{p.destino.direccion}</p>
         <p>{p.destino.provincia}</p>
       </div>
-      <div>
-        <p className={estilos.rotulo}>RECOGER EN</p>
-        <p className={estilos.origen}>{p.origen.direccion}</p>
-      </div>
-      <p className={estilos.abajo}>{`${fechaLarga(p.fechaRecogida)} · Total ${kg(p.pesoKg)} · ${m3(p.volumenM3)}`}</p>
+      <dl className={estilos.datos}>
+        {datos.map(([rotulo, valor]) => <div key={rotulo}><dt className={estilos.rotulo}>{rotulo}</dt><dd>{valor}</dd></div>)}
+      </dl>
     </li>
   );
 }
