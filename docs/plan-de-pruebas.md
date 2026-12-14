@@ -227,7 +227,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 - Mide 10 logins (RNF-01) y 10 pedidos del mismo día y zona (RNF-02). Los pedidos se consolidan en una ruta que crece; los que entran a una ruta que ya tenía 5 o más paradas son la medición de inserción (RNF-03).
 - Corre Lighthouse en el login (escritorio y móvil), la lista de pedidos, la creación de pedido y las rutas del conductor (lista y detalle, en móvil), con la sesión iniciada. Falla si una pantalla termina redirigida al login.
 - Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más.
-- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla: es la evidencia.
+- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla. La evidencia del 2026-12-09 está en [`reportes-lighthouse/`](reportes-lighthouse/).
 
 **Simulación comparativa, CP-11** (`cd e2e && npm run simulacion`, unos 20 s; corre también en `verificar.sh`):
 
