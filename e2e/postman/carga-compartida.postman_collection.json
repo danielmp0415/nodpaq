@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Carga compartida — API",
-    "description": "Pruebas de API de caja negra (plan de pruebas, WBS 1.6.3). Corre en orden: los logins guardan los tokens y el ciclo del pedido guarda pedidoId. Usa las cuentas de los datos semilla (clave demo1234). Con `cd e2e && npm run postman` corre contra un backend aislado con la BD recién sembrada; en la app de Postman, elige el entorno «Docker local».",
+    "description": "Pruebas de API de caja negra (plan de pruebas, WBS 1.6.3). Corre en orden: los logins sacan el token de Set-Cookie, las demás peticiones lo mandan como Bearer y el ciclo del pedido guarda pedidoId. Usa las cuentas de los datos semilla (clave demo1234). Con `cd e2e && npm run postman` corre contra un backend aislado con la BD recién sembrada; en la app de Postman, elige el entorno «Docker local».",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -103,8 +103,10 @@
                   "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
                   "pm.test(\"entra como ADMIN_CLIENTE\", () => pm.expect(r.rol).to.eql(\"ADMIN_CLIENTE\"));",
-                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
-                  "pm.collectionVariables.set(\"tokenEmpresa\", r.token);"
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") ?? \"\";",
+                  "const token = /^sesion(?:_\\d+)?=([\\w-]+\\.[\\w-]+\\.[\\w-]+);/.exec(cookie)?.[1] ?? \"\";",
+                  "pm.test(\"envía el JWT en una cookie HttpOnly y no en el JSON\", () => { pm.expect(token).to.not.eql(\"\"); pm.expect(cookie).to.include(\"HttpOnly\"); pm.expect(r).to.not.have.property(\"token\"); });",
+                  "pm.collectionVariables.set(\"tokenEmpresa\", token);"
                 ]
               }
             }
@@ -149,8 +151,10 @@
                   "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
                   "pm.test(\"entra como CLIENTE\", () => pm.expect(r.rol).to.eql(\"CLIENTE\"));",
-                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
-                  "pm.collectionVariables.set(\"tokenCliente\", r.token);"
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") ?? \"\";",
+                  "const token = /^sesion(?:_\\d+)?=([\\w-]+\\.[\\w-]+\\.[\\w-]+);/.exec(cookie)?.[1] ?? \"\";",
+                  "pm.test(\"envía el JWT en una cookie HttpOnly y no en el JSON\", () => { pm.expect(token).to.not.eql(\"\"); pm.expect(cookie).to.include(\"HttpOnly\"); pm.expect(r).to.not.have.property(\"token\"); });",
+                  "pm.collectionVariables.set(\"tokenCliente\", token);"
                 ]
               }
             }
@@ -195,8 +199,10 @@
                   "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
                   "pm.test(\"entra como ADMIN_TRANSPORTISTA\", () => pm.expect(r.rol).to.eql(\"ADMIN_TRANSPORTISTA\"));",
-                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
-                  "pm.collectionVariables.set(\"tokenTransportista\", r.token);"
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") ?? \"\";",
+                  "const token = /^sesion(?:_\\d+)?=([\\w-]+\\.[\\w-]+\\.[\\w-]+);/.exec(cookie)?.[1] ?? \"\";",
+                  "pm.test(\"envía el JWT en una cookie HttpOnly y no en el JSON\", () => { pm.expect(token).to.not.eql(\"\"); pm.expect(cookie).to.include(\"HttpOnly\"); pm.expect(r).to.not.have.property(\"token\"); });",
+                  "pm.collectionVariables.set(\"tokenTransportista\", token);"
                 ]
               }
             }
@@ -241,8 +247,10 @@
                   "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
                   "pm.test(\"entra como CONDUCTOR\", () => pm.expect(r.rol).to.eql(\"CONDUCTOR\"));",
-                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
-                  "pm.collectionVariables.set(\"tokenConductor\", r.token);"
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") ?? \"\";",
+                  "const token = /^sesion(?:_\\d+)?=([\\w-]+\\.[\\w-]+\\.[\\w-]+);/.exec(cookie)?.[1] ?? \"\";",
+                  "pm.test(\"envía el JWT en una cookie HttpOnly y no en el JSON\", () => { pm.expect(token).to.not.eql(\"\"); pm.expect(cookie).to.include(\"HttpOnly\"); pm.expect(r).to.not.have.property(\"token\"); });",
+                  "pm.collectionVariables.set(\"tokenConductor\", token);"
                 ]
               }
             }
@@ -287,8 +295,10 @@
                   "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
                   "pm.test(\"entra como ADMIN_PLATAFORMA\", () => pm.expect(r.rol).to.eql(\"ADMIN_PLATAFORMA\"));",
-                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
-                  "pm.collectionVariables.set(\"tokenPlataforma\", r.token);"
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") ?? \"\";",
+                  "const token = /^sesion(?:_\\d+)?=([\\w-]+\\.[\\w-]+\\.[\\w-]+);/.exec(cookie)?.[1] ?? \"\";",
+                  "pm.test(\"envía el JWT en una cookie HttpOnly y no en el JSON\", () => { pm.expect(token).to.not.eql(\"\"); pm.expect(cookie).to.include(\"HttpOnly\"); pm.expect(r).to.not.have.property(\"token\"); });",
+                  "pm.collectionVariables.set(\"tokenPlataforma\", token);"
                 ]
               }
             }
@@ -333,8 +343,10 @@
                   "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
                   "pm.test(\"entra como ADMIN_CLIENTE\", () => pm.expect(r.rol).to.eql(\"ADMIN_CLIENTE\"));",
-                  "pm.test(\"devuelve un token JWT\", () => pm.expect(r.token).to.match(/^[\\w-]+\\.[\\w-]+\\.[\\w-]+$/));",
-                  "pm.collectionVariables.set(\"tokenOtraEmpresa\", r.token);"
+                  "const cookie = pm.response.headers.get(\"Set-Cookie\") ?? \"\";",
+                  "const token = /^sesion(?:_\\d+)?=([\\w-]+\\.[\\w-]+\\.[\\w-]+);/.exec(cookie)?.[1] ?? \"\";",
+                  "pm.test(\"envía el JWT en una cookie HttpOnly y no en el JSON\", () => { pm.expect(token).to.not.eql(\"\"); pm.expect(cookie).to.include(\"HttpOnly\"); pm.expect(r).to.not.have.property(\"token\"); });",
+                  "pm.collectionVariables.set(\"tokenOtraEmpresa\", token);"
                 ]
               }
             }
@@ -414,6 +426,9 @@
         },
         {
           "name": "Perfil sin token",
+          "protocolProfileBehavior": {
+            "disableCookies": true
+          },
           "event": [
             {
               "listen": "test",

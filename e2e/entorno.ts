@@ -6,12 +6,19 @@ import { join, resolve } from "node:path";
 // <POSTGRES_DB>_e2e que preparar-bd.ts recrea con los datos semilla. No toca la BD ni los puertos de desarrollo.
 const raiz = resolve(import.meta.dirname, "..");
 if (existsSync(join(raiz, ".env"))) process.loadEnvFile(join(raiz, ".env"));
-const { POSTGRES_USER = "", POSTGRES_PASSWORD = "", POSTGRES_DB = "" } = process.env;
+const { POSTGRES_USER = "", POSTGRES_PASSWORD = "", POSTGRES_DB = "", POSTGRES_PORT = "5432" } = process.env;
 const cred = `${encodeURIComponent(POSTGRES_USER)}:${encodeURIComponent(POSTGRES_PASSWORD)}`;
-process.env.E2E_DATABASE_URL = `postgresql://${cred}@localhost:5432/${POSTGRES_DB}_e2e`;
+process.env.E2E_DATABASE_URL = `postgresql://${cred}@localhost:${POSTGRES_PORT}/${POSTGRES_DB}_e2e`;
 
 export const API = "http://localhost:3100";
 export const WEB = "http://localhost:5174";
+/** El JWT de un login: viene en la cookie `sesion_<puerto>`, no en el JSON. */
+export function tokenDe(r: Response): string {
+  const token = r.headers.getSetCookie().map((c) => /^sesion(?:_\d+)?=([^;]+)/.exec(c)?.[1]).find(Boolean);
+  if (!token) throw new Error(`La respuesta (${r.status}) no trae la cookie de sesión`);
+  return token;
+}
+
 export const DIR_BACKEND = join(raiz, "backend");
 
 /** Recrea la BD e2e y levanta el backend (correr con cwd en backend/). */

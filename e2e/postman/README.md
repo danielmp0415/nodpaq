@@ -34,7 +34,7 @@ Por eso la colección no puede usar las variables `{{$random...}}` ni datos de u
 2. Levanta el sistema de desarrollo: `./scripts/desarrollo/levantar.sh` (API en http://localhost:3000).
 3. Arriba a la derecha, elige el entorno **Docker local**.
 4. En la colección, **Run** → **Run Carga compartida — API**. Las peticiones dependen del orden: los logins guardan los
-   tokens y "Crear pedido" guarda `pedidoId`. Si corres una sola petición suelta, corre antes los logins.
+   tokens (los sacan de la cabecera `Set-Cookie`) y "Crear pedido" guarda `pedidoId`. Si corres una sola petición suelta, corre antes los logins.
 5. Para la evidencia: captura el resumen del Runner (peticiones y pruebas en verde) y alguna petición abierta con su
    pestaña **Test Results**.
 

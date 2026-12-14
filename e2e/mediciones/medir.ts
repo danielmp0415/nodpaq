@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { chromium, type BrowserContext } from "@playwright/test";
 import lighthouse, { type Flags } from "lighthouse";
 import escritorio from "lighthouse/core/config/desktop-config.js";
-import { API, COMANDO_BACKEND, DIR_BACKEND, entornoBackend, WEB } from "../entorno";
+import { API, COMANDO_BACKEND, DIR_BACKEND, entornoBackend, tokenDe, WEB } from "../entorno";
 
 // Mediciones no funcionales (plan de pruebas, sección 7): tiempos de login (RNF-01), de creación de pedido (RNF-02)
 // y de inserción en rutas de 5 o más paradas (RNF-03), y Lighthouse en las pantallas del plan.
@@ -42,16 +42,19 @@ async function cronometrar<T>(fn: () => Promise<T>): Promise<{ ms: number; valor
   return { ms: performance.now() - t0, valor };
 }
 
-async function llamar<T>(metodo: string, ruta: string, token?: string, cuerpo?: unknown): Promise<{ status: number; body: T }> {
-  const r = await fetch(API + ruta, {
+const pedir = (metodo: string, ruta: string, token?: string, cuerpo?: unknown): Promise<Response> =>
+  fetch(API + ruta, {
     method: metodo,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
   });
+
+async function llamar<T>(metodo: string, ruta: string, token?: string, cuerpo?: unknown): Promise<{ status: number; body: T }> {
+  const r = await pedir(metodo, ruta, token, cuerpo);
   return { status: r.status, body: (await r.json()) as T };
 }
 
-const login = async (correo: string) => (await llamar<{ token: string }>("POST", "/auth/login", undefined, { email: correo, password: CLAVE })).body.token;
+const login = async (correo: string) => tokenDe(await pedir("POST", "/auth/login", undefined, { email: correo, password: CLAVE }));
 
 /** RNF-01: 10 logins; cada medición incluye la respuesta completa (lo que muestra DevTools → Network). */
 async function medirLogin(): Promise<Stats> {
@@ -104,11 +107,16 @@ const PANTALLAS: Pantalla[] = [
 ];
 type Puntajes = Record<string, number>;
 
-/** La sesión vive en localStorage: se deja el token en el perfil del navegador y Lighthouse no lo borra. */
-async function prepararSesion(ctx: BrowserContext, token: string | null): Promise<void> {
+/** Entra por la API con las cookies del navegador y deja el rol guardado, como la app; Lighthouse no los borra. */
+async function prepararSesion(ctx: BrowserContext, correo: string | null): Promise<void> {
   const page = ctx.pages()[0] ?? (await ctx.newPage());
   await page.goto(`${WEB}/login`);
-  await page.evaluate((t) => (t ? localStorage.setItem("token", t) : localStorage.clear()), token);
+  await ctx.clearCookies();
+  await page.evaluate(() => localStorage.clear());
+  if (!correo) return;
+  const r = await ctx.request.post(`${API}/auth/login`, { data: { email: correo, password: CLAVE } });
+  const { rol } = (await r.json()) as { rol: string };
+  await page.evaluate((x) => localStorage.setItem("rol", x), rol);
 }
 
 async function auditar(p: Pantalla): Promise<Puntajes> {
@@ -125,12 +133,11 @@ async function medirLighthouse(): Promise<Record<string, Puntajes>> {
   const perfil = join(tmpdir(), "carga-medicion-perfil");
   rmSync(perfil, { recursive: true, force: true });
   const ctx = await chromium.launchPersistentContext(perfil, { headless: true, args: [`--remote-debugging-port=${PUERTO_CDP}`] });
-  const tokens = { empresa: await login(CUENTAS.empresa), conductor: await login(CUENTAS.conductor) };
-  const [primera] = (await llamar<{ id: number }[]>("GET", "/rutas", tokens.conductor)).body;
+  const [primera] = (await llamar<{ id: number }[]>("GET", "/rutas", await login(CUENTAS.conductor))).body;
   const res: Record<string, Puntajes> = {};
   try {
     for (const p of PANTALLAS) {
-      await prepararSesion(ctx, p.cuenta ? tokens[p.cuenta] : null);
+      await prepararSesion(ctx, p.cuenta ? CUENTAS[p.cuenta] : null);
       res[p.nombre] = await auditar({ ...p, ruta: p.ruta.replace(":primera", String(primera.id)) });
       console.log(p.nombre, res[p.nombre]);
     }

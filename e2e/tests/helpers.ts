@@ -1,4 +1,5 @@
 import { devices, expect, type Browser, type Page } from "@playwright/test";
+import { tokenDe } from "../entorno";
 
 export const API = "http://localhost:3100";
 const MAILPIT = "http://localhost:8025/api/v1";
@@ -69,7 +70,7 @@ export async function correo(para: string, asunto: string | RegExp): Promise<str
 export async function token(correo: string, clave = CLAVE_DEMO): Promise<string> {
   const r = await fetch(`${API}/auth/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: correo, password: clave }) });
   expect(r.status).toBe(200);
-  return ((await r.json()) as { token: string }).token;
+  return tokenDe(r);
 }
 
 /** GET a la API con el token de `correo`. */
