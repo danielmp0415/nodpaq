@@ -56,7 +56,7 @@ p=(docker compose -p carga-pruebas -f docker-compose.prod.yml --env-file .env.pr
 
 ## Paso 3. Seguridad con OWASP ZAP
 
-- [ ] **Escaneo pasivo:**
+- [x] **Escaneo pasivo:**
 
 ```bash
 mkdir -p reportes-zap
@@ -64,13 +64,11 @@ docker run --rm -v "$PWD/reportes-zap:/zap/wrk" zaproxy/zap-stable \
   zap-baseline.py -t http://host.docker.internal:8180 -j -r zap-baseline.html
 ```
 
-- [ ] **Escaneo activo con sesión:** importar en ZAP la colección de `e2e/postman/`, agregar la cabecera
+- [x] **Escaneo activo con sesión** (se usó una lista OpenAPI con todos los endpoints, no solo los de Postman): importarla en ZAP, agregar la cabecera
       `Authorization: Bearer <token>` y correr el *Active Scan* con un usuario de cada rol. El token dura 8 h.
 - [ ] **Casos SEC-01 a SEC-11** del plan de pruebas, con Burp Suite o la colección de Postman.
-- [ ] Corregir cada alerta, o justificarla por escrito.
-- [ ] Actualizar el plan de pruebas: el comando apunta a `5173` y debe apuntar a `8180`; anotar los resultados en la sección 11.
-
-**Se espera** una alerta Media por la CSP, que hoy solo trae `frame-ancestors 'none'`. Al ampliarla hay que permitir Google Maps.
+- [x] Corregir cada alerta, o justificarla por escrito.
+- [x] Actualizar el plan de pruebas y anotar los resultados en las secciones 7.1 y 11.
 
 **Listo cuando:** 0 alertas Altas, las demás corregidas o justificadas, y 11 de 11 casos SEC pasan.
 

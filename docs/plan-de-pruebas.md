@@ -29,7 +29,7 @@ Demostrar que el MVP cumple los requerimientos funcionales (RF-01 a RF-08) y no 
 | 1.6.3 | Funcionales / E2E | Flujos completos de punta a punta en el navegador, con el conductor en un teléfono | **Playwright** + Mailpit (sección 6) | Automático (`e2e/`), también en la CI | Hecho |
 | 1.6.3 | API de caja negra | Endpoints del sistema levantado: contrato, códigos de error, permisos por rol | **Postman** + Newman | Automático (`e2e/postman/`, `npm run postman`), también en la CI | Hecho |
 | 1.6.4 | No funcionales | Rendimiento, confiabilidad, móvil y accesibilidad (RNF) | Tests automáticos + **Lighthouse** + mediciones (sección 7) | Mixto | Parcial |
-| 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y pruebas manuales de ataque (sección 7.1) | **OWASP ZAP** (automático) + **Burp Suite Community** (manual) | Contra Docker en local, nunca contra un servidor ajeno | Pendiente |
+| 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y pruebas manuales de ataque (sección 7.1) | **OWASP ZAP** (automático) + **Burp Suite Community** (manual) | Contra Docker en local, nunca contra un servidor ajeno | Parcial: falta Burp Suite |
 | 1.6.5 | Usabilidad | Facilidad de uso con usuarios reales | Tareas guiadas + cuestionario SUS (sección 8) | Manual, 5 participantes | Pendiente |
 | 1.6.6 | Validación técnica del diseño | Arquitectura, modelo de datos y separación de módulos | Revisión + tests de esquema y alcance | Mixto | Hecho |
 | 1.6.7 | Corrección de defectos | Registro y cierre de fallos | GitHub (rama `fix/*` + PR + CI) | Continuo | Hecho |
@@ -257,13 +257,30 @@ Todas se hacen contra el sistema en local (`localhost`), nunca contra un servido
 
 **OWASP ZAP**, escaneo automático:
 
-1. **Baseline (pasivo) del frontend y la API.** Comando: `docker run --rm --network host zaproxy/zap-stable zap-baseline.py -t http://localhost:5173 -r zap-baseline.html`.
+1. **Baseline (pasivo) del frontend.** Contra una copia desechable de producción en el puerto 8180 ([cómo levantarla](superpowers/plans/2026-12-13-produccion-seguridad-carga.md)), nunca contra `carga-prod`. Comando: `docker run --rm -v "$PWD/reportes-zap:/zap/wrk" zaproxy/zap-stable zap-baseline.py -t http://host.docker.internal:8180 -j -r zap-baseline.html`.
 2. **Escaneo activo autenticado de la API.**
    - Se importa la colección de Postman o la lista de endpoints.
    - Se agrega la cabecera `Authorization: Bearer <token>` de un usuario de cada rol, porque la API usa un token JWT.
    - Se corre el *Active Scan*.
 
-Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se justifica por escrito (por ejemplo, la cabecera CSP del servidor de desarrollo de Vite).
+Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se justifica por escrito.
+
+**Resultado (2026-12-13).** Pasivo del frontend y activo de la API con 6 perfiles: anónimo y un usuario de cada rol.
+
+| Alerta | Riesgo | Qué se hizo |
+|---|---|---|
+| nginx 1.31.7 con vulnerabilidades conocidas | Alta | Corregida: nginx 1.31.11. Ya no muestra su versión |
+| CSP incompleta (4 alertas) | Media | Corregida: nonce distinto en cada respuesta, sin `unsafe-inline` |
+| Faltan `Permissions-Policy`, `Cross-Origin-Opener-Policy` y `Cross-Origin-Resource-Policy` | Baja | Corregidas en `frontend/nginx.conf` |
+| *SQL Injection* en cotizar y en registrar empresa | Alta | **Falso positivo.** ZAP comparó una respuesta normal con un 429 del límite de intentos. Repetido a mano sin el límite: en la cotización, las condiciones verdadera y falsa dan el mismo precio y `pg_sleep(5)` no la retrasa; el registro rechaza ambos correos con 400. Todo el SQL va parametrizado |
+| *Path Traversal* en el perfil, sucursales y camiones | Alta, confianza baja | **Falso positivo.** El valor enviado se guarda como texto; ninguno de esos campos se usa para abrir archivos |
+| Google Fonts sin verificación de integridad (SRI) | Media | Justificada: Google cambia ese archivo según el navegador y no se puede fijar su hash |
+| Sitio solo por HTTP | Media | Justificada: la prueba es en local. En un servidor, Caddy pone HTTPS |
+| Falta `Cross-Origin-Embedder-Policy` | Baja | Justificada: puede bloquear los mapas y las fuentes de Google |
+| Script guardado que vuelve en el JSON | Baja, confianza baja | Justificada: la API responde JSON, React lo muestra como texto y la CSP bloquea scripts inyectados |
+
+- **Límites de la prueba:** aunque se vaciaban los contadores cada 2 s, 8.367 peticiones recibieron 429, casi todas en cotizar, registro, login y recuperar clave. Esos endpoints quedaron menos probados.
+- **Pendiente, encontrado en los registros del servidor y no por ZAP:** 20 respuestas 500. Un texto con un carácter nulo (`\u0000`), o un nombre de sucursal que termina en `\`, llega hasta PostgreSQL y lo rechaza. No expone ni daña datos, pero debería responder 400.
 
 **Burp Suite Community**, pruebas manuales dirigidas con Proxy y Repeater:
 
@@ -355,7 +372,7 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 |---|---|
 | No funcionales (sección 7) | Login 0,13 s promedio y 0,19 s máximo · Pedido 0,08 s y 0,17 s · Inserción en ruta de 5 o más paradas 0,07 s y 0,12 s (sin Google, línea recta; la ruta llegó a 20 paradas) · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 92 (falta `robots.txt`). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-13; consolidado frente a individual en el mismo camión). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 88,2 % a 68,1 %. 60: −34,2 %, −34,1 %, de 89,5 % a 68,3 %. 120: −44,8 %, −44,9 %, de 91,7 % a 70,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −11,3 %, −22,4 % y −27,4 %. Cumple con otras 9 semillas (ver 11.1) |
-| OWASP ZAP | Alertas: Altas __ · Medias __ · Bajas __ (corregidas o justificadas: __) |
+| OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Pendiente: 20 respuestas 500 por caracteres no válidos |
 | Burp Suite (SEC-01 a SEC-11) | __ de 11 pasan |
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
 
