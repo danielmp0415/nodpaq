@@ -1,0 +1,415 @@
+# Diccionario de datos
+
+Base de datos PostgreSQL de la plataforma, en tercera forma normal. Generado el 2026-12-14 desde `information_schema` de la base
+creada por [`db/init/01_plataforma_logistica_3FN.sql`](../db/init/01_plataforma_logistica_3FN.sql) más los cambios de
+[`db/cambios/`](../db/cambios/). Si el esquema cambia, este documento se actualiza en el mismo PR.
+
+**24 tablas y 222 columnas.** Convenciones: cada columna lleva el nombre de su tabla como sufijo; los
+identificadores son enteros autoincrementales salvo `vehiculo` (placa) y `parada` (clave compuesta); los montos van en pesos
+dominicanos (RD$) y las fechas en hora local de Santo Domingo. Llaves: **PK** primaria, **FK** foránea, **UQ** valor único.
+
+## Catálogos
+
+### `tipo_usuario`
+
+Roles de usuario: administrador de empresa, operador de sucursal, administrador de transportista, conductor y administrador de la plataforma.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_tipo_usuario` | INTEGER | No | autoincremental | PK | Identificador |
+| `nombre_tipo_usuario` | VARCHAR(50) | No |  | UQ | Nombre del rol |
+| `descripcion_tipo_usuario` | VARCHAR(150) | Sí |  |  | Descripción |
+
+### `tipo_incidencia`
+
+Tipos de incidencia que puede reportar un conductor: retraso, avería del vehículo, carga dañada, dirección incorrecta y destinatario ausente.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_tipo_incidencia` | INTEGER | No | autoincremental | PK | Identificador |
+| `nombre_tipo_incidencia` | VARCHAR(60) | No |  | UQ | Nombre |
+| `descripcion_tipo_incidencia` | VARCHAR(150) | Sí |  |  | Descripción |
+
+## Clientes y sucursales
+
+### `cliente`
+
+Empresa que envía carga (generadora de carga). Es la unidad de aislamiento de datos entre empresas.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_cliente` | INTEGER | No | autoincremental | PK | Identificador |
+| `razon_social_cliente` | VARCHAR(150) | No |  |  | Razón social |
+| `nombre_comercial_cliente` | VARCHAR(150) | Sí |  |  | Nombre comercial |
+| `rnc_cliente` | VARCHAR(11) | No |  | UQ | RNC de la empresa (9 u 11 dígitos), único |
+| `nombre_contacto_cliente` | VARCHAR(100) | Sí |  |  | Nombre de contacto |
+| `correo_cliente` | VARCHAR(120) | Sí |  |  | Correo electrónico |
+| `estado_cliente` | VARCHAR(20) | No | 'ACTIVO' |  | ACTIVO o INACTIVO |
+| `fecha_registro_cliente` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de registro |
+
+### `sucursal`
+
+Punto de recogida de una empresa. Una empresa tiene una sucursal principal y puede tener más.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_sucursal` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_cliente_sucursal` | INTEGER | No |  | FK → cliente | Referencia a `cliente` |
+| `nombre_sucursal` | VARCHAR(100) | No |  |  | Nombre |
+| `provincia_sucursal` | VARCHAR(80) | No |  |  | Provincia |
+| `municipio_sucursal` | VARCHAR(80) | Sí |  |  | Municipio |
+| `direccion_recogida_sucursal` | VARCHAR(200) | No |  |  | Dirección de recogida |
+| `latitud_sucursal` | DECIMAL(9,6) | Sí |  |  | Latitud |
+| `longitud_sucursal` | DECIMAL(9,6) | Sí |  |  | Longitud |
+| `es_principal_sucursal` | BOOLEAN | No | false |  | Indica si es la sucursal principal de la empresa |
+| `estado_sucursal` | VARCHAR(20) | No |  |  | ACTIVA |
+| `fecha_creacion_sucursal` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de creación |
+
+## Transportistas, conductores y vehículos
+
+### `transportista`
+
+Empresa de transporte que aporta camiones y conductores. Opera solo después de que la plataforma la aprueba.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_transportista` | INTEGER | No | autoincremental | PK | Identificador |
+| `razon_social_transportista` | VARCHAR(150) | No |  |  | Razón social |
+| `rnc_transportista` | VARCHAR(11) | No |  | UQ | RNC del transportista, único |
+| `nombre_contacto_transportista` | VARCHAR(100) | Sí |  |  | Nombre de contacto |
+| `correo_transportista` | VARCHAR(120) | Sí |  |  | Correo electrónico |
+| `provincia_transportista` | VARCHAR(80) | Sí |  |  | Provincia |
+| `direccion_transportista` | VARCHAR(200) | Sí |  |  | Dirección |
+| `calificacion_transportista` | DECIMAL(3,2) | Sí |  |  | Promedio de las calificaciones recibidas (1 a 5) |
+| `banco_transportista` | VARCHAR(60) | Sí |  |  | Banco |
+| `tipo_cuenta_transportista` | VARCHAR(10) | Sí |  |  | AHORRO o CORRIENTE |
+| `cuenta_bancaria_transportista` | VARCHAR(30) | Sí |  |  | Número de la cuenta donde recibe las liquidaciones |
+| `titular_cuenta_transportista` | VARCHAR(100) | Sí |  |  | Titular de la cuenta |
+| `estado_transportista` | VARCHAR(20) | No |  |  | PENDIENTE, APROBADO o RECHAZADO (lo decide la plataforma) |
+| `fecha_registro_transportista` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de registro |
+
+### `conductor`
+
+Chofer de un transportista. Puede tener una cuenta de usuario para la aplicación del conductor.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_conductor` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_transportista_conductor` | INTEGER | No |  | FK → transportista | Referencia a `transportista` |
+| `nombre_conductor` | VARCHAR(100) | No |  |  | Nombre |
+| `cedula_conductor` | VARCHAR(13) | No |  | UQ | Cédula de identidad, única |
+| `fecha_nacimiento_conductor` | DATE | Sí |  |  | Fecha de nacimiento |
+| `licencia_conducir_conductor` | VARCHAR(20) | No |  |  | Licencia de conducir |
+
+### `vehiculo`
+
+Camión de un transportista, con su capacidad y su costo por kilómetro.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `placa_vehiculo` | VARCHAR(10) | No |  | PK | Placa del camión (clave primaria) |
+| `id_transportista_vehiculo` | INTEGER | No |  | FK → transportista | Referencia a `transportista` |
+| `alto_vehiculo` | DECIMAL(6,2) | Sí |  |  | Alto de la caja, en metros |
+| `ancho_vehiculo` | DECIMAL(6,2) | Sí |  |  | Ancho de la caja, en metros |
+| `profundidad_vehiculo` | DECIMAL(6,2) | Sí |  |  | Profundidad de la caja, en metros |
+| `capacidad_peso_kg_vehiculo` | DECIMAL(10,2) | No |  |  | Peso máximo que admite, en kg |
+| `capacidad_volumen_m3_vehiculo` | DECIMAL(10,2) | No |  |  | Volumen máximo que admite, en m³ |
+| `poliza_seguro_vehiculo` | VARCHAR(30) | Sí |  |  | Póliza del seguro |
+| `vencimiento_poliza_vehiculo` | DATE | Sí |  |  | Fecha de vencimiento de la póliza |
+| `costo_km_vehiculo` | DECIMAL(10,2) | No |  |  | Costo por kilómetro (RD$); base del costo de la ruta (RF-04.1) |
+
+## Usuarios y acceso
+
+### `usuario_cliente`
+
+Cuenta de una persona de una empresa: administrador de la empresa u operador de una sucursal.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_usuario_cliente` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_cliente_usuario` | INTEGER | No |  | FK → cliente | Referencia a `cliente` |
+| `id_tipo_usuario_cliente` | INTEGER | No |  | FK → tipo_usuario | Referencia a `tipo_usuario` |
+| `id_sucursal_usuario` | INTEGER | Sí |  | FK → sucursal | Sucursal del operador; nula para el administrador de la empresa |
+| `nombre_usuario_cliente` | VARCHAR(100) | No |  |  | Nombre |
+| `correo_usuario_cliente` | VARCHAR(120) | No |  | UQ | Correo electrónico |
+| `telefono_cliente` | VARCHAR(15) | Sí |  |  | Teléfono |
+| `usuario_cliente` | VARCHAR(50) | No |  | UQ | Usuario |
+| `clave_cliente` | VARCHAR(255) | No |  |  | Hash bcrypt de la contraseña |
+| `estado_usuario_cliente` | VARCHAR(20) | No |  |  | ACTIVO o INACTIVO |
+| `dos_pasos_activo_usuario_cliente` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
+| `version_sesion_usuario_cliente` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
+
+### `usuario_conductor`
+
+Cuenta del lado transportista: su administrador o un conductor (vinculado a `conductor`).
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_usuario_transportista` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_transportista_usuario` | INTEGER | No |  | FK → transportista | Referencia a `transportista` |
+| `id_tipo_usuario_transportista` | INTEGER | No |  | FK → tipo_usuario | Referencia a `tipo_usuario` |
+| `nombre_usuario_transportista` | VARCHAR(100) | No |  |  | Nombre |
+| `correo_usuario_transportista` | VARCHAR(120) | No |  | UQ | Correo electrónico |
+| `telefono_transportista` | VARCHAR(15) | Sí |  |  | Teléfono |
+| `usuario_transportista` | VARCHAR(50) | No |  | UQ | Usuario |
+| `clave_transportista` | VARCHAR(255) | No |  |  | Hash bcrypt de la contraseña |
+| `estado_usuario_transportista` | VARCHAR(20) | No |  |  | ACTIVO o INACTIVO |
+| `dos_pasos_activo_usuario_transportista` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
+| `version_sesion_usuario_transportista` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
+| `id_conductor_transportista` | INTEGER | Sí |  | FK → conductor, UQ | Conductor vinculado; nulo para el administrador del transportista (relación 1 : 0..1) |
+
+### `usuario_admin`
+
+Cuenta de la plataforma (administrador del sistema).
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_admin_sistema` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_tipo_usuario_admin_sistema` | INTEGER | No |  | FK → tipo_usuario | Referencia a `tipo_usuario` |
+| `nombre_admin_sistema` | VARCHAR(100) | No |  |  | Nombre |
+| `correo_admin_sistema` | VARCHAR(120) | No |  | UQ | Correo electrónico |
+| `telefono_admin_sistema` | VARCHAR(15) | Sí |  |  | Teléfono |
+| `usuario_admin_sistema` | VARCHAR(50) | No |  | UQ | Usuario |
+| `clave_admin_sistema` | VARCHAR(255) | No |  |  | Hash bcrypt de la contraseña |
+| `estado_admin_sistema` | VARCHAR(20) | No |  |  | ACTIVO o INACTIVO |
+| `fecha_registro_admin_sistema` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de registro |
+| `dos_pasos_activo_admin_sistema` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
+| `version_sesion_admin_sistema` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
+
+### `codigo_verificacion`
+
+Códigos de un solo uso enviados por correo: inicio de sesión en dos pasos, recuperar la clave y recordar un dispositivo. Se guarda solo su hash.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_codigo` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_usuario_cliente_codigo` | INTEGER | Sí |  | FK → usuario_cliente | Dueño del código si es usuario de empresa (exactamente uno de los tres dueños no es nulo) |
+| `id_usuario_transportista_codigo` | INTEGER | Sí |  | FK → usuario_conductor | Dueño del código si es usuario de transportista |
+| `id_admin_codigo` | INTEGER | Sí |  | FK → usuario_admin | Dueño del código si es administrador de la plataforma |
+| `proposito_codigo` | VARCHAR(20) | No |  |  | LOGIN_2FA, RECUPERAR_CLAVE o DISPOSITIVO |
+| `codigo_hash_codigo` | VARCHAR(255) | No |  |  | Hash del código; el código en claro solo viaja en el correo |
+| `correo_destino_codigo` | VARCHAR(120) | No |  |  | Correo al que se envió el código |
+| `fecha_creacion_codigo` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de creación |
+| `fecha_expiracion_codigo` | TIMESTAMP | No |  |  | Fecha de expiración |
+| `fecha_uso_codigo` | TIMESTAMP | Sí |  |  | Cuándo se usó; nulo mientras no se use |
+| `intentos_codigo` | SMALLINT | No | 0 |  | Intentos fallidos; al llegar al máximo el código deja de servir |
+
+### `limite_peticion`
+
+Contadores de los límites de peticiones (antiabuso) por IP, correo o empresa. Sobreviven a los reinicios del servidor.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `clave_limite` | VARCHAR(200) | No |  | PK | Limitador y sujeto: «<limitador>:<ip, correo o empresa>» |
+| `cuenta_limite` | INTEGER | No |  |  | Peticiones hechas en la ventana vigente |
+| `desde_limite` | TIMESTAMP | No |  |  | Inicio de la ventana vigente |
+
+## Rutas y pedidos
+
+### `ruta`
+
+Viaje de un camión con un conductor en una fecha. Agrupa los pedidos consolidados y acumula su peso, volumen y costo.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_ruta` | INTEGER | No | autoincremental | PK | Identificador |
+| `placa_vehiculo_ruta` | VARCHAR(10) | No |  | FK → vehiculo | Referencia a `vehiculo` |
+| `id_conductor_ruta` | INTEGER | No |  | FK → conductor | Referencia a `conductor` |
+| `origen_provincia_ruta` | VARCHAR(80) | No |  |  | Provincia de la primera recogida |
+| `destino_provincia_ruta` | VARCHAR(80) | No |  |  | Provincia de la última entrega |
+| `fecha_salida_ruta` | TIMESTAMP | No |  |  | Fecha de salida |
+| `fecha_llegada_estimada_ruta` | TIMESTAMP | No |  |  | Fecha de llegada estimada |
+| `fecha_llegada_real_ruta` | TIMESTAMP | Sí |  |  | Fecha de llegada real |
+| `peso_ocupado_kg_ruta` | DECIMAL(10,2) | No | 0 |  | Suma del peso de sus pedidos, en kg; nunca supera la capacidad del camión |
+| `volumen_ocupado_m3_ruta` | DECIMAL(10,2) | No | 0 |  | Suma del volumen de sus pedidos, en m³; nunca supera la capacidad del camión |
+| `tarifa_kg_ruta` | DECIMAL(10,2) | No |  |  | Tarifa por kg con la que se reparte el costo de la ruta |
+| `tarifa_m3_ruta` | DECIMAL(10,2) | No |  |  | Tarifa por m³ con la que se reparte el costo de la ruta |
+| `distancia_km_ruta` | DECIMAL(10,2) | Sí |  |  | Distancia total del recorrido, en km |
+| `costo_total_ruta` | DECIMAL(12,2) | No | 0 |  | Distancia × costo por km del camión (RD$) |
+| `estado_ruta` | VARCHAR(20) | No |  |  | ABIERTA (consolidando), PROGRAMADA, EN_CURSO, COMPLETADA o CANCELADA |
+
+### `solicitud`
+
+Pedido de envío de una empresa: origen, destino, carga, fecha de recogida y precio. Se asigna a una ruta al consolidar.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_solicitud` | INTEGER | No | autoincremental | PK | Identificador |
+| `origen_provincia_solicitud` | VARCHAR(80) | No |  |  | Provincia de origen |
+| `id_usuario_cliente_solicitud` | INTEGER | No |  | FK → usuario_cliente | Referencia a `usuario_cliente` |
+| `origen_direccion_solicitud` | VARCHAR(200) | No |  |  | Dirección de origen |
+| `id_ruta_solicitud` | INTEGER | Sí |  | FK → ruta | Ruta donde se consolidó; nula mientras está pendiente |
+| `fecha_creacion_solicitud` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de creación |
+| `origen_latitud_solicitud` | DECIMAL(9,6) | Sí |  |  | Latitud de origen |
+| `origen_longitud_solicitud` | DECIMAL(9,6) | Sí |  |  | Longitud de origen |
+| `destino_provincia_solicitud` | VARCHAR(80) | No |  |  | Provincia de destino |
+| `destino_direccion_solicitud` | VARCHAR(200) | No |  |  | Dirección de destino |
+| `destino_latitud_solicitud` | DECIMAL(9,6) | Sí |  |  | Latitud de destino |
+| `destino_longitud_solicitud` | DECIMAL(9,6) | Sí |  |  | Longitud de destino |
+| `fecha_recogida_solicitud` | DATE | No |  |  | Día de recogida elegido por la empresa |
+| `fecha_entrega_requerida_solicitud` | DATE | No |  |  | Día límite de entrega |
+| `descripcion_carga_solicitud` | VARCHAR(255) | Sí |  |  | Descripción de la carga |
+| `tipo_mercancia_solicitud` | VARCHAR(50) | Sí |  |  | Tipo de mercancía |
+| `peso_kg_solicitud` | DECIMAL(10,2) | No |  |  | Peso de la carga, en kg |
+| `volumen_m3_solicitud` | DECIMAL(10,2) | No |  |  | Volumen de la carga, en m³ |
+| `cantidad_bultos_solicitud` | INTEGER | No |  |  | Número de bultos; se imprime una etiqueta por bulto |
+| `valor_declarado_solicitud` | DECIMAL(12,2) | Sí |  |  | Valor declarado de la mercancía (RD$) |
+| `requiere_refrigeracion_solicitud` | BOOLEAN | No | false |  | Requiere refrigeración |
+| `instrucciones_especiales_solicitud` | VARCHAR(255) | Sí |  |  | Instrucciones especiales |
+| `distancia_compartida_km_solicitud` | DECIMAL(10,2) | Sí |  |  | Kilómetros de la ruta que le tocan a este pedido |
+| `precio_cotizado_solicitud` | DECIMAL(12,2) | Sí |  |  | Precio consolidado; tope: el precio individual (RF-04.2) |
+| `precio_individual_solicitud` | DECIMAL(12,2) | Sí |  |  | Lo que costaría enviarlo solo; base para mostrar el ahorro |
+| `ventana_inicio_solicitud` | TIMESTAMP | Sí |  |  | Inicio de la ventana garantizada de recogida (hora elegida ± VENTANA_HORAS) |
+| `ventana_fin_solicitud` | TIMESTAMP | Sí |  |  | Fin de la ventana garantizada de recogida |
+| `estado_solicitud` | VARCHAR(20) | No |  |  | PENDIENTE, ASIGNADO, PROGRAMADO, EN_TRANSITO, ENTREGADO o CANCELADO |
+
+### `parada`
+
+Recogida o entrega de un pedido dentro de su ruta, con su orden y sus horas estimada y real.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_solicitud_parada` | INTEGER | No |  | FK → solicitud, PK | Pedido de la parada (parte de la clave primaria) |
+| `tipo_parada` | VARCHAR(10) | No |  | PK | RECOGIDA o ENTREGA (parte de la clave primaria) |
+| `orden_parada` | SMALLINT | No |  |  | Posición de la parada en el recorrido de la ruta |
+| `hora_estimada_parada` | TIMESTAMP | Sí |  |  | Hora estimada; se calcula al cerrar la ruta |
+| `hora_real_parada` | TIMESTAMP | Sí |  |  | Hora en que el conductor marcó la parada |
+
+## Entrega, calificación y notificaciones
+
+### `confirmacion_entrega`
+
+Prueba de entrega de un pedido: quién recibió y si llegaron todos los bultos.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_confirmacion_entrega` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_solicitud_confirmacion` | INTEGER | No |  | FK → solicitud, UQ | Pedido entregado (relación 1 : 0..1) |
+| `recibido_por_confirmacion` | VARCHAR(100) | No |  |  | Nombre de quien recibió |
+| `bultos_completos_confirmacion` | BOOLEAN | No |  |  | Si llegaron todos los bultos |
+| `nota_confirmacion` | VARCHAR(255) | Sí |  |  | Nota |
+| `fecha_confirmacion` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha |
+
+### `foto_entrega`
+
+Foto tomada por el conductor como evidencia de la entrega.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_foto_entrega` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_confirmacion_foto` | INTEGER | No |  | FK → confirmacion_entrega | Referencia a `confirmacion_entrega` |
+| `ruta_archivo_foto` | VARCHAR(255) | No |  |  | Nombre del archivo en el volumen de fotos del servidor |
+| `tipo_foto` | VARCHAR(30) | Sí |  |  | Tipo MIME de la imagen |
+| `tamano_bytes_foto` | INTEGER | Sí |  |  | Tamaño del archivo, en bytes |
+| `fecha_subida_foto` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de subida |
+
+### `calificacion`
+
+Evaluación del cliente a un pedido entregado (conductor y servicio, de 1 a 5). Una por pedido, no editable.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_calificacion` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_solicitud_calificacion` | INTEGER | No |  | FK → solicitud, UQ | Pedido calificado (relación 1 : 0..1) |
+| `id_conductor_calificacion` | INTEGER | No |  | FK → conductor | Conductor que lo entregó; se guarda porque el de la ruta puede cambiar |
+| `nota_conductor_calificacion` | SMALLINT | No |  |  | Nota al conductor, de 1 a 5 |
+| `nota_servicio_calificacion` | SMALLINT | No |  |  | Nota al servicio, de 1 a 5 |
+| `comentario_calificacion` | VARCHAR(500) | Sí |  |  | Comentario |
+| `fecha_calificacion` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha |
+
+### `notificacion`
+
+Avisos enviados a la empresa sobre su pedido (recordatorio, recogida, entrega, incidencia, cambio de camión).
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_notificacion` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_solicitud_notificacion` | INTEGER | No |  | FK → solicitud | Referencia a `solicitud` |
+| `tipo_notificacion` | VARCHAR(30) | No |  |  | RECORDATORIO_RECOGIDA, RECOGIDA, ENTREGA, INCIDENCIA o CAMBIO_CAMION |
+| `mensaje_notificacion` | VARCHAR(255) | No |  |  | Mensaje |
+| `fecha_envio_notificacion` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de envío |
+| `leida_notificacion` | BOOLEAN | No | false |  | Leída |
+
+## Facturación, pagos y liquidaciones
+
+### `tarjeta`
+
+Tarjetas guardadas de una empresa. Solo marca, últimos 4 dígitos y el token de la pasarela; nunca el número completo ni el CVV.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_tarjeta` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_cliente_tarjeta` | INTEGER | No |  | FK → cliente | Referencia a `cliente` |
+| `marca_tarjeta` | VARCHAR(20) | No |  |  | Marca |
+| `ultimos4_tarjeta` | CHAR(4) | No |  |  | Últimos 4 dígitos, para mostrarla |
+| `mes_vencimiento_tarjeta` | SMALLINT | No |  |  | Mes de vencimiento |
+| `anio_vencimiento_tarjeta` | SMALLINT | No |  |  | Año de vencimiento |
+| `titular_tarjeta` | VARCHAR(100) | No |  |  | Titular |
+| `token_pasarela_tarjeta` | VARCHAR(64) | No |  |  | Token que entrega la pasarela; con él se cobra sin guardar el número |
+| `es_predeterminada_tarjeta` | BOOLEAN | No | false |  | A lo sumo una predeterminada por empresa (índice único parcial) |
+| `fecha_registro_tarjeta` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de registro |
+
+### `factura`
+
+Factura de un pedido, con subtotal, ITBIS (18 %) y total.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `num_factura` | INTEGER | No | autoincremental | PK | Número de la factura (clave primaria) |
+| `fecha_emision_factura` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de emisión |
+| `subtotal_factura` | DECIMAL(12,2) | No |  |  | Subtotal |
+| `itbis_factura` | DECIMAL(12,2) | No |  |  | ITBIS (18 % del subtotal) |
+| `total_factura` | DECIMAL(12,2) | No |  |  | Total |
+| `estado_factura` | VARCHAR(20) | No |  |  | EMITIDA, PENDIENTE_PAGO, PAGADA o ANULADA |
+| `id_solicitud_factura` | INTEGER | No |  | FK → solicitud, UQ | Pedido facturado (relación 1 : 0..1) |
+
+### `pago`
+
+Cobro de una factura con tarjeta (pasarela simulada).
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_pago` | INTEGER | No | autoincremental | PK | Identificador |
+| `num_factura_pago` | INTEGER | No |  | FK → factura, UQ | Factura pagada (relación 1 : 0..1) |
+| `fecha_pago` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha |
+| `monto_pago` | DECIMAL(12,2) | No |  |  | Monto |
+| `metodo_pago` | VARCHAR(30) | No |  |  | Marca y últimos 4 dígitos de la tarjeta usada |
+| `referencia_pago` | VARCHAR(50) | Sí |  |  | Referencia que devuelve la pasarela |
+| `estado_pago` | VARCHAR(20) | No |  |  | APROBADO o RECHAZADO |
+
+### `liquidacion`
+
+Pago al transportista por una ruta completada: monto bruto, comisión de la plataforma (10 %) y neto.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_liquidacion` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_ruta_liquidacion` | INTEGER | No |  | FK → ruta, UQ | Ruta liquidada (relación 1 : 0..1) |
+| `monto_bruto_liquidacion` | DECIMAL(12,2) | No |  |  | Monto bruto |
+| `comision_liquidacion` | DECIMAL(12,2) | No |  |  | Comisión de la plataforma (10 % del bruto) |
+| `monto_neto_liquidacion` | DECIMAL(12,2) | No |  |  | Bruto menos la comisión: lo que recibe el transportista |
+| `fecha_liquidacion` | TIMESTAMP | Sí |  |  | Fecha de la transferencia; nula mientras está pendiente |
+| `referencia_liquidacion` | VARCHAR(50) | Sí |  |  | Referencia de la transferencia; varias liquidaciones pueden compartirla |
+| `estado_liquidacion` | VARCHAR(20) | No |  |  | PENDIENTE o PAGADA |
+| `id_transportista_liquidacion` | INTEGER | No |  | FK → transportista | Referencia a `transportista` |
+
+## Incidencias
+
+### `incidencia`
+
+Problema reportado durante una ruta. Puede requerir reasignar el pedido a otro camión.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_incidencia` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_tipo_incidencia` | INTEGER | No |  | FK → tipo_incidencia | Referencia a `tipo_incidencia` |
+| `id_solicitud_incidencia` | INTEGER | Sí |  | FK → solicitud | Pedido afectado, si aplica |
+| `id_admin_incidencia` | INTEGER | Sí |  | FK → usuario_admin | Administrador de la plataforma que la atiende |
+| `detalle_incidencia` | VARCHAR(500) | No |  |  | Detalle |
+| `requiere_reasignacion_incidencia` | BOOLEAN | No | false |  | Si el pedido debe pasar a otro camión |
+| `latitud_incidencia` | DECIMAL(9,6) | Sí |  |  | Latitud donde se reportó |
+| `longitud_incidencia` | DECIMAL(9,6) | Sí |  |  | Longitud donde se reportó |
+| `fecha_reporte_incidencia` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha del reporte |
+| `estado_incidencia` | VARCHAR(20) | No |  |  | ABIERTA, EN_PROCESO o RESUELTA |
+| `fecha_resolucion_incidencia` | TIMESTAMP | Sí |  |  | Fecha de resolución |
+| `nota_resolucion_incidencia` | VARCHAR(255) | Sí |  |  | Nota de resolución |
