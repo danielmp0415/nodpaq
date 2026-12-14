@@ -79,6 +79,13 @@ docs/       requirements, plans and test plan (in Spanish)
 scripts/    start, verify and database utilities
 ```
 
+### Architecture
+
+Modular monolith: one backend with two separate modules, **Core** and **Routing**, behind nginx with PostgreSQL, all in
+Docker. Diagrams in [`docs/arquitectura.md`](docs/arquitectura.md) (Spanish). The microservices-on-AWS design is now
+future work (decision of 2026-12-14): seven separate services that keep working when one fails is a project of its own.
+See the Spanish section for details.
+
 ### Contributing
 
 Branches `feat/…`, `fix/…`, `docs/…` from `main`; everything goes in through a PR with green CI.
@@ -160,6 +167,22 @@ e2e/        pruebas Playwright de punta a punta
 docs/       requerimientos, planes y plan de pruebas
 scripts/    levantar, verificar y utilidades de BD
 ```
+
+### Arquitectura
+
+Monolito modular: un solo backend con dos módulos separados, **Core** (empresas, usuarios, pedidos, pagos) y **Ruteo**
+(consolidación, distancias, precios), detrás de nginx y con PostgreSQL, todo en Docker. Diagramas, UML y modelo de
+seguridad en [`docs/arquitectura.md`](docs/arquitectura.md); el modelo de datos, en
+[`docs/diccionario-de-datos.md`](docs/diccionario-de-datos.md).
+
+> **Cambio de alcance (14/12/2026): microservicios y AWS pasan a trabajo futuro.** El Word planteaba diseñar la plataforma
+> completa como siete microservicios desplegados en AWS. Se decidió no construirla en este proyecto: serían siete
+> aplicaciones separadas, y lograr que cada parte siga funcionando aunque otra se caiga (colas, reintentos, datos repartidos
+> entre servicios) es un proyecto en sí mismo. La plataforma se queda como monolito modular en un servidor con Docker. Los
+> diagramas de microservicios y de AWS no se borraron: quedan en `docs/arquitectura.md` (secciones 2 y 5) como hoja de ruta,
+> y el monolito ya tiene las fronteras para separarlos sin reescribirlo. Pendiente: aprobarlo con el asesor y registrarlo
+> como solicitud de cambio en el Word (4.5.1, 4.5.4, 6.2.2, el objetivo específico de la arquitectura y el Anexo 10.10). Plan
+> en [`docs/superpowers/plans/2026-12-14-cierre-cronograma.md`](docs/superpowers/plans/2026-12-14-cierre-cronograma.md).
 
 ### Contribuir
 
