@@ -30,8 +30,9 @@ const incluir = { _count: { select: { usuarios: true } } };
 
 // shortcut: unicidad comprobada en código, no con índice; dos altas simultáneas con el mismo nombre podrían colarse.
 async function exigirNombreLibre(empresaId: number, nombre: string, exceptoId?: number): Promise<void> {
+  const literal = nombre.replace(/[\\%_]/g, "\\$&"); // "insensitive" compara con ILIKE: sin escapar serían comodines
   const repetida = await prisma.sucursal.findFirst({
-    where: { empresaId, nombre: { equals: nombre, mode: "insensitive" }, ...(exceptoId ? { id: { not: exceptoId } } : {}) },
+    where: { empresaId, nombre: { equals: literal, mode: "insensitive" }, ...(exceptoId ? { id: { not: exceptoId } } : {}) },
   });
   if (repetida) throw new AppError(409, "Ya existe una sucursal con ese nombre");
 }

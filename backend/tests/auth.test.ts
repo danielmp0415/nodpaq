@@ -191,13 +191,16 @@ describe("requireAuth", () => {
     expect((await ok()).status).toBe(401);
   });
 
-  it("rechaza otro algoritmo y payload malformado", async () => {
+  it("SEC-08: rechaza sin firma, vencido, otro algoritmo y payload malformado", async () => {
     const admin = await crearUsuario("ADMIN_PLATAFORMA");
     const base = { id: admin.id, tabla: "admin", rol: "ADMIN_PLATAFORMA", version: 0, clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
     const firmar = (p: object, algorithm: jwt.Algorithm = "HS256") => jwt.sign(p, config.jwtSecret, { algorithm });
     const status = async (t: string) => (await request(prot).get("/cualquiera").set(auth(t))).status;
     expect(await status(firmar(base))).toBe(200);
     expect(await status(firmar(base, "HS512"))).toBe(401);
+    expect(await status(jwt.sign(base, "", { algorithm: "none" }))).toBe(401);
+    expect(await status(firmar({ ...base, exp: Math.floor(Date.now() / 1000) - 1 }))).toBe(401);
+    expect(await status(firmar(base).replace(/\.[^.]+$/, ".firma-falsa"))).toBe(401);
     expect(await status(firmar({ ...base, version: "0" }))).toBe(401);
     expect(await status(firmar({ ...base, tabla: "otra" }))).toBe(401);
     expect(await status(firmar({ ...base, rol: "ROOT" }))).toBe(401);

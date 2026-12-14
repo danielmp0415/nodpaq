@@ -1,5 +1,14 @@
 import { z } from "zod";
 
+/** PostgreSQL no guarda el carácter nulo: sin este control, un texto que lo trae acaba en un 500. */
+export const sinNulo = (t: string) => !t.includes("\0");
+
+/** Para express.json: un cuerpo con un carácter nulo en cualquier texto se rechaza con 400. */
+export function rechazarNulos(_clave: string, valor: unknown): unknown {
+  if (typeof valor === "string" && !sinNulo(valor)) throw new SyntaxError("Carácter nulo en el cuerpo");
+  return valor;
+}
+
 /** Id numérico de un parámetro de ruta (/:id); uno inválido da -1 para que la búsqueda no encuentre nada. */
 export const idParam = (v: unknown) => z.coerce.number().int().positive().catch(-1).parse(v);
 

@@ -57,6 +57,14 @@ const paradas = (rutaId: number) =>
   prisma.paradaRuta.findMany({ where: { pedido: { rutaId } }, orderBy: { orden: "asc" }, select: { pedidoId: true, tipo: true, orden: true, horaEstimada: true } });
 
 describe("POST /pedidos", () => {
+  it("SEC-04: el precio, el estado y la sucursal que mande el cliente se ignoran", async () => {
+    await flota();
+    const r = await post(nuevoPedido({ precioCotizado: 1, precioIndividual: 1, estado: "ENTREGADO", rutaId: 999, sucursalId: 999 }));
+    expect(r.status).toBe(201);
+    expect(r.body.pedido).toMatchObject({ estado: "ASIGNADO", sucursal: { id: cliente.sucursalId } });
+    expect(r.body.pedido.precioCotizado).toBeCloseTo((await kmDirecto()) * 5000, 2);
+  });
+
   it("primer pedido crea ruta nueva y paga el 100% del costo", async () => {
     await flota();
     const r = await post(nuevoPedido({ descripcion: "Cajas" }));

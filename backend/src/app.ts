@@ -14,6 +14,7 @@ import { operadoresRouter } from "./core/usuarios/operadores.routes.js";
 import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
 import { panelRouter } from "./core/panel/panel.routes.js";
 import { manejadorErrores } from "./http/errores.js";
+import { rechazarNulos } from "./http/validacion.js";
 import { adminRouter } from "./admin.routes.js";
 import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
 import { rutasRouter } from "./ruteo/rutas.routes.js";
@@ -39,7 +40,7 @@ export function createApp(): Express {
   app.set("trust proxy", 1);
   app.use(helmet()); // headers de seguridad (nosniff, HSTS, frameguard, sin X-Powered-By)
   app.use(cors({ origin: config.frontendUrl }));
-  app.use(express.json()); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
+  app.use(express.json({ reviver: rechazarNulos })); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
 
   app.get("/health", salud);
 

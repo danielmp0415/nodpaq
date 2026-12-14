@@ -27,6 +27,11 @@ describe("camiones", () => {
     expect((await request(app).get("/camiones").set(auth(token))).body).toEqual([r.body]);
   });
 
+  it("carácter nulo en la placa de la URL → 400", async () => {
+    const t = await crearTransportista(app);
+    expect((await request(app).patch("/camiones/A%00").set(auth(t.token)).send({ costoPorKm: 5 })).status).toBe(400);
+  });
+
   it("placa duplicada → 409; capacidad ≤ 0 o placa larga → 400; otros roles → 403", async () => {
     const { token, transportistaId } = await crearTransportista(app);
     const { placa } = await crearCamion(app, token);

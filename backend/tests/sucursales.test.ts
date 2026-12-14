@@ -19,6 +19,16 @@ describe("sucursales", () => {
     expect((await lista(token)).map((s) => s.nombre)).toEqual(["Principal", "Norte"]);
   });
 
+  it("\\, % y _ en el nombre son texto y no comodines; un carácter nulo → 400", async () => {
+    const { token } = await crearEmpresa(app);
+    const crear = async (nombre: string) => (await request(app).post("/sucursales").set(auth(token)).send({ nombre, provincia: "X", direccion: "Y" })).status;
+    for (const nombre of ["Norte\\", "%", "Princi_al"]) {
+      expect(await crear(nombre)).toBe(201);
+      expect(await crear(nombre)).toBe(409);
+    }
+    expect(await crear("Sur\0")).toBe(400);
+  });
+
   it("CLIENTE ve solo su sucursal y no puede crear → 403", async () => {
     const { token, clienteId, sucursalId } = await crearEmpresa(app);
     await crearSucursal(app, token, "Otra");

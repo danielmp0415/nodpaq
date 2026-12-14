@@ -3,6 +3,7 @@ import type { Prisma, Ruta } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
+import { sinNulo } from "../../http/validacion.js";
 import { borrarImagen, guardarImagen, rutaImagen, type Imagen } from "../../lib/archivos.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import type { Adjunto } from "../../lib/correo.js";
@@ -23,9 +24,10 @@ export const esquemaRecogida = z.object({ hechaEn }).optional();
 export const esquemaEntrega = z.object({
   hechaEn,
   codigo: z.string(),
-  recibidoPor: z.string().trim().min(1).max(100),
+  // sinNulo: con foto el cuerpo es multipart y no pasa por el control de express.json
+  recibidoPor: z.string().trim().min(1).max(100).refine(sinNulo),
   bultosCompletos: z.union([z.boolean(), z.stringbool()]), // en multipart los campos llegan como texto
-  nota: z.string().trim().max(255).optional(),
+  nota: z.string().trim().max(255).refine(sinNulo).optional(),
 });
 export type DatosEntrega = Omit<z.infer<typeof esquemaEntrega>, "hechaEn"> & { pedidoId: number; foto?: Buffer };
 

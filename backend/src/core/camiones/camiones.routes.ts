@@ -4,12 +4,13 @@ import { z } from "zod";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { AppError } from "../../http/errores.js";
+import { sinNulo } from "../../http/validacion.js";
 import { EstadoRuta } from "../estados.js";
 
 export const camionesRouter = Router();
 camionesRouter.use(requireAuth("ADMIN_TRANSPORTISTA"));
 
-const placa = z.string().transform((s) => s.replace(/\s/g, "").toUpperCase()).pipe(z.string().min(1).max(10));
+const placa = z.string().transform((s) => s.replace(/\s/g, "").toUpperCase()).pipe(z.string().min(1).max(10).refine(sinNulo));
 // Decimal(10,2): mínimo 0.01 (si no, se redondea a 0) y menor que 10^8.
 const medida = z.number().min(0.01).lt(100_000_000);
 const nuevo = z.object({ placa, capacidadVolumenM3: medida, capacidadPesoKg: medida, costoPorKm: medida }).strict();

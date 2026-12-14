@@ -272,6 +272,13 @@ describe("recogida y entrega", () => {
     expect((await entregar(id, { foto: png(Buffer.alloc(1024 * 1024)) })).status).toBe(204);
   });
 
+  it("carácter nulo en el nombre o la nota, con foto → 400 y no se entrega", async () => {
+    const { id } = await cerrado();
+    await recoger(id);
+    for (const extra of [{ recibidoPor: "Ana\0" }, { nota: "ok\0" }]) expect((await entregar(id, { foto: FOTO, ...extra })).status).toBe(400);
+    expect((await prisma.pedido.findUniqueOrThrow({ where: { id } })).estado).toBe("EN_TRANSITO");
+  });
+
   it("sin token, la entrega responde 401 antes de leer la foto", async () => {
     const r = await request(app).post("/pedidos/1/entrega").attach("foto", png(Buffer.alloc(1024)), "foto");
     expect(r.status).toBe(401);
