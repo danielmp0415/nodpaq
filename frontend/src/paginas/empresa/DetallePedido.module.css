@@ -24,15 +24,7 @@
 .ahorro { padding: var(--space-8) var(--space-12); border-radius: 4px; background: var(--color-secondary-400); color: var(--color-neutral-900); font-weight: 600; }
 .ayuda { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
 
-/* Resumen */
-.pasos { display: flex; align-items: flex-start; margin: 0; padding: 0; list-style: none; }
-.pasos li { display: flex; flex: 1; flex-direction: column; gap: 6px; font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
-.pasos li small { font: 400 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
-.poste { align-self: flex-start; padding: var(--space-4) var(--space-8); border: 1px solid var(--color-neutral-400); border-radius: 4px; background: var(--color-neutral-100); font: 700 12px/1.4 var(--font-mono); }
-.pasos li.hecho { color: var(--color-neutral-900); }
-.hecho .poste { border-color: var(--color-primary-700); background: var(--color-primary-700); color: var(--color-base-blanco); }
-.pasos li.actual { color: var(--color-neutral-900); }
-.actual .poste { border-color: var(--color-secondary-500); background: var(--color-secondary-500); color: var(--color-neutral-900); }
+/* Resumen (la línea temporal del estado está en LineaEstado.module.css) */
 .codigoEntrega { margin: 0; font: 700 49px/1.05 var(--font-mono); letter-spacing: 0.2em; color: var(--color-neutral-900); }
 .foto { max-width: 320px; border-radius: var(--radius-input); }
 
@@ -49,7 +41,6 @@
   .encabezado, .titulo { flex-wrap: wrap; gap: var(--space-8); }
   .columnas { flex-direction: column; }
   .tarjeta { padding: var(--space-16); }
-  .pasos { flex-direction: column; gap: var(--space-12); }
   .codigoEntrega { font-size: 36px; }
   .foto { max-width: 100%; }
 }

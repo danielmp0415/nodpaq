@@ -193,6 +193,9 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(await screen.findByText("SIN EFECTO")).toBeTruthy();
     expect(screen.getAllByText("CANCELADO").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
+    expect(screen.getByText("Este pedido se canceló.")).toBeTruthy();
+    expect(screen.queryByText(/Ventana garantizada de recogida/)).toBeNull();
+    expect(screen.queryByText(/previsto/)).toBeNull();
   });
 
   it("Recibo de un pedido cancelado: solo el cargo, sin ruta ni ahorro", async () => {
