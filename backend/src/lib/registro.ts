@@ -1,10 +1,14 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { config } from "../config.js";
 import { correosAdminsPlataforma } from "../core/auth/usuarios.js";
 import { enviarCorreo } from "./correo.js";
 
-// Logs en JSON (una línea por evento) para que `docker compose logs` se pueda filtrar y procesar.
+/** Datos de la petición en curso: se agregan a cada línea que se escribe mientras se atiende. */
+export const contexto = new AsyncLocalStorage<{ peticion: string; ip: string | undefined }>();
+
+// Logs en JSON (una línea por evento) para que `docker compose logs` y Loki se puedan filtrar y procesar.
 const linea = (nivel: string, mensaje: string, datos: Record<string, unknown>) =>
-  JSON.stringify({ t: new Date().toISOString(), nivel, mensaje, ...datos });
+  JSON.stringify({ t: new Date().toISOString(), nivel, mensaje, ...contexto.getStore(), ...datos });
 
 const detalle = (e: unknown) =>
   e === undefined ? {} : e instanceof Error ? { error: e.message, stack: e.stack } : { error: typeof e === "string" ? e : JSON.stringify(e) };
@@ -40,3 +44,11 @@ export function registrarError(mensaje: string, error?: unknown): void {
 }
 
 export const registrarInfo = (mensaje: string, datos: Record<string, unknown> = {}) => console.log(linea("info", mensaje, datos));
+
+type EventoSeguridad = "login_fallido" | "cuenta_bloqueada" | "codigo_2fa_fallido" | "limite_superado" | "acceso_denegado";
+
+/** Evento de seguridad (OWASP A09). Nunca lleva correos, claves ni códigos: la cuenta se identifica con `cuentaDe`. */
+export const registrarSeguridad = (evento: EventoSeguridad, datos: Record<string, unknown> = {}) =>
+  console.log(linea("aviso", "Seguridad", { evento, ...datos }));
+
+export const cuentaDe = (u?: { tabla: string; id: number } | null) => (u ? `${u.tabla}:${u.id}` : undefined);

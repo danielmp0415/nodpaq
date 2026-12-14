@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { AppError } from "../../http/errores.js";
 import { limitar } from "../../http/limite.js";
+import { cuentaDe, registrarSeguridad } from "../../lib/registro.js";
 import { email, telefono } from "../../http/validacion.js";
 import { completarLogin, iniciarSesion, registrarEmpresa, registrarTransportista } from "./auth.service.js";
 import { enviarCodigo, verificarCodigo } from "./dos-pasos.service.js";
@@ -75,7 +76,10 @@ const verificacion = z.object({ desafio, codigo: z.string().regex(/^\d{6}$/), re
 
 authRouter.post("/verificar-codigo", async (req, res) => {
   const { desafio: ref, codigo, recordar } = verificacion.parse(req.body);
-  if (!(await verificarCodigo(ref, codigo))) throw new AppError(401, "Código inválido o vencido");
+  if (!(await verificarCodigo(ref, codigo))) {
+    registrarSeguridad("codigo_2fa_fallido", { cuenta: cuentaDe(ref) });
+    throw new AppError(401, "Código inválido o vencido");
+  }
   res.json(await completarLogin(ref, recordar ?? false));
 });
 authRouter.post("/reenviar-codigo", async (req, res) => {

@@ -1,5 +1,6 @@
 import type { Request, RequestHandler } from "express";
 import { prisma } from "../db.js";
+import { registrarSeguridad } from "../lib/registro.js";
 import { AppError } from "./errores.js";
 
 // Contadores en la base de datos: sobreviven a reinicios y despliegues, y valen con varias instancias.
@@ -30,7 +31,10 @@ type Opciones = { nombre: string; max: number; ventanaMs: number; mensaje: strin
 /** Ventana fija: a partir de `max` peticiones con la misma clave (por defecto la IP) responde 429 hasta que pase `ventanaMs`. */
 export function limitar({ nombre, max, ventanaMs, mensaje, clave = (req) => req.ip ?? "" }: Opciones): RequestHandler {
   return async (req, _res, next) => {
-    if ((await contar(`${nombre}:${clave(req)}`, ventanaMs)) > max) throw new AppError(429, mensaje);
+    if ((await contar(`${nombre}:${clave(req)}`, ventanaMs)) > max) {
+      registrarSeguridad("limite_superado", { limite: nombre });
+      throw new AppError(429, mensaje);
+    }
     next();
   };
 }

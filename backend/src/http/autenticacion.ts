@@ -3,6 +3,7 @@ import { sesionDeToken } from "../core/auth/sesion.js";
 import { estadoSesion } from "../core/auth/usuarios.js";
 import { EstadoUsuario } from "../core/estados.js";
 import type { Rol } from "../core/auth/roles.js";
+import { cuentaDe, registrarSeguridad } from "../lib/registro.js";
 import { AppError } from "./errores.js";
 
 export function requireAuth(...roles: Rol[]): RequestHandler {
@@ -13,7 +14,10 @@ export function requireAuth(...roles: Rol[]): RequestHandler {
     // El token solo vale si el usuario sigue activo y no se revocaron sus sesiones.
     const vigente = await estadoSesion(usuario);
     if (!vigente || vigente.estado !== EstadoUsuario.ACTIVO || vigente.versionSesion !== usuario.version) throw new AppError(401, "No autenticado");
-    if (roles.length > 0 && !roles.includes(usuario.rol)) throw new AppError(403, "No autorizado");
+    if (roles.length > 0 && !roles.includes(usuario.rol)) {
+      registrarSeguridad("acceso_denegado", { cuenta: cuentaDe(usuario), rol: usuario.rol });
+      throw new AppError(403, "No autorizado");
+    }
     req.usuario = usuario;
     next();
   };

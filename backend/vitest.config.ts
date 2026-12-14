@@ -27,6 +27,7 @@ export default defineConfig(({ mode }) => {
     exclude: [...configDefaults.exclude, ".stryker-tmp/**"], // copias de Stryker (npm run mutacion)
     globalSetup: "tests/global-setup.ts",
     setupFiles: ["tests/setup.ts"],
+    onConsoleLog: (log) => !/"mensaje":"(Petición|Seguridad)"/.test(log), // una línea por petición taparía los fallos
     env: {
       JWT_SECRET: "test-secret",
       CODIGO_ENTREGA_SECRET: "test-secreto-entrega",

@@ -14,6 +14,7 @@ import { operadoresRouter } from "./core/usuarios/operadores.routes.js";
 import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
 import { panelRouter } from "./core/panel/panel.routes.js";
 import { manejadorErrores } from "./http/errores.js";
+import { registrarPeticiones } from "./http/peticiones.js";
 import { rechazarNulos } from "./http/validacion.js";
 import { adminRouter } from "./admin.routes.js";
 import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
@@ -38,6 +39,7 @@ export function createApp(): Express {
 
   // Un solo salto de confianza: nginx, que fija la IP del cliente (frontend/nginx.conf). Más saltos dejarían falsearla.
   app.set("trust proxy", 1);
+  app.use(registrarPeticiones);
   app.use(helmet()); // headers de seguridad (nosniff, HSTS, frameguard, sin X-Powered-By)
   app.use(cors({ origin: config.frontendUrl }));
   app.use(express.json({ reviver: rechazarNulos })); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)

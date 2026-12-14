@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
+import { cuentaDe, registrarSeguridad } from "../../lib/registro.js";
 import { EstadoSucursal, EstadoTransportista, EstadoUsuario } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
 import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
@@ -64,13 +65,18 @@ async function cuentaDeLogin(identificador: string): Promise<{ u: Encontrado | n
   return { u, cuenta: u?.correo ?? identificador };
 }
 
+function loginFallido(u: Encontrado | null): AppError {
+  registrarSeguridad("login_fallido", { cuenta: cuentaDe(u?.sesion) });
+  return credencialesInvalidas();
+}
+
 export async function iniciarSesion(identificador: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
   const { u, cuenta } = await cuentaDeLogin(identificador);
   await reservarIntento(cuenta);
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si la cuenta existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
   if (ok) await loginCorrecto(cuenta);
-  if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw credencialesInvalidas();
+  if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw loginFallido(u);
   if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
     await enviarCodigo(u.sesion);
     return { requiereCodigo: true, desafio: firmarDesafio(u.sesion) };
