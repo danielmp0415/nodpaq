@@ -60,7 +60,7 @@ De Figma **no** se implementan:
 6. **Un rol entra por URL a la sección de otro** (p. ej. un conductor escribe `/transportista/flota`) — `RutaProtegida` lo manda a su panel; y el menú de cada rol muestra solo sus enlaces. (Prueba en Tarea 2.)
 7. **Recargar en la pantalla del código de verificación** — el `desafio` vive solo en memoria: vuelve al login sin error. (Prueba en Tarea 3.)
 8. **Foto de entrega grande o subida lenta en el celular del conductor** — se reduce en el navegador a ≤ 1600 px JPEG antes de enviarla, el botón queda desactivado mientras sube y un 422 (código incorrecto) conserva la foto y lo escrito. (Prueba en Tarea 11.)
-9. **"Recordar este dispositivo" en un equipo compartido** — "Cerrar sesión" no borra el token del dispositivo (así funciona "recordar"), pero cambiar la contraseña o desactivar los dos pasos sí lo invalida en el backend; si el backend lo rechaza, el login pide el código como siempre. (Prueba en Tarea 3.)
+9. **"Recordar este dispositivo" en un equipo compartido** — "Cerrar sesión" no borra la cookie del dispositivo (así funciona "recordar"), pero cambiar la contraseña o desactivar los dos pasos sí lo invalida en el backend; si el backend lo rechaza, el login pide el código como siempre. (Prueba en Tarea 3.)
 
 ## Dependencias con el backend
 
@@ -92,8 +92,9 @@ Las pruebas del frontend simulan `fetch`, así que cada tarea se puede hacer **a
 - Produces:
   - `tipos.ts`: `Rol` (`"ADMIN_PLATAFORMA" | "ADMIN_TRANSPORTISTA" | "CONDUCTOR" | "ADMIN_CLIENTE" | "CLIENTE"`), `PerfilDTO`, `PedidoDTO`, `Evaluacion`, `Ocupacion`, `ParadaPlan`, `PlanRuta`, `FacturaDTO`, `RutaDTO`, `CamionDTO`, `Conductor`, `Sucursal`, `IncidenciaDTO`, `PanelEmpresaDTO`, `PanelPlataformaDTO`, `TransportistaRevision`, `CamionOpcion` — copiados **literalmente** del Contrato de API y de las Tareas 5–16 de `plan-backend.md` (horas y fechas como `string`).
   - `panelDeRol(rol: Rol): string` en `sesion.tsx` (`/empresa`, `/transportista`, `/conductor`, `/plataforma`).
-  - `cliente.ts`: `class ErrorApi extends Error { status: number; detalles?: unknown }`; `api<T>(ruta: string, opciones?: { metodo?: "GET" | "POST" | "PATCH"; cuerpo?: unknown; ignorar401?: boolean }): Promise<T>`; `urlConToken(ruta: string): Promise<string>` (descarga con el header y devuelve un `blob:` URL, para la foto de entrega). Usa la base `import.meta.env.VITE_API_URL` y agrega `Authorization: Bearer` si hay token. 204 → `undefined`. Error → `ErrorApi` con el campo `error` del JSON. En un 401 con token guardado (y sin `ignorar401`): borra la sesión y despacha `window.dispatchEvent(new Event("sesion-expirada"))`.
-  - `sesion.tsx`: `SesionProvider`, `useSesion(): { usuario: { rol: Rol; nombre: string; organizacion: string | null; sucursal: string | null; estadoTransportista: string | null } | null; iniciar(token: string): Promise<void>; cerrar(): void; renombrar(nombre: string): void; aviso: string | null }`. El token se guarda en `localStorage["token"]`; el rol sale del payload del JWT (`atob`, sin librería) y el nombre, la organización, la sucursal y el estado del transportista de `GET /perfil`. Al recibir `sesion-expirada`: `cerrar()` y `aviso = "Tu sesión expiró, vuelve a iniciar sesión"`.
+  - `cliente.ts`: `class ErrorApi extends Error { status: number; detalles?: unknown }`; `api<T>(ruta: string, opciones?: { metodo?: "GET" | "POST" | "PATCH"; cuerpo?: unknown; ignorar401?: boolean }): Promise<T>`; `urlConToken(ruta: string): Promise<string>` (descarga con el header y devuelve un `blob:` URL, para la foto de entrega). Usa la base `import.meta.env.VITE_API_URL` y envía las cookies (`credentials: "include"`); la app nunca ve el token. 204 → `undefined`. Error → `ErrorApi` con el campo `error` del JSON. En un 401 (sin `ignorar401`) despacha `window.dispatchEvent(new Event("sesion-expirada"))`.
+  - `sesion.tsx`: `SesionProvider`, `useSesion(): { usuario: { rol: Rol; nombre: string; organizacion: string | null; sucursal: string | null; estadoTransportista: string | null } | null; iniciar(): Promise<void>; cerrar(): void; renombrar(nombre: string): void; aviso: string | null }`. El token va en una cookie `HttpOnly` que la app no puede leer; el rol, el nombre, la organización, la sucursal y el estado del transportista salen de `GET /perfil`. En `localStorage` quedan `rol` (avisa que hay una sesión que restaurar; no autoriza nada) y, solo para el conductor, `usuario` (id, nombre y organización, para abrir sin conexión y reconocer su cola). Al restaurar, un 401 es sesión expirada; un fallo de red o un 5xx no la cierra. Al recibir `sesion-expirada`: `cerrar()` y `aviso = "Tu sesión expiró, vuelve a iniciar sesión"`.
+  - `cierre.ts`: `cerrar()` limpia lo local al instante y llama a `POST /auth/logout`. Sin conexión queda `localStorage["cierre-pendiente"]`, que se completa al abrir la app, al volver la señal o cada minuto, antes de restaurar ninguna sesión. Los cierres y los inicios de sesión van en fila (Web Locks, también entre pestañas) y un login correcto descarta el cierre pendiente: así no borra la sesión nueva.
   - `formato.ts`: `moneda(n: number): string`, `kg(n: number): string`, `m3(n: number): string`, `codigoPedido(id: number): string`, `codigoRuta(id: number): string`, `fechaCorta(iso: string): string`, `fechaLarga(iso: string): string`, `hora(iso: string): string`, `aFechaLocal(yyyyMmDd: string): Date`.
   - `useDatos<T>(cargar: () => Promise<T>, deps: unknown[]): { datos: T | null; error: string | null; cargando: boolean; recargar(): void }`.
   - `src/test/fetch.ts`: `simularApi(rutas: Record<string, { status?: number; cuerpo?: unknown }>)` — hace `vi.stubGlobal("fetch", …)` y responde según la clave `"METODO /ruta"`. Lo usan todas las pruebas de páginas. También `jwtFalso(rol: Rol): string` (JWT sin firmar con ese rol) y `perfilFalso(rol: Rol, extra?: Partial<PerfilDTO>): PerfilDTO`, más `conSesion(rol)` que deja token y perfil listos para renderizar una página ya logueado.
@@ -122,9 +123,9 @@ it("formatea como en Figma", () => {
 });
 
 // src/api/cliente.test.ts
-it("envía el token y devuelve el JSON", async () => { /* token en localStorage → header Authorization: Bearer … */ });
+it("envía las cookies, sin Authorization, y devuelve el JSON", async () => { /* credentials: "include" */ });
 it("error del backend → ErrorApi con status y mensaje", async () => { /* 409 {error:"…"} */ });
-it("401 con sesión → borra el token y emite sesion-expirada", async () => { /* … */ });
+it("401 → emite sesion-expirada", async () => { /* … */ });
 it("401 con ignorar401 → lanza ErrorApi sin cerrar la sesión", async () => { /* … */ });
 it("204 → undefined", async () => { /* … */ });
 ```
@@ -201,7 +202,7 @@ it("Modal se cierra con Esc", async () => { /* … */ });
   - `camiones.ts`: `listarCamiones(): Promise<Camion[]>`, `crearCamion(c: NuevoCamion): Promise<Camion>`, `editarCamion(id: number, c: Partial<NuevoCamion>): Promise<Camion>` (la Tarea 4 los reutiliza).
   - Rutas `/login`, `/login/codigo`, `/registro`, `/recuperar` y `/restablecer?token=…`. Después de iniciar sesión → `panelDeRol(rol)`.
 
-Login en dos pasos: `login` envía también `localStorage["dispositivo"]` si existe. Si responde `requiereCodigo`, navega a `/login/codigo` con `state: { desafio, email }`. Esa pantalla (03b): "Te enviamos un código de 6 dígitos a o••••••@dominio" (correo enmascarado), seis casillas de un dígito (3 + 3; pegar el código completo las llena todas; `inputMode="numeric"`, `autoComplete="one-time-code"` en la primera), "El código vence en 10 minutos.", la casilla "Recordar este dispositivo durante 30 días", "Verificar", "Reenviar código" (desactivado 30 s después de cada envío) y "Volver a iniciar sesión". Si se marcó recordar, el `dispositivo` de la respuesta se guarda en `localStorage["dispositivo"]`. Un 401 muestra "Código inválido o vencido" y limpia las casillas. Sin `state` (recarga) → `/login`.
+Login en dos pasos: el navegador envía solo la cookie del dispositivo recordado, si existe. Si responde `requiereCodigo`, navega a `/login/codigo` con `state: { desafio, email }`. Esa pantalla (03b): "Te enviamos un código de 6 dígitos a o••••••@dominio" (correo enmascarado), seis casillas de un dígito (3 + 3; pegar el código completo las llena todas; `inputMode="numeric"`, `autoComplete="one-time-code"` en la primera), "El código vence en 10 minutos.", la casilla "Recordar este dispositivo durante 30 días", "Verificar", "Reenviar código" (desactivado 30 s después de cada envío) y "Volver a iniciar sesión". Si se marcó recordar, el backend pone la cookie del dispositivo. Un 401 muestra "Código inválido o vencido" y limpia las casillas. Sin `state` (recarga) → `/login`.
 
 Registro: radio "Tipo de cuenta". Solo crea administradores: la cuenta de empresa queda como ADMIN_CLIENTE y la de transportista como ADMIN_TRANSPORTISTA. Los clientes de sucursal y los conductores no se registran aquí (el texto de ayuda lo dice: "¿Eres conductor o usuario de una sucursal? Pide tu acceso al administrador de tu empresa.").
 - Empresa (02c `83:39217`): nombre, RNC, teléfono, correo de contacto, tu nombre, correo y contraseña.
@@ -226,8 +227,7 @@ it("código 401 muestra 'Código inválido o vencido' y limpia el campo", async 
 it("Reenviar código llama a /auth/reenviar-codigo y se desactiva 30 s", async () => { /* vi.useFakeTimers */ });
 it("/login/codigo sin state redirige a /login", async () => { /* … */ });
 it("pegar '482917' llena las seis casillas", async () => { /* … */ });
-it("con Recordar marcado guarda el dispositivo y el siguiente login lo envía", async () => { /* … */ });
-it("Cerrar sesión no borra el dispositivo", async () => { /* … */ });
+it("con Recordar marcado se lo pide al backend y no guarda nada en el navegador", async () => { /* … */ });
 it("registro de transportista con dos camiones llama dos veces a POST /camiones", async () => { /* … */ });
 it("camión rechazado (409) entra igual y muestra el toast con la placa", async () => { /* … */ });
 it("recuperar siempre muestra 'enlace enviado' (04c)", async () => { /* … */ });
@@ -630,6 +630,6 @@ Requiere todo el backend y la semilla (plan-backend, Tarea 17). No hay código n
   9. En otra ruta, el conductor reporta "Avería del camión" pidiendo trasbordo → correos a la plataforma y a los clientes con pedidos sin entregar. `andrea.cabrera@plataformalog.do` → Incidencias → la de frenos de la ruta 6 → Reasignar pedidos al camión del conductor libre → correo de cambio de camión con la nueva hora; el conductor nuevo ve la ruta. Marcar resuelta.
   10. Panel de `maria.rodriguez@districaribe.do` (CA1) → gasto, ahorro y la tabla por sucursal; panel de `kelvin.sosa@districaribe.do` (05) → ahorro acumulado de su sucursal.
   11. Perfil → activar verificación en dos pasos → cerrar sesión → login pide el código → entrar con el código de Mailtrap marcando "Recordar este dispositivo" → cerrar sesión → el login ya no pide código → cambiar la contraseña → lo vuelve a pedir.
-  12. Borrar `localStorage.token` a mano → la siguiente acción lleva al login con el aviso de sesión expirada.
+  12. Borrar la cookie `sesion_5173` a mano (DevTools → Application → Cookies) → la siguiente acción lleva al login con el aviso de sesión expirada.
 - [ ] **Step 3: Corregir** las diferencias (en el lado que no cumpla el Contrato de API) y volver a correr `npm test` en ambos proyectos → PASS.
 - [ ] **Step 4: Commit** — `git commit -m "test: verificación de punta a punta de la demo"`

@@ -121,15 +121,16 @@ Abreviaturas de rol: `AP` = ADMIN_PLATAFORMA, `AT` = ADMIN_TRANSPORTISTA, `CO` =
 | Método | Ruta | Rol | Cuerpo / respuesta |
 |---|---|---|---|
 | GET | `/health` | — | `{status, database}` |
-| POST | `/auth/registro/empresa` | — | `{razonSocial, nombreComercial?, rnc, contacto, correoEmpresa, sucursal: {nombre, provincia, municipio?, direccion, lat?, lng?}, nombreUsuario, telefono?, email, password}` → 201 `{token, rol: "ADMIN_CLIENTE"}`; crea el cliente, su sucursal principal y el usuario Cliente Administrador en ella |
-| POST | `/auth/registro/transportista` | — | `{razonSocial, rnc, contacto, correoEmpresa, provincia, direccion, nombreUsuario, telefono?, email, password}` → 201 `{token, rol: "ADMIN_TRANSPORTISTA"}`; queda `PENDIENTE` |
-| POST | `/auth/login` | — | `{email, password, dispositivo?}` → `{token, rol}` o, con dos pasos activo y sin `dispositivo` válido, `{requiereCodigo: true, desafio}` (y envía el código por correo) |
-| POST | `/auth/verificar-codigo` | — | `{desafio, codigo, recordar?: boolean}` → `{token, rol, dispositivo?}` (`dispositivo` solo si `recordar`; vale 30 días); 401 `"Código inválido o vencido"` |
+| POST | `/auth/registro/empresa` | — | `{razonSocial, nombreComercial?, rnc, contacto, correoEmpresa, sucursal: {nombre, provincia, municipio?, direccion, lat?, lng?}, nombreUsuario, telefono?, email, password}` → 201 `{rol: "ADMIN_CLIENTE"}` + cookie de sesión; crea el cliente, su sucursal principal y el usuario Cliente Administrador en ella |
+| POST | `/auth/registro/transportista` | — | `{razonSocial, rnc, contacto, correoEmpresa, provincia, direccion, nombreUsuario, telefono?, email, password}` → 201 `{rol: "ADMIN_TRANSPORTISTA"}` + cookie de sesión; queda `PENDIENTE` |
+| POST | `/auth/login` | — | `{email, password}` → `{rol}` + cookie de sesión o, con dos pasos activo y sin una cookie de dispositivo válida, `{requiereCodigo: true, desafio}` (y envía el código por correo) |
+| POST | `/auth/verificar-codigo` | — | `{desafio, codigo, recordar?: boolean}` → `{rol}` + cookie de sesión (y la del dispositivo si `recordar`; vale 30 días); 401 `"Código inválido o vencido"` |
+| POST | `/auth/logout` | — | → 204; borra la cookie de sesión aunque el token esté vencido. No borra la del dispositivo ni cierra las sesiones de otros dispositivos |
 | POST | `/auth/reenviar-codigo` | — | `{desafio}` → 204 |
 | POST | `/auth/recuperar` | — | `{email}` → 204 |
 | POST | `/auth/restablecer` | — | `{token, password}` → 204 |
 | GET / PATCH | `/perfil` | todos | `PerfilDTO`; PATCH: `{nombre?, telefono?}` del usuario y, solo AC/AT, `organizacion: {contacto?, correo?}` (AT también `provincia?`, `direccion?`) |
-| PATCH | `/perfil/password` | todos | `{actual, nueva}` → 200 `{token}` (sesión nueva; las demás sesiones y los dispositivos recordados mueren; 401 si `actual` no coincide) |
+| PATCH | `/perfil/password` | todos | `{actual, nueva}` → 204 + cookie de sesión renovada (las demás sesiones y los dispositivos recordados mueren; 401 si `actual` no coincide) |
 | PATCH | `/perfil/dos-pasos` | todos | `{activo, password}` → 204 (401 si la clave no coincide) |
 | GET | `/sucursales` | AC, CL | `{id, nombre, provincia, municipio, direccion, lat, lng, esPrincipal, estado, usuarios, pedidosMes}[]` — AC: todas las de su empresa; CL: solo la suya |
 | POST / PATCH | `/sucursales`, `/sucursales/:id` | AC | `{nombre, provincia, municipio?, direccion, lat?, lng?}` (409 nombre repetido en la empresa) |
@@ -170,7 +171,20 @@ Tipos que consume el frontend (se definen en las tareas indicadas; el frontend l
 
 Solo para la demo (no se monta con `NODE_ENV=production`): `POST /admin/jobs/ejecutar` `{ahora?: ISO}` → `{rutasCerradas, enviadas, fallidas}`, sin autenticación.
 
-Autenticación: header `Authorization: Bearer <token>` (JWT, 8 h, payload `UsuarioSesion`). El `desafio` del login en dos pasos es otro JWT de 10 min con `proposito: "2fa"`, que `requireAuth` rechaza. Lat/lng los envía el frontend (Places Autocomplete con la clave de navegador); el backend no geocodifica.
+**Autenticación:** JWT de 8 h con payload `UsuarioSesion`. Viaja en una cookie y nunca en el JSON; `requireAuth` acepta también `Authorization: Bearer <token>` (Postman y tests) y, si llegan los dos, manda el Bearer.
+
+| Cookie | Contenido | Vence |
+|---|---|---|
+| `sesion_<puerto>` | el JWT | 8 h, igual que el JWT |
+| `dispositivo_<puerto>` | token de «Recordar este dispositivo» | 30 días |
+
+- Las dos son `HttpOnly`, `SameSite=Strict` y `Path=/`. Llevan `Secure` cuando `FRONTEND_URL` es https; en `http://localhost` no, porque Safari las descartaría.
+- El puerto es el de `FRONTEND_URL` (sin él si la dirección no lo lleva): las cookies no separan puertos, y desarrollo (5173) y producción local (8080) se cerrarían la sesión entre sí.
+- CORS permite credenciales solo a `FRONTEND_URL`.
+- **Qué protege:** un script inyectado (XSS) no puede leer el token ni llevárselo. **Qué no:** no elimina el XSS; mientras la página esté abierta, ese script puede hacer peticiones con la sesión del usuario. Contra eso están la CSP y que React escapa los textos.
+- Cerrar sesión borra la cookie, pero no invalida el JWT: una copia hecha antes vale hasta vencer o hasta que se cambie la contraseña.
+
+El `desafio` del login en dos pasos es otro JWT de 10 min con `proposito: "2fa"`, que `requireAuth` rechaza. Lat/lng los envía el frontend (Places Autocomplete con la clave de navegador); el backend no geocodifica.
 
 ---
 
@@ -350,7 +364,7 @@ it("filtroPedidos según rol", () => {
 - Produces:
   - `enviarCorreo(msg: { para: string; asunto: string; texto: string }): Promise<void>` (nodemailer con `config.smtp`; el transporte se crea una sola vez). En las pruebas se reemplaza con `vi.mock("../src/lib/correo.js")`.
   - `dos-pasos.service.ts`: `enviarCodigo(usuarioId: number): Promise<void>` — genera `crypto.randomInt(0, 1_000_000)` con 6 dígitos, guarda `sha256` en `codigoHash`, `codigoExpira = ahora + 10 min`, `codigoIntentos = 0`, y envía el correo `"Tu código de verificación: 123456"`. `verificarCodigo(usuarioId: number, codigo: string): Promise<boolean>` — compara con `crypto.timingSafeEqual`; si falla suma un intento y al 5.º borra el código; si acierta lo borra (un solo uso).
-  - `iniciarSesion` (Task 3): si `dosPasosActivo` y no trae un `dispositivo` válido, llama a `enviarCodigo` y devuelve `{ requiereCodigo: true, desafio }` (`desafio` = JWT `{ sub: id, proposito: "2fa" }`, 10 min).
+  - `iniciarSesion` (Task 3): si `dosPasosActivo` y no llega una cookie de dispositivo válida, llama a `enviarCodigo` y devuelve `{ requiereCodigo: true, desafio }` (`desafio` = JWT `{ sub: id, proposito: "2fa" }`, 10 min).
   - Dispositivos confiables: `recordarDispositivo(usuarioId, ahora): Promise<string>` — token `crypto.randomBytes(32)` en hex; en BD solo `sha256` con `expira = ahora + 30 días`. `dispositivoValido(usuarioId, token, ahora): Promise<boolean>` (hash, dueño y vencimiento). `olvidarDispositivos(usuarioId)` — se llama al cambiar o restablecer la contraseña y al desactivar los dos pasos. El navegador guarda el token en `localStorage` (`shortcut: con XSS se podría leer; si importa, pasar a cookie httpOnly con el backend en el mismo dominio`).
   - Rutas: `POST /auth/verificar-codigo`, `POST /auth/reenviar-codigo`, `POST /auth/recuperar`, `POST /auth/restablecer`, `PATCH /perfil/dos-pasos` (`requireAuth()`; pide `password` para activar **y** desactivar).
 
@@ -390,7 +404,7 @@ it("5 códigos erróneos invalidan el código aunque luego llegue el correcto", 
 it("código vencido (codigoExpira en el pasado) → 401", async () => { /* … */ });
 it("reenviar-codigo manda un código nuevo y el anterior deja de servir", async () => { /* … */ });
 it("SMTP caído al enviar el código → 502 'No pudimos enviar el código, intenta de nuevo'", async () => { /* … */ });
-it("verificar con recordar devuelve dispositivo; el siguiente login con ese dispositivo entra sin código", async () => { /* … */ });
+it("verificar con recordar envía la cookie del dispositivo; el siguiente login con ese dispositivo entra sin código", async () => { /* … */ });
 it("dispositivo vencido, de otro usuario o inventado → vuelve a pedir código", async () => { /* … */ });
 it("restablecer la contraseña y desactivar los dos pasos invalidan los dispositivos", async () => { /* … */ });
 ```

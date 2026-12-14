@@ -98,10 +98,10 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | Req. | Backend (integración) | Frontend (UI) | E2E (Playwright) |
 |---|---|---|---|
 | RF-01.1, RF-01.2 | `auth.test.ts`, `camiones.test.ts` | `paginas/publico/Registro.test.tsx` | E2E-01, E2E-02 |
-| RF-01.3 | `auth.test.ts` | `paginas/publico/Login.test.tsx`, `sesion/sesion.test.tsx` | humo, E2E-04 |
+| RF-01.3 | `auth.test.ts`, `cookies.test.ts` | `paginas/publico/Login.test.tsx`, `sesion/sesion.test.tsx`, `api/cierre.test.ts` | humo, E2E-04, E2E-42, E2E-44 |
 | RF-01.4 | `perfil.test.ts` | `paginas/Perfil.test.tsx` | E2E-29 |
 | RF-01.5 | `recuperacion.test.ts` | `paginas/publico/Recuperar.test.tsx` | E2E-05 |
-| RF-01.6 | `dos-pasos.test.ts` | `componentes/CampoCodigo.test.tsx`, `paginas/publico/Login.test.tsx` | E2E-04 |
+| RF-01.6 | `dos-pasos.test.ts`, `cookies.test.ts` | `componentes/CampoCodigo.test.tsx`, `paginas/publico/Login.test.tsx` | E2E-04, E2E-43 |
 | RF-01.7 | `sucursales.test.ts` | `paginas/empresa/Sucursales.test.tsx` | E2E-06 |
 | RF-01.8 | `alcance.test.ts`, `errores.test.ts` | `componentes/RutaProtegida.test.tsx` | E2E-06, E2E-20 |
 | RF-01.9 | `auth.test.ts` | `paginas/publico/Terminos.test.tsx` | E2E-01, E2E-27 |
@@ -163,6 +163,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `05-liquidaciones.spec.ts` | E2E-24 a E2E-26 |
 | `06-ruteo-precios.spec.ts` | E2E-30 a E2E-34 |
 | `07-consultas.spec.ts` | E2E-35 a E2E-38 |
+| `09-sesion.spec.ts` | E2E-42 a E2E-44 |
 
 **Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba que un recurso de otra empresa responda 404 y un rol sin permiso 403 (RNF-08). Se ejecuta con `cd e2e && npm run postman`, que levanta un backend aislado y corre la colección con Newman; el reporte HTML (`e2e/postman/reporte/`) sirve de evidencia. Cómo abrirla en la app de Postman: `e2e/postman/README.md`.
 
@@ -207,6 +208,9 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-37 | Cliente / Admin empresa | Consultar el historial de pedidos con cada rol | El usuario de sucursal ve solo su sucursal; el admin, toda la empresa | RF-02.3, RF-01.8 | Alta | Pasa |
 | E2E-38 | Admin transportista | Ver las calificaciones de sus conductores | Ve el promedio por conductor sin saber qué empresa calificó; la plataforma sí lo ve | RF-02.6 | Baja | Pasa |
 | E2E-41 | Cliente | Abrir las etiquetas de un pedido de 6 bultos e imprimirlas en térmica y en hoja carta | Una etiqueta por bulto: 6 páginas en térmica y 2 en carta, sin hojas en blanco | RF-02.7 | Media | Pasa |
+| E2E-42 | Cliente | Entrar, recargar la página y cerrar sesión, mirando `document.cookie` y `localStorage` | Ningún token a la vista; la recarga conserva la sesión; cerrar sesión borra la cookie | RF-01.3, RNF-01 | Alta | Pasa |
+| E2E-43 | Admin transportista | Entrar con 2FA marcando «Recordar este dispositivo», cerrar sesión y volver a entrar | El código se pide una sola vez; cerrar sesión no olvida el dispositivo | RF-01.6 | Media | Pasa |
+| E2E-44 | Conductor (teléfono) | Cerrar sesión sin señal y recuperarla; volver a entrar con un cierre pendiente | Sale al instante; el cierre se completa al volver la señal y no borra la sesión nueva | RF-01.3, RNF-07 | Alta | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
@@ -260,7 +264,7 @@ Todas se hacen contra el sistema en local (`localhost`), nunca contra un servido
 1. **Baseline (pasivo) del frontend.** Contra una copia desechable de producción en el puerto 8180 ([cómo levantarla](superpowers/plans/2026-12-13-produccion-seguridad-carga.md)), nunca contra `carga-prod`. Comando: `docker run --rm -v "$PWD/reportes-zap:/zap/wrk" zaproxy/zap-stable zap-baseline.py -t http://host.docker.internal:8180 -j -r zap-baseline.html`.
 2. **Escaneo activo autenticado de la API.**
    - Se importa la colección de Postman o la lista de endpoints.
-   - Se agrega la cabecera `Authorization: Bearer <token>` de un usuario de cada rol, porque la API usa un token JWT.
+   - Se agrega la cabecera `Authorization: Bearer <token>` de un usuario de cada rol, porque la API también acepta el JWT así (la app lo manda en una cookie).
    - Se corre el *Active Scan*.
 
 Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se justifica por escrito.
@@ -297,6 +301,13 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 | SEC-09 | A03 Inyección | Comillas y SQL en la búsqueda, en direcciones y en notas; HTML o script en textos que se muestran | Sin error 500 ni ejecución de script | — | ZAP activo; `sucursales`, `operacion`, `camiones` (caracteres no válidos); la CSP bloqueó un script inyectado en el navegador |
 | SEC-10 | A05 Configuración insegura | Revisar las cabeceras de respuesta | `X-Content-Type-Options`, sin `X-Powered-By` (helmet) | RNF-01 | `health`; ZAP pasivo |
 | SEC-11 | A08 Integridad | Subir como foto de entrega un archivo que no es imagen o que pesa más de 10 MB | Rechazado | RNF-07 | `operacion` |
+| SEC-12 | A07 Fallas de autenticación | Buscar el token de sesión o del dispositivo en el JSON, en `document.cookie`, en `localStorage` y en los logs; enviar la cookie alterada o vencida | No aparece en ninguno; cookie `HttpOnly` y `SameSite=Strict`; 401 | RF-01.3, RNF-01 | `cookies`; E2E-42 a E2E-44 |
+
+**Sesión en cookie `HttpOnly` (SEC-12).** Es una mejora de defensa en profundidad decidida por el equipo, no un hallazgo de ZAP. Antes el JWT y el token del dispositivo recordado estaban en `localStorage`, donde cualquier script de la página podía leerlos y enviarlos a otro sitio.
+
+- **Qué evita:** que un script inyectado (XSS) robe el token para usarlo desde otro equipo.
+- **Qué no evita:** el XSS. Mientras la página esté abierta, ese script puede hacer peticiones con la sesión del usuario. Las defensas contra el XSS siguen siendo la CSP con nonce y que React muestra los datos como texto (SEC-09).
+- **CSRF:** al viajar sola, una cookie abre ese riesgo. Lo cubren `SameSite=Strict`, que no la envía desde otros sitios, y CORS, que solo acepta credenciales de `FRONTEND_URL`.
 
 **Dependencias vulnerables (A06:2021)**, con `npm audit` en `backend`, `frontend` y `e2e`:
 
@@ -373,7 +384,7 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 | No funcionales (sección 7) | 2026-12-13, con Google Maps real: Login 0,13 s promedio y 0,17 s máximo · Pedido 0,33 s y 1,45 s · Inserción en ruta de 5 o más paradas 0,21 s y 0,26 s (la ruta llegó a 20 paradas). Con línea recta, sin Google: Pedido 0,04 s y 0,07 s · Inserción 0,04 s y 0,04 s · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 100. RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-13; consolidado frente a individual en el mismo camión). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 88,2 % a 68,1 %. 60: −34,2 %, −34,1 %, de 89,5 % a 68,3 %. 120: −44,8 %, −44,9 %, de 91,7 % a 70,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −11,3 %, −22,4 % y −27,4 %. Cumple con otras 9 semillas (ver 11.1) |
 | OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
-| Casos SEC-01 a SEC-11 | 11 de 11 cubiertos (2026-12-13), con tests automáticos en lugar de Burp Suite (ver 7.1) |
+| Casos SEC-01 a SEC-12 | 12 de 12 cubiertos (2026-12-14), con tests automáticos en lugar de Burp Suite (ver 7.1) |
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
 
 ### 11.1 Qué camión usa cada ruta (CP-11, 2026-12-13)
