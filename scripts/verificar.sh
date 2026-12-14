@@ -59,6 +59,7 @@ done
 # /api/health pasa por nginx: prueba también el reenvío al backend.
 # Usa .env.example con secretos al azar: en producción el backend rechaza los cortos de ejemplo.
 echo "==> Comprobando imágenes de producción"
+docker compose -f docker-compose.observabilidad.yml config -q
 export ENV_FILE="$(mktemp)" PUERTO_FRONTEND=8180
 prod=(docker compose -p carga-verificar-prod -f docker-compose.prod.yml --env-file "$ENV_FILE")
 trap '"${prod[@]}" down -v >/dev/null 2>&1 || true; rm -f "$ENV_FILE"' EXIT

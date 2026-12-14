@@ -3,8 +3,16 @@
 #   - en un servidor, el perfil `https` agrega Caddy, que saca y renueva el certificado de FRONTEND_URL
 #   - proyecto propio (carga-prod): convive con desarrollo, con contenedores y volúmenes separados
 # Levantar: ./scripts/produccion/levantar.sh
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m # como mucho 50 MB por servicio
+    max-file: "5"
+    labels: com.docker.compose.project,com.docker.compose.service # con esto Alloy sabe de quién es cada línea (observabilidad/)
+
 services:
   db:
+    logging: *logs
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -23,6 +31,7 @@ services:
       retries: 10
 
   backend:
+    logging: *logs
     build:
       context: ./backend
       target: prod
@@ -38,6 +47,7 @@ services:
         condition: service_healthy
 
   frontend:
+    logging: *logs
     build:
       context: ./frontend
       target: prod
@@ -53,6 +63,7 @@ services:
         restart: true # nginx resuelve la IP del backend al arrancar
 
   https:
+    logging: *logs
     image: caddy:2-alpine
     profiles: [https]
     restart: unless-stopped

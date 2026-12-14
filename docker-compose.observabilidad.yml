@@ -1,0 +1,54 @@
+# Logs y panel de producción (opcional). Alloy lee los logs de los contenedores, Loki los guarda 14 días y Grafana los muestra.
+#   docker compose -f docker-compose.observabilidad.yml up -d     → http://localhost:3001
+#   docker compose -f docker-compose.observabilidad.yml down      # con -v borra también los logs guardados
+# Proyecto aparte: ve cualquier copia levantada con docker-compose.prod.yml (carga-prod, carga-pruebas) y la sobrevive.
+name: carga-observabilidad
+services:
+  alloy:
+    image: grafana/alloy:v1.22.1
+    restart: unless-stopped
+    command: run --disable-reporting --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./observabilidad/alloy.alloy:/etc/alloy/config.alloy:ro
+      # solo lectura de los archivos de log: sin el socket de Docker, que daría control de todos los contenedores
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - alloy:/var/lib/alloy/data
+    mem_limit: 512m
+    depends_on: [loki]
+
+  loki:
+    image: grafana/loki:3.7.11
+    restart: unless-stopped
+    command: -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./observabilidad/loki.yml:/etc/loki/loki.yml:ro
+      - loki:/loki
+    mem_limit: 512m
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    environment:
+      # Sin contraseña y de solo lectura, porque solo se abre desde esta máquina (127.0.0.1). En un servidor: túnel SSH, no publicar el puerto.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_SERVER_DOMAIN: localhost
+      GF_SERVER_ENFORCE_DOMAIN: "true" # otra web no puede hacerse pasar por este host
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/paneles/carga.json
+    volumes:
+      - ./observabilidad/fuente.yml:/etc/grafana/provisioning/datasources/loki.yml:ro
+      - ./observabilidad/paneles.yml:/etc/grafana/provisioning/dashboards/paneles.yml:ro
+      - ./observabilidad/paneles:/etc/paneles:ro
+    ports:
+      - "127.0.0.1:3001:3000"
+    mem_limit: 512m
+    depends_on: [loki]
+
+volumes:
+  alloy:
+  loki:

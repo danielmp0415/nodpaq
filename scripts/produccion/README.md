@@ -54,6 +54,22 @@ docker compose -p carga-prod -f docker-compose.prod.yml --env-file .env.producti
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < mi-admin.sql
 ```
 
+## Logs y panel (opcional)
+
+```bash
+docker compose -f docker-compose.observabilidad.yml up -d     # http://localhost:3001
+docker compose -f docker-compose.observabilidad.yml down      # con -v borra también los logs guardados
+```
+
+Grafana muestra las peticiones por minuto, el tiempo de respuesta (mediana y p95), las rutas más lentas, los errores y los
+eventos de seguridad, y tiene un buscador. Arriba, en «Copia», se elige la instalación: `carga-prod`, `carga-pruebas`…
+Es independiente: producción funciona igual si está apagado. Usa unos 700 MB de memoria.
+
+- Cada petición tiene un identificador, que va en la cabecera `X-Request-Id` de la respuesta. Pegado en «Buscar», muestra todo lo que pasó en ella.
+- Los logs guardan la IP y el número de cuenta (`cliente:12`), no claves, códigos ni tokens. Un error del servidor de correo puede
+  incluir la dirección que rechazó. Loki los borra a los 14 días y Docker guarda como mucho 50 MB por servicio.
+- El puerto solo se abre en la propia máquina, sin contraseña. En un servidor no lo publiques: `ssh -L 3001:localhost:3001 usuario@servidor`.
+
 ## Respaldo
 
 ```bash
