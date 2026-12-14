@@ -8,7 +8,7 @@ export const contexto = new AsyncLocalStorage<{ peticion: string; ip: string | u
 
 // Logs en JSON (una línea por evento) para que `docker compose logs` y Loki se puedan filtrar y procesar.
 const linea = (nivel: string, mensaje: string, datos: Record<string, unknown>) =>
-  JSON.stringify({ t: new Date().toISOString(), nivel, mensaje, ...contexto.getStore(), ...datos });
+  JSON.stringify({ t: new Date().toISOString(), nivel, mensaje, ...datos, ...contexto.getStore() });
 
 const detalle = (e: unknown) =>
   e === undefined ? {} : e instanceof Error ? { error: e.message, stack: e.stack } : { error: typeof e === "string" ? e : JSON.stringify(e) };
