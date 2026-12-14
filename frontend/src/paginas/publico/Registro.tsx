@@ -157,7 +157,7 @@ function useRegistrar({ valores, esEmpresa, camiones }: DatosRegistro, hayErrore
     }
     const nuevos = camiones.map(aCamion);
     const r = esEmpresa ? await registrarEmpresa(aEmpresa(valores)) : await registrarTransportista(aTransportista(valores));
-    await iniciar(r.token);
+    await iniciar();
     if (esEmpresa) return void navegar(panelDeRol(r.rol));
     const fallo = await crearCamiones(nuevos);
     toast(fallo ?? "Tu cuenta quedó pendiente de aprobación");

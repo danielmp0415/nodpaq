@@ -77,7 +77,7 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.getByText("KM 3").closest("li")?.className).toMatch(/hecho/); // el último paso ya no es "actual"
     await waitFor(() => expect(screen.getByRole("img", { name: "Foto de la entrega" }).getAttribute("src")).toBe("blob:foto"));
     const llamada = fetchMock.mock.calls.find(([u]) => u.endsWith("/foto-entrega"));
-    expect(new Headers(llamada?.[1]?.headers).get("Authorization")).toMatch(/^Bearer /);
+    expect(llamada?.[1]?.credentials).toBe("include");
     cleanup();
     expect(revocar).toHaveBeenCalledWith("blob:foto"); // la URL temporal se libera al desmontar
   });

@@ -15,7 +15,7 @@ const transportista: PerfilDTO["organizacion"] = {
 
 type Api = Parameters<typeof montarConApi>[0]["api"];
 const montar = (rol: Rol, perfil: Partial<PerfilDTO>, api: Api = {}) => montarConApi({ rol, ruta: `${panelDeRol(rol)}/perfil`, perfil, api });
-const sesionViva = () => expect(localStorage.getItem("token")).not.toBeNull();
+const sesionViva = () => expect(localStorage.getItem("rol")).not.toBeNull();
 
 describe("Perfil (10, 10b–10d, 14, C2, 10u)", () => {
   it("empresa edita el teléfono, ve 'Cambios guardados' y el RNC no es editable", async () => {
@@ -71,8 +71,8 @@ describe("Perfil (10, 10b–10d, 14, C2, 10u)", () => {
     expect(cuerpos(fetchMock, "/perfil/password")).toHaveLength(0);
   });
 
-  it("cambiar la contraseña guarda el token nuevo y avisa 'Contraseña actualizada'", async () => {
-    montar("ADMIN_PLATAFORMA", {}, { "PATCH /perfil/password": { cuerpo: { token: "token-nuevo" } } });
+  it("cambiar la contraseña mantiene la sesión y avisa 'Contraseña actualizada'", async () => {
+    montar("ADMIN_PLATAFORMA", {}, { "PATCH /perfil/password": { status: 204 } });
     await userEvent.type(await screen.findByLabelText("Contraseña actual"), "actual123");
     await userEvent.type(screen.getByLabelText("Nueva contraseña"), "nueva12345");
     expect((await screen.findByText(/Seguridad:/, {}, { timeout: 5000 })).textContent).toMatch(/débil|Aceptable|Buena|fuerte/i); // medidor de fuerza
@@ -80,7 +80,7 @@ describe("Perfil (10, 10b–10d, 14, C2, 10u)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Actualizar contraseña" }));
     expect(await screen.findByText("Contraseña actualizada")).toBeTruthy();
     expect(screen.queryByText(/Seguridad:/)).toBeNull(); // al limpiar los campos se va el medidor
-    expect(localStorage.getItem("token")).toBe("token-nuevo");
+    sesionViva();
     expect(screen.getByLabelText<HTMLInputElement>("Contraseña actual").value).toBe("");
   });
 

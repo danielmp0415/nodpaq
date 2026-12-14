@@ -8,11 +8,9 @@ export const obtenerPerfil = () => api<PerfilDTO>("/perfil");
 
 export const actualizarPerfil = (c: CambiosPerfil) => api<PerfilDTO>("/perfil", { metodo: "PATCH", cuerpo: c });
 
-// 401 = contraseña actual errónea, no sesión vencida. El backend invalida el token viejo y devuelve uno nuevo.
-export async function cambiarPassword(actual: string, nueva: string): Promise<void> {
-  const { token } = await api<{ token: string }>("/perfil/password", { metodo: "PATCH", cuerpo: { actual, nueva }, ignorar401: true });
-  localStorage.setItem("token", token);
-}
+// 401 = contraseña actual errónea, no sesión vencida. El backend cierra las demás sesiones y renueva la cookie de esta.
+export const cambiarPassword = (actual: string, nueva: string) =>
+  api<void>("/perfil/password", { metodo: "PATCH", cuerpo: { actual, nueva }, ignorar401: true });
 
 export const cambiarDosPasos = (activo: boolean, password: string) =>
   api<void>("/perfil/dos-pasos", { metodo: "PATCH", cuerpo: { activo, password }, ignorar401: true });

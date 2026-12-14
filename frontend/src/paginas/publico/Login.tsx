@@ -16,7 +16,7 @@ export function Login() {
   const clave = useMostrarClave();
   const { error, cargando, enviar } = useEnvio(async () => {
     const r = await login(email, password);
-    if (!("requiereCodigo" in r)) return iniciar(r.token);
+    if (!("requiereCodigo" in r)) return iniciar();
     guardarDesafio({ desafio: r.desafio, email });
     void navegar("/login/codigo");
   });

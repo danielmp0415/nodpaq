@@ -48,7 +48,7 @@ describe("Layout", () => {
   it("Cerrar sesión limpia la sesión", async () => {
     const { router } = await montarConSesion("CONDUCTOR", "/conductor");
     await userEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
-    expect(localStorage.getItem("token")).toBeNull();
+    expect(localStorage.getItem("rol")).toBeNull();
     await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
   });
 

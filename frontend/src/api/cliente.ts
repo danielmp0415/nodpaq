@@ -13,23 +13,11 @@ export class ErrorApi extends Error {
 // `blob`: la respuesta es un archivo (p. ej. la foto de entrega), no JSON.
 type Opciones = { metodo?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; cuerpo?: unknown; ignorar401?: boolean; blob?: boolean };
 
-function cabeceras(conJson: boolean): Headers {
-  const h = new Headers();
-  const token = localStorage.getItem("token");
-  if (token) h.set("Authorization", `Bearer ${token}`);
-  if (conJson) h.set("Content-Type", "application/json");
-  return h;
-}
-
 // FormData (multipart, p. ej. con la foto de entrega) va tal cual: el navegador pone el Content-Type con su separador.
 const cuerpoDe = (cuerpo: unknown) => (cuerpo === undefined ? null : cuerpo instanceof FormData ? cuerpo : JSON.stringify(cuerpo));
 
 async function lanzarError(res: Response, ignorar401: boolean): Promise<never> {
-  // Aunque el token ya no exista (p. ej. lo borró el usuario) un 401 sigue siendo sesión expirada.
-  if (res.status === 401 && !ignorar401) {
-    localStorage.removeItem("token");
-    window.dispatchEvent(new Event("sesion-expirada"));
-  }
+  if (res.status === 401 && !ignorar401) window.dispatchEvent(new Event("sesion-expirada"));
   const json = (await res.json().catch(() => ({}))) as { error?: string; detalles?: unknown };
   throw new ErrorApi(res.status, json.error ?? `Error ${res.status}`, json.detalles);
 }
@@ -41,7 +29,8 @@ const mensajeTiempo = (metodo: string) =>
 export async function api<T>(ruta: string, { metodo = "GET", cuerpo, ignorar401 = false, blob = false }: Opciones = {}): Promise<T> {
   const res = await fetch(`${BASE}${ruta}`, {
     method: metodo,
-    headers: cabeceras(typeof cuerpoDe(cuerpo) === "string"),
+    credentials: "include", // la sesión va en una cookie HttpOnly; en desarrollo la API está en otro puerto
+    headers: typeof cuerpoDe(cuerpo) === "string" ? { "Content-Type": "application/json" } : {},
     body: cuerpoDe(cuerpo),
     signal: AbortSignal.timeout(60_000),
   }).catch((e: unknown) => {

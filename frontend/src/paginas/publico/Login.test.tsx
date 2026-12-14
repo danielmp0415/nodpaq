@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { cuerpos, jwtFalso, perfilFalso, simularApi } from "../../test/fetch";
+import { cuerpos, perfilFalso, simularApi } from "../../test/fetch";
 import { montarConSesion, montarSinSesion } from "../../test/montar";
 import type { Rol } from "../../api/tipos";
 
@@ -17,7 +17,7 @@ async function iniciar(correo = "a@b.com") {
 describe("Login", () => {
   it("login correcto de empresa navega al panel de empresa", async () => {
     simularApi({
-      "POST /auth/login": { cuerpo: { token: jwtFalso("ADMIN_CLIENTE"), rol: "ADMIN_CLIENTE" } },
+      "POST /auth/login": { cuerpo: { rol: "ADMIN_CLIENTE" } },
       "GET /perfil": { cuerpo: perfilFalso("ADMIN_CLIENTE") },
     });
     const router = montarSinSesion("/login");
@@ -59,7 +59,7 @@ describe("Login", () => {
   it.each([["CONDUCTOR", "/conductor"], ["ADMIN_PLATAFORMA", "/plataforma"], ["CLIENTE", "/empresa"]] as [Rol, string][])(
     "login de %s navega a %s", async (rol, destino) => {
       simularApi({
-        "POST /auth/login": { cuerpo: { token: jwtFalso(rol), rol } },
+        "POST /auth/login": { cuerpo: { rol } },
         "GET /perfil": { cuerpo: perfilFalso(rol) },
       });
       const router = montarSinSesion("/login");
@@ -68,7 +68,7 @@ describe("Login", () => {
     });
 
   it("muestra el aviso de sesión expirada", async () => {
-    localStorage.setItem("token", jwtFalso("CLIENTE"));
+    localStorage.setItem("rol", "CLIENTE");
     simularApi({ "GET /perfil": { status: 401, cuerpo: { error: "x" } } });
     montarSinSesion("/login");
     expect(await screen.findByText("Tu sesión expiró, vuelve a iniciar sesión")).toBeTruthy();
@@ -78,19 +78,12 @@ describe("Login", () => {
     const { router } = await montarConSesion("CONDUCTOR", "/login");
     await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
   });
-
-  it("Cerrar sesión no borra el dispositivo", async () => {
-    localStorage.setItem("dispositivo", "disp-1");
-    await montarConSesion("CONDUCTOR", "/conductor");
-    await userEvent.click(screen.getByRole("button", { name: "Cerrar sesión" }));
-    expect(localStorage.getItem("dispositivo")).toBe("disp-1");
-  });
 });
 
 describe("Verificación en dos pasos", () => {
   const rutas = (extra = {}) => ({
     "POST /auth/login": { cuerpo: { requiereCodigo: true, desafio: "d1" } },
-    "POST /auth/verificar-codigo": { cuerpo: { token: jwtFalso("CONDUCTOR"), rol: "CONDUCTOR", dispositivo: "disp-9" } },
+    "POST /auth/verificar-codigo": { cuerpo: { rol: "CONDUCTOR" } },
     "POST /auth/reenviar-codigo": { status: 204 },
     "GET /perfil": { cuerpo: perfilFalso("CONDUCTOR") },
     ...extra,
@@ -174,7 +167,7 @@ describe("Verificación en dos pasos", () => {
     expect(casillas().map((i) => i.value).join("")).toBe("482917");
   });
 
-  it("con Recordar marcado guarda el dispositivo y el siguiente login lo envía", async () => {
+  it("con Recordar marcado se lo pide al backend y no guarda nada en el navegador", async () => {
     const mock = simularApi(rutas());
     const router = montarSinSesion("/login");
     const u = await iniciar();
@@ -183,18 +176,9 @@ describe("Verificación en dos pasos", () => {
     await u.keyboard("482917");
     await u.click(screen.getByLabelText("Recordar este dispositivo durante 30 días"));
     await u.click(screen.getByRole("button", { name: "Verificar" }));
-    await waitFor(() => expect(localStorage.getItem("dispositivo")).toBe("disp-9"));
-    expect(cuerpos(mock, "/auth/verificar-codigo")[0]).toMatchObject({ recordar: true });
     await waitFor(() => expect(router.state.location.pathname).toBe("/conductor"));
-  });
-
-  it("el login envía el dispositivo guardado", async () => {
-    localStorage.setItem("dispositivo", "disp-1");
-    const mock = simularApi(rutas());
-    montarSinSesion("/login");
-    await iniciar();
-    await screen.findByText(/código de 6 dígitos/);
-    expect(cuerpos(mock, "/auth/login")[0]).toMatchObject({ dispositivo: "disp-1" });
+    expect(cuerpos(mock, "/auth/verificar-codigo")[0]).toMatchObject({ recordar: true });
+    expect(Object.keys(localStorage).filter((k) => k !== "rutas-conductor").sort()).toEqual(["rol", "usuario"]);
   });
 
   it("Reenviar código llama a /auth/reenviar-codigo y se desactiva 30 s", async () => {

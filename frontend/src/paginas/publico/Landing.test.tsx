@@ -3,7 +3,6 @@ import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { rutas } from "../../rutas";
 import { SesionProvider } from "../../sesion/sesion";
-import { jwtFalso } from "../../test/fetch";
 import userEvent from "@testing-library/user-event";
 import { montarConSesion, montarSinSesion } from "../../test/montar";
 
@@ -45,7 +44,7 @@ describe("Landing", () => {
   });
 
   it("mientras carga la sesión muestra 'Cargando…' y no la landing", () => {
-    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
+    localStorage.setItem("rol", "CONDUCTOR");
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
     const router = createMemoryRouter(rutas, { initialEntries: ["/"] });
     render(<SesionProvider><RouterProvider router={router} /></SesionProvider>);

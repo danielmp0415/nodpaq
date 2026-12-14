@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { cerrarEnServidor, completarCierre } from "../api/cierre";
 import { api, ErrorApi } from "../api/cliente";
 import { borrarCopiaRutas } from "../lib/rutasConCopia";
 import type { PerfilDTO, Rol } from "../api/tipos";
@@ -7,7 +8,7 @@ type Usuario = { id: number; rol: Rol; nombre: string; organizacion: string | nu
 export type Desafio = { desafio: string; email: string };
 type Sesion = {
   usuario: Usuario | null;
-  iniciar: (token: string) => Promise<void>;
+  iniciar: () => Promise<void>; // tras un login correcto: la cookie ya está puesta
   cerrar: () => void;
   renombrar: (nombre: string) => void;
   aviso: string | null;
@@ -27,17 +28,11 @@ export const panelDeRol = (rol: Rol) => PANELES[rol];
 
 const Contexto = createContext<Sesion | null>(null);
 
-function datosDelToken(token: string): { rol: Rol; id?: number } {
-  const payload = (token.split(".")[1] ?? "").replace(/-/g, "+").replace(/_/g, "/");
-  return JSON.parse(atob(payload)) as { rol: Rol; id?: number };
-}
-const rolDelToken = (token: string): Rol => datosDelToken(token).rol;
-
-function aUsuario(token: string, p: PerfilDTO): Usuario {
+function aUsuario(p: PerfilDTO): Usuario {
   const org = p.organizacion;
   return {
     id: p.id,
-    rol: rolDelToken(token),
+    rol: p.rol,
     nombre: p.nombre,
     organizacion: org?.nombre ?? null,
     sucursal: p.sucursal?.nombre ?? null,
@@ -45,81 +40,110 @@ function aUsuario(token: string, p: PerfilDTO): Usuario {
   };
 }
 
+// La cookie es HttpOnly y la app no puede verla: el rol guardado dice que hay una sesión que restaurar.
+// No autoriza nada: el rol bueno es el que devuelve /perfil y los permisos los revisa el backend.
+const ROL = "rol";
 // Último usuario del conductor: sin señal, la app reabre con él en vez de cerrar la sesión (modo sin conexión).
 // Se guarda solo lo que muestra la app (no el perfil entero con correo, cédula y licencia).
 const USUARIO = "usuario";
-const guardarUsuario = (u: Usuario) => { if (u.rol === "CONDUCTOR") localStorage.setItem(USUARIO, JSON.stringify(u)); };
-function usuarioSinRed(token: string, e: unknown): Usuario | null {
+function guardarUsuario(u: Usuario): void {
+  localStorage.setItem(ROL, u.rol);
+  if (u.rol === "CONDUCTOR") localStorage.setItem(USUARIO, JSON.stringify(u));
+}
+function usuarioSinRed(e: unknown): Usuario | null {
   const guardado = localStorage.getItem(USUARIO);
-  if (!(e instanceof ErrorApi && e.status === 0) || !guardado) return null;
-  const { rol, id } = datosDelToken(token);
-  const usuario = JSON.parse(guardado) as Usuario;
-  return rol === "CONDUCTOR" && usuario.id === id ? { ...usuario, rol } : null; // solo el de quien tiene la sesión
+  const sinRed = e instanceof ErrorApi && e.status === 0;
+  return sinRed && guardado && localStorage.getItem(ROL) === "CONDUCTOR" ? (JSON.parse(guardado) as Usuario) : null;
 }
 
+// Claves de versiones anteriores: los tokens que ahora van en cookies y el perfil entero.
+const CLAVES_VIEJAS = ["token", "dispositivo", "perfil"];
 // La cola de confirmaciones no se borra: se envía cuando vuelve a entrar el mismo conductor.
-// "perfil" es la clave de versiones anteriores, que guardaban el perfil entero.
-const olvidarDatosLocales = () => { localStorage.removeItem(USUARIO); localStorage.removeItem("perfil"); borrarCopiaRutas(); };
+const olvidarDatosLocales = () => { [ROL, USUARIO, ...CLAVES_VIEJAS].forEach((c) => localStorage.removeItem(c)); borrarCopiaRutas(); };
 
-type Acciones = { setUsuario: (u: Usuario) => void; cerrar: () => void; setAviso: (a: string) => void; setCargando: (c: boolean) => void };
+const pedirUsuario = async (): Promise<Usuario> => {
+  const usuario = aUsuario(await api<PerfilDTO>("/perfil"));
+  guardarUsuario(usuario);
+  return usuario;
+};
+
+/** Datos de quien acaba de entrar. Si no llegan, cierra la sesión: la cookie ya está puesta, pero la app no llegó a entrar. */
+function estrenarSesion(): Promise<Usuario> {
+  olvidarDatosLocales(); // pudo quedar algo de otra persona si su sesión no se pudo restaurar
+  return pedirUsuario().catch((e: unknown) => {
+    void cerrarEnServidor();
+    throw e;
+  });
+}
+
+type Acciones = { setUsuario: (u: Usuario) => void; salir: () => void; setAviso: (a: string) => void; setCargando: (c: boolean) => void };
+const REINTENTO_MS = 60_000;
+
+// Un cierre hecho sin conexión se completa al abrir la app, al volver la señal y cada minuto (solo si hay uno pendiente).
+function useCierrePendiente() {
+  useEffect(() => {
+    const completar = () => void completarCierre();
+    completar();
+    window.addEventListener("online", completar);
+    const intervalo = setInterval(completar, REINTENTO_MS);
+    return () => { window.removeEventListener("online", completar); clearInterval(intervalo); };
+  }, []);
+}
 
 // Restaura la sesión guardada y escucha la expiración que emite el cliente de API.
-function useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando }: Acciones) {
+function useRestaurarSesion({ setUsuario, salir, setAviso, setCargando }: Acciones) {
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (token) {
-      api<PerfilDTO>("/perfil")
-        .then((perfil) => { const usuario = aUsuario(token, perfil); guardarUsuario(usuario); setUsuario(usuario); })
+    CLAVES_VIEJAS.forEach((c) => localStorage.removeItem(c));
+    if (localStorage.getItem(ROL) === null) olvidarDatosLocales();
+    else {
+      completarCierre()
+        .then(pedirUsuario)
+        .then(setUsuario)
         .catch((e: unknown) => {
-          const guardado = usuarioSinRed(token, e);
+          const guardado = usuarioSinRed(e);
           if (guardado) return setUsuario(guardado);
-          localStorage.removeItem("token");
-          olvidarDatosLocales();
-          // un 401 ya avisa con el evento "sesion-expirada"
-          if (!(e instanceof ErrorApi && e.status === 401)) setAviso("No se pudo restaurar la sesión, vuelve a iniciar sesión");
+          // Un 401 ya avisa con el evento "sesion-expirada". Cualquier otro fallo no dice nada de la sesión: no se cierra.
+          if (!(e instanceof ErrorApi && e.status === 401)) setAviso("No se pudo restaurar la sesión: recarga la página o vuelve a iniciar sesión");
         })
         .finally(() => setCargando(false));
     }
     const alExpirar = () => {
-      cerrar();
+      salir();
       setAviso("Tu sesión expiró, vuelve a iniciar sesión");
     };
     window.addEventListener("sesion-expirada", alExpirar);
     return () => window.removeEventListener("sesion-expirada", alExpirar);
-  }, [setUsuario, cerrar, setAviso, setCargando]);
+  }, [setUsuario, salir, setAviso, setCargando]);
 }
 
 export function SesionProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [desafio, guardarDesafio] = useState<Desafio | null>(null);
-  const [cargando, setCargando] = useState(() => localStorage.getItem("token") !== null);
+  const [cargando, setCargando] = useState(() => localStorage.getItem(ROL) !== null);
 
-  const cerrar = useCallback(() => {
-    localStorage.removeItem("token");
+  const salir = useCallback(() => {
     olvidarDatosLocales();
     setUsuario(null);
     guardarDesafio(null);
   }, []);
 
-  const iniciar = useCallback(async (token: string) => {
-    localStorage.setItem("token", token);
-    try {
-      const perfil = await api<PerfilDTO>("/perfil");
-      const usuario = aUsuario(token, perfil);
-      guardarUsuario(usuario);
-      setAviso(null);
-      guardarDesafio(null);
-      setUsuario(usuario);
-    } catch (e) {
-      localStorage.removeItem("token");
-      throw e;
-    }
+  const cerrar = useCallback(() => {
+    salir(); // al instante, también sin conexión
+    void cerrarEnServidor();
+  }, [salir]);
+
+  const iniciar = useCallback(async () => {
+    const usuario = await estrenarSesion();
+    setAviso(null);
+    guardarDesafio(null);
+    setUsuario(usuario);
   }, []);
 
   const renombrar = useCallback((nombre: string) => setUsuario((u) => u && { ...u, nombre }), []);
 
-  useRestaurarSesion({ setUsuario, cerrar, setAviso, setCargando });
+  useCierrePendiente();
+  useRestaurarSesion({ setUsuario, salir, setAviso, setCargando });
 
   const valor = useMemo(() => ({ usuario, iniciar, cerrar, renombrar, aviso, cargando, desafio, guardarDesafio }), [usuario, iniciar, cerrar, renombrar, aviso, cargando, desafio]);
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;

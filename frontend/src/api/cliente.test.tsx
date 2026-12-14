@@ -8,12 +8,12 @@ describe("api", () => {
     await expect(api("/x")).rejects.toMatchObject({ status: 0, message: "No se pudo conectar con el servidor" });
   });
 
-  it("envía el token y devuelve el JSON", async () => {
-    localStorage.setItem("token", "abc");
+  it("envía las cookies, sin Authorization, y devuelve el JSON", async () => {
     const mock = simularApi({ "POST /x": { cuerpo: { ok: 1 } } });
     expect(await api("/x", { metodo: "POST", cuerpo: { a: 1 } })).toEqual({ ok: 1 });
     const init = mock.mock.calls[0]?.[1] as RequestInit;
-    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer abc");
+    expect(init.credentials).toBe("include");
+    expect(new Headers(init.headers).has("Authorization")).toBe(false);
     expect(init.body).toBe('{"a":1}');
   });
 
@@ -23,22 +23,7 @@ describe("api", () => {
     await expect(api("/x")).rejects.toBeInstanceOf(ErrorApi);
   });
 
-  it("401 con sesión → borra el token y emite sesion-expirada", async () => {
-    localStorage.setItem("token", "abc");
-    const alerta = vi.fn();
-    window.addEventListener("sesion-expirada", alerta);
-    try {
-      simularApi({ "GET /x": { status: 401, cuerpo: { error: "Sesión inválida" } } });
-      await expect(api("/x")).rejects.toMatchObject({ status: 401 });
-      expect(localStorage.getItem("token")).toBeNull();
-      expect(alerta).toHaveBeenCalledOnce();
-    } finally {
-      window.removeEventListener("sesion-expirada", alerta);
-    }
-  });
-
-  it("401 aunque el usuario ya borró el token → emite sesion-expirada", async () => {
-    localStorage.removeItem("token");
+  it("401 → emite sesion-expirada", async () => {
     const alerta = vi.fn();
     window.addEventListener("sesion-expirada", alerta);
     try {
@@ -64,13 +49,11 @@ describe("api", () => {
   });
 
   it("401 con ignorar401 → lanza ErrorApi sin cerrar la sesión", async () => {
-    localStorage.setItem("token", "abc");
     const alerta = vi.fn();
     window.addEventListener("sesion-expirada", alerta);
     try {
       simularApi({ "GET /x": { status: 401, cuerpo: { error: "Credenciales" } } });
       await expect(api("/x", { ignorar401: true })).rejects.toMatchObject({ status: 401, message: "Credenciales" });
-      expect(localStorage.getItem("token")).toBe("abc");
       expect(alerta).not.toHaveBeenCalled();
     } finally {
       window.removeEventListener("sesion-expirada", alerta);

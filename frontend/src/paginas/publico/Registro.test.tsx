@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { cuerpos, jwtFalso, perfilFalso, simularApi } from "../../test/fetch";
+import { cuerpos, perfilFalso, simularApi } from "../../test/fetch";
 import { montarSinSesion } from "../../test/montar";
 
 const escribir = async (campos: Record<string, string>) => {
@@ -66,7 +66,7 @@ describe("Registro", () => {
 
   it("registro de empresa crea ADMIN_CLIENTE con sucursal principal y entra al panel", async () => {
     const mock = simularApi({
-      "POST /auth/registro/empresa": { status: 201, cuerpo: { token: jwtFalso("ADMIN_CLIENTE"), rol: "ADMIN_CLIENTE" } },
+      "POST /auth/registro/empresa": { status: 201, cuerpo: { rol: "ADMIN_CLIENTE" } },
       "GET /perfil": { cuerpo: perfilFalso("ADMIN_CLIENTE") },
     });
     const router = montarSinSesion("/registro");
@@ -134,7 +134,7 @@ describe("Registro", () => {
 
   it("registro de transportista con dos camiones llama dos veces a POST /camiones", async () => {
     const mock = simularApi({
-      "POST /auth/registro/transportista": { status: 201, cuerpo: { token: jwtFalso("ADMIN_TRANSPORTISTA"), rol: "ADMIN_TRANSPORTISTA" } },
+      "POST /auth/registro/transportista": { status: 201, cuerpo: { rol: "ADMIN_TRANSPORTISTA" } },
       "GET /perfil": { cuerpo: perfilFalso("ADMIN_TRANSPORTISTA") },
       "POST /camiones": { status: 201, cuerpo: {} },
     });
@@ -164,7 +164,7 @@ describe("Registro", () => {
 
   it("camión rechazado (409) entra igual y muestra el toast con la placa", async () => {
     simularApi({
-      "POST /auth/registro/transportista": { status: 201, cuerpo: { token: jwtFalso("ADMIN_TRANSPORTISTA"), rol: "ADMIN_TRANSPORTISTA" } },
+      "POST /auth/registro/transportista": { status: 201, cuerpo: { rol: "ADMIN_TRANSPORTISTA" } },
       "GET /perfil": { cuerpo: perfilFalso("ADMIN_TRANSPORTISTA") },
       "POST /camiones": { status: 409, cuerpo: { error: "La placa ya está registrada" } },
     });

@@ -18,7 +18,7 @@ const SECCIONES: Seccion[] = [
       "Cuenta: nombre, correo, teléfono y contraseña (guardada cifrada, nunca en texto legible). De la organización: razón social, nombre comercial, RNC, persona de contacto y correo.",
       "Operación: direcciones y coordenadas de sucursales, de recogida y de entrega; peso, volumen y descripción de la carga; el nombre de quien recibe, la foto de la entrega y, si el conductor reporta una incidencia, la ubicación del camión en ese momento; las calificaciones y comentarios sobre el servicio.",
       "Pagos: de las tarjetas solo guardamos la marca, los últimos 4 dígitos, el titular y el vencimiento; nunca el número completo ni el CVV. Del Transportista, el banco, el tipo, el número y el titular de la cuenta donde recibe sus pagos.",
-      "En tu navegador: guardamos la sesión y, si eliges «Recordar este dispositivo», un identificador durante 30 días. No usamos cookies de publicidad ni herramientas de analítica.",
+      "En tu navegador: guardamos la sesión en una cookie que dura 8 horas y, si eliges «Recordar este dispositivo», un identificador en otra que dura 30 días. No usamos cookies de publicidad ni herramientas de analítica.",
     ],
   },
   {

@@ -6,9 +6,9 @@ import type { PerfilDTO, Rol } from "../api/tipos";
 import { ToastProvider } from "../componentes/Toast";
 import { rutas } from "../rutas";
 import { SesionProvider } from "../sesion/sesion";
-import { conSesion, jwtFalso, perfilFalso, simularApi } from "./fetch";
+import { conSesion, perfilFalso, simularApi } from "./fetch";
 
-// Monta en `ruta` con token guardado; RutaProtegida espera a que se restaure la sesión.
+// Monta en `ruta` con sesión; RutaProtegida espera a que se restaure la sesión.
 export async function montarConSesion(rol: Rol, ruta: string, extra: Partial<PerfilDTO> = {}) {
   const fetchMock = conSesion(rol, extra);
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
@@ -27,7 +27,7 @@ export function montarSinSesion(ruta: string) {
 // `estricto`: dentro de <StrictMode>, como main.tsx (los efectos corren dos veces).
 type Montaje = { rol: Rol; ruta: InitialEntry; api?: Parameters<typeof simularApi>[0]; perfil?: Partial<PerfilDTO>; estricto?: boolean };
 export function montarConApi({ rol, ruta, api = {}, perfil = {}, estricto = false }: Montaje) {
-  localStorage.setItem("token", jwtFalso(rol));
+  localStorage.setItem("rol", rol);
   const fetchMock = simularApi({ "GET /perfil": { cuerpo: perfilFalso(rol, perfil) }, ...api });
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
   const app = <SesionProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></SesionProvider>;

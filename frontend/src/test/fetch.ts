@@ -19,11 +19,6 @@ export function simularApi(rutas: Record<string, Respuesta>) {
   return mock;
 }
 
-export function jwtFalso(rol: Rol): string {
-  const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
-  return `${b64({ alg: "none" })}.${b64({ rol, id: 1 })}.`; // id 1 = el de perfilFalso
-}
-
 export function perfilFalso(rol: Rol, extra: Partial<PerfilDTO> = {}): PerfilDTO {
   return {
     id: 1, nombre: "Usuario de prueba", email: "prueba@ejemplo.com", telefono: null, rol,
@@ -31,9 +26,9 @@ export function perfilFalso(rol: Rol, extra: Partial<PerfilDTO> = {}): PerfilDTO
   };
 }
 
-// Deja token y perfil listos para renderizar una página ya logueado.
+// Deja el rol y el perfil listos para renderizar una página ya logueado. La cookie es HttpOnly: la app nunca la ve.
 export function conSesion(rol: Rol, extra: Partial<PerfilDTO> = {}) {
-  localStorage.setItem("token", jwtFalso(rol));
+  localStorage.setItem("rol", rol);
   return simularApi({ "GET /perfil": { cuerpo: perfilFalso(rol, extra) } });
 }
 

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { describe, expect, it } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { panelDeRol, SesionProvider, useSesion } from "./sesion";
-import { conSesion, jwtFalso, perfilFalso, simularApi } from "../test/fetch";
+import { conSesion, perfilFalso, simularApi } from "../test/fetch";
 
 function Sonda() {
   const { usuario, aviso, iniciar, cerrar, renombrar } = useSesion();
@@ -10,13 +10,15 @@ function Sonda() {
     <div>
       <p>{usuario ? `${usuario.rol}|${usuario.nombre}|${usuario.organizacion}|${usuario.sucursal}|${usuario.estadoTransportista}` : "anonimo"}</p>
       <p>{aviso ?? "sin aviso"}</p>
-      <button onClick={() => void iniciar(jwtFalso("CLIENTE"))}>entrar</button>
+      <button onClick={() => void iniciar()}>entrar</button>
       <button onClick={cerrar}>salir</button>
       <button onClick={() => renombrar("Nuevo")}>renombrar</button>
     </div>
   );
 }
 const usuarioGuardado = (o: object) => ({ id: 1, rol: "CONDUCTOR", nombre: "Juan", organizacion: null, sucursal: null, estadoTransportista: null, ...o });
+const SIN_RESTAURAR = "No se pudo restaurar la sesión: recarga la página o vuelve a iniciar sesión";
+const rutasPedidas = (mock: ReturnType<typeof simularApi>) => mock.mock.calls.map(([url]) => new URL(url).pathname);
 const montar = () => render(<SesionProvider><Sonda /></SesionProvider>);
 
 describe("sesión", () => {
@@ -28,7 +30,7 @@ describe("sesión", () => {
     expect(panelDeRol("ADMIN_PLATAFORMA")).toBe("/plataforma");
   });
 
-  it("restaura la sesión desde el token guardado", async () => {
+  it("restaura la sesión con la cookie", async () => {
     conSesion("ADMIN_TRANSPORTISTA", {
       organizacion: { tipo: "TRANSPORTISTA", id: 1, nombre: "TransRD", rnc: "1", contacto: null, correo: null, estado: "PENDIENTE" },
     });
@@ -36,71 +38,102 @@ describe("sesión", () => {
     expect(await screen.findByText("ADMIN_TRANSPORTISTA|Usuario de prueba|TransRD|null|PENDIENTE")).toBeTruthy();
   });
 
-  it("restaurar con /perfil 500: quita el token, termina de cargar y avisa", async () => {
-    localStorage.setItem("token", jwtFalso("CLIENTE"));
-    simularApi({ "GET /perfil": { status: 500 } });
+  it("sin rol guardado no pregunta al servidor y borra lo que dejó la versión anterior", () => {
+    for (const clave of ["token", "dispositivo", "perfil", "usuario", "rutas-conductor"]) localStorage.setItem(clave, "x");
+    const mock = simularApi({});
     montar();
-    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
-    expect(localStorage.getItem("token")).toBeNull();
+    expect(screen.getByText("anonimo")).toBeTruthy();
+    expect(mock).not.toHaveBeenCalled();
+    expect(localStorage.length).toBe(0);
   });
 
-  it("conductor sin señal: restaura con el último perfil guardado y conserva el token", async () => {
-    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
-    simularApi({ "GET /perfil": { cuerpo: perfilFalso("CONDUCTOR", { nombre: "Juan" }) } });
+  it("el rol lo dice el backend, no lo que haya en localStorage", async () => {
+    localStorage.setItem("rol", "ADMIN_PLATAFORMA");
+    simularApi({ "GET /perfil": { cuerpo: perfilFalso("CLIENTE") } });
+    montar();
+    expect(await screen.findByText(/^CLIENTE/)).toBeTruthy();
+    expect(localStorage.getItem("rol")).toBe("CLIENTE");
+  });
+
+  it.each([["500", { status: 500 }], ["sin red", { sinRed: true }]])("restaurar con /perfil %s: avisa sin cerrar la sesión, y al recargar entra", async (_, fallo) => {
+    localStorage.setItem("rol", "CLIENTE");
+    const mock = simularApi({ "GET /perfil": fallo });
+    const { unmount } = montar();
+    expect(await screen.findByText(SIN_RESTAURAR)).toBeTruthy();
+    expect(screen.getByText("anonimo")).toBeTruthy();
+    expect(rutasPedidas(mock)).not.toContain("/auth/logout");
+    unmount();
+    simularApi({ "GET /perfil": { cuerpo: perfilFalso("CLIENTE") } });
+    montar();
+    expect(await screen.findByText(/^CLIENTE/)).toBeTruthy();
+  });
+
+  it("restaurar con 401: sesión expirada, borra los datos locales", async () => {
+    localStorage.setItem("rol", "CONDUCTOR");
+    localStorage.setItem("usuario", JSON.stringify(usuarioGuardado({})));
+    localStorage.setItem("rutas-conductor", "{}");
+    simularApi({ "GET /perfil": { status: 401 } });
+    montar();
+    expect(await screen.findByText("Tu sesión expiró, vuelve a iniciar sesión")).toBeTruthy();
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("conductor sin señal: restaura con su último usuario guardado", async () => {
+    conSesion("CONDUCTOR", { nombre: "Juan" });
     const { unmount } = montar();
     expect(await screen.findByText(/^CONDUCTOR\|Juan/)).toBeTruthy();
     unmount();
     simularApi({ "GET /perfil": { sinRed: true } });
     montar();
     expect(await screen.findByText(/^CONDUCTOR\|Juan/)).toBeTruthy();
-    expect(localStorage.getItem("token")).not.toBeNull();
     expect(localStorage.getItem("usuario")).not.toContain("@"); // no guarda el correo del perfil
   });
 
-  it("sin señal no restaura otros roles ni sin perfil guardado, y cerrar sesión borra la copia", async () => {
-    localStorage.setItem("token", jwtFalso("CONDUCTOR"));
-    simularApi({ "GET /perfil": { sinRed: true } });
-    const { unmount } = montar();
-    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
-    unmount();
-    localStorage.setItem("token", jwtFalso("CLIENTE"));
-    localStorage.setItem("usuario", JSON.stringify(usuarioGuardado({ rol: "CLIENTE" })));
-    montar();
-    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
-    expect(localStorage.getItem("usuario")).toBeNull();
-  });
-
-  it("sin señal no usa un perfil guardado de otro usuario", async () => {
-    const b64 = (o: object) => btoa(JSON.stringify(o)).replace(/=/g, "");
-    localStorage.setItem("token", `${b64({ alg: "none" })}.${b64({ rol: "CONDUCTOR", id: 7 })}.`);
-    localStorage.setItem("usuario", JSON.stringify(usuarioGuardado({ id: 8, nombre: "Otro" })));
+  it("sin señal no restaura otros roles aunque haya un usuario guardado", async () => {
+    localStorage.setItem("rol", "CLIENTE");
+    localStorage.setItem("usuario", JSON.stringify(usuarioGuardado({})));
     simularApi({ "GET /perfil": { sinRed: true } });
     montar();
-    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
+    expect(await screen.findByText(SIN_RESTAURAR)).toBeTruthy();
   });
 
-  it("restaurar con token malformado: quita el token y avisa", async () => {
-    localStorage.setItem("token", "basura");
-    simularApi({ "GET /perfil": { cuerpo: perfilFalso("CLIENTE") } });
-    montar();
-    expect(await screen.findByText("No se pudo restaurar la sesión, vuelve a iniciar sesión")).toBeTruthy();
-    expect(localStorage.getItem("token")).toBeNull();
-  });
-
-  it("iniciar con /perfil fallando rechaza y quita el token", async () => {
-    simularApi({ "GET /perfil": { status: 500 } });
-    const capturado: { iniciar?: (t: string) => Promise<void> } = {};
+  it("iniciar con /perfil fallando rechaza, no deja rol y cierra la sesión recién abierta", async () => {
+    const mock = simularApi({ "GET /perfil": { status: 500 }, "POST /auth/logout": { status: 204 } });
+    const capturado: { iniciar?: () => Promise<void> } = {};
     function Captura() {
       const { iniciar } = useSesion();
       useEffect(() => { capturado.iniciar = iniciar; }, [iniciar]);
       return null;
     }
     render(<SesionProvider><Captura /></SesionProvider>);
-    await expect(capturado.iniciar?.(jwtFalso("CLIENTE"))).rejects.toThrow();
-    expect(localStorage.getItem("token")).toBeNull();
+    await expect(capturado.iniciar?.()).rejects.toThrow();
+    expect(localStorage.getItem("rol")).toBeNull();
+    await waitFor(() => expect(rutasPedidas(mock)).toContain("/auth/logout"));
   });
 
-  it("iniciar con empresa y sucursal, renombrar y cerrar sin tocar dispositivo", async () => {
+  it("cerrar sin conexión: limpia al instante y completa el cierre al volver la señal", async () => {
+    conSesion("CONDUCTOR");
+    const { unmount } = montar();
+    await screen.findByText(/^CONDUCTOR/);
+    const alCerrar = simularApi({ "POST /auth/logout": { sinRed: true } });
+    act(() => screen.getByText("salir").click());
+    expect(screen.getByText("anonimo")).toBeTruthy();
+    expect(Object.keys(localStorage)).toEqual(["cierre-pendiente"]);
+    await waitFor(() => expect(alCerrar).toHaveBeenCalledOnce());
+    unmount();
+
+    const sinSenal = simularApi({ "POST /auth/logout": { sinRed: true } }); // reabre la app todavía sin señal
+    montar();
+    await waitFor(() => expect(rutasPedidas(sinSenal)).toEqual(["/auth/logout"]));
+    expect(screen.getByText("anonimo")).toBeTruthy();
+
+    const conSenal = simularApi({ "POST /auth/logout": { status: 204 } });
+    act(() => { window.dispatchEvent(new Event("online")); });
+    await waitFor(() => expect(localStorage.getItem("cierre-pendiente")).toBeNull());
+    expect(rutasPedidas(conSenal)).toEqual(["/auth/logout"]); // nunca pidió /perfil
+  });
+
+  it("iniciar con empresa y sucursal, renombrar y cerrar", async () => {
     simularApi({
       "GET /perfil": {
         cuerpo: perfilFalso("CLIENTE", {
@@ -109,18 +142,16 @@ describe("sesión", () => {
         }),
       },
     });
-    localStorage.setItem("dispositivo", "d1");
-    localStorage.setItem("rutas-conductor", "{}"); // datos de clientes de la ruta: no deben quedar para el siguiente usuario
     montar();
+    localStorage.setItem("rutas-conductor", "{}"); // datos de clientes de la ruta: no deben quedar para el siguiente usuario
     act(() => screen.getByText("entrar").click());
     expect(await screen.findByText("CLIENTE|Usuario de prueba|Acme|Norte|null")).toBeTruthy();
-    expect(localStorage.getItem("token")).toBe(jwtFalso("CLIENTE"));
+    expect(localStorage.getItem("rol")).toBe("CLIENTE");
     act(() => screen.getByText("renombrar").click());
     expect(screen.getByText("CLIENTE|Nuevo|Acme|Norte|null")).toBeTruthy();
     act(() => screen.getByText("salir").click());
     expect(screen.getByText("anonimo")).toBeTruthy();
-    expect(localStorage.getItem("token")).toBeNull();
-    expect(localStorage.getItem("dispositivo")).toBe("d1");
+    expect(localStorage.getItem("rol")).toBeNull();
     expect(localStorage.getItem("rutas-conductor")).toBeNull();
   });
 
@@ -133,12 +164,5 @@ describe("sesión", () => {
     });
     await waitFor(() => expect(screen.getByText("anonimo")).toBeTruthy());
     expect(screen.getByText("Tu sesión expiró, vuelve a iniciar sesión")).toBeTruthy();
-  });
-
-  it("si el perfil falla, queda sin sesión", async () => {
-    localStorage.setItem("token", jwtFalso("CLIENTE"));
-    simularApi({ "GET /perfil": { status: 500 } });
-    montar();
-    await waitFor(() => expect(screen.getByText("anonimo")).toBeTruthy());
   });
 });

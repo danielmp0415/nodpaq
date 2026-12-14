@@ -46,7 +46,7 @@ const CodigoEntrega = ({ codigo }: { codigo: string }) => (
   </section>
 );
 
-// Llega por la API (con el token) como Blob; la URL temporal se libera al desmontar la imagen.
+// Llega por la API (con la sesión) como Blob; la URL temporal se libera al desmontar la imagen.
 function FotoEntrega({ id }: { id: number }) {
   const { datos: foto, error } = useDatos(() => nuloSi(404, obtenerFotoEntrega(id)), [id]);
   const mostrar = useCallback((img: HTMLImageElement | null) => {
