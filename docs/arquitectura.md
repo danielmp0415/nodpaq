@@ -7,8 +7,11 @@ Están en Mermaid: GitHub los dibuja, y para el Word se exportan como imagen en 
 El proyecto tiene dos niveles (4.5.1):
 
 - **Prototipo (construido):** monolito modular en Docker. Secciones 1, 3 y 4, sacadas del código de `main`.
-- **Plataforma completa (solo diseño):** microservicios en AWS, seguridad y seguimiento. Secciones 2, 5 y 6. Son una propuesta
-  para aprobar con el asesor; nada de eso se despliega (6.2.2).
+- **Trabajo futuro:** la arquitectura de microservicios y su despliegue en AWS (secciones 2 y 5). Se decidió no construirla
+  en este proyecto: serían siete servicios separados, y mantener cada parte funcionando aunque otra se caiga (colas,
+  reintentos, datos repartidos) es un proyecto en sí mismo. Queda como hoja de ruta para cuando la plataforma crezca; el
+  monolito modular ya tiene las fronteras para separarla sin reescribirla.
+- **Solo diseño:** el módulo de seguimiento (sección 6), fuera del alcance del prototipo (4.5.1).
 
 El modelo de datos está en el [diccionario de datos](diccionario-de-datos.md).
 
@@ -58,10 +61,10 @@ flowchart LR
 - El backend y la base de datos no publican puertos: solo se llega a ellos por nginx.
 - En desarrollo se puede sumar un panel de logs (Grafana, Loki y Alloy) y Mailpit para ver los correos.
 
-## 2. Arquitectura de referencia en microservicios (diseño)
+## 2. Arquitectura de referencia en microservicios (trabajo futuro)
 
-La plataforma completa separa los módulos del prototipo en servicios con su propia base de datos. Un API Gateway es la única
-entrada. Los servicios se hablan por REST cuando necesitan respuesta y por eventos cuando no.
+No se construye en este proyecto (ver la introducción). La plataforma completa separaría los módulos del prototipo en servicios con su propia base de datos. Un API Gateway sería la única
+entrada, y los servicios se hablarían por REST cuando necesitan respuesta y por eventos cuando no.
 
 ```mermaid
 flowchart TB
@@ -332,9 +335,10 @@ sequenceDiagram
   API-->>PWA: 204
 ```
 
-## 5. Despliegue en Amazon Web Services (diseño)
+## 5. Despliegue en Amazon Web Services (trabajo futuro)
 
-Propuesta para la plataforma completa; no se despliega (4.5.1). Sigue la taxonomía del capítulo 5.2.6: cómputo para los
+No se construye en este proyecto: el prototipo se despliega en un solo servidor con Docker Compose (sección 1). Esta es la
+hoja de ruta para cuando se separen los microservicios. Sigue la taxonomía del capítulo 5.2.6: cómputo para los
 servicios (contenedores administrados) y una base de datos relacional administrada con soporte geoespacial.
 
 ```mermaid
@@ -423,7 +427,7 @@ sequenceDiagram
 Qué está construido en el prototipo y qué agrega la plataforma completa. Los casos de prueba SEC-01 a SEC-12 están en el
 [plan de pruebas](plan-de-pruebas.md) (sección 7.1).
 
-| Control | Prototipo (construido) | Plataforma completa (diseño) |
+| Control | Prototipo (construido) | Microservicios (trabajo futuro) |
 |---|---|---|
 | Autenticación | Contraseña con bcrypt; JWT HS256 en cookie `HttpOnly`, `SameSite=Strict` y `Secure` con HTTPS; dos pasos con código por correo; dispositivo recordado | Igual, emitido por el servicio de Autenticación y verificado en el API Gateway |
 | Cierre de sesión | `versionSesion`: cambiar la clave o cerrar todas las sesiones invalida los tokens anteriores | Igual |
