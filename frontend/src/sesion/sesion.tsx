@@ -56,10 +56,10 @@ function usuarioSinRed(e: unknown): Usuario | null {
   return sinRed && guardado && localStorage.getItem(ROL) === "CONDUCTOR" ? (JSON.parse(guardado) as Usuario) : null;
 }
 
-// Claves de versiones anteriores: los tokens que ahora van en cookies y el perfil entero.
-const CLAVES_VIEJAS = ["token", "dispositivo", "perfil"];
 // La cola de confirmaciones no se borra: se envía cuando vuelve a entrar el mismo conductor.
-const olvidarDatosLocales = () => { [ROL, USUARIO, ...CLAVES_VIEJAS].forEach((c) => localStorage.removeItem(c)); borrarCopiaRutas(); };
+const olvidarDatosLocales = () => { [ROL, USUARIO].forEach((c) => localStorage.removeItem(c)); borrarCopiaRutas(); };
+// Claves de versiones anteriores, que se borran al arrancar: los tokens que ahora van en cookies y el perfil entero.
+const CLAVES_VIEJAS = ["token", "dispositivo", "perfil"];
 
 const pedirUsuario = async (): Promise<Usuario> => {
   const usuario = aUsuario(await api<PerfilDTO>("/perfil"));
