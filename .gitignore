@@ -42,5 +42,5 @@ Thumbs.db
 reports/
 .stryker-tmp/
 
-# Informes de OWASP ZAP
-reportes-zap/
+# Salida de OWASP ZAP; los informes que se conservan van en docs/reportes-zap/
+/reportes-zap/

@@ -265,7 +265,7 @@ Todas se hacen contra el sistema en local (`localhost`), nunca contra un servido
 
 Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se justifica por escrito.
 
-**Resultado (2026-12-13).** Pasivo del frontend y activo de la API con 6 perfiles: anónimo y un usuario de cada rol.
+**Resultado (2026-12-13).** Pasivo del frontend y activo de la API con 6 perfiles: anónimo y un usuario de cada rol. Informes en [`reportes-zap/`](reportes-zap/) (`antes/` es el pasivo previo a las correcciones). Los activos muestran alertas Altas porque ZAP no distingue los falsos positivos que se explican aquí.
 
 | Alerta | Riesgo | Qué se hizo |
 |---|---|---|
