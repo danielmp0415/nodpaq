@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import bcrypt from "bcryptjs";
-import request from "supertest";
+import request, { type Response } from "supertest";
 import { prisma } from "../src/db.js";
 import type { Rol } from "../src/core/auth/roles.js";
 import { firmarToken, type UsuarioSesion } from "../src/core/auth/sesion.js";
@@ -11,6 +11,19 @@ const unico = () => ++n;
 const nulos = { clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
 
 export const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+type Cookie = "sesion" | "dispositivo";
+const setCookies = (r: Response) => (r.headers["set-cookie"] as unknown as string[] | undefined) ?? [];
+/** La línea Set-Cookie de esa cookie (su nombre lleva el puerto del frontend), o undefined si la respuesta no la envía. */
+export const setCookieDe = (r: Response, cookie: Cookie) => setCookies(r).find((c) => new RegExp(`^${cookie}(_\\d+)?=`).test(c));
+/** El valor de la cookie: el token que antes venía en el JSON. */
+export function cookieDe(r: Response, cookie: Cookie): string {
+  const valor = setCookieDe(r, cookie)?.split(";")[0].split("=")[1];
+  if (!valor) throw new Error(`La respuesta (${r.status}) no envía la cookie ${cookie}`);
+  return valor;
+}
+/** Cabecera Cookie con todo lo que envió `r`, como la mandaría el navegador. */
+export const conCookie = (r: Response) => ({ Cookie: setCookies(r).map((c) => c.split(";")[0]).join("; ") });
 
 export const datosEmpresa = (extra: Record<string, unknown> = {}) => {
   const k = unico();
@@ -48,7 +61,7 @@ export const datosTransportista = (extra: Record<string, unknown> = {}) => {
 async function registrar(app: Express, ruta: string, datos: { email: string }): Promise<string> {
   const res = await request(app).post(`/auth/registro/${ruta}`).send(datos);
   if (res.status !== 201) throw new Error(`Registro falló (${res.status}): ${JSON.stringify(res.body)}`);
-  return (res.body as { token: string }).token;
+  return cookieDe(res, "sesion");
 }
 
 export async function crearEmpresa(app: Express, datos: Record<string, unknown> = {}) {

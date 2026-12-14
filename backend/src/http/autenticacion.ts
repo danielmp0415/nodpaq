@@ -4,11 +4,14 @@ import { estadoSesion } from "../core/auth/usuarios.js";
 import { EstadoUsuario } from "../core/estados.js";
 import type { Rol } from "../core/auth/roles.js";
 import { cuentaDe, registrarSeguridad } from "../lib/registro.js";
+import { leerCookie } from "./cookies.js";
 import { AppError } from "./errores.js";
 
 export function requireAuth(...roles: Rol[]): RequestHandler {
   return async (req, _res, next) => {
-    const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+    // La app usa la cookie; Postman y los tests, el Bearer. Si llegan los dos, manda el Bearer (aunque sea inválido).
+    const { authorization } = req.headers;
+    const token = authorization ? authorization.match(/^Bearer (.+)$/)?.[1] : leerCookie(req, "sesion");
     const usuario = token ? sesionDeToken(token) : null;
     if (!usuario) throw new AppError(401, "No autenticado");
     // El token solo vale si el usuario sigue activo y no se revocaron sus sesiones.

@@ -13,8 +13,10 @@ export type UsuarioSesion = {
   conductorId: number | null;
 };
 
+export const VIGENCIA_SESION_MS = 8 * 60 * 60_000; // la del JWT y la de su cookie
+
 export function firmarToken(u: UsuarioSesion): string {
-  return jwt.sign({ ...u }, config.jwtSecret, { expiresIn: "8h" });
+  return jwt.sign({ ...u }, config.jwtSecret, { expiresIn: VIGENCIA_SESION_MS / 1000 });
 }
 
 const TABLAS = ["cliente", "transportista", "admin"];

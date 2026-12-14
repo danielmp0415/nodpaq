@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { buscarCamionDisponible } from "../src/core/camiones/camiones.service.js";
 import { enviarCorreo } from "../src/lib/correo.js";
-import { auth, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario } from "./helpers.js";
+import { auth, cookieDe, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
 
@@ -19,7 +19,7 @@ async function aceptarInvitacion(email: string): Promise<{ token: string; rol: s
   expect((await request(app).post("/auth/restablecer").send({ token: tokenEnviado(), password: "nueva12345" })).status).toBe(204);
   const r = await login(email, "nueva12345");
   expect(r.status).toBe(200);
-  return r.body as { token: string; rol: string };
+  return { token: cookieDe(r, "sesion"), rol: (r.body as { rol: string }).rol };
 }
 
 beforeEach(() => {
@@ -74,7 +74,7 @@ describe("operadores de la empresa", () => {
 
     expect((await cambiar({ sucursalId: sur.id })).body).toMatchObject({ sucursal: { id: sur.id } });
     expect((await perfil(token)).status).toBe(401);
-    const nuevo = ((await login("ana@ozama.do", "nueva12345")).body as { token: string }).token;
+    const nuevo = cookieDe(await login("ana@ozama.do", "nueva12345"), "sesion");
     expect((await perfil(nuevo)).body).toMatchObject([{ id: sur.id }]);
 
     expect((await cambiar({ activo: false })).body).toMatchObject({ activo: false });

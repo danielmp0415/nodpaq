@@ -20,7 +20,7 @@ describe("registro", () => {
     const d = datosEmpresa();
     const r = await registrar("empresa", d);
     expect(r.status).toBe(201);
-    expect(r.body).toMatchObject({ rol: "ADMIN_CLIENTE", token: expect.any(String) as string });
+    expect(r.body).toEqual({ rol: "ADMIN_CLIENTE" });
     const u = await prisma.usuarioCliente.findUniqueOrThrow({
       where: { correo: d.email },
       include: { empresa: { include: { sucursales: true } }, tipoUsuario: true },
@@ -32,7 +32,7 @@ describe("registro", () => {
     expect(u.empresa.sucursales[0]).toMatchObject({ nombre: "Principal", esPrincipal: true, id: u.sucursalId });
     const l = await login(d.email, d.password);
     expect(l.status).toBe(200);
-    expect(l.body).toMatchObject({ rol: "ADMIN_CLIENTE", token: expect.any(String) as string });
+    expect(l.body).toEqual({ rol: "ADMIN_CLIENTE" });
   });
 
   it.each([

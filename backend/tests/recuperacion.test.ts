@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { enviarCorreo } from "../src/lib/correo.js";
-import { auth, crearEmpresa, crearTransportista } from "./helpers.js";
+import { auth, cookieDe, crearEmpresa, crearTransportista } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
 
@@ -38,9 +38,9 @@ describe("recuperación de contraseña", () => {
     const sesion = () => request(app).get("/perfil/x");
     await recuperar("r@ozama.do");
     await restablecer(tokenEnviado(), "nueva12345");
-    const nuevo = (await login("r@ozama.do", "nueva12345")).body as { token: string };
+    const nuevo = cookieDe(await login("r@ozama.do", "nueva12345"), "sesion");
     expect((await sesion().set(auth(viejo))).status).toBe(401);
-    expect((await sesion().set(auth(nuevo.token))).status).not.toBe(401);
+    expect((await sesion().set(auth(nuevo))).status).not.toBe(401);
   });
 
   it("guarda solo el hash del token y funciona con usuarios de transportista", async () => {

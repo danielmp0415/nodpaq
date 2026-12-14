@@ -27,7 +27,8 @@ export type DatosTransportista = DatosUsuario & {
   provincia: string;
   direccion: string;
 };
-type Resultado = { token: string; rol: Rol };
+/** El token viaja en una cookie HttpOnly (auth.routes.ts), nunca en el JSON. */
+export type Resultado = { token: string; rol: Rol };
 type Encontrado = { correo: string; clave: string; estado: string; dosPasos: boolean; sesion: UsuarioSesion };
 
 export const COSTO_BCRYPT = 10;

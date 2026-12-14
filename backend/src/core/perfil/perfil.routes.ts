@@ -3,6 +3,7 @@ import { z } from "zod";
 import { texto, digitos } from "../../http/validacion.js";
 import { cambiarDosPasos } from "../auth/dos-pasos.service.js";
 import { requireAuth } from "../../http/autenticacion.js";
+import { ponerCookie } from "../../http/cookies.js";
 import { AppError } from "../../http/errores.js";
 import { actualizarPerfil, cambiarPassword, guardarCuentaBancaria, obtenerPerfil } from "./perfil.service.js";
 
@@ -41,7 +42,8 @@ perfilRouter.patch("/", async (req, res) => {
 });
 
 perfilRouter.patch("/password", async (req, res) => {
-  res.json({ token: await cambiarPassword(req.usuario, password.parse(req.body)) });
+  ponerCookie(res, "sesion", await cambiarPassword(req.usuario, password.parse(req.body)));
+  res.status(204).end();
 });
 
 perfilRouter.patch("/dos-pasos", async (req, res) => {

@@ -1,18 +1,20 @@
-import request from "supertest";
+import request, { type Response } from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { enviarCorreo } from "../src/lib/correo.js";
-import { auth, crearEmpresa } from "./helpers.js";
+import { auth, conCookie, cookieDe, crearEmpresa } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
 
 const app = createApp();
 const PASS = "secreta123";
-type Cuerpo = { desafio: string; dispositivo?: string; requiereCodigo?: boolean };
+type Cuerpo = { desafio: string; requiereCodigo?: boolean };
 const cuerpo = (r: { body: unknown }) => r.body as Cuerpo;
 const codigoEnviado = () => vi.mocked(enviarCorreo).mock.lastCall![0].texto.match(/\d{6}/)![0];
-const login = (email: string, dispositivo?: string) => request(app).post("/auth/login").send({ email, password: PASS, dispositivo });
+// `recordado`: la respuesta que dio la cookie del dispositivo.
+const login = (email: string, recordado?: Response, password = PASS) =>
+  request(app).post("/auth/login").set(recordado ? conCookie(recordado) : {}).send({ email, password });
 const verificar = (desafio: string, codigo: string, recordar?: boolean) =>
   request(app).post("/auth/verificar-codigo").send({ desafio, codigo, recordar });
 const dosPasos = (token: string, activo: boolean, password = PASS) =>
@@ -30,9 +32,9 @@ async function conDosPasos(email: string) {
 async function desafio(email: string): Promise<string> {
   return cuerpo(await login(email)).desafio;
 }
-async function dispositivoDe(email: string): Promise<string> {
+async function dispositivoDe(email: string): Promise<Response> {
   const d = await desafio(email);
-  return cuerpo(await verificar(d, codigoEnviado(), true)).dispositivo!;
+  return verificar(d, codigoEnviado(), true);
 }
 
 beforeEach(() => {
@@ -51,7 +53,7 @@ describe("verificación en dos pasos", () => {
     expect(vi.mocked(enviarCorreo).mock.lastCall![0].para).toBe("a@ozama.do");
     expect((await dosPasos(d0, false)).status).toBe(401); // el desafío no es una sesión
     const v = await verificar(d0, codigoEnviado());
-    expect(v.body).toEqual({ token: expect.any(String) as string, rol: "ADMIN_CLIENTE" });
+    expect(v.body).toEqual({ rol: "ADMIN_CLIENTE" });
     const fila = await prisma.codigo.findFirstOrThrow();
     expect(fila.codigoHash).not.toBe(codigoEnviado());
   });
@@ -159,14 +161,15 @@ describe("verificación en dos pasos", () => {
     err.mockRestore();
   });
 
-  it("recordar devuelve dispositivo; el siguiente login con él entra sin código", async () => {
+  it("recordar envía la cookie del dispositivo; el siguiente login con él entra sin código", async () => {
     await conDosPasos("a@ozama.do");
-    const dispositivo = await dispositivoDe("a@ozama.do");
+    const recordado = await dispositivoDe("a@ozama.do");
+    const dispositivo = cookieDe(recordado, "dispositivo");
     expect(dispositivo).toMatch(/^[0-9a-f]{64}$/);
     const fila = await prisma.codigo.findFirstOrThrow({ where: { proposito: "DISPOSITIVO" } });
     expect(fila.codigoHash).not.toBe(dispositivo);
-    const l = await login("a@ozama.do", dispositivo);
-    expect(l.body).toEqual({ token: expect.any(String) as string, rol: "ADMIN_CLIENTE" });
+    const l = await login("a@ozama.do", recordado);
+    expect(l.body).toEqual({ rol: "ADMIN_CLIENTE" });
   });
 
   it("dispositivo vencido, de otro usuario o inventado → vuelve a pedir código", async () => {
@@ -174,7 +177,7 @@ describe("verificación en dos pasos", () => {
     await conDosPasos("b@ozama.do");
     const deA = await dispositivoDe("a@ozama.do");
     expect(cuerpo(await login("b@ozama.do", deA)).requiereCodigo).toBe(true);
-    expect(cuerpo(await login("a@ozama.do", "inventado")).requiereCodigo).toBe(true);
+    expect(cuerpo(await login("a@ozama.do").set("Cookie", conCookie(deA).Cookie.replace(cookieDe(deA, "dispositivo"), "inventado"))).requiereCodigo).toBe(true);
     await vencer("DISPOSITIVO");
     expect(cuerpo(await login("a@ozama.do", deA)).requiereCodigo).toBe(true);
   });
@@ -191,7 +194,7 @@ describe("verificación en dos pasos", () => {
     await request(app).post("/auth/recuperar").send({ email: "a@ozama.do" });
     const link = vi.mocked(enviarCorreo).mock.lastCall![0].texto.match(/https?:\S+/)![0];
     await request(app).post("/auth/restablecer").send({ token: new URL(link).searchParams.get("token"), password: "nueva12345" });
-    const l = await request(app).post("/auth/login").send({ email: "a@ozama.do", password: "nueva12345", dispositivo: d2 });
+    const l = await login("a@ozama.do", d2, "nueva12345");
     expect(cuerpo(l).requiereCodigo).toBe(true);
   });
 

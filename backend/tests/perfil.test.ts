@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { enviarCorreo } from "../src/lib/correo.js";
-import { auth, crearEmpresa, crearTransportista, crearUsuario } from "./helpers.js";
+import { auth, conCookie, cookieDe, crearEmpresa, crearTransportista, crearUsuario } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
 
@@ -94,21 +94,20 @@ describe("PATCH /perfil/password", () => {
     expect((await cambiar(token, "secreta123", "corta")).status).toBe(400);
   });
 
-  it("correcta → 200 {token}: el viejo muere, el nuevo sirve, login con la nueva y el dispositivo recordado ya no salta el 2FA", async () => {
+  it("correcta → 204 con la cookie renovada: el viejo muere, el nuevo sirve, login con la nueva y el dispositivo recordado ya no salta el 2FA", async () => {
     const { token } = await crearEmpresa(app, { email: "pw@ozama.do" });
     await request(app).patch("/perfil/dos-pasos").set(auth(token)).send({ activo: true, password: "secreta123" });
     const d = await request(app).post("/auth/login").send({ email: "pw@ozama.do", password: "secreta123" });
     const codigo = vi.mocked(enviarCorreo).mock.lastCall![0].texto.match(/\d{6}/)![0];
     const v = await request(app).post("/auth/verificar-codigo").send({ desafio: (d.body as { desafio: string }).desafio, codigo, recordar: true });
-    const dispositivo = (v.body as { dispositivo: string }).dispositivo;
 
     const r = await cambiar(token, "secreta123", "nuevaclave123");
-    expect(r.status).toBe(200);
-    const nuevo = (r.body as { token: string }).token;
+    expect(r.status).toBe(204);
+    const nuevo = cookieDe(r, "sesion");
     expect((await get(token)).status).toBe(401);
     expect((await get(nuevo)).status).toBe(200);
     expect((await request(app).post("/auth/login").send({ email: "pw@ozama.do", password: "secreta123" })).status).toBe(401);
-    const login = await request(app).post("/auth/login").send({ email: "pw@ozama.do", password: "nuevaclave123", dispositivo });
+    const login = await request(app).post("/auth/login").set(conCookie(v)).send({ email: "pw@ozama.do", password: "nuevaclave123" });
     expect(login.body).toMatchObject({ requiereCodigo: true });
   });
 
@@ -116,8 +115,8 @@ describe("PATCH /perfil/password", () => {
     const { transportistaId } = await crearTransportista(app);
     for (const u of [await crearUsuario("CONDUCTOR", { transportistaId }), await crearUsuario("ADMIN_PLATAFORMA")]) {
       const r = await cambiar(u.token, "secreta123", "nuevaclave123");
-      expect(r.status).toBe(200);
-      expect((await get((r.body as { token: string }).token)).status).toBe(200);
+      expect(r.status).toBe(204);
+      expect((await get(cookieDe(r, "sesion"))).status).toBe(200);
     }
     expect(await prisma.usuarioAdmin.count({ where: { versionSesion: 1 } })).toBe(1);
   });

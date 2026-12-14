@@ -41,7 +41,7 @@ export function createApp(): Express {
   app.set("trust proxy", 1);
   app.use(registrarPeticiones);
   app.use(helmet()); // headers de seguridad (nosniff, HSTS, frameguard, sin X-Powered-By)
-  app.use(cors({ origin: config.frontendUrl }));
+  app.use(cors({ origin: config.frontendUrl, credentials: true }));
   app.use(express.json({ reviver: rechazarNulos })); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
 
   app.get("/health", salud);

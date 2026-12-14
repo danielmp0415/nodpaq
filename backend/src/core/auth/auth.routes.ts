@@ -1,10 +1,11 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import { z } from "zod";
+import { borrarCookie, leerCookie, ponerCookie } from "../../http/cookies.js";
 import { AppError } from "../../http/errores.js";
 import { limitar } from "../../http/limite.js";
 import { cuentaDe, registrarSeguridad } from "../../lib/registro.js";
 import { email, telefono } from "../../http/validacion.js";
-import { completarLogin, iniciarSesion, registrarEmpresa, registrarTransportista } from "./auth.service.js";
+import { completarLogin, iniciarSesion, registrarEmpresa, registrarTransportista, type Resultado } from "./auth.service.js";
 import { enviarCodigo, verificarCodigo } from "./dos-pasos.service.js";
 import { recuperarClave, restablecerClave } from "./recuperacion.service.js";
 import { refDeDesafio } from "./sesion.js";
@@ -42,7 +43,7 @@ const transportista = z.object({
   direccion: z.string().min(1).max(200),
 });
 // `email` admite también el nombre de usuario.
-const login = z.object({ email: z.string().min(1).max(50).transform((e) => e.toLowerCase()), password: z.string().min(1).max(72), dispositivo: z.string().max(128).optional() });
+const login = z.object({ email: z.string().min(1).max(50).transform((e) => e.toLowerCase()), password: z.string().min(1).max(72) });
 
 export const authRouter = Router();
 
@@ -56,15 +57,28 @@ const recuperaciones = limitar({ nombre: "recuperar", max: 5, ventanaMs: 15 * MI
 const correoDelCuerpo = (req: { body?: { email?: unknown } }) => email.safeParse(req.body?.email).data ?? "";
 const recuperacionesPorCorreo = limitar({ nombre: "recuperar-correo", max: 3, ventanaMs: 15 * MIN, mensaje: "Ya te enviamos varios enlaces; revisa tu correo o espera 15 minutos", clave: correoDelCuerpo });
 
+// La sesión va en la cookie; el JSON solo dice el rol.
+function enviarSesion(res: Response, { token, rol }: Resultado): void {
+  ponerCookie(res, "sesion", token);
+  res.json({ rol });
+}
+
 authRouter.post("/registro/empresa", registros, async (req, res) => {
-  res.status(201).json(await registrarEmpresa(empresa.parse(req.body)));
+  enviarSesion(res.status(201), await registrarEmpresa(empresa.parse(req.body)));
 });
 authRouter.post("/registro/transportista", registros, async (req, res) => {
-  res.status(201).json(await registrarTransportista(transportista.parse(req.body)));
+  enviarSesion(res.status(201), await registrarTransportista(transportista.parse(req.body)));
 });
 authRouter.post("/login", logins, async (req, res) => {
-  const { email, password, dispositivo } = login.parse(req.body);
-  res.json(await iniciarSesion(email, password, dispositivo));
+  const { email, password } = login.parse(req.body);
+  const r = await iniciarSesion(email, password, leerCookie(req, "dispositivo"));
+  if ("token" in r) enviarSesion(res, r);
+  else res.json(r);
+});
+// Sin requireAuth: también borra la cookie de un token vencido. No toca versionSesion: los otros dispositivos siguen dentro.
+authRouter.post("/logout", (_req, res) => {
+  borrarCookie(res, "sesion");
+  res.status(204).end();
 });
 
 const desafio = z.string().min(1).max(1000).transform((d) => {
@@ -80,7 +94,9 @@ authRouter.post("/verificar-codigo", async (req, res) => {
     registrarSeguridad("codigo_2fa_fallido", { cuenta: cuentaDe(ref) });
     throw new AppError(401, "Código inválido o vencido");
   }
-  res.json(await completarLogin(ref, recordar ?? false));
+  const { dispositivo, ...sesion } = await completarLogin(ref, recordar ?? false);
+  if (dispositivo) ponerCookie(res, "dispositivo", dispositivo);
+  enviarSesion(res, sesion);
 });
 authRouter.post("/reenviar-codigo", async (req, res) => {
   await enviarCodigo(z.object({ desafio }).parse(req.body).desafio);

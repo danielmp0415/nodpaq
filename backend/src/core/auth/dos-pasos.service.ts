@@ -10,7 +10,7 @@ const MAX_INTENTOS = 5;
 const MAX_CODIGOS_POR_VENTANA = 3; // cada código nuevo da 5 intentos nuevos: se limita cuántos se emiten
 const MIN = 60_000;
 const VIGENCIA_CODIGO_MS = 10 * MIN;
-const VIGENCIA_DISPOSITIVO_MS = 30 * 24 * 60 * MIN;
+export const VIGENCIA_DISPOSITIVO_MS = 30 * 24 * 60 * MIN;
 
 // Cuenta + invalida + crea bajo un candado por usuario: peticiones en paralelo no saltan el tope ni dejan varios códigos activos.
 type Emision = { ref: UsuarioRef; codigo: string; correo: string; ahora: Date };

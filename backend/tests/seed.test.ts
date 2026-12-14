@@ -5,7 +5,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { aHoraLocal, parsearFecha } from "../src/lib/fechas.js";
 import { usarProveedor } from "../src/ruteo/distancias.js";
-import { auth } from "./helpers.js";
+import { auth, cookieDe } from "./helpers.js";
 import { prismaCli } from "./prisma-cli.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
@@ -29,7 +29,8 @@ type Login = { token: string; rol: string; requiereCodigo?: boolean };
 async function ingresar(email: string, password: string): Promise<Login> {
   const r = await request(app).post("/auth/login").send({ email, password });
   expect(r.status).toBe(200);
-  return r.body as Login;
+  const { rol, requiereCodigo } = r.body as Omit<Login, "token">;
+  return { token: requiereCodigo ? "" : cookieDe(r, "sesion"), rol, requiereCodigo };
 }
 
 beforeEach(() => {
