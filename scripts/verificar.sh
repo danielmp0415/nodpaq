@@ -70,4 +70,10 @@ for i in $(seq 1 30); do
 done
 [[ "${prodok:-}" = 1 ]] || { echo "FALLO: producción no responde"; "${prod[@]}" logs --tail=30; exit 1; }
 
+# El nonce de la CSP debe ser el mismo en la cabecera y en el HTML, y no quedar sin reemplazar: si no, la app sale en blanco.
+pagina="$(curl -fsi http://localhost:8180/login)"
+nonce="$(sed -nE "s/^Content-Security-Policy:.*script-src 'nonce-([0-9a-f]{32})'.*/\1/p" <<< "$pagina")"
+[[ -n "$nonce" && "$pagina" = *"<script type=\"module\""*"nonce=\"$nonce\""* && "$pagina" != *NONCE_CSP* ]] ||
+  { echo "FALLO: el nonce de la CSP no coincide con el de index.html"; exit 1; }
+
 echo "OK: todo funciona"

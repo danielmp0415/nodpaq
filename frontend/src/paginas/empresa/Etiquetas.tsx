@@ -61,6 +61,9 @@ const tandas = (bultos: number) => Array.from({ length: Math.ceil(bultos / POR_T
   return [desde, `${desde} a ${Math.min(desde + POR_TANDA - 1, bultos)}`];
 });
 
+// El que Vite deja en index.html: sin él la CSP bloquea el <style>.
+const nonceCsp = () => document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce;
+
 // Una etiqueta por bulto para pegarla en la carga. Se imprime desde el navegador, como el recibo.
 export function Etiquetas() {
   const p = usePedido();
@@ -72,7 +75,7 @@ export function Etiquetas() {
   return (
     <>
       {/* El tamaño del papel no se puede elegir con una clase; `main` pierde su margen para que la etiqueta llene la página. */}
-      <style>{`@page { ${FORMATOS[formato].pagina} } @media print { main { padding: 0 !important; } }`}</style>
+      <style nonce={nonceCsp()}>{`@page { ${FORMATOS[formato].pagina} } @media print { main { padding: 0 !important; } }`}</style>
       <section className={`${comun.tarjeta} ${estilos.controles}`}>
         <div className={estilos.opciones}>
           <Selector id="formato" rotulo="Formato" valor={formato} alCambiar={(v) => setFormato(v as Formato)} opciones={Object.entries(FORMATOS).map(([v, f]) => [v, f.texto])} />

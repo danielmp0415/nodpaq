@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  html: { cspNonce: "NONCE_CSP" }, // nginx lo cambia por uno distinto en cada respuesta (nginx.conf)
   server: {
     host: "0.0.0.0", // necesario para acceder desde fuera del contenedor
     port: 5173,
