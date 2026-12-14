@@ -364,7 +364,7 @@ se agregaron los tests del modo sin conexión del conductor y los de mutation te
 | SonarCloud | Quality gate en verde: 0 bugs, 0 vulnerabilidades abiertas, duplicación 0,4 % |
 | Postman / Newman | 40 peticiones (39 de la colección y 1 de limpieza), 170 de 170 aserciones pasan · tiempo medio 36 ms (máx. 159 ms). Hallazgo: un pedido con campos de más no se rechaza, se descartan; el precio enviado por el cliente se ignora y lo calcula el servidor |
 
-Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07. Los E2E cubren los 49 requerimientos funcionales.
+Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07. Los E2E cubren los 50 requerimientos funcionales.
 
 ### Pendiente de completar
 
