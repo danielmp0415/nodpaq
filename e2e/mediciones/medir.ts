@@ -144,7 +144,7 @@ function resumen(r: { login: Stats; pedidos: Awaited<ReturnType<typeof medirPedi
   const s = (x: Stats) => `${(x.promedioMs / 1000).toFixed(2)} s promedio · ${(x.maximoMs / 1000).toFixed(2)} s máximo (n = ${x.n})`;
   const filas = Object.entries(r.lighthouse).map(([n, p]) => `| ${n} | ${p.performance} | ${p.accessibility} | ${p["best-practices"]} | ${p.seo} |`);
   return [
-    `# Mediciones no funcionales (${new Date().toISOString().slice(0, 10)})`, "",
+    `# Mediciones no funcionales (${new Date().toLocaleDateString("sv")})`, "",
     `Backend aislado (BD e2e), frontend compilado para producción. Distancias: ${conGoogle ? "Google Maps (real)" : "línea recta (sin Google)"}.`, "",
     `- RNF-01 Login: ${s(r.login)} · meta < 2 s`,
     `- RNF-02 Crear pedido: ${s(r.pedidos.creacion)} · meta < 3 s`,

@@ -227,7 +227,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 - Mide 10 logins (RNF-01) y 10 pedidos del mismo día y zona (RNF-02). Los pedidos se consolidan en una ruta que crece; los que entran a una ruta que ya tenía 5 o más paradas son la medición de inserción (RNF-03).
 - Corre Lighthouse en el login (escritorio y móvil), la lista de pedidos, la creación de pedido y las rutas del conductor (lista y detalle, en móvil), con la sesión iniciada. Falla si una pantalla termina redirigida al login.
 - Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más.
-- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla. La evidencia del 2026-12-09 está en [`reportes-lighthouse/`](reportes-lighthouse/).
+- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla. La evidencia del 2026-12-13 está en [`reportes-lighthouse/`](reportes-lighthouse/).
 
 **Simulación comparativa, CP-11** (`cd e2e && npm run simulacion`, unos 20 s; corre también en `verificar.sh`):
 
@@ -370,7 +370,7 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 
 | Prueba | Resultado |
 |---|---|
-| No funcionales (sección 7) | Login 0,13 s promedio y 0,19 s máximo · Pedido 0,08 s y 0,17 s · Inserción en ruta de 5 o más paradas 0,07 s y 0,12 s (sin Google, línea recta; la ruta llegó a 20 paradas) · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 92 (falta `robots.txt`). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
+| No funcionales (sección 7) | 2026-12-13: Login 0,14 s promedio y 0,20 s máximo · Pedido 0,04 s y 0,07 s · Inserción en ruta de 5 o más paradas 0,03 s y 0,04 s (sin Google, línea recta; la ruta llegó a 20 paradas) · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 91 a 92 (falta `robots.txt`). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-13; consolidado frente a individual en el mismo camión). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 88,2 % a 68,1 %. 60: −34,2 %, −34,1 %, de 89,5 % a 68,3 %. 120: −44,8 %, −44,9 %, de 91,7 % a 70,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −11,3 %, −22,4 % y −27,4 %. Cumple con otras 9 semillas (ver 11.1) |
 | OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
 | Casos SEC-01 a SEC-11 | 11 de 11 cubiertos (2026-12-13), con tests automáticos en lugar de Burp Suite (ver 7.1) |
