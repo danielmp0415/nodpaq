@@ -66,7 +66,7 @@ docker run --rm -v "$PWD/reportes-zap:/zap/wrk" zaproxy/zap-stable \
 
 - [x] **Escaneo activo con sesión** (se usó una lista OpenAPI con todos los endpoints, no solo los de Postman): importarla en ZAP, agregar la cabecera
       `Authorization: Bearer <token>` y correr el *Active Scan* con un usuario de cada rol. El token dura 8 h.
-- [ ] **Casos SEC-01 a SEC-11** del plan de pruebas, con Burp Suite o la colección de Postman.
+- [x] **Casos SEC-01 a SEC-11** del plan de pruebas, con los tests del backend.
 - [x] Corregir cada alerta, o justificarla por escrito.
 - [x] Actualizar el plan de pruebas y anotar los resultados en las secciones 7.1 y 11.
 

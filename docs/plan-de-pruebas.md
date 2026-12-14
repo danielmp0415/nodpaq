@@ -29,7 +29,7 @@ Demostrar que el MVP cumple los requerimientos funcionales (RF-01 a RF-08) y no 
 | 1.6.3 | Funcionales / E2E | Flujos completos de punta a punta en el navegador, con el conductor en un teléfono | **Playwright** + Mailpit (sección 6) | Automático (`e2e/`), también en la CI | Hecho |
 | 1.6.3 | API de caja negra | Endpoints del sistema levantado: contrato, códigos de error, permisos por rol | **Postman** + Newman | Automático (`e2e/postman/`, `npm run postman`), también en la CI | Hecho |
 | 1.6.4 | No funcionales | Rendimiento, confiabilidad, móvil y accesibilidad (RNF) | Tests automáticos + **Lighthouse** + mediciones (sección 7) | Mixto | Parcial |
-| 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y pruebas manuales de ataque (sección 7.1) | **OWASP ZAP** (automático) + **Burp Suite Community** (manual) | Contra Docker en local, nunca contra un servidor ajeno | Parcial: falta Burp Suite |
+| 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y casos de ataque dirigidos (sección 7.1) | **OWASP ZAP** + tests del backend (Vitest) | Contra Docker en local, nunca contra un servidor ajeno | Hecho |
 | 1.6.5 | Usabilidad | Facilidad de uso con usuarios reales | Tareas guiadas + cuestionario SUS (sección 8) | Manual, 5 participantes | Pendiente |
 | 1.6.6 | Validación técnica del diseño | Arquitectura, modelo de datos y separación de módulos | Revisión + tests de esquema y alcance | Mixto | Hecho |
 | 1.6.7 | Corrección de defectos | Registro y cierre de fallos | GitHub (rama `fix/*` + PR + CI) | Continuo | Hecho |
@@ -251,7 +251,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 
 axe solo detecta lo que se puede revisar por código (contraste, etiquetas, roles, nombres de botones e imágenes). El resto, como el orden del foco o si un texto se entiende, queda para Lighthouse y para las pruebas con usuarios (sección 8).
 
-### 7.1 Pruebas de seguridad (OWASP ZAP y Burp Suite)
+### 7.1 Pruebas de seguridad (OWASP ZAP y tests del backend)
 
 Todas se hacen contra el sistema en local (`localhost`), nunca contra un servidor que no sea del proyecto.
 
@@ -280,23 +280,23 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 | Script guardado que vuelve en el JSON | Baja, confianza baja | Justificada: la API responde JSON, React lo muestra como texto y la CSP bloquea scripts inyectados |
 
 - **Límites de la prueba:** aunque se vaciaban los contadores cada 2 s, 8.367 peticiones recibieron 429, casi todas en cotizar, registro, login y recuperar clave. Esos endpoints quedaron menos probados.
-- **Pendiente, encontrado en los registros del servidor y no por ZAP:** 20 respuestas 500. Un texto con un carácter nulo (`\u0000`), o un nombre de sucursal que termina en `\`, llega hasta PostgreSQL y lo rechaza. No expone ni daña datos, pero debería responder 400.
+- **Encontrado en los registros del servidor y no por ZAP:** 20 respuestas 500. Un texto con un carácter nulo (`\u0000`), o un nombre de sucursal que termina en `\`, llegaba hasta PostgreSQL y lo rechazaba. Corregido: el carácter nulo responde 400 y el nombre de sucursal se compara como texto literal.
 
-**Burp Suite Community**, pruebas manuales dirigidas con Proxy y Repeater:
+**Casos de ataque dirigidos.** Se prueban con los tests del backend y no con Burp Suite: cubren los mismos casos y se repiten en cada CI.
 
-| ID | OWASP Top 10 (2021) | Prueba | Esperado | Req. |
-|---|---|---|---|---|
-| SEC-01 | A01 Control de acceso | Cambiar el ID de un pedido, una ruta o una factura por uno de otra empresa | 404, sin datos ajenos | RNF-08 |
-| SEC-02 | A01 Control de acceso | Usar el token de un CLIENTE en endpoints de ADMIN_PLATAFORMA o de transportista | 403 o 404 | RF-01.8 |
-| SEC-03 | A01 Control de acceso | Pedir como conductor una ruta y buscar campos de precio o costo en la respuesta | Sin precios | RNF-08 |
-| SEC-04 | A04 Diseño inseguro | Modificar en la petición el precio, el volumen o el estado de un pedido | El servidor lo ignora o lo rechaza; recalcula el precio | RF-04.1 |
-| SEC-05 | A04 Diseño inseguro | Repetir la petición de confirmar entrega (Repeater) | Se registra una sola vez | RNF-07 |
-| SEC-06 | A07 Fallas de autenticación | Probar claves con Intruder sobre `/auth/login` | 429 a partir del sexto intento | RNF-01 |
-| SEC-07 | A07 Fallas de autenticación | Probar códigos de 2FA y reusar un enlace de recuperación | Se invalida a los 5 intentos; el enlace sirve una sola vez | RF-01.5, RF-01.6 |
-| SEC-08 | A07 Fallas de autenticación | Token JWT alterado, vencido o con firma `none` | 401 | RF-01.3 |
-| SEC-09 | A03 Inyección | Comillas y SQL en la búsqueda, en direcciones y en notas; HTML o script en textos que se muestran | Sin error 500 ni ejecución de script | — |
-| SEC-10 | A05 Configuración insegura | Revisar las cabeceras de respuesta | `X-Content-Type-Options`, sin `X-Powered-By` (helmet) | RNF-01 |
-| SEC-11 | A08 Integridad | Subir como foto de entrega un archivo que no es imagen o que pesa más de 10 MB | Rechazado | RNF-07 |
+| ID | OWASP Top 10 (2021) | Prueba | Esperado | Req. | Cubierto por (`backend/tests/`) |
+|---|---|---|---|---|---|
+| SEC-01 | A01 Control de acceso | Cambiar el ID de un pedido, una ruta o una factura por uno de otra empresa | 404, sin datos ajenos | RNF-08 | `pedidos-consultar`, `rutas`, `factura`, `sucursales`, `operacion` |
+| SEC-02 | A01 Control de acceso | Usar el token de un CLIENTE en endpoints de ADMIN_PLATAFORMA o de transportista | 403 o 404 | RF-01.8 | `rutas`, `pedidos-consultar`, `auth`; Postman (05 Permisos) |
+| SEC-03 | A01 Control de acceso | Pedir como conductor una ruta y buscar campos de precio o costo en la respuesta | Sin precios | RNF-08 | `rutas` |
+| SEC-04 | A04 Diseño inseguro | Modificar en la petición el precio, el volumen o el estado de un pedido | El servidor lo ignora o lo rechaza; recalcula el precio | RF-04.1 | `pedidos-crear` |
+| SEC-05 | A04 Diseño inseguro | Repetir la petición de confirmar entrega | Se registra una sola vez | RNF-07 | `operacion` |
+| SEC-06 | A07 Fallas de autenticación | Probar claves sobre `/auth/login` | 429 a partir del sexto intento | RNF-01 | `auth`, `limite` |
+| SEC-07 | A07 Fallas de autenticación | Probar códigos de 2FA y reusar un enlace de recuperación | Se invalida a los 5 intentos; el enlace sirve una sola vez | RF-01.5, RF-01.6 | `dos-pasos`, `recuperacion` |
+| SEC-08 | A07 Fallas de autenticación | Token JWT alterado, vencido o con firma `none` | 401 | RF-01.3 | `auth` |
+| SEC-09 | A03 Inyección | Comillas y SQL en la búsqueda, en direcciones y en notas; HTML o script en textos que se muestran | Sin error 500 ni ejecución de script | — | ZAP activo; `sucursales`, `operacion`, `camiones` (caracteres no válidos); la CSP bloqueó un script inyectado en el navegador |
+| SEC-10 | A05 Configuración insegura | Revisar las cabeceras de respuesta | `X-Content-Type-Options`, sin `X-Powered-By` (helmet) | RNF-01 | `health`; ZAP pasivo |
+| SEC-11 | A08 Integridad | Subir como foto de entrega un archivo que no es imagen o que pesa más de 10 MB | Rechazado | RNF-07 | `operacion` |
 
 **Dependencias vulnerables (A06:2021)**, con `npm audit` en `backend`, `frontend` y `e2e`:
 
@@ -372,8 +372,8 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 |---|---|
 | No funcionales (sección 7) | Login 0,13 s promedio y 0,19 s máximo · Pedido 0,08 s y 0,17 s · Inserción en ruta de 5 o más paradas 0,07 s y 0,12 s (sin Google, línea recta; la ruta llegó a 20 paradas) · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 92 (falta `robots.txt`). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-13; consolidado frente a individual en el mismo camión). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 88,2 % a 68,1 %. 60: −34,2 %, −34,1 %, de 89,5 % a 68,3 %. 120: −44,8 %, −44,9 %, de 91,7 % a 70,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −11,3 %, −22,4 % y −27,4 %. Cumple con otras 9 semillas (ver 11.1) |
-| OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Pendiente: 20 respuestas 500 por caracteres no válidos |
-| Burp Suite (SEC-01 a SEC-11) | __ de 11 pasan |
+| OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
+| Casos SEC-01 a SEC-11 | 11 de 11 cubiertos (2026-12-13), con tests automáticos en lugar de Burp Suite (ver 7.1) |
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
 
 ### 11.1 Qué camión usa cada ruta (CP-11, 2026-12-13)
