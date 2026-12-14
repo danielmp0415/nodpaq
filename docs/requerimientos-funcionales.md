@@ -10,7 +10,7 @@ Un requerimiento por cada objetivo de usuario definido en
 |---|---|---|---|---|
 | RF-01.1 | Registro de empresa cliente | El sistema debe permitir crear la cuenta de una empresa cliente con sus datos fiscales y de contacto, su sucursal principal y su usuario administrador. | Alta | ID:01 Perfiles y Acceso |
 | RF-01.2 | Registro de transportista y camiones | El sistema debe permitir crear la cuenta de un transportista con su usuario administrador y registrar uno o más camiones, indicando capacidad de volumen, capacidad de peso y costo por km. La cuenta queda pendiente de aprobación. | Alta | ID:01 Perfiles y Acceso |
-| RF-01.3 | Inicio de sesión | El sistema debe permitir iniciar sesión de forma segura mediante correo y contraseña. | Alta | ID:01 Perfiles y Acceso |
+| RF-01.3 | Inicio de sesión | El sistema debe permitir iniciar sesión de forma segura mediante correo o nombre de usuario y contraseña. | Alta | ID:01 Perfiles y Acceso |
 | RF-01.4 | Gestión de perfil | El sistema debe permitir a cada usuario actualizar su información de contacto y cambiar su contraseña, y a los administradores de empresa y de transportista actualizar los datos de su organización. | Media | ID:01 Perfiles y Acceso |
 | RF-01.5 | Recuperación de acceso | El sistema debe permitir recuperar las credenciales de acceso mediante un enlace de un solo uso enviado al correo del usuario. | Alta | ID:01 Perfiles y Acceso |
 | RF-01.6 | Verificación en dos pasos | El sistema debe permitir a cada usuario activar o desactivar la verificación en dos pasos, que exige un código de 6 dígitos enviado por correo al iniciar sesión, con la opción de recordar el dispositivo durante 30 días. | Alta | ID:01 Perfiles y Acceso |

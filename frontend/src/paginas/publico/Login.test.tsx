@@ -7,7 +7,7 @@ import type { Rol } from "../../api/tipos";
 
 async function iniciar(correo = "a@b.com") {
   const u = userEvent.setup();
-  await u.type(screen.getByLabelText("Correo"), correo);
+  await u.type(screen.getByLabelText("Correo o usuario"), correo);
   await u.type(screen.getByLabelText("Contraseña"), "secreta123");
   await u.click(screen.getByRole("button", { name: "Iniciar sesión" }));
   return u;
@@ -44,7 +44,7 @@ describe("Login", () => {
 
   it("correo y contraseña son obligatorios", () => {
     montarSinSesion("/login");
-    expect(screen.getByLabelText<HTMLInputElement>("Correo").required).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>("Correo o usuario").required).toBe(true);
     expect(screen.getByLabelText<HTMLInputElement>("Contraseña").required).toBe(true);
   });
 
@@ -53,7 +53,7 @@ describe("Login", () => {
     montarSinSesion("/login");
     await iniciar("x@y.com");
     expect(await screen.findByText("Credenciales inválidas")).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>("Correo").value).toBe("x@y.com");
+    expect(screen.getByLabelText<HTMLInputElement>("Correo o usuario").value).toBe("x@y.com");
   });
 
   it.each([["CONDUCTOR", "/conductor"], ["ADMIN_PLATAFORMA", "/plataforma"], ["CLIENTE", "/empresa"]] as [Rol, string][])(
@@ -143,12 +143,19 @@ describe("Verificación en dos pasos", () => {
     expect(screen.getByRole("group", { name: "Código de verificación" })).toBeTruthy();
   });
 
+  it("entrando con el nombre de usuario no lo muestra como si fuera el correo", async () => {
+    simularApi(rutas());
+    montarSinSesion("/login");
+    await iniciar("jperez");
+    expect(await screen.findByText(/6 dígitos a tu correo\./)).toBeTruthy();
+  });
+
   it("reenvío exitoso avisa 'Te enviamos un código nuevo'", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     simularApi(rutas());
     montarSinSesion("/login");
     const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await u.type(screen.getByLabelText("Correo"), "a@b.com");
+    await u.type(screen.getByLabelText("Correo o usuario"), "a@b.com");
     await u.type(screen.getByLabelText("Contraseña"), "secreta123");
     await u.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     const boton = await screen.findByRole<HTMLButtonElement>("button", { name: "Reenviar código" });
@@ -195,7 +202,7 @@ describe("Verificación en dos pasos", () => {
     const mock = simularApi(rutas());
     montarSinSesion("/login");
     const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await u.type(screen.getByLabelText("Correo"), "a@b.com");
+    await u.type(screen.getByLabelText("Correo o usuario"), "a@b.com");
     await u.type(screen.getByLabelText("Contraseña"), "secreta123");
     await u.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     const boton = await screen.findByRole<HTMLButtonElement>("button", { name: "Reenviar código" });
@@ -213,7 +220,7 @@ describe("Verificación en dos pasos", () => {
     simularApi(rutas({ "POST /auth/reenviar-codigo": { status: 429, cuerpo: { error: "Demasiados intentos" } } }));
     montarSinSesion("/login");
     const u = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await u.type(screen.getByLabelText("Correo"), "a@b.com");
+    await u.type(screen.getByLabelText("Correo o usuario"), "a@b.com");
     await u.type(screen.getByLabelText("Contraseña"), "secreta123");
     await u.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     const boton = await screen.findByRole<HTMLButtonElement>("button", { name: "Reenviar código" });

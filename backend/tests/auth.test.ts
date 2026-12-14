@@ -124,6 +124,18 @@ describe("login", () => {
     expect(claves.map((f) => f.clave_limite)).toContain(`login-fallido:${d.email.toLowerCase()}`);
   });
 
+  it("también entra con el nombre de usuario, sin importar mayúsculas, y comparte el bloqueo con el correo", async () => {
+    const d = datosEmpresa();
+    await registrar("empresa", d);
+    const usuario = `u${d.rnc}`;
+    await prisma.usuarioCliente.update({ where: { correo: d.email }, data: { usuario } });
+    expect((await login(usuario.toUpperCase(), d.password)).body).toMatchObject({ rol: "ADMIN_CLIENTE" });
+    for (let i = 0; i < 3; i++) expect((await login(usuario, "incorrecta1")).status).toBe(401);
+    for (let i = 0; i < 2; i++) expect((await login(d.email, "incorrecta1")).status).toBe(401);
+    expect((await login(usuario, d.password)).status).toBe(429);
+    expect((await login(d.email, d.password)).status).toBe(429);
+  });
+
   it("10 claves erróneas en paralelo no se saltan el tope de 5", async () => {
     const d = datosEmpresa();
     await registrar("empresa", d);

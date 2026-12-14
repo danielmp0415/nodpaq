@@ -11,7 +11,8 @@ import { MarcoDividido } from "./Marcos";
 import estilos from "./Marcos.module.css";
 import { useEnvio } from "../../lib/useEnvio";
 
-const enmascarar = (email: string) => email.replace(/^(.)[^@]*/, "$1••••••");
+// Quien entra con su nombre de usuario no ha escrito el correo.
+const enmascarar = (email: string) => (email.includes("@") ? email.replace(/^(.)[^@]*/, "$1••••••") : "tu correo");
 
 function useReenvio(desafio: string) {
   const toast = useToast();

@@ -28,7 +28,7 @@ export function Login() {
       {aviso && <p role="alert" className={estilos.aviso}>{aviso}</p>}
       <h1 className={estilos.titulo}>Iniciar sesión</h1>
       <form className={estilos.formulario} onSubmit={enviar}>
-        <Campo etiqueta="Correo" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <Campo etiqueta="Correo o usuario" autoComplete="username" autoCapitalize="none" spellCheck={false} required value={email} onChange={(e) => setEmail(e.target.value)} />
         <Campo etiqueta="Contraseña" type={clave.tipo} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         {clave.casilla}
         {error && <p role="alert" className={estilos.error}>{error}</p>}

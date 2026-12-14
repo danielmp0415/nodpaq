@@ -39,6 +39,7 @@ cp .env.example .env          # fill in keys and secrets
 
 The database is created on first start from `db/init/` with demo data. Every demo
 account uses the password `demo1234` (see `db/init/02_plataforma_logistica_seed.sql`).
+Sign in with the email or the username (e.g. `mrodriguez`). To get every email in your own inbox, see `db/correos-demo.sql`.
 
 Browse the database with Prisma Studio: `./scripts/desarrollo/db-ui.sh` (http://localhost:5555).
 Export, share and reset data: [`db/README.md`](db/README.md).
@@ -120,6 +121,7 @@ cp .env.example .env          # completar claves y secretos
 
 La BD se crea la primera vez desde `db/init/` con datos de demo. Todas las cuentas de
 demo usan la clave `demo1234` (ver `db/init/02_plataforma_logistica_seed.sql`).
+Se entra con el correo o el usuario (p. ej. `mrodriguez`). Para recibir todos los correos en tu buzón, ver `db/correos-demo.sql`.
 
 Ver la BD con Prisma Studio: `./scripts/desarrollo/db-ui.sh` (http://localhost:5555).
 Exportar, compartir y reiniciar datos: [`db/README.md`](db/README.md).

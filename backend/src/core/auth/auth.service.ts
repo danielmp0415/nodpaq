@@ -27,15 +27,16 @@ export type DatosTransportista = DatosUsuario & {
   direccion: string;
 };
 type Resultado = { token: string; rol: Rol };
-type Encontrado = { clave: string; estado: string; dosPasos: boolean; sesion: UsuarioSesion };
+type Encontrado = { correo: string; clave: string; estado: string; dosPasos: boolean; sesion: UsuarioSesion };
 
 export const COSTO_BCRYPT = 10;
 // Hash real (60 chars) para que un correo desconocido cueste lo mismo que uno conocido.
 export const HASH_FALSO = bcrypt.hashSync("no-es-una-clave", COSTO_BCRYPT);
 const credencialesInvalidas = () => new AppError(401, "Credenciales inválidas");
 
-export async function buscarPorEmail(email: string): Promise<Encontrado | null> {
-  const where = { correo: email };
+export const buscarPorEmail = (correo: string) => buscarCuenta({ correo });
+
+async function buscarCuenta(where: { correo: string } | { usuario: string }): Promise<Encontrado | null> {
   const include = { tipoUsuario: true };
   const [c, t, a] = await Promise.all([
     prisma.usuarioCliente.findUnique({ where, include }),
@@ -45,24 +46,30 @@ export async function buscarPorEmail(email: string): Promise<Encontrado | null> 
   const nulos = { clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
   if (c) {
     const sesion = { ...nulos, id: c.id, tabla: "cliente" as const, rol: rolDeTipo(c.tipoUsuario.nombre), version: c.versionSesion, clienteId: c.empresaId, sucursalId: c.sucursalId };
-    return { clave: c.clave, estado: c.estado, dosPasos: c.dosPasos, sesion };
+    return { correo: c.correo, clave: c.clave, estado: c.estado, dosPasos: c.dosPasos, sesion };
   }
   if (t) {
     const sesion = { ...nulos, id: t.id, tabla: "transportista" as const, rol: rolDeTipo(t.tipoUsuario.nombre), version: t.versionSesion, transportistaId: t.transportistaId, conductorId: t.conductorId };
-    return { clave: t.clave, estado: t.estado, dosPasos: t.dosPasos, sesion };
+    return { correo: t.correo, clave: t.clave, estado: t.estado, dosPasos: t.dosPasos, sesion };
   }
-  if (a) return { clave: a.clave, estado: a.estado, dosPasos: a.dosPasos, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre), version: a.versionSesion } };
+  if (a) return { correo: a.correo, clave: a.clave, estado: a.estado, dosPasos: a.dosPasos, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre), version: a.versionSesion } };
   return null;
 }
 
 export type ResultadoLogin = Resultado | { requiereCodigo: true; desafio: string };
 
-export async function iniciarSesion(email: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
-  await reservarIntento(email);
-  const u = await buscarPorEmail(email);
-  // Siempre se compara el hash (aunque no exista el usuario) para no revelar si el correo existe por el tiempo de respuesta.
+// `cuenta` es la clave del tope de intentos: la misma entrando con el correo o con el usuario.
+async function cuentaDeLogin(identificador: string): Promise<{ u: Encontrado | null; cuenta: string }> {
+  const u = await buscarCuenta(identificador.includes("@") ? { correo: identificador } : { usuario: identificador });
+  return { u, cuenta: u?.correo ?? identificador };
+}
+
+export async function iniciarSesion(identificador: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
+  const { u, cuenta } = await cuentaDeLogin(identificador);
+  await reservarIntento(cuenta);
+  // Siempre se compara el hash (aunque no exista el usuario) para no revelar si la cuenta existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
-  if (ok) await loginCorrecto(email);
+  if (ok) await loginCorrecto(cuenta);
   if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw credencialesInvalidas();
   if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
     await enviarCodigo(u.sesion);

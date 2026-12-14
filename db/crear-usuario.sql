@@ -18,7 +18,7 @@ BEGIN;
 
 -- 1) Cliente Operador de una empresa y sucursal existentes.
 --    CAMBIAR: id_cliente_usuario (empresa), id_sucursal_usuario (debe ser de esa
---    empresa), nombre, correo y usuario (únicos en toda la tabla).
+--    empresa), nombre, correo y usuario (únicos en toda la tabla y en minúscula: con ellos se entra).
 INSERT INTO usuario_cliente (
     id_cliente_usuario, id_tipo_usuario_cliente, id_sucursal_usuario,
     nombre_usuario_cliente, correo_usuario_cliente, usuario_cliente,

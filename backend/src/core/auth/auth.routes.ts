@@ -40,6 +40,7 @@ const transportista = z.object({
   provincia: z.string().min(1).max(80),
   direccion: z.string().min(1).max(200),
 });
+// `email` admite también el nombre de usuario.
 const login = z.object({ email: z.string().min(1).max(50).transform((e) => e.toLowerCase()), password: z.string().min(1).max(72), dispositivo: z.string().max(128).optional() });
 
 export const authRouter = Router();
