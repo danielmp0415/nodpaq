@@ -2,11 +2,13 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { listarLiquidaciones, pagarLiquidaciones, sumaNeto, type EstadoLiquidacion, type LiquidacionDTO, type ResultadoPago } from "../../api/liquidaciones";
 import { Boton } from "../../componentes/Boton";
+import { Campo } from "../../componentes/Campo";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Modal } from "../../componentes/Modal";
 import { TablaLiquidaciones } from "../../componentes/TablaLiquidaciones";
 import { useToast } from "../../componentes/Toast";
 import { moneda } from "../../lib/formato";
+import { contiene } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
@@ -80,7 +82,9 @@ export function Liquidaciones() {
   const [parametros] = useSearchParams();
   const [estado, setEstado] = useState<Vista>(parametros.get("vista") === "fallidas" ? "FALLIDA" : "PENDIENTE");
   const { datos, error, recargar } = useDatos(() => listarLiquidaciones(), []);
-  const deEstado = (e: Vista) => (datos ?? []).filter((l) => (e === "FALLIDA" ? l.estado === "PENDIENTE" && l.fallo !== null : l.estado === e));
+  const [busqueda, setBusqueda] = useState("");
+  const enVista = (l: LiquidacionDTO, e: Vista) => (e === "FALLIDA" ? l.estado === "PENDIENTE" && l.fallo !== null : l.estado === e);
+  const deEstado = (e: Vista) => (datos ?? []).filter((l) => enVista(l, e) && contiene([l.transportista.nombre, l.placa], busqueda));
   const [pago, setPago] = useState<Pago | null>(null);
   const cerrar = (pagado: boolean) => {
     setPago(null);
@@ -92,6 +96,7 @@ export function Liquidaciones() {
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Liquidaciones</h1><p>Lo que se le debe a cada transportista por sus rutas completadas, ya sin la comisión. Los lunes a las 8:00 se pagan solas.</p></div></header>
+      <Campo etiqueta="Buscar transportista" placeholder="Nombre o placa" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       <FiltroEstado rotulo="Estado de la liquidación" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : contenido}
       {pago && <ModalPagar pago={pago} cerrar={cerrar} />}

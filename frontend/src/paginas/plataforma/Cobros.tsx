@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { listarCobros, type EstadoCobro, type FacturaPorCobrarDTO } from "../../api/admin";
+import { Campo } from "../../componentes/Campo";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { codigoPedido, fechaCorta, moneda } from "../../lib/formato";
+import { contiene } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
@@ -49,11 +51,13 @@ function Tabla({ lista, estado }: { lista: FacturaPorCobrarDTO[]; estado: Estado
 export function Cobros() {
   const [estado, setEstado] = useState<EstadoCobro>("PENDIENTE_PAGO");
   const { datos, error, recargar } = useDatos(listarCobros, []);
-  const deEstado = (e: EstadoCobro) => (datos ?? []).filter((f) => f.estado === e);
+  const [busqueda, setBusqueda] = useState("");
+  const deEstado = (e: EstadoCobro) => (datos ?? []).filter((f) => f.estado === e && contiene([f.empresa, codigoPedido(f.pedidoId)], busqueda));
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Cobros</h1><p>Facturas que los clientes aún no han pagado.</p></div></header>
       {datos && <p className={propios.aviso}>{`Total por cobrar a clientes: ${moneda(suma(datos))}, en ${datos.length} factura(s).`}</p>}
+      <Campo etiqueta="Buscar empresa" placeholder="Empresa o PED-" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       <FiltroEstado rotulo="Estado del cobro" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <Tabla lista={deEstado(estado)} estado={estado} />}
     </div>

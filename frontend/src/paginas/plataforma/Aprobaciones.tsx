@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { listarTransportistas, type EstadoTransportista, type TransportistaDTO } from "../../api/admin";
+import { Campo } from "../../componentes/Campo";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { fechaCorta } from "../../lib/formato";
+import { contiene } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
@@ -41,11 +43,13 @@ function Tabla({ lista }: { lista: TransportistaDTO[] }) {
 // shortcut: trae todos y filtra aquí para contar cada pestaña; filtrar en el backend si pasan de unos cientos.
 export function Aprobaciones() {
   const [estado, setEstado] = useState<EstadoTransportista>("PENDIENTE");
+  const [busqueda, setBusqueda] = useState("");
   const { datos, error, recargar } = useDatos(() => listarTransportistas(), []);
-  const deEstado = (e: EstadoTransportista) => (datos ?? []).filter((t) => t.estado === e);
+  const deEstado = (e: EstadoTransportista) => (datos ?? []).filter((t) => t.estado === e && contiene([t.razonSocial, t.rnc, t.contacto], busqueda));
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Aprobaciones</h1><p>Transportistas que se registraron y esperan tu revisión.</p></div></header>
+      <Campo etiqueta="Buscar transportista" placeholder="Nombre, RNC o contacto" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       <FiltroEstado rotulo="Estado de la solicitud" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <div className={comun.tarjeta}><Tabla lista={deEstado(estado)} /></div>}
     </div>

@@ -5,3 +5,9 @@ export const nombreCorto = (direccion: string) => (direccion.split(",")[0] ?? ""
 
 /** "Herrera – Villa Mella" */
 export const trayecto = (p: PedidoDTO) => `${nombreCorto(p.origen.direccion)} – ${nombreCorto(p.destino.direccion)}`;
+
+const plano = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
+/** Búsqueda de las listas: sin distinguir mayúsculas ni tildes; vacía coincide con todo. */
+export const contiene = (campos: (string | null)[], busqueda: string) =>
+  campos.some((c) => c !== null && plano(c).includes(plano(busqueda.trim())));

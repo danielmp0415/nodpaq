@@ -124,6 +124,17 @@ describe("Cobros", () => {
     expect(screen.getByText("—")).toBeTruthy();
   });
 
+  it("la búsqueda filtra por empresa; el total de arriba sigue siendo el de todo", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: {
+      "GET /cobros": { cuerpo: [factura(), factura({ id: 2, pedidoId: 150, empresa: "Colmado Luz", total: 1200 })] },
+    } });
+    expect(await screen.findByRole("button", { name: "Rechazados (2)" })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Buscar empresa"), "colmado");
+    expect(screen.getByRole("button", { name: "Rechazados (1)" })).toBeTruthy();
+    expect(screen.queryByText("Ferretería Sur")).toBeNull();
+    expect(screen.getByText("Total por cobrar a clientes: RD$ 7,100.00, en 2 factura(s).")).toBeTruthy();
+  });
+
   it("sin facturas lo dice", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: { "GET /cobros": { cuerpo: [] } } });
     expect(await screen.findByText("No hay facturas en este estado.")).toBeTruthy();
@@ -148,6 +159,15 @@ describe("Aprobaciones", () => {
   it("Aprobaciones muestra la calificación promedio del transportista", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: { "GET /admin/transportistas": { cuerpo: [transportista({ calificacion: 4.25 })] } } });
     expect(await screen.findByText("★ 4.3")).toBeTruthy();
+  });
+
+  it("la búsqueda filtra por nombre, RNC o contacto sin importar tildes, y los contadores la siguen", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: { "GET /admin/transportistas": { cuerpo: [transportista(), transportista({ id: 8, razonSocial: "Fletes Ozama", rnc: "1-01-00008-1" })] } } });
+    expect(await screen.findByRole("button", { name: "Pendientes (2)" })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Buscar transportista"), "ozamá");
+    expect(screen.getByRole("button", { name: "Pendientes (1)" })).toBeTruthy();
+    expect(screen.queryByText("Transportes del Cibao")).toBeNull();
+    expect(screen.getByText("Fletes Ozama")).toBeTruthy();
   });
 
   it("las pestañas cuentan cada estado; cambiar filtra y avisa si no hay filas", async () => {

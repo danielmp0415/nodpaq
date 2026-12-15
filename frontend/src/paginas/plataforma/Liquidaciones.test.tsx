@@ -73,6 +73,18 @@ describe("Liquidaciones (plataforma)", () => {
     await waitFor(() => expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([{ ids: [5] }]));
   });
 
+  it("la búsqueda filtra por transportista o placa", async () => {
+    montar({});
+    expect(await screen.findByRole("button", { name: "Pendientes (3)" })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Buscar transportista"), "duarte");
+    expect(screen.getByRole("button", { name: "Pendientes (1)" })).toBeTruthy();
+    expect(screen.queryByText("TransVega")).toBeNull();
+    await userEvent.clear(screen.getByLabelText("Buscar transportista"));
+    await userEvent.type(screen.getByLabelText("Buscar transportista"), "L-2");
+    expect(screen.getByText("Carga Express del Sur")).toBeTruthy();
+    expect(screen.queryByText("Transportes Duarte")).toBeNull();
+  });
+
   it("las pestañas cuentan cada estado con una sola consulta", async () => {
     const { fetchMock } = montar({ "GET /liquidaciones": { cuerpo: [duarte, sur, liq({ id: 4, nombre: "Fletes", neto: 100 }, { estado: "PAGADA", fecha: "2026-11-24T12:00:00.000Z" })] } });
     expect(await screen.findByRole("button", { name: "Pendientes (2)" })).toBeTruthy();
