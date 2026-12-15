@@ -35,9 +35,8 @@ const salud: RequestHandler = async (_req, res) => {
   }
 };
 
-export function createApp(): Express {
-  const app = express();
-
+// Lo que va antes de las rutas: proxy, registro, headers de seguridad, CORS y los parsers del cuerpo.
+function base(app: Express): void {
   // Un solo salto de confianza: nginx, que fija la IP del cliente (frontend/nginx.conf). Más saltos dejarían falsearla.
   app.set("trust proxy", 1);
   app.use(registrarPeticiones);
@@ -45,6 +44,12 @@ export function createApp(): Express {
   app.use(cors({ origin: config.frontendUrl, credentials: true }));
   app.use("/errores-cliente", erroresNavegadorRouter); // antes del parser general: el suyo acepta como mucho 8 KB
   app.use(express.json({ reviver: rechazarNulos })); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
+}
+
+export function createApp(): Express {
+  const app = express();
+  base(app);
+
   app.get("/health", salud);
 
   app.use("/auth", authRouter);
