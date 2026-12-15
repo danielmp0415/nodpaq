@@ -340,6 +340,8 @@ CREATE TABLE liquidacion (
     referencia_liquidacion        VARCHAR(50),             -- de la transferencia; varias liquidaciones pueden compartirla
     estado_liquidacion            VARCHAR(20)   NOT NULL,
     id_transportista_liquidacion  INT           NOT NULL,
+    fecha_fallo_liquidacion       TIMESTAMP     NULL,      -- último intento de transferencia que falló; nulo al pagarse
+    motivo_fallo_liquidacion      VARCHAR(120),
     CONSTRAINT fk_liquidacion_ruta
         FOREIGN KEY (id_ruta_liquidacion) REFERENCES ruta (id_ruta),
     CONSTRAINT fk_liquidacion_transportista

@@ -367,6 +367,8 @@ model Liquidacion {
   referencia      String?       @map("referencia_liquidacion") @db.VarChar(50)
   estado          String        @map("estado_liquidacion") @db.VarChar(20)
   transportistaId Int           @map("id_transportista_liquidacion")
+  falloEn         DateTime?     @map("fecha_fallo_liquidacion") @db.Timestamp(6)
+  motivoFallo     String?       @map("motivo_fallo_liquidacion") @db.VarChar(120)
   ruta            Ruta          @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_liquidacion_ruta")
   transportista   Transportista @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_liquidacion_transportista")
 

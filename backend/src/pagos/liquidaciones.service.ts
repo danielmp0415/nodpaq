@@ -46,6 +46,7 @@ const dto = (l: Fila) => ({
   transportista: { id: l.transportista.id, nombre: l.transportista.nombre, tieneCuenta: l.transportista.cuentaBancaria !== null },
   bruto: l.montoBruto.toNumber(), comision: l.comision.toNumber(), neto: l.montoNeto.toNumber(),
   estado: l.estado, fecha: l.fecha?.toISOString() ?? null, referencia: l.referencia,
+  fallo: l.falloEn ? { fecha: l.falloEn.toISOString(), motivo: l.motivoFallo ?? "" } : null,
 });
 export type LiquidacionDTO = ReturnType<typeof dto>;
 
@@ -73,11 +74,16 @@ async function pagarGrupo(filas: Fila[], { r, avisos }: Pagos): Promise<void> {
   const t = filas[0].transportista;
   if (!t.cuentaBancaria) return void r.sinCuenta.push(t.nombre);
   const monto = round2(filas.reduce((s, l) => s + l.montoNeto.toNumber(), 0));
-  const pago = await obtenerPasarela().transferir({ transportistaId: t.id, monto, cuenta: t.cuentaBancaria }).catch(() => null);
-  if (!pago?.aprobado) return void r.fallidas.push(t.nombre);
+  const ids = { id: { in: filas.map((l) => l.id) }, estado: EstadoLiquidacion.PENDIENTE };
+  const pago = await obtenerPasarela().transferir({ transportistaId: t.id, monto, cuenta: t.cuentaBancaria })
+    .catch((e: unknown) => `Error de la pasarela: ${String(mensajeDe(e))}`);
+  if (typeof pago === "string" || !pago.aprobado) {
+    const motivo = typeof pago === "string" ? pago : `La pasarela rechazó la transferencia (ref. ${pago.referencia})`;
+    await prisma.liquidacion.updateMany({ where: ids, data: { falloEn: new Date(), motivoFallo: motivo.slice(0, 120) } });
+    return void r.fallidas.push(t.nombre);
+  }
   await prisma.liquidacion.updateMany({
-    where: { id: { in: filas.map((l) => l.id) }, estado: EstadoLiquidacion.PENDIENTE },
-    data: { estado: EstadoLiquidacion.PAGADA, fecha: new Date(), referencia: pago.referencia },
+    where: ids, data: { estado: EstadoLiquidacion.PAGADA, fecha: new Date(), referencia: pago.referencia, falloEn: null, motivoFallo: null },
   });
   r.pagadas += filas.length;
   r.total = round2(r.total + monto);

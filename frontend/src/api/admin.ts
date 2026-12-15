@@ -18,6 +18,9 @@ export type PanelPlataformaDTO = {
   /** Liquidaciones pendientes que el pago automático salta: el transportista no tiene cuenta bancaria. */
   liquidacionesSinCuenta: number;
   montoSinCuenta: number;
+  /** Liquidaciones pendientes cuya última transferencia falló. */
+  transferenciasFallidas: number;
+  montoFallido: number;
   /** Comisión de las rutas que salieron este mes. */
   comisionMes: number;
   /** Neto de las liquidaciones pendientes. */

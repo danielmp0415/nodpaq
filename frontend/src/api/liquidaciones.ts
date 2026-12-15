@@ -7,6 +7,8 @@ export type LiquidacionDTO = {
   transportista: { id: number; nombre: string; tieneCuenta: boolean };
   bruto: number; comision: number; neto: number;
   estado: EstadoLiquidacion; fecha: string | null; referencia: string | null;
+  /** Último intento de transferencia que falló; null si no falló o ya se pagó. */
+  fallo: { fecha: string; motivo: string } | null;
 };
 export type ResultadoPago = { pagadas: number; total: number; sinCuenta: string[]; fallidas: string[] };
 

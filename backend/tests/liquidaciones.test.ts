@@ -15,6 +15,7 @@ const app = createApp();
 type Liquidacion = {
   id: number; rutaId: number; bruto: number; comision: number; neto: number; estado: string; referencia: string | null;
   placa: string; fechaRuta: string; fecha: string | null; transportista: { id: number; nombre: string; tieneCuenta: boolean };
+  fallo: { fecha: string; motivo: string } | null;
 };
 
 let cliente: string;
@@ -84,17 +85,28 @@ describe("liquidaciones", () => {
     expect((await pagar()).body).toMatchObject({ pagadas: 0 }); // ya no quedan pendientes
   });
 
-  it("solo paga las elegidas; si la transferencia falla siguen pendientes", async () => {
+  it("solo paga las elegidas; si la transferencia falla siguen pendientes con el fallo guardado, que se limpia al pagarla", async () => {
     await rutaCompletada();
     await darCuenta();
     const [l] = await listar(plataforma);
+    expect(l.fallo).toBeNull();
     expect((await pagar({ ids: [l.id + 999] })).body).toMatchObject({ pagadas: 0 });
     usarPasarela({ ...pasarelaSimulada, transferir: () => Promise.resolve({ aprobado: false, referencia: "NO" }) });
     expect((await pagar({ ids: [l.id] })).body).toMatchObject({ pagadas: 0, fallidas: [expect.any(String) as string] });
+    expect((await listar(plataforma))[0]).toMatchObject({ estado: "PENDIENTE", fallo: { motivo: "La pasarela rechazó la transferencia (ref. NO)" } });
     usarPasarela({ ...pasarelaSimulada, transferir: () => Promise.reject(new Error("caída")) });
     expect((await pagar({ ids: [l.id] })).body).toMatchObject({ pagadas: 0, fallidas: [expect.any(String) as string] });
+    expect((await listar(transp.token))[0].fallo).toMatchObject({ motivo: "Error de la pasarela: caída" }); // el transportista también lo ve
     usarPasarela(null);
     expect((await pagar({ ids: [l.id] })).body).toMatchObject({ pagadas: 1 });
+    expect((await listar(plataforma))[0]).toMatchObject({ estado: "PAGADA", fallo: null });
+  });
+
+  it("la pasarela simulada rechaza las cuentas que terminan en 0000 (para la demo)", async () => {
+    await rutaCompletada();
+    await prisma.transportista.update({ where: { id: transp.transportistaId }, data: { cuentaBancaria: "9600000000" } });
+    expect((await pagar()).body).toMatchObject({ pagadas: 0, fallidas: [expect.any(String) as string] });
+    expect((await listar(plataforma))[0].fallo?.motivo).toMatch(/rechazó/);
   });
 
   it("el job paga las pendientes los lunes a las 8:00; otro día u otra hora no", async () => {

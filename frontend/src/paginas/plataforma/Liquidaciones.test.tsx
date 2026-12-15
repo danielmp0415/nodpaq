@@ -8,7 +8,7 @@ import { montarConApi } from "../../test/montar";
 
 const liq = ({ id, nombre, neto }: { id: number; nombre: string; neto: number }, extra: Partial<LiquidacionDTO> = {}): LiquidacionDTO => ({
   id, rutaId: id, fechaRuta: "2026-11-20T13:00:00.000Z", placa: `L-${id}`, transportista: { id, nombre, tieneCuenta: true },
-  bruto: neto / 0.9, comision: neto / 9, neto, estado: "PENDIENTE", fecha: null, referencia: null, ...extra,
+  bruto: neto / 0.9, comision: neto / 9, neto, estado: "PENDIENTE", fecha: null, referencia: null, fallo: null, ...extra,
 });
 const duarte = liq({ id: 1, nombre: "Transportes Duarte", neto: 9000 });
 const sur = liq({ id: 2, nombre: "Carga Express del Sur", neto: 4500 });
@@ -57,6 +57,20 @@ describe("Liquidaciones (plataforma)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Pagadas (1)" }));
     await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
     expect(screen.getByRole("table", { name: "Liquidaciones" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
+  });
+
+  it("una transferencia fallida se marca con su motivo y la pestaña Fallidas (abierta desde el panel) deja reintentarla", async () => {
+    const fallida = liq({ id: 5, nombre: "Fletes Ozama", neto: 2000 }, { fallo: { fecha: "2026-12-14T12:00:00.000Z", motivo: "La pasarela rechazó la transferencia (ref. NO)" } });
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/liquidaciones?vista=fallidas", api: {
+      "GET /liquidaciones": { cuerpo: [duarte, fallida] }, "POST /liquidaciones/pagar": ok,
+    } });
+    expect(await screen.findByText("TRANSFERENCIA FALLIDA")).toBeTruthy();
+    expect(screen.getByText(/La pasarela rechazó la transferencia \(ref\. NO\)/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Fallidas (1)" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("Transportes Duarte")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Pagar todas/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Transferir" }));
+    await waitFor(() => expect(cuerpos(fetchMock, "/liquidaciones/pagar")).toEqual([{ ids: [5] }]));
   });
 
   it("las pestañas cuentan cada estado con una sola consulta", async () => {

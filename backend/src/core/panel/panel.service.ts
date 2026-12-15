@@ -95,19 +95,21 @@ async function pedidosDePlataforma() {
 
 const aNumero = (d: { toNumber(): number } | null) => d?.toNumber() ?? 0;
 
-/** Lo que espera al admin: solicitudes de transportistas y liquidaciones que el pago automático salta por no haber cuenta bancaria. */
+/** Lo que espera al admin: solicitudes de transportistas y liquidaciones sin cuenta bancaria o cuya última transferencia falló. */
 async function pendientesDePlataforma() {
   const pendiente = { estado: EstadoTransportista.PENDIENTE };
-  const [transportistasPendientes, masAntiguo, sinCuenta] = await Promise.all([
+  const [transportistasPendientes, masAntiguo, sinCuenta, fallidas] = await Promise.all([
     prisma.transportista.count({ where: pendiente }),
     prisma.transportista.findFirst({ where: pendiente, orderBy: [{ creadoEn: "asc" }, { id: "asc" }], select: { creadoEn: true } }),
     prisma.liquidacion.aggregate({
       where: { estado: EstadoLiquidacion.PENDIENTE, transportista: { cuentaBancaria: null } }, _count: true, _sum: { montoNeto: true },
     }),
+    prisma.liquidacion.aggregate({ where: { estado: EstadoLiquidacion.PENDIENTE, falloEn: { not: null } }, _count: true, _sum: { montoNeto: true } }),
   ]);
   return {
     transportistasPendientes, pendienteMasAntiguo: masAntiguo?.creadoEn.toISOString() ?? null,
     liquidacionesSinCuenta: sinCuenta._count, montoSinCuenta: aNumero(sinCuenta._sum.montoNeto),
+    transferenciasFallidas: fallidas._count, montoFallido: aNumero(fallidas._sum.montoNeto),
   };
 }
 

@@ -176,7 +176,8 @@ describe("GET /panel/plataforma", () => {
     await prisma.transportista.update({ where: { id: transportistaId }, data: { cuentaBancaria: null } });
     const liquidacion = { transportistaId, montoBruto: 100, comision: 10, montoNeto: 90 };
     await prisma.liquidacion.create({ data: { ...liquidacion, rutaId: p1.rutaId, estado: "PENDIENTE" } });
-    await prisma.liquidacion.create({ data: { ...liquidacion, rutaId: p2.rutaId, estado: "PAGADA" } });
+    await prisma.liquidacion.create({ data: { ...liquidacion, rutaId: p2.rutaId, estado: "PAGADA", falloEn: new Date() } }); // pagada: su fallo ya no cuenta
+    await prisma.liquidacion.updateMany({ where: { rutaId: p1.rutaId }, data: { falloEn: new Date(), motivoFallo: "rechazada" } });
     // Las facturas de cerrar las rutas quedan EMITIDA (por cobrar); una rechazada, y una pagada que no cuenta.
     const facturas = await prisma.factura.findMany({ orderBy: { id: "asc" } });
     await prisma.factura.update({ where: { id: facturas[0].id }, data: { estado: "PENDIENTE_PAGO" } });
@@ -194,7 +195,7 @@ describe("GET /panel/plataforma", () => {
       pedidosActivos: 2, enRuta: 1, rutasHoy: 2, enCursoHoy: 1, programadasHoy: 1,
       ocupacionPromedio: 0.65, // (7000 + 6000) / 2 de 10000 kg; el volumen pesa menos
       transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
-      incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90,
+      incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90, transferenciasFallidas: 1, montoFallido: 90,
       comisionMes: 20, porPagarTransportistas: 90, porCobrar, cobrosRechazados: 1, montoRechazado: facturas[0].total.toNumber(),
     });
     expect(body.rutasConIncidencia.sort()).toEqual([p1.rutaId, p2.rutaId].sort());
@@ -208,7 +209,7 @@ describe("GET /panel/plataforma", () => {
     expect((await get("/panel/plataforma", ap.token)).body).toEqual({
       pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0,
       pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
-      liquidacionesSinCuenta: 0, montoSinCuenta: 0, rutasConIncidencia: [],
+      liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0,
     });
   });

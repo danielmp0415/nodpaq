@@ -11,6 +11,7 @@ type Props = { lista: LiquidacionDTO[]; conTransportista?: boolean; seleccion?: 
 function Estado({ l }: { l: LiquidacionDTO }) {
   if (l.estado === "PAGADA") return <Insignia tono="exito" texto={`PAGADA ${l.fecha ? fechaCorta(l.fecha) : ""}`.trim()} />;
   if (!l.transportista.tieneCuenta) return <Insignia tono="peligro" texto="SIN CUENTA BANCARIA" />;
+  if (l.fallo) return <><Insignia tono="peligro" texto="TRANSFERENCIA FALLIDA" /><p className={estilos.nota}>{`${fechaCorta(l.fallo.fecha)}: ${l.fallo.motivo}`}</p></>;
   return <Insignia tono="neutro" texto="PENDIENTE" />;
 }
 

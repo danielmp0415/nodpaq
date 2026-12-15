@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { listarLiquidaciones, pagarLiquidaciones, sumaNeto, type EstadoLiquidacion, type LiquidacionDTO, type ResultadoPago } from "../../api/liquidaciones";
 import { Boton } from "../../componentes/Boton";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -13,8 +14,11 @@ import comun from "../empresa/Pedidos.module.css";
 import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
 
-const PESTANAS: { estado: EstadoLiquidacion; texto: string }[] = [
+// «Fallidas» son pendientes cuya última transferencia falló: se pueden reintentar desde ahí.
+type Vista = EstadoLiquidacion | "FALLIDA";
+const PESTANAS: { estado: Vista; texto: string }[] = [
   { estado: "PENDIENTE", texto: "Pendientes" },
+  { estado: "FALLIDA", texto: "Fallidas" },
   { estado: "PAGADA", texto: "Pagadas" },
 ];
 
@@ -73,16 +77,17 @@ function Pendientes({ lista, pagar }: PropsPendientes) {
 // A8: liquidaciones de todos los transportistas; los lunes el sistema paga solo las pendientes.
 // shortcut: trae todas y filtra aquí para contar cada pestaña; filtrar en el backend si pasan de unos miles.
 export function Liquidaciones() {
-  const [estado, setEstado] = useState<EstadoLiquidacion>("PENDIENTE");
+  const [parametros] = useSearchParams();
+  const [estado, setEstado] = useState<Vista>(parametros.get("vista") === "fallidas" ? "FALLIDA" : "PENDIENTE");
   const { datos, error, recargar } = useDatos(() => listarLiquidaciones(), []);
-  const deEstado = (e: EstadoLiquidacion) => (datos ?? []).filter((l) => l.estado === e);
+  const deEstado = (e: Vista) => (datos ?? []).filter((l) => (e === "FALLIDA" ? l.estado === "PENDIENTE" && l.fallo !== null : l.estado === e));
   const [pago, setPago] = useState<Pago | null>(null);
   const cerrar = (pagado: boolean) => {
     setPago(null);
     if (pagado) recargar();
   };
-  const contenido = estado === "PENDIENTE"
-    ? <Pendientes lista={deEstado("PENDIENTE")} pagar={setPago} />
+  const contenido = estado !== "PAGADA"
+    ? <Pendientes lista={deEstado(estado)} pagar={setPago} />
     : <div className={comun.tarjeta}><TablaLiquidaciones lista={deEstado("PAGADA")} conTransportista /></div>;
   return (
     <div className={propios.pagina}>

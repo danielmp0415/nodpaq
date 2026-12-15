@@ -45,12 +45,13 @@ type Atencion = { titulo: string; detalle: string; a: string; accion: string };
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 function pendientes(p: PanelPlataformaDTO): Atencion[] {
-  const { transportistasPendientes: n, pendienteMasAntiguo: antiguo, incidenciasAbiertas: i, ultimaIncidencia: u, liquidacionesSinCuenta: l, cobrosRechazados: c } = p;
+  const { transportistasPendientes: n, pendienteMasAntiguo: antiguo, incidenciasAbiertas: i, ultimaIncidencia: u, liquidacionesSinCuenta: l, cobrosRechazados: c, transferenciasFallidas: f } = p;
   const ruta = u?.rutaId == null ? "Sin ruta" : codigoRuta(u.rutaId);
   return [
     ...(n > 0 ? [{ titulo: `${plural(n, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" }] : []),
     ...(i > 0 ? [{ titulo: plural(i, "incidencia abierta", "incidencias abiertas"), detalle: u ? `${ruta}: ${u.tipo.nombre}.` : "", a: "/plataforma/incidencias", accion: "Ver incidencias" }] : []),
     ...(l > 0 ? [{ titulo: `${plural(l, "liquidación no se puede pagar", "liquidaciones no se pueden pagar")}`, detalle: `${moneda(p.montoSinCuenta)} a transportistas sin cuenta bancaria.`, a: "/plataforma/liquidaciones", accion: "Ver liquidaciones" }] : []),
+    ...(f > 0 ? [{ titulo: plural(f, "transferencia a transportista falló", "transferencias a transportistas fallaron"), detalle: `${moneda(p.montoFallido)} siguen pendientes; se reintentan el lunes o puedes pagarlas ya.`, a: "/plataforma/liquidaciones?vista=fallidas", accion: "Ver fallidas" }] : []),
     ...(c > 0 ? [{ titulo: `${plural(c, "cobro rechazado", "cobros rechazados")}`, detalle: `${moneda(p.montoRechazado)} que los clientes aún no pagan.`, a: "/plataforma/cobros", accion: "Revisar cobros" }] : []),
   ];
 }

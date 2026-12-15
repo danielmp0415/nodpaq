@@ -404,6 +404,8 @@ Pago al transportista por una ruta completada: monto bruto, comisión de la plat
 | `referencia_liquidacion` | VARCHAR(50) | Sí |  |  | Referencia de la transferencia; varias liquidaciones pueden compartirla |
 | `estado_liquidacion` | VARCHAR(20) | No |  |  | PENDIENTE o PAGADA |
 | `id_transportista_liquidacion` | INTEGER | No |  | FK → transportista | Referencia a `transportista` |
+| `fecha_fallo_liquidacion` | TIMESTAMP | Sí |  |  | Último intento de transferencia que falló; nula si no ha fallado o ya se pagó |
+| `motivo_fallo_liquidacion` | VARCHAR(120) | Sí |  |  | Por qué falló ese intento (rechazo o error de la pasarela) |
 
 ## Incidencias
 

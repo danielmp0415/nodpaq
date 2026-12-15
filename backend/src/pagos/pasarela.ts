@@ -18,7 +18,9 @@ export const pasarelaSimulada: PasarelaPago = {
   cobrar: ({ facturaId, simularFallo }) =>
     Promise.resolve({ aprobado: !simularFallo, referencia: `SIM-${facturaId}-${Date.now()}` }),
   tokenizar: () => Promise.resolve(`tok_sim_${randomUUID()}`),
-  transferir: ({ transportistaId }) => Promise.resolve({ aprobado: true, referencia: `SIM-TRF-${transportistaId}-${Date.now()}` }),
+  // Para la demo: una cuenta que termina en 0000 se rechaza, así se puede ver una transferencia fallida.
+  transferir: ({ transportistaId, cuenta }) =>
+    Promise.resolve({ aprobado: !cuenta.endsWith("0000"), referencia: `SIM-TRF-${transportistaId}-${Date.now()}` }),
 };
 
 let forzada: PasarelaPago | null = null;
