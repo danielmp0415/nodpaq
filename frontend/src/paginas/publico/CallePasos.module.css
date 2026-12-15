@@ -1,0 +1,2 @@
+/* La calle ocupa toda la sección, por detrás del título y de los pasos (que van con z-index 1). */
+.calle { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }

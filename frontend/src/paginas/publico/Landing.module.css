@@ -56,6 +56,9 @@
 
 /* Los pasos alternan foto y texto al bajar. */
 .pasos { display: flex; flex-direction: column; gap: 120px; margin: 0; padding: 0; list-style: none; }
+/* «Tres pasos» lleva la calle (CallePasos) por detrás: el título y los pasos van encima. */
+.conCalle { position: relative; }
+.conCalle > h2, .conCalle > .pasos { position: relative; z-index: 1; }
 .paso > *, .dividida > * { min-width: 0; }
 .paso { display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: var(--space-64); }
 .paso:nth-child(even) > .texto { order: 2; }
@@ -110,6 +113,7 @@
 }
 
 @media (max-width: 767px) {
+  .conCalle { padding-left: calc(var(--ancho-calle, 27px) + 22px); } /* la calle baja por el borde izquierdo */
   .landing { --gutter: var(--space-16); --radio-foto: 14px; }
   .nav { padding-block: var(--space-12); }
   .logo { height: 24px; } /* logo completo + «Iniciar sesión» + botón en 360 px */

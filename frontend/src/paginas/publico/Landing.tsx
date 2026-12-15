@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, Navigate } from "react-router";
 import acuerdo from "../../assets/landing/acuerdo.webp";
 import paquete from "../../assets/landing/paquete.webp";
@@ -10,6 +10,7 @@ import hero from "../../assets/landing/hero.webp";
 import tormenta from "../../assets/landing/tormenta.webp";
 import { Logo } from "../../componentes/Logo";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
+import { CallePasos } from "./CallePasos";
 import estilos from "./Landing.module.css";
 
 const DATOS_PROBLEMA = [
@@ -112,7 +113,7 @@ type DatosPaso = { n: number; titulo: string; texto: string; children: React.Rea
 function Paso({ paso: { n, titulo, texto, children } }: { paso: DatosPaso }) {
   return (
     <li className={estilos.paso}>
-      <div className={estilos.texto}>
+      <div className={estilos.texto} data-calle-texto>
         <span className={estilos.numero}>Paso {n}</span>
         <h3>{titulo}</h3>
         <p>{texto}</p>
@@ -123,16 +124,18 @@ function Paso({ paso: { n, titulo, texto, children } }: { paso: DatosPaso }) {
 }
 
 function Pasos() {
+  const seccion = useRef<HTMLElement>(null);
   return (
-    <section id="como-funciona" className={`${estilos.seccion} ${estilos.blanco}`}>
+    <section ref={seccion} id="como-funciona" className={`${estilos.seccion} ${estilos.blanco} ${estilos.conCalle}`}>
+      <CallePasos seccion={seccion} />
       <h2 className={estilos.centrado}>Tres pasos. El <span className={estilos.rojo}>motor de ruteo</span> hace el resto.</h2>
       <ol className={estilos.pasos}>
         <Paso paso={{ n: 1, titulo: "Crea tu pedido", texto: "Origen, destino, peso, volumen y fecha de recogida. Todo en una sola pantalla.",
-          children: <img className={estilos.foto} src={pedido} alt="Un dispensador de cinta sobre una caja de cartón sellada, lista para enviar" loading="lazy" /> }} />
+          children: <img className={estilos.foto} data-calle-foto src={pedido} alt="Un dispensador de cinta sobre una caja de cartón sellada, lista para enviar" loading="lazy" /> }} />
         <Paso paso={{ n: 2, titulo: "Lo juntamos con otros pedidos", texto: "El motor busca la ruta compartida más barata entre camiones con espacio y fecha compatible.",
-          children: <img className={estilos.foto} src={paquete} alt="Un repartidor acomoda cajas de varios envíos dentro de un camión" loading="lazy" /> }} />
+          children: <img className={estilos.foto} data-calle-foto src={paquete} alt="Un repartidor acomoda cajas de varios envíos dentro de un camión" loading="lazy" /> }} />
         <Paso paso={{ n: 3, titulo: "Pagas solo tu parte", texto: "El costo de la ruta se reparte por ton-km entre los pedidos que la comparten. Cada cliente paga por lo que envía, no por el camión completo.",
-          children: <img className={estilos.foto} src={acuerdo} alt="Dos personas se dan la mano al cerrar un acuerdo" loading="lazy" /> }} />
+          children: <img className={estilos.foto} data-calle-foto src={acuerdo} alt="Dos personas se dan la mano al cerrar un acuerdo" loading="lazy" /> }} />
       </ol>
     </section>
   );
