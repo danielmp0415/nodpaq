@@ -2,6 +2,8 @@ import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
+import jwt from "jsonwebtoken";
+import { config } from "../src/config.js";
 import { auth, crearEmpresa, crearUsuario, datosEmpresa } from "./helpers.js";
 
 const app = createApp();
@@ -52,6 +54,27 @@ describe("eventos de seguridad", () => {
     expect(eventos()[0].peticion).toBeDefined();
     expect(JSON.stringify(lineas())).not.toContain(email);
     expect(JSON.stringify(lineas())).not.toContain("clave-mala-9");
+  });
+
+  it("sin token es un visitante: 401 sin evento", async () => {
+    expect((await request(app).get("/perfil")).status).toBe(401);
+    expect(eventos()).toEqual([]);
+  });
+
+  it("un token vencido, uno falsificado o uno revocado dejan «sesion_invalida» con su motivo", async () => {
+    const u = await crearUsuario("ADMIN_PLATAFORMA");
+    const datos = jwt.decode(u.token) as Record<string, unknown>;
+    const vencido = jwt.sign({ ...datos, exp: Math.floor(Date.now() / 1000) - 60 }, config.jwtSecret);
+    const falso = jwt.sign(datos, "otro-secreto");
+    for (const t of [vencido, falso]) expect((await request(app).get("/perfil").set(auth(t))).status).toBe(401);
+    await prisma.usuarioAdmin.update({ where: { id: u.id }, data: { versionSesion: { increment: 1 } } });
+    expect((await request(app).get("/perfil").set(auth(u.token))).status).toBe(401);
+    expect(eventos()).toEqual([
+      expect.objectContaining({ evento: "sesion_invalida", motivo: "vencida" }),
+      expect.objectContaining({ evento: "sesion_invalida", motivo: "invalida" }),
+      expect.objectContaining({ evento: "sesion_invalida", motivo: "revocada", cuenta: `admin:${u.id}` }),
+    ]);
+    expect(eventos()[0].cuenta).toBeUndefined(); // de un token que no vale no se cree lo que dice
   });
 
   it("entrar a una función de otro rol deja «acceso_denegado»", async () => {

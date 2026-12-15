@@ -33,14 +33,18 @@ function sesionValida(p: JwtPayload): UsuarioSesion | null {
 }
 
 // Devuelve la sesión del token, o null si es inválido o es un desafío 2FA (lleva `proposito`).
-export function sesionDeToken(token: string): UsuarioSesion | null {
+export function sesionDeToken(token: string, { ignoreExpiration = false } = {}): UsuarioSesion | null {
   try {
-    const p = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
+    const p = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"], ignoreExpiration });
     return typeof p === "string" || "proposito" in p ? null : sesionValida(p);
   } catch {
     return null;
   }
 }
+
+/** Por qué no vale un token que `sesionDeToken` rechazó: vencido es lo normal; mal firmado o mal formado, sospechoso. */
+export const motivoRechazo = (token: string): "vencida" | "invalida" =>
+  sesionDeToken(token, { ignoreExpiration: true }) ? "vencida" : "invalida";
 
 const VIGENCIA_DESAFIO = "10m";
 

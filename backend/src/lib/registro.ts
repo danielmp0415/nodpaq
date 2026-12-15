@@ -45,7 +45,7 @@ export function registrarError(mensaje: string, error?: unknown): void {
 
 export const registrarInfo = (mensaje: string, datos: Record<string, unknown> = {}) => console.log(linea("info", mensaje, datos));
 
-type EventoSeguridad = "login_fallido" | "cuenta_bloqueada" | "codigo_2fa_fallido" | "limite_superado" | "acceso_denegado";
+type EventoSeguridad = "login_fallido" | "cuenta_bloqueada" | "codigo_2fa_fallido" | "limite_superado" | "acceso_denegado" | "sesion_invalida";
 
 /** Evento de seguridad (OWASP A09). Nunca lleva correos, claves ni códigos: la cuenta se identifica con `cuentaDe`. */
 export const registrarSeguridad = (evento: EventoSeguridad, datos: Record<string, unknown> = {}) =>
