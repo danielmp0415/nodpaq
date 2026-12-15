@@ -1,4 +1,4 @@
-import { devices, expect, type Browser, type Page } from "@playwright/test";
+import { devices, expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import { tokenDe } from "../entorno";
 
 export const API = "http://localhost:3100";
@@ -29,9 +29,9 @@ export async function entrar(page: Page, email: string, clave = CLAVE_DEMO): Pro
   await expect(page).not.toHaveURL(/\/login/);
 }
 
-/** El conductor usa el teléfono (RNF-07): contexto aparte con viewport de Pixel 7. */
-export async function paginaMovil(browser: Browser): Promise<Page> {
-  const contexto = await browser.newContext({ ...devices["Pixel 7"], locale: "es-DO", timezoneId: "America/Santo_Domingo" });
+/** El conductor usa el teléfono (RNF-07): contexto aparte con viewport de Pixel 7. `extra`: p. ej. geolocalización. */
+export async function paginaMovil(browser: Browser, extra: BrowserContextOptions = {}): Promise<Page> {
+  const contexto = await browser.newContext({ ...devices["Pixel 7"], locale: "es-DO", timezoneId: "America/Santo_Domingo", ...extra });
   return contexto.newPage();
 }
 
