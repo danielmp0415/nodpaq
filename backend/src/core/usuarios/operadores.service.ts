@@ -35,20 +35,23 @@ export async function crearOperador(empresaId: number, d: NuevoOperador) {
   });
 }
 
+const bloqueado = () => new AppError(409, "La plataforma bloqueó a este usuario; solo ella puede reactivarlo");
+
 export async function cambiarOperador({ empresaId, id }: Alcance, d: CambioOperador) {
   const actual = await prisma.usuarioCliente.findFirst({ where: { id, empresaId, ...operador } });
   if (!actual) throw new AppError(404, "Usuario no encontrado");
-  if (actual.estado === EstadoUsuario.BLOQUEADO && d.activo !== undefined) {
-    throw new AppError(409, "La plataforma bloqueó a este usuario; solo ella puede reactivarlo");
-  }
   if (d.sucursalId !== undefined) await exigirSucursal(empresaId, d.sucursalId);
   const estado = d.activo === undefined ? undefined : d.activo ? EstadoUsuario.ACTIVO : EstadoUsuario.INACTIVO;
   return prisma.$transaction(async (tx) => {
-    const u = await tx.usuarioCliente.update({ where: { id }, data: { sucursalId: d.sucursalId, estado }, select });
+    // Condicional: si la plataforma lo bloquea entre la lectura y aquí, no se escribe (sin carrera).
+    const { count } = await tx.usuarioCliente.updateMany({
+      where: { id, ...(estado !== undefined && { estado: { not: EstadoUsuario.BLOQUEADO } }) }, data: { sucursalId: d.sucursalId, estado },
+    });
+    if (count === 0) throw bloqueado();
     // shortcut: la sucursal viaja en el token y por eso se revoca la sesión; si molesta, que requireAuth la lea de la fila.
     // Al desactivar también: si luego lo reactivan, sus tokens viejos no deben volver a valer.
     const cambiaSucursal = d.sucursalId !== undefined && d.sucursalId !== actual.sucursalId;
     if (cambiaSucursal || estado === EstadoUsuario.INACTIVO) await revocarSesiones({ tabla: "cliente", id }, tx);
-    return dto(u);
+    return dto(await tx.usuarioCliente.findUniqueOrThrow({ where: { id }, select }));
   });
 }
