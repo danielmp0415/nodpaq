@@ -45,6 +45,7 @@ describe("Liquidaciones (plataforma)", () => {
   it("cancelar no paga; un error se muestra en el modal; la pestaña Pagadas lista sin casillas", async () => {
     const { fetchMock } = montar({
       "POST /liquidaciones/pagar": { status: 500, cuerpo: { error: "Falló la base de datos" } },
+      "GET /liquidaciones": { cuerpo: [duarte, sur, liq({ id: 4, nombre: "Fletes", neto: 100 }, { estado: "PAGADA", fecha: "2026-11-24T12:00:00.000Z" })] },
     });
     await userEvent.click(await screen.findByRole("button", { name: /Pagar todas/ }));
     await userEvent.click(screen.getByRole("button", { name: "Cancelar" }));
@@ -53,10 +54,18 @@ describe("Liquidaciones (plataforma)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Transferir" }));
     expect(await within(screen.getByRole("dialog")).findByText("Falló la base de datos")).toBeTruthy();
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
-    await userEvent.click(screen.getByRole("button", { name: "Pagadas" }));
+    await userEvent.click(screen.getByRole("button", { name: "Pagadas (1)" }));
     await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
     expect(screen.getByRole("table", { name: "Liquidaciones" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
-    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/liquidaciones?estado=PAGADA"))).toBe(true);
+  });
+
+  it("las pestañas cuentan cada estado con una sola consulta", async () => {
+    const { fetchMock } = montar({ "GET /liquidaciones": { cuerpo: [duarte, sur, liq({ id: 4, nombre: "Fletes", neto: 100 }, { estado: "PAGADA", fecha: "2026-11-24T12:00:00.000Z" })] } });
+    expect(await screen.findByRole("button", { name: "Pendientes (2)" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Pagadas (1)" }));
+    expect(await screen.findByText("Fletes")).toBeTruthy();
+    expect(screen.queryByText("Transportes Duarte")).toBeNull();
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/liquidaciones"))).toHaveLength(1);
   });
 
   it("sin pendientes lo dice y no deja pagar", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { CamionOpcion, PanelPlataformaDTO, TransportistaDTO } from "../../api/admin";
+import type { CamionOpcion, FacturaPorCobrarDTO, PanelPlataformaDTO, TransportistaDTO } from "../../api/admin";
 import type { IncidenciaDTO } from "../../api/incidencias";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
@@ -26,6 +26,7 @@ const panel: PanelPlataformaDTO = {
   pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionPromedio: 0.76,
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
   rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500,
+  comisionMes: 31250, porPagarTransportistas: 87000, porCobrar: 64300, cobrosRechazados: 1, montoRechazado: 5900,
   rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
 };
 
@@ -43,6 +44,12 @@ describe("Panel de plataforma", () => {
     expect(screen.getByText("2 liquidaciones no se pueden pagar")).toBeTruthy();
     expect(screen.getByText("RD$ 12,500.00 a transportistas sin cuenta bancaria.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ver liquidaciones" }).getAttribute("href")).toBe("/plataforma/liquidaciones");
+    expect(screen.getByText("1 cobro rechazado")).toBeTruthy();
+    expect(screen.getByText("RD$ 5,900.00 que los clientes aún no pagan.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Revisar cobros" }).getAttribute("href")).toBe("/plataforma/cobros");
+    expect(screen.getByText("RD$ 31,250.00")).toBeTruthy();
+    expect(screen.getByText("RD$ 64,300.00")).toBeTruthy();
+    expect(screen.getByText("RD$ 87,000.00")).toBeTruthy();
     expect(screen.getByText("RD$ 148,800.00")).toBeTruthy();
     expect(screen.getByText("76 %")).toBeTruthy();
     expect(screen.getByText("9 en curso · 3 programadas")).toBeTruthy();
@@ -88,10 +95,35 @@ describe("Panel de plataforma", () => {
 
   it("sin pendientes ni incidencias dice que todo está al día", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
-      "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, liquidacionesSinCuenta: 0, rutasDeHoy: [] } },
+      "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, liquidacionesSinCuenta: 0, cobrosRechazados: 0, rutasDeHoy: [] } },
     } });
     expect(await screen.findByText("Todo al día.")).toBeTruthy();
     expect(screen.getByText("No hay rutas hoy.")).toBeTruthy();
+  });
+});
+
+describe("Cobros", () => {
+  const factura = (extra: Partial<FacturaPorCobrarDTO> = {}): FacturaPorCobrarDTO => ({
+    id: 1, pedidoId: 148, empresa: "Ferretería Sur", total: 5900, estado: "PENDIENTE_PAGO", emitidaEn: hace(3 * 1440), ultimoIntento: hace(1440), ...extra,
+  });
+
+  it("muestra primero los rechazados con su total y enlaza al recibo; la otra pestaña, los que se cobran al completar", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: {
+      "GET /cobros": { cuerpo: [factura(), factura({ id: 2, pedidoId: 150, empresa: "Colmado Luz", total: 1200, estado: "EMITIDA", ultimoIntento: null })] },
+    } });
+    expect(await screen.findByText("Ferretería Sur")).toBeTruthy();
+    expect(screen.getByText(/Total: RD\$ 5,900.00/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "PED-0148" }).getAttribute("href")).toBe("/plataforma/pedidos/148/recibo");
+    expect(screen.queryByText("Colmado Luz")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Por cobrar al completar (1)" }));
+    expect(await screen.findByText("Colmado Luz")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+  });
+
+  it("sin facturas lo dice", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: { "GET /cobros": { cuerpo: [] } } });
+    expect(await screen.findByText("No hay facturas en este estado.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Rechazados (0)" })).toBeTruthy();
   });
 });
 
@@ -114,12 +146,15 @@ describe("Aprobaciones", () => {
     expect(await screen.findByText("★ 4.3")).toBeTruthy();
   });
 
-  it("cambiar de pestaña pide ese estado y avisa si no hay filas", async () => {
-    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: { "GET /admin/transportistas": { cuerpo: [] } } });
-    await userEvent.click(await screen.findByRole("button", { name: "Rechazados" }));
+  it("las pestañas cuentan cada estado; cambiar filtra y avisa si no hay filas", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: { "GET /admin/transportistas": { cuerpo: [transportista(), transportista({ id: 8, razonSocial: "Fletes Ozama", estado: "APROBADO" })] } } });
+    expect(await screen.findByRole("button", { name: "Pendientes (1)" })).toBeTruthy();
+    expect(screen.queryByText("Fletes Ozama")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Aprobados (1)" }));
+    expect(await screen.findByText("Fletes Ozama")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Rechazados (0)" }));
     expect(await screen.findByText("No hay transportistas en este estado.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Rechazados" }).getAttribute("aria-pressed")).toBe("true");
-    expect(fetchMock.mock.calls.some(([u]) => u.endsWith("estado=RECHAZADO"))).toBe(true);
+    expect(screen.getByRole("button", { name: "Rechazados (0)" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("A3: Aprobar llama a PATCH con APROBADO y vuelve a la lista", async () => {

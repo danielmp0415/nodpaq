@@ -177,6 +177,11 @@ describe("GET /panel/plataforma", () => {
     const liquidacion = { transportistaId, montoBruto: 100, comision: 10, montoNeto: 90 };
     await prisma.liquidacion.create({ data: { ...liquidacion, rutaId: p1.rutaId, estado: "PENDIENTE" } });
     await prisma.liquidacion.create({ data: { ...liquidacion, rutaId: p2.rutaId, estado: "PAGADA" } });
+    // Las facturas de cerrar las rutas quedan EMITIDA (por cobrar); una rechazada, y una pagada que no cuenta.
+    const facturas = await prisma.factura.findMany({ orderBy: { id: "asc" } });
+    await prisma.factura.update({ where: { id: facturas[0].id }, data: { estado: "PENDIENTE_PAGO" } });
+    await prisma.factura.update({ where: { id: facturas[1].id }, data: { estado: "PAGADA" } });
+    const porCobrar = round2(facturas.filter((_, i) => i !== 1).reduce((s, f) => s + f.total.toNumber(), 0));
 
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(aHoraLocal(parsearFecha(fechaEnDias(2)), 6));
@@ -190,6 +195,7 @@ describe("GET /panel/plataforma", () => {
       ocupacionPromedio: 0.65, // (7000 + 6000) / 2 de 10000 kg; el volumen pesa menos
       transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
       incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90,
+      comisionMes: 20, porPagarTransportistas: 90, porCobrar, cobrosRechazados: 1, montoRechazado: facturas[0].total.toNumber(),
     });
     expect(body.rutasConIncidencia.sort()).toEqual([p1.rutaId, p2.rutaId].sort());
     expect(body.ultimaIncidencia).toMatchObject({ id: i2.id, estado: "ABIERTA", pedidoId: p2.id });
@@ -203,6 +209,7 @@ describe("GET /panel/plataforma", () => {
       pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0,
       pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, rutasConIncidencia: [],
+      comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0,
     });
   });
 

@@ -5,7 +5,8 @@ import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupacionMedia } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { filtroPedidos } from "../alcance.js";
-import { EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista } from "../estados.js";
+import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista } from "../estados.js";
+import { COBRABLES } from "../../pagos/cobros.service.js";
 import { buscarPedidos, type PedidoDTO } from "../pedidos/pedidos.service.js";
 
 type Fila = {
@@ -92,6 +93,8 @@ async function pedidosDePlataforma() {
   return { pedidosActivos, enRuta, ahorroTotal: round2((precioIndividual?.toNumber() ?? 0) - (precioCotizado?.toNumber() ?? 0)) };
 }
 
+const aNumero = (d: { toNumber(): number } | null) => d?.toNumber() ?? 0;
+
 /** Lo que espera al admin: solicitudes de transportistas y liquidaciones que el pago automático salta por no haber cuenta bancaria. */
 async function pendientesDePlataforma() {
   const pendiente = { estado: EstadoTransportista.PENDIENTE };
@@ -104,18 +107,34 @@ async function pendientesDePlataforma() {
   ]);
   return {
     transportistasPendientes, pendienteMasAntiguo: masAntiguo?.creadoEn.toISOString() ?? null,
-    liquidacionesSinCuenta: sinCuenta._count, montoSinCuenta: sinCuenta._sum.montoNeto?.toNumber() ?? 0,
+    liquidacionesSinCuenta: sinCuenta._count, montoSinCuenta: aNumero(sinCuenta._sum.montoNeto),
+  };
+}
+
+/** Dinero: comisión de las rutas que salieron este mes, lo que falta cobrar a los clientes y lo que falta pagar a los transportistas. */
+async function finanzasDePlataforma(ahora: Date) {
+  const [comision, porPagar, facturas] = await Promise.all([
+    prisma.liquidacion.aggregate({ where: { ruta: { fechaSalida: { gte: inicioDeMes(ahora) } } }, _sum: { comision: true } }),
+    prisma.liquidacion.aggregate({ where: { estado: EstadoLiquidacion.PENDIENTE }, _sum: { montoNeto: true } }),
+    prisma.factura.groupBy({ by: ["estado"], where: { estado: { in: COBRABLES } }, _count: true, _sum: { total: true } }),
+  ]);
+  const rechazadas = facturas.find((f) => f.estado === EstadoFactura.PENDIENTE_PAGO);
+  return {
+    comisionMes: aNumero(comision._sum.comision), porPagarTransportistas: aNumero(porPagar._sum.montoNeto),
+    porCobrar: round2(facturas.reduce((s, f) => s + aNumero(f._sum.total), 0)),
+    cobrosRechazados: rechazadas?._count ?? 0, montoRechazado: aNumero(rechazadas?._sum.total ?? null),
   };
 }
 
 export async function panelPlataforma(ahora = new Date()) {
-  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias] = await Promise.all([
+  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas] = await Promise.all([
     pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null), pendientesDePlataforma(), resumenAbiertas(),
+    finanzasDePlataforma(ahora),
   ]);
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
     pedidosActivos: pedidos.pedidosActivos, enRuta: pedidos.enRuta,
     rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionPromedio,
-    ...pendientes, ...incidencias, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
+    ...pendientes, ...incidencias, ...finanzas, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
   };
 }

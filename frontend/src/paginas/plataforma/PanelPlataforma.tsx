@@ -6,6 +6,7 @@ import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
 import { codigoRuta, moneda, porcentaje } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
+import { useRecargarCada } from "../../lib/useRecargarCada";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "../transportista/Rutas.module.css";
@@ -28,17 +29,29 @@ function Metricas({ p }: { p: PanelPlataformaDTO }) {
   );
 }
 
+// Cada enlace lleva a la lista que explica el número.
+function MetricasDinero({ p }: { p: PanelPlataformaDTO }) {
+  return (
+    <div className={estilos.metricas}>
+      <Metrica rotulo="COMISIÓN DEL MES"><p className={estilos.dato}>{moneda(p.comisionMes)}</p><p className={estilos.nota}>rutas que salieron este mes</p></Metrica>
+      <Metrica rotulo="POR COBRAR A CLIENTES"><p className={estilos.dato}>{moneda(p.porCobrar)}</p><Link to="/plataforma/cobros" className={comun.enlace}>Ir a cobros</Link></Metrica>
+      <Metrica rotulo="POR PAGAR A TRANSPORTISTAS"><p className={estilos.dato}>{moneda(p.porPagarTransportistas)}</p><Link to="/plataforma/liquidaciones" className={comun.enlace}>Ir a liquidaciones</Link></Metrica>
+    </div>
+  );
+}
+
 type Atencion = { titulo: string; detalle: string; a: string; accion: string };
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 function pendientes(p: PanelPlataformaDTO): Atencion[] {
-  const { transportistasPendientes: n, pendienteMasAntiguo: antiguo, incidenciasAbiertas: i, ultimaIncidencia: u, liquidacionesSinCuenta: l } = p;
+  const { transportistasPendientes: n, pendienteMasAntiguo: antiguo, incidenciasAbiertas: i, ultimaIncidencia: u, liquidacionesSinCuenta: l, cobrosRechazados: c } = p;
   const ruta = u?.rutaId == null ? "Sin ruta" : codigoRuta(u.rutaId);
   return [
     ...(n > 0 ? [{ titulo: `${plural(n, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" }] : []),
     ...(i > 0 ? [{ titulo: plural(i, "incidencia abierta", "incidencias abiertas"), detalle: u ? `${ruta}: ${u.tipo.nombre}.` : "", a: "/plataforma/incidencias", accion: "Ver incidencias" }] : []),
     ...(l > 0 ? [{ titulo: `${plural(l, "liquidación no se puede pagar", "liquidaciones no se pueden pagar")}`, detalle: `${moneda(p.montoSinCuenta)} a transportistas sin cuenta bancaria.`, a: "/plataforma/liquidaciones", accion: "Ver liquidaciones" }] : []),
+    ...(c > 0 ? [{ titulo: `${plural(c, "cobro rechazado", "cobros rechazados")}`, detalle: `${moneda(p.montoRechazado)} que los clientes aún no pagan.`, a: "/plataforma/cobros", accion: "Revisar cobros" }] : []),
   ];
 }
 
@@ -64,13 +77,15 @@ function RequiereAtencion({ p }: { p: PanelPlataformaDTO }) {
 // A1: lo que pasa hoy en la plataforma y lo que necesita revisión.
 export function PanelPlataforma() {
   const { datos: panel, error, recargar } = useDatos(obtenerPanelPlataforma, []);
+  useRecargarCada(recargar, 60_000);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!panel) return <p>Cargando…</p>;
   const conIncidencia = new Set(panel.rutasConIncidencia);
   return (
     <div className={propios.pagina}>
-      <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión.</p></div></header>
+      <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión. Se actualiza cada minuto.</p></div></header>
       <Metricas p={panel} />
+      <MetricasDinero p={panel} />
       <RequiereAtencion p={panel} />
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
         <h2>Rutas de hoy</h2>

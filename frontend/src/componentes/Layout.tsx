@@ -1,4 +1,4 @@
-import { BadgeCheck, Banknote, Building2, Map, Menu, Navigation, X, Package, PackagePlus, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Banknote, Building2, Map, Menu, Navigation, X, Package, PackagePlus, Receipt, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
@@ -42,6 +42,7 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
     { texto: "Rutas", a: "/plataforma/rutas", icono: Route },
     { texto: "Incidencias", a: "/plataforma/incidencias", icono: TriangleAlert },
     { texto: "Liquidaciones", a: "/plataforma/liquidaciones", icono: Banknote },
+    { texto: "Cobros", a: "/plataforma/cobros", icono: Receipt },
     { texto: "Perfil", a: "/plataforma/perfil", icono: User },
   ],
 };

@@ -42,7 +42,7 @@ describe("RutaProtegida", () => {
     localStorage.setItem("rol", "ADMIN_PLATAFORMA");
     let responder: (r: Response) => void = () => undefined;
     // /perfil es el lento; el panel de plataforma pide además sus propios datos.
-    const panel = { pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0, pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, rutasConIncidencia: [], liquidacionesSinCuenta: 0, montoSinCuenta: 0, ahorroTotal: 0, rutasDeHoy: [] };
+    const panel = { pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0, pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, rutasConIncidencia: [], liquidacionesSinCuenta: 0, montoSinCuenta: 0, comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, ahorroTotal: 0, rutasDeHoy: [] };
     const cuerpo = (url: string) => (url.endsWith("/panel/plataforma") ? panel : url.endsWith("/evolucion") ? { meses: [], transportistas: [] } : []);
     const otros = (url: string) => Promise.resolve(new Response(JSON.stringify(cuerpo(url)), { status: 200 }));
     vi.stubGlobal("fetch", vi.fn((url: string) => (url.endsWith("/perfil") ? new Promise<Response>((r) => { responder = r; }) : otros(url))));

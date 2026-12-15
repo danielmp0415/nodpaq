@@ -6,6 +6,7 @@ import { prisma } from "./db.js";
 import { authRouter } from "./core/auth/auth.routes.js";
 import { perfilRouter } from "./core/perfil/perfil.routes.js";
 import { tarjetasRouter } from "./pagos/tarjetas.routes.js";
+import { cobrosRouter } from "./pagos/cobros.routes.js";
 import { liquidacionesRouter } from "./pagos/liquidaciones.routes.js";
 import { sucursalesRouter } from "./core/sucursales/sucursales.routes.js";
 import { camionesRouter } from "./core/camiones/camiones.routes.js";
@@ -56,6 +57,7 @@ export function createApp(): Express {
   app.use("/perfil", perfilRouter);
   app.use("/tarjetas", tarjetasRouter);
   app.use("/liquidaciones", liquidacionesRouter);
+  app.use("/cobros", cobrosRouter);
   app.use("/sucursales", sucursalesRouter);
   app.use("/camiones", camionesRouter);
   app.use("/conductores", conductoresRouter);

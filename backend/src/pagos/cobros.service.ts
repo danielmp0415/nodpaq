@@ -5,7 +5,7 @@ import { serializar } from "../lib/serializar.js";
 import { obtenerPasarela } from "./pasarela.js";
 import { registrarError, registrarEvento } from "../lib/registro.js";
 
-const COBRABLES: string[] = [EstadoFactura.EMITIDA, EstadoFactura.PENDIENTE_PAGO];
+export const COBRABLES: string[] = [EstadoFactura.EMITIDA, EstadoFactura.PENDIENTE_PAGO];
 
 const conTarjeta = {
   pedido: { select: { creadoPor: { select: { empresa: { select: { tarjetas: { where: { predeterminada: true }, select: { token: true, marca: true, ultimos4: true } } } } } } } },
@@ -49,4 +49,17 @@ export async function cobrarRutaCompletada(rutaId: number): Promise<void> {
       registrarError(`No se pudo cobrar la factura ${id}:`, e instanceof Error ? e.message : e);
     }
   }
+}
+
+/** AP: facturas que faltan por cobrar, las más viejas primero. EMITIDA: la ruta aún no se completa; PENDIENTE_PAGO: la pasarela
+ *  rechazó el cobro o la empresa no tiene tarjeta (el cliente puede reintentar). */
+export async function facturasPorCobrar() {
+  const filas = await prisma.factura.findMany({
+    where: { estado: { in: COBRABLES } }, orderBy: [{ emitidaEn: "asc" }, { id: "asc" }],
+    include: { pedido: { select: { creadoPor: { select: { empresa: { select: { nombre: true } } } } } }, pago: { select: { fecha: true } } },
+  });
+  return filas.map((f) => ({
+    id: f.id, pedidoId: f.pedidoId, empresa: f.pedido.creadoPor.empresa.nombre, total: f.total.toNumber(), estado: f.estado,
+    emitidaEn: f.emitidaEn.toISOString(), ultimoIntento: f.pago?.fecha.toISOString() ?? null,
+  }));
 }

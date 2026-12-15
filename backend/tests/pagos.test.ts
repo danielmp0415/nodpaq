@@ -195,3 +195,32 @@ describe("cobro: qué ruta y qué tarjeta", () => {
     expect(cobrar).toHaveBeenCalledWith(expect.objectContaining({ token: "tok_pred" }));
   });
 });
+
+describe("GET /cobros", () => {
+  it("lista para la plataforma las facturas por cobrar (EMITIDA y PENDIENTE_PAGO) con la empresa; las pagadas no", async () => {
+    const rechazada = await cerrado();
+    rechazar();
+    await completar(rechazada.id);
+    const otroDia = async (dias: number) => {
+      const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido({ fechaRecogida: fechaEnDias(dias) }));
+      const p = (r.body as { pedido: Pedido }).pedido;
+      await cerrarRuta(p.rutaId, new Date());
+      return p;
+    };
+    const emitida = await otroDia(3);
+    const pagada = await otroDia(4);
+    await prisma.factura.update({ where: { pedidoId: pagada.id }, data: { estado: "PAGADA" } });
+    const ap = (await crearUsuario("ADMIN_PLATAFORMA")).token;
+    const r = await request(app).get("/cobros").set(auth(ap));
+    expect(r.status).toBe(200);
+    const filas = r.body as { pedidoId: number; estado: string; empresa: string; total: number; ultimoIntento: string | null }[];
+    expect(filas.map((f) => [f.pedidoId, f.estado])).toEqual([[rechazada.id, "PENDIENTE_PAGO"], [emitida.id, "EMITIDA"]]);
+    expect(filas[0].ultimoIntento).not.toBeNull();
+    expect(filas[0].empresa).toBeTruthy();
+    expect(filas[1]).toMatchObject({ ultimoIntento: null, total: (await factura(emitida.id)).desglose.total });
+  });
+
+  it("solo la plataforma", async () => {
+    expect((await request(app).get("/cobros").set(auth(cliente.token))).status).toBe(403);
+  });
+});

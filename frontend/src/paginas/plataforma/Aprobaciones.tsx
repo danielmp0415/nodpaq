@@ -6,6 +6,7 @@ import { fechaCorta } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
+import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
 
 const PESTANAS: { estado: EstadoTransportista; texto: string }[] = [
@@ -37,18 +38,16 @@ function Tabla({ lista }: { lista: TransportistaDTO[] }) {
   );
 }
 
+// shortcut: trae todos y filtra aquí para contar cada pestaña; filtrar en el backend si pasan de unos cientos.
 export function Aprobaciones() {
   const [estado, setEstado] = useState<EstadoTransportista>("PENDIENTE");
-  const { datos, error, recargar } = useDatos(() => listarTransportistas(estado), [estado]);
+  const { datos, error, recargar } = useDatos(() => listarTransportistas(), []);
+  const deEstado = (e: EstadoTransportista) => (datos ?? []).filter((t) => t.estado === e);
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Aprobaciones</h1><p>Transportistas que se registraron y esperan tu revisión.</p></div></header>
-      <div role="group" aria-label="Estado de la solicitud" className={propios.pestanas}>
-        {PESTANAS.map((p) => (
-          <button key={p.estado} type="button" aria-pressed={p.estado === estado} onClick={() => setEstado(p.estado)}>{p.texto}</button>
-        ))}
-      </div>
-      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <div className={comun.tarjeta}><Tabla lista={datos} /></div>}
+      <FiltroEstado rotulo="Estado de la solicitud" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <div className={comun.tarjeta}><Tabla lista={deEstado(estado)} /></div>}
     </div>
   );
 }

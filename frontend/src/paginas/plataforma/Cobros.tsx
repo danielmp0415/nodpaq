@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { Link } from "react-router";
+import { listarCobros, type EstadoCobro, type FacturaPorCobrarDTO } from "../../api/admin";
+import cabecera from "../../componentes/Encabezado.module.css";
+import { codigoPedido, fechaCorta, moneda } from "../../lib/formato";
+import { useDatos } from "../../lib/useDatos";
+import { ErrorAlCargar } from "../Errores";
+import comun from "../empresa/Pedidos.module.css";
+import { FiltroEstado } from "./FiltroEstado";
+import propios from "./Plataforma.module.css";
+
+const PESTANAS: { estado: EstadoCobro; texto: string }[] = [
+  { estado: "PENDIENTE_PAGO", texto: "Rechazados" },
+  { estado: "EMITIDA", texto: "Por cobrar al completar" },
+];
+
+const NOTA: Record<EstadoCobro, string> = {
+  PENDIENTE_PAGO: "La pasarela rechazó el cobro o la empresa no tiene tarjeta. El cliente puede reintentarlo desde su pedido.",
+  EMITIDA: "La ruta cerró y se cobran solas cuando se completa.",
+};
+
+const Fila = ({ f }: { f: FacturaPorCobrarDTO }) => (
+  <tr>
+    <td><strong>{f.empresa}</strong></td>
+    <td className={comun.mono}><Link to={`/plataforma/pedidos/${f.pedidoId}/recibo`} className={comun.enlace}>{codigoPedido(f.pedidoId)}</Link></td>
+    <td className={comun.mono}>{fechaCorta(f.emitidaEn)}</td>
+    <td className={comun.mono}>{f.ultimoIntento ? fechaCorta(f.ultimoIntento) : "—"}</td>
+    <td className={`${comun.mono} ${comun.derecha}`}><strong>{moneda(f.total)}</strong></td>
+  </tr>
+);
+
+function Tabla({ lista, estado }: { lista: FacturaPorCobrarDTO[]; estado: EstadoCobro }) {
+  const total = lista.reduce((s, f) => s + f.total, 0);
+  return (
+    <div className={comun.tarjeta}>
+      <p className={propios.nota}>{`${NOTA[estado]} Total: ${moneda(total)}.`}</p>
+      {lista.length === 0 ? <p className={propios.nota}>No hay facturas en este estado.</p> : (
+        <table className={comun.tabla} aria-label="Facturas por cobrar">
+          <thead><tr><th>Empresa</th><th>Pedido</th><th>Emitida</th><th>Último intento</th><th className={comun.derecha}>Total</th></tr></thead>
+          <tbody>{lista.map((f) => <Fila key={f.id} f={f} />)}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+// Lo que los clientes aún deben a la plataforma, las facturas más viejas primero.
+export function Cobros() {
+  const [estado, setEstado] = useState<EstadoCobro>("PENDIENTE_PAGO");
+  const { datos, error, recargar } = useDatos(listarCobros, []);
+  const deEstado = (e: EstadoCobro) => (datos ?? []).filter((f) => f.estado === e);
+  return (
+    <div className={propios.pagina}>
+      <header className={cabecera.encabezado}><div><h1>Cobros</h1><p>Facturas que los clientes aún no han pagado.</p></div></header>
+      <FiltroEstado rotulo="Estado del cobro" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <Tabla lista={deEstado(estado)} estado={estado} />}
+    </div>
+  );
+}

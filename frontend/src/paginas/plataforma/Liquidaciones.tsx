@@ -10,6 +10,7 @@ import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
+import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
 
 const PESTANAS: { estado: EstadoLiquidacion; texto: string }[] = [
@@ -69,30 +70,24 @@ function Pendientes({ lista, pagar }: PropsPendientes) {
   );
 }
 
-function FiltroEstado({ estado, cambiar }: { estado: EstadoLiquidacion; cambiar: (e: EstadoLiquidacion) => void }) {
-  return (
-    <div role="group" aria-label="Estado de la liquidación" className={propios.pestanas}>
-      {PESTANAS.map((p) => <button key={p.estado} type="button" aria-pressed={p.estado === estado} onClick={() => cambiar(p.estado)}>{p.texto}</button>)}
-    </div>
-  );
-}
-
 // A8: liquidaciones de todos los transportistas; los lunes el sistema paga solo las pendientes.
+// shortcut: trae todas y filtra aquí para contar cada pestaña; filtrar en el backend si pasan de unos miles.
 export function Liquidaciones() {
   const [estado, setEstado] = useState<EstadoLiquidacion>("PENDIENTE");
-  const { datos, error, recargar } = useDatos(() => listarLiquidaciones(estado), [estado]);
+  const { datos, error, recargar } = useDatos(() => listarLiquidaciones(), []);
+  const deEstado = (e: EstadoLiquidacion) => (datos ?? []).filter((l) => l.estado === e);
   const [pago, setPago] = useState<Pago | null>(null);
   const cerrar = (pagado: boolean) => {
     setPago(null);
     if (pagado) recargar();
   };
   const contenido = estado === "PENDIENTE"
-    ? <Pendientes lista={datos ?? []} pagar={setPago} />
-    : <div className={comun.tarjeta}><TablaLiquidaciones lista={datos ?? []} conTransportista /></div>;
+    ? <Pendientes lista={deEstado("PENDIENTE")} pagar={setPago} />
+    : <div className={comun.tarjeta}><TablaLiquidaciones lista={deEstado("PAGADA")} conTransportista /></div>;
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Liquidaciones</h1><p>Lo que se le debe a cada transportista por sus rutas completadas, ya sin la comisión. Los lunes a las 8:00 se pagan solas.</p></div></header>
-      <FiltroEstado estado={estado} cambiar={setEstado} />
+      <FiltroEstado rotulo="Estado de la liquidación" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : contenido}
       {pago && <ModalPagar pago={pago} cerrar={cerrar} />}
     </div>

@@ -18,6 +18,14 @@ export type PanelPlataformaDTO = {
   /** Liquidaciones pendientes que el pago automático salta: el transportista no tiene cuenta bancaria. */
   liquidacionesSinCuenta: number;
   montoSinCuenta: number;
+  /** Comisión de las rutas que salieron este mes. */
+  comisionMes: number;
+  /** Neto de las liquidaciones pendientes. */
+  porPagarTransportistas: number;
+  /** Facturas emitidas o con el cobro rechazado. */
+  porCobrar: number;
+  cobrosRechazados: number;
+  montoRechazado: number;
   ahorroTotal: number;
   rutasDeHoy: RutaDTO[];
 };
@@ -35,6 +43,14 @@ export type CamionOpcion = {
 };
 
 export const obtenerPanelPlataforma = () => api<PanelPlataformaDTO>("/panel/plataforma");
+
+// Copiado de backend/src/pagos/cobros.service.ts (facturasPorCobrar).
+export type EstadoCobro = "EMITIDA" | "PENDIENTE_PAGO";
+export type FacturaPorCobrarDTO = {
+  id: number; pedidoId: number; empresa: string; total: number; estado: EstadoCobro; emitidaEn: string; ultimoIntento: string | null;
+};
+
+export const listarCobros = () => api<FacturaPorCobrarDTO[]>("/cobros");
 
 export const listarTransportistas = (estado?: EstadoTransportista) =>
   api<TransportistaDTO[]>(`/admin/transportistas${estado ? `?estado=${estado}` : ""}`);
