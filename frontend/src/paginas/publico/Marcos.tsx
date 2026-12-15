@@ -18,7 +18,7 @@ export function MarcoDividido({ children }: { children: ReactNode }) {
     <div className={estilos.dividido}>
       <aside className={estilos.panel}>
         <Marca />
-        <img className={estilos.foto} src={camion} alt="" />
+        <img className={estilos.foto} src={camion} fetchPriority="high" alt="" />
         <div className={estilos.lema}>
           <h2>Comparte el camión. Paga solo tu parte.</h2>
         </div>

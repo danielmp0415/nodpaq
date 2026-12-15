@@ -1,5 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+// Fuentes servidas desde el mismo origen: sin la cadena HTML → CSS de Google → fuente que bloqueaba el primer pintado.
+import "@fontsource-variable/archivo";
+import "@fontsource/jetbrains-mono/400.css";
+import "@fontsource/jetbrains-mono/500.css";
+import "@fontsource/jetbrains-mono/700.css";
 import "./estilos/tokens.css";
 import "./estilos/base.css";
 import App from "./App";

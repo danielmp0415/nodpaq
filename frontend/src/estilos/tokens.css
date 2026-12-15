@@ -49,7 +49,7 @@
   --space-96: 96px;
   --radius-input: 6px;
   --radius-card: 10px;
-  --font-sans: 'Archivo', system-ui, sans-serif;
+  --font-sans: 'Archivo Variable', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 .t-display-61 { font-family: var(--font-sans); font-weight: 800; font-size: 61px; line-height: 1.02; }
