@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { cuentaDe, registrarEvento, registrarSeguridad } from "../../lib/registro.js";
-import { EstadoSucursal, EstadoTransportista, EstadoUsuario } from "../estados.js";
+import { EstadoSucursal, EstadoTransportista, EstadoUsuario, estadoEfectivo } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
 import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
 import { loginCorrecto, reservarIntento } from "./fallosLogin.js";
@@ -41,14 +41,14 @@ export const buscarPorEmail = (correo: string) => buscarCuenta({ correo });
 async function buscarCuenta(where: { correo: string } | { usuario: string }): Promise<Encontrado | null> {
   const include = { tipoUsuario: true };
   const [c, t, a] = await Promise.all([
-    prisma.usuarioCliente.findUnique({ where, include }),
+    prisma.usuarioCliente.findUnique({ where, include: { ...include, empresa: { select: { estado: true } } } }),
     prisma.usuarioTransportista.findUnique({ where, include }),
     prisma.usuarioAdmin.findUnique({ where, include }),
   ]);
   const nulos = { clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
   if (c) {
     const sesion = { ...nulos, id: c.id, tabla: "cliente" as const, rol: rolDeTipo(c.tipoUsuario.nombre), version: c.versionSesion, clienteId: c.empresaId, sucursalId: c.sucursalId };
-    return { correo: c.correo, clave: c.clave, estado: c.estado, dosPasos: c.dosPasos, sesion };
+    return { correo: c.correo, clave: c.clave, estado: estadoEfectivo(c), dosPasos: c.dosPasos, sesion };
   }
   if (t) {
     const sesion = { ...nulos, id: t.id, tabla: "transportista" as const, rol: rolDeTipo(t.tipoUsuario.nombre), version: t.versionSesion, transportistaId: t.transportistaId, conductorId: t.conductorId };

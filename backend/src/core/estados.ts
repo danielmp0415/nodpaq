@@ -49,3 +49,10 @@ export const EstadoFactura = {
 export const EstadoSucursal = { ACTIVA: "ACTIVA" } as const;
 
 export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO" } as const;
+/** Empresa cliente. Suspendida, sus usuarios no entran (cuentan como INACTIVO) pero conservan su estado propio. */
+export const EstadoEmpresa = { ACTIVO: "ACTIVO", SUSPENDIDA: "SUSPENDIDA" } as const;
+export type EstadoEmpresa = (typeof EstadoEmpresa)[keyof typeof EstadoEmpresa];
+
+/** Estado con el que entra un usuario de empresa: el suyo, salvo que su empresa esté suspendida. */
+export const estadoEfectivo = (u: { estado: string; empresa: { estado: string } }) =>
+  u.empresa.estado === EstadoEmpresa.SUSPENDIDA ? EstadoUsuario.INACTIVO : u.estado;

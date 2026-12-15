@@ -44,7 +44,7 @@ Empresa que envía carga (generadora de carga). Es la unidad de aislamiento de d
 | `rnc_cliente` | VARCHAR(11) | No |  | UQ | RNC de la empresa (9 u 11 dígitos), único |
 | `nombre_contacto_cliente` | VARCHAR(100) | Sí |  |  | Nombre de contacto |
 | `correo_cliente` | VARCHAR(120) | Sí |  |  | Correo electrónico |
-| `estado_cliente` | VARCHAR(20) | No | 'ACTIVO' |  | ACTIVO o INACTIVO |
+| `estado_cliente` | VARCHAR(20) | No | 'ACTIVO' |  | ACTIVO o SUSPENDIDA. Suspendida, sus usuarios no pueden entrar, pero cada uno conserva su estado propio |
 | `fecha_registro_cliente` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de registro |
 
 ### `sucursal`

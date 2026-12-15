@@ -2,7 +2,7 @@ import type { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
-import { EstadoUsuario } from "../estados.js";
+import { EstadoUsuario, estadoEfectivo } from "../estados.js";
 import type { UsuarioSesion } from "./sesion.js";
 
 // Un usuario vive en una de tres tablas; esta referencia dice en cuál.
@@ -33,7 +33,10 @@ export async function actualizarUsuario({ tabla, id }: UsuarioRef, data: { clave
 // Estado y versión de sesión vigentes del usuario (null si no existe): una sola consulta mínima.
 export async function estadoSesion({ tabla, id }: UsuarioRef): Promise<{ estado: string; versionSesion: number } | null> {
   const args = { where: { id }, select: { estado: true, versionSesion: true } };
-  if (tabla === "cliente") return prisma.usuarioCliente.findUnique(args);
+  if (tabla === "cliente") {
+    const c = await prisma.usuarioCliente.findUnique({ where: { id }, select: { ...args.select, empresa: { select: { estado: true } } } });
+    return c && { estado: estadoEfectivo(c), versionSesion: c.versionSesion };
+  }
   if (tabla === "transportista") return prisma.usuarioTransportista.findUnique(args);
   return prisma.usuarioAdmin.findUnique(args);
 }
