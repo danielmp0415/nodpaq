@@ -519,6 +519,87 @@
    "options": {}
   },
   {
+   "id": 11,
+   "type": "timeseries",
+   "title": "Eventos (auditoría)",
+   "description": "Acciones que salieron bien: entradas, registros, cambios de clave, cobros, cancelaciones, pagos de liquidaciones…",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 21,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum by (evento) (count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" [5m]))",
+     "legendFormat": "{{evento}}",
+     "queryType": "range"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 70,
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {}
+  },
+  {
+   "id": 12,
+   "type": "logs",
+   "title": "Jobs",
+   "description": "Una línea cuando cierran rutas, envían avisos o pagan, y otra cada hora en punto: si falta la de la última hora, los jobs no están corriendo.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 21,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Jobs\" | line_format \"rutas cerradas {{.rutasCerradas}} · avisos {{.enviadas}} (fallidos {{.fallidas}}) · liquidaciones pagadas {{.liquidacionesPagadas}}\"",
+     "legendFormat": "",
+     "queryType": "range"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "showTime": true,
+    "enableLogDetails": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "prettifyLogMessage": false
+   }
+  },
+  {
    "id": 9,
    "type": "logs",
    "title": "Errores",
@@ -529,7 +610,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 21,
+    "y": 30,
     "w": 24,
     "h": 8
    },
@@ -568,7 +649,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 29,
+    "y": 38,
     "w": 24,
     "h": 12
    },
