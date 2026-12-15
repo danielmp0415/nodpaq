@@ -46,6 +46,21 @@ rutasRouter.patch("/:id", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) =
   res.json(await reasignarConductor(req.usuario, id, cambio.parse(req.body).conductorId));
 });
 
+/** El conductor inicia su ruta cerrada (PROGRAMADA → EN_CURSO). Repetirlo no falla; confirmar una recogida también la inicia. */
+async function iniciarRuta(u: UsuarioSesion, rutaId: number): Promise<void> {
+  const propia = { id: rutaId, conductorId: u.conductorId ?? -1 };
+  const { count } = await prisma.ruta.updateMany({ where: { ...propia, estado: EstadoRuta.PROGRAMADA }, data: { estado: EstadoRuta.EN_CURSO } });
+  if (count === 1) return;
+  const ruta = await prisma.ruta.findFirst({ where: propia, select: { estado: true } });
+  if (!ruta) throw new AppError(404, "Ruta no encontrada");
+  if (ruta.estado !== EstadoRuta.EN_CURSO) throw new AppError(409, "La ruta no está lista para iniciar");
+}
+
+rutasRouter.post("/:id/iniciar", requireAuth("CONDUCTOR"), async (req, res) => {
+  await iniciarRuta(req.usuario, z.object({ id: entero }).parse(req.params).id);
+  res.status(204).end();
+});
+
 // El teléfono envía cada 10 s (6 por minuto): 8 deja margen para reintentos sin permitir abuso.
 const envios = limitar({ nombre: "posicion", max: 8, ventanaMs: 60_000, mensaje: "Demasiados envíos de ubicación", clave: (req) => `conductor:${req.usuario.conductorId ?? -1}` });
 
