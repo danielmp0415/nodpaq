@@ -4,6 +4,7 @@ import { confirmarRecogida } from "../../api/operacion";
 import { type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
 import { rutasConCopia } from "../../lib/rutasConCopia";
 import { AvisoCopia } from "./AvisoCopia";
+import { AvisoUbicacion } from "./AvisoUbicacion";
 import { AVISO_ENCOLADA, enviarOEncolar, etiquetaParada } from "../../lib/confirmarOffline";
 import { useSesion } from "../../sesion/sesion";
 import { Boton } from "../../componentes/Boton";
@@ -115,6 +116,7 @@ function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
         </div>
         <Link className={estilos.secundaria} to={`/conductor/rutas/${r.id}/incidencia`}>Reportar incidencia</Link>
       </header>
+      <AvisoUbicacion rutaId={r.id} enCurso={r.estadoOperativo === "EN_CURSO"} />
       {parada ? <TarjetaActual r={r} p={parada} alConfirmar={recargar} /> : <p className={estilos.aviso}>Todas las paradas de la ruta están hechas</p>}
       <div className={estilos.paradasYMapa}>
         <div className={estilos.tarjeta}><h2>Paradas</h2><p className={estilos.conteo}>{`${r.progreso.hechas} hechas · ${r.progreso.total - r.progreso.hechas} por hacer`}</p><ListaParadas paradas={r.paradas} actual={actual} /></div>

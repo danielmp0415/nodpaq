@@ -56,6 +56,24 @@ describe("MapaRuta: carga", () => {
   });
 });
 
+describe("MapaRuta: camión", () => {
+  it("pone el camión en su última ubicación, lo mueve y lo quita sin redibujar la ruta", async () => {
+    const creados = conGoogle();
+    const { rerender } = await montarListo();
+    await waitFor(() => expect(creados.marcadores).toHaveLength(4));
+    rerender(<MapaRuta paradas={paradasFalsas} camion={{ lat: 18.5, lng: -69.9 }} />);
+    expect(creados.marcadores).toHaveLength(5);
+    const camion = creados.marcadores[4];
+    expect(camion.opciones).toMatchObject({ position: { lat: 18.5, lng: -69.9 }, title: "Camión: última ubicación conocida" });
+    rerender(<MapaRuta paradas={paradasFalsas} camion={{ lat: 18.6, lng: -69.8 }} />);
+    expect(camion.map).toBeNull();
+    expect(creados.marcadores[5].opciones).toMatchObject({ position: { lat: 18.6, lng: -69.8 } });
+    rerender(<MapaRuta paradas={paradasFalsas} camion={null} />);
+    expect(creados.marcadores[5].map).toBeNull();
+    expect(creados.marcadores.slice(0, 4).every((m) => m.map !== null)).toBe(true);
+  });
+});
+
 describe("MapaRuta: interacción", () => {
   it("al cambiar las paradas redibuja sin crear otro mapa ni duplicar marcadores", async () => {
     const creados = conGoogle();

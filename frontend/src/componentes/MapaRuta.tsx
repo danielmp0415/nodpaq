@@ -5,6 +5,8 @@ import { cargarGoogle } from "../lib/google";
 import { Boton } from "./Boton";
 import estilos from "./MapaRuta.module.css";
 
+const COLOR_CAMION = "#1f2933";
+
 const OPCIONES: google.maps.MapOptions = {
   // shortcut: el map ID de demo no admite estilos propios; crear uno real si hace falta estilo
   mapId: "DEMO_MAP_ID",
@@ -41,10 +43,26 @@ function usePantallaCompleta() {
   return [completo, setCompleto] as const;
 }
 
-function MapaInteractivo({ paradas }: { paradas: ParadaPlan[] }) {
+type Punto = { lat: number; lng: number };
+type PropsMapa = { paradas: ParadaPlan[]; camion?: Punto | null };
+
+/** Marcador del camión en su última ubicación conocida; se mueve sin redibujar la ruta. */
+function useMarcadorCamion(estado: Cargado | "cargando" | "fallo", camion: Punto | null | undefined) {
+  useEffect(() => {
+    if (typeof estado !== "object" || !camion) return;
+    const pin = new estado.g.maps.marker.PinElement({ background: COLOR_CAMION, borderColor: COLOR_CAMION, glyphColor: "#ffffff", glyphText: "🚚", scale: 1.2 });
+    const marcador = new estado.g.maps.marker.AdvancedMarkerElement({
+      map: estado.mapa, position: { lat: camion.lat, lng: camion.lng }, content: pin, title: "Camión: última ubicación conocida", zIndex: 3,
+    });
+    return () => { marcador.map = null; };
+  }, [estado, camion]);
+}
+
+function MapaInteractivo({ paradas, camion }: PropsMapa) {
   const div = useRef<HTMLDivElement>(null);
   const estado = useMapa(div);
   const [completo, setCompleto] = usePantallaCompleta();
+  useMarcadorCamion(estado, camion);
   useEffect(() => (typeof estado === "object" ? dibujarRuta(estado.g, estado.mapa, paradas) : undefined), [estado, paradas]);
   useEffect(() => {
     if (typeof estado !== "object") return;
@@ -66,11 +84,12 @@ function MapaInteractivo({ paradas }: { paradas: ParadaPlan[] }) {
 }
 
 /**
- * Mapa de Google interactivo: un marcador por parada (propias ámbar, ajenas verde) y el recorrido en orden.
+ * Mapa de Google interactivo: un marcador por parada (propias ámbar, ajenas verde), el recorrido en orden
+ * y, si se pasa `camion`, su última ubicación conocida.
  * `paradas` debe ser estable entre renders (useMemo si se deriva): un arreglo nuevo redibuja y reencuadra,
  * y el usuario pierde su zoom.
  */
-export function MapaRuta({ paradas }: { paradas: ParadaPlan[] }) {
+export function MapaRuta({ paradas, camion }: PropsMapa) {
   if (!import.meta.env.VITE_GOOGLE_MAPS_API_KEY) return <p className={estilos.mapa}>Mapa no disponible: falta VITE_GOOGLE_MAPS_API_KEY</p>;
-  return <MapaInteractivo paradas={paradas} />;
+  return <MapaInteractivo paradas={paradas} camion={camion} />;
 }

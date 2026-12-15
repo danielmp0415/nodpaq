@@ -1,6 +1,7 @@
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { Link, useParams } from "react-router";
 import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
+import { posicionDeRuta } from "../../api/seguimiento";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -10,7 +11,10 @@ import { paradaActual } from "../../lib/paradaActual";
 import { ordenCarga } from "../../lib/ordenCarga";
 import { useBases } from "../../lib/bases";
 import { cargarRutas } from "../../lib/rutasConIncidencia";
+import { textoUbicacion } from "../../lib/ubicacionCamion";
 import { useDatos } from "../../lib/useDatos";
+import { usePosicionCamion } from "../../lib/usePosicionCamion";
+import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
@@ -96,6 +100,10 @@ function Carga({ r }: { r: RutaDTO }) {
 function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
   const paradasMapa = useMemo(() => r.paradas.map((p) => ({ ...p, propia: true })), [r.paradas]); // estable: el mapa no se redibuja
   const base = useBases().rutas;
+  // El conductor ya sabe dónde está: el seguimiento es para el transportista y la plataforma.
+  const rol = useSesion().usuario?.rol;
+  const seguir = r.estadoOperativo === "EN_CURSO" && rol !== "CONDUCTOR";
+  const camion = usePosicionCamion(useCallback(() => posicionDeRuta(r.id), [r.id]), seguir);
   return (
     <div className={comun.pagina}>
       <header className={cabecera.encabezado}>
@@ -112,7 +120,8 @@ function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
       </dl>
       {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
-        <MapaRuta paradas={paradasMapa} />
+        <MapaRuta paradas={paradasMapa} camion={camion} />
+        {seguir && <p className={comun.tenue}>{textoUbicacion(camion)}</p>}
       </div>
       <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Paradas</h2><Paradas r={r} /></div>
       <Carga r={r} />

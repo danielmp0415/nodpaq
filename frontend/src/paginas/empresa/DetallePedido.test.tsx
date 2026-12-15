@@ -108,7 +108,30 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(within(items[3]).getByText("Entrega de tu pedido")).toBeTruthy();
     expect(screen.getAllByText("—")).toHaveLength(4);
     expect(screen.getByText("Las paradas de otras empresas no muestran datos comerciales.")).toBeTruthy();
-    expect(screen.getByText("4 paradas · 42 km · sin seguimiento en vivo")).toBeTruthy();
+    expect(screen.getByText("4 paradas · 42 km")).toBeTruthy();
+    expect(screen.queryByText(/ubicación/)).toBeNull(); // la ruta no está en curso: no se consulta el camión
+  });
+
+  it("Plan de ruta con la ruta en curso muestra la última ubicación del camión con su hora", async () => {
+    const hace8s = new Date(Date.now() - 8_000).toISOString();
+    const { fetchMock: mock } = montar("/empresa/pedidos/148/ruta", {
+      pedido: { estado: "PROGRAMADO" },
+      api: {
+        "GET /pedidos/148/ruta": { cuerpo: { ...plan, estadoOperativo: "EN_CURSO" } },
+        "GET /pedidos/148/posicion": { cuerpo: { lat: 18.5, lng: -69.9, actualizada: hace8s } },
+      },
+    });
+    expect(await screen.findByText(/^Camión: última ubicación hace [89] s$/)).toBeTruthy();
+    expect(mock.mock.calls.some(([url]) => url.endsWith("/pedidos/148/posicion"))).toBe(true);
+  });
+
+  it("Plan de ruta con el pedido ya entregado no consulta el camión", async () => {
+    const { fetchMock: mock } = montar("/empresa/pedidos/148/ruta", {
+      pedido: { estado: "ENTREGADO" },
+      api: { "GET /pedidos/148/ruta": { cuerpo: { ...plan, estadoOperativo: "EN_CURSO" } } },
+    });
+    await screen.findByText("4 paradas · 42 km");
+    expect(mock.mock.calls.some(([url]) => url.endsWith("/posicion"))).toBe(false);
   });
 
   it("Plan de ruta marca las paradas hechas", async () => {

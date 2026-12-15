@@ -89,6 +89,25 @@ describe("Detalle de ruta", () => {
     expect(within(carga).getAllByRole("listitem")[0]?.textContent).toContain("PED-0140");
   });
 
+  it("en curso, el transportista ve la última ubicación del camión; programada no la consulta", async () => {
+    const hace3min = new Date(Date.now() - 3 * 60_000).toISOString();
+    const { fetchMock } = montarConApi({
+      rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/rutas/5",
+      api: { "GET /rutas": { cuerpo: [ruta(5, { estadoOperativo: "EN_CURSO" })] }, "GET /rutas/5/posicion": { cuerpo: { lat: 18.5, lng: -69.9, actualizada: hace3min } } },
+    });
+    expect(await screen.findByText("Camión: última ubicación hace 3 min · puede haber cambiado")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/rutas/5/posicion"))).toBe(true);
+    const programada = montar("/transportista/rutas/6", [ruta(6)]);
+    await screen.findByText("Pedro Gómez");
+    expect(programada.fetchMock.mock.calls.some(([url]) => url.endsWith("/posicion"))).toBe(false);
+  });
+
+  it("el conductor no consulta la ubicación de su propio camión", async () => {
+    const { fetchMock } = montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas/5", api: { "GET /rutas": { cuerpo: [ruta(5, { estadoOperativo: "EN_CURSO" })] } } });
+    await screen.findByText("Pedro Gómez");
+    expect(fetchMock.mock.calls.some(([url]) => url.endsWith("/posicion"))).toBe(false);
+  });
+
   it("ruta abierta avisa que las horas se calculan al cerrar", async () => {
     montar("/transportista/rutas/5", [ruta(5, { estadoOperativo: "EN_CONSOLIDACION" })]);
     expect(await screen.findByText("Las horas se calculan al cerrar la ruta")).toBeTruthy();
