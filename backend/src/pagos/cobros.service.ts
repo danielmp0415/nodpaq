@@ -3,7 +3,7 @@ import { EstadoFactura, EstadoRuta } from "../core/estados.js";
 import { AppError } from "../http/errores.js";
 import { serializar } from "../lib/serializar.js";
 import { obtenerPasarela } from "./pasarela.js";
-import { registrarError } from "../lib/registro.js";
+import { registrarError, registrarEvento } from "../lib/registro.js";
 
 const COBRABLES: string[] = [EstadoFactura.EMITIDA, EstadoFactura.PENDIENTE_PAGO];
 
@@ -29,6 +29,7 @@ async function cobrar(facturaId: number, simularFallo: boolean): Promise<boolean
     prisma.pago.upsert({ where: { facturaId }, create: { facturaId, ...pago }, update: pago }),
     prisma.factura.update({ where: { id: facturaId }, data: { estado: r.aprobado ? EstadoFactura.PAGADA : EstadoFactura.PENDIENTE_PAGO } }),
   ]);
+  registrarEvento("factura_cobrada", { factura: facturaId, monto: f.total.toNumber(), aprobado: r.aprobado, referencia: r.referencia });
   return r.aprobado;
 }
 

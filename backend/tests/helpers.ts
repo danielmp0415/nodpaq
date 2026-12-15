@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import type { Express } from "express";
 import bcrypt from "bcryptjs";
 import request, { type Response } from "supertest";
@@ -158,3 +159,9 @@ export const nuevoPedido = (extra: Record<string, unknown> = {}) => ({
   fechaRecogida: fechaEnDias(2),
   ...extra,
 });
+
+/** Silencia console.log y devuelve una función con los eventos de valor («Evento») escritos hasta ese momento. */
+export function espiarEventos(): () => Record<string, unknown>[] {
+  const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+  return () => log.mock.calls.map(([l]) => JSON.parse(String(l)) as Record<string, unknown>).filter((l) => l.mensaje === "Evento");
+}

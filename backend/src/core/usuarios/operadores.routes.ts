@@ -4,6 +4,7 @@ import { requireAuth } from "../../http/autenticacion.js";
 import { cambiarOperador, crearOperador, listarOperadores } from "./operadores.service.js";
 import { idParam } from "../../http/validacion.js";
 import { invitado } from "./validacion.js";
+import { cuentaDe, registrarEvento } from "../../lib/registro.js";
 
 /** Usuarios operadores (rol CLIENTE) de la empresa, gestionados por su administrador. */
 export const operadoresRouter = Router();
@@ -18,10 +19,15 @@ operadoresRouter.get("/", async (req, res) => {
 });
 
 operadoresRouter.post("/", async (req, res) => {
-  res.status(201).json(await crearOperador(req.usuario.clienteId ?? -1, nuevo.parse(req.body)));
+  const o = await crearOperador(req.usuario.clienteId ?? -1, nuevo.parse(req.body));
+  registrarEvento("operador_creado", { cuenta: cuentaDe(req.usuario), operador: o.id });
+  res.status(201).json(o);
 });
 
 operadoresRouter.patch("/:id", async (req, res) => {
   const alcance = { empresaId: req.usuario.clienteId ?? -1, id: idParam(req.params.id) };
-  res.json(await cambiarOperador(alcance, cambio.parse(req.body)));
+  const d = cambio.parse(req.body);
+  const o = await cambiarOperador(alcance, d);
+  registrarEvento("operador_cambiado", { cuenta: cuentaDe(req.usuario), operador: alcance.id, ...d });
+  res.json(o);
 });

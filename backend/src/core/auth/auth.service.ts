@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
-import { cuentaDe, registrarSeguridad } from "../../lib/registro.js";
+import { cuentaDe, registrarEvento, registrarSeguridad } from "../../lib/registro.js";
 import { EstadoSucursal, EstadoTransportista, EstadoUsuario } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
 import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
@@ -71,6 +71,12 @@ function loginFallido(u: Encontrado | null): AppError {
   return credencialesInvalidas();
 }
 
+// Firma la sesión y lo deja en el log: entrar y registrarse son eventos que se auditan.
+function abrirSesion(sesion: UsuarioSesion, evento: "sesion_iniciada" | "cuenta_registrada"): Resultado {
+  registrarEvento(evento, { cuenta: cuentaDe(sesion), rol: sesion.rol });
+  return { token: firmarToken(sesion), rol: sesion.rol };
+}
+
 export async function iniciarSesion(identificador: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
   const { u, cuenta } = await cuentaDeLogin(identificador);
   await reservarIntento(cuenta);
@@ -82,7 +88,7 @@ export async function iniciarSesion(identificador: string, password: string, dis
     await enviarCodigo(u.sesion);
     return { requiereCodigo: true, desafio: firmarDesafio(u.sesion) };
   }
-  return { token: firmarToken(u.sesion), rol: u.sesion.rol };
+  return abrirSesion(u.sesion, "sesion_iniciada");
 }
 
 // Tras acertar el código: sesión completa del usuario (y dispositivo recordado si lo pidió).
@@ -91,7 +97,7 @@ export async function completarLogin(ref: UsuarioRef, recordar: boolean): Promis
   const u = await buscarPorEmail(correo);
   if (!u || u.estado !== EstadoUsuario.ACTIVO) throw credencialesInvalidas();
   const dispositivo = recordar ? await recordarDispositivo(ref) : undefined;
-  return { token: firmarToken(u.sesion), rol: u.sesion.rol, ...(dispositivo ? { dispositivo } : {}) };
+  return { ...abrirSesion(u.sesion, "sesion_iniciada"), ...(dispositivo ? { dispositivo } : {}) };
 }
 
 export async function verificarEmailLibre(email: string): Promise<void> {
@@ -133,7 +139,7 @@ export async function registrarEmpresa(d: DatosEmpresa): Promise<Resultado> {
       return tx.usuarioCliente.create({ data: { ...usuario, empresaId: empresa.id, sucursalId: sucursal.id, tipoUsuarioId: tipo.id } });
     });
     const sesion = { id: u.id, tabla: "cliente" as const, rol: "ADMIN_CLIENTE" as const, version: u.versionSesion, clienteId: u.empresaId, sucursalId: u.sucursalId, transportistaId: null, conductorId: null };
-    return { token: firmarToken(sesion), rol: sesion.rol };
+    return abrirSesion(sesion, "cuenta_registrada");
   } catch (e) {
     return mapearUnico(e);
   }
@@ -153,7 +159,7 @@ export async function registrarTransportista(d: DatosTransportista): Promise<Res
       },
     });
     const sesion = { id: u.id, tabla: "transportista" as const, rol: "ADMIN_TRANSPORTISTA" as const, version: u.versionSesion, clienteId: null, sucursalId: null, transportistaId: u.transportistaId, conductorId: null };
-    return { token: firmarToken(sesion), rol: sesion.rol };
+    return abrirSesion(sesion, "cuenta_registrada");
   } catch (e) {
     return mapearUnico(e);
   }

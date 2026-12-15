@@ -7,7 +7,7 @@ import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { cobrarRutaCompletada } from "../src/pagos/cobros.service.js";
 import { pasarelaSimulada, usarPasarela } from "../src/pagos/pasarela.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
+import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, espiarEventos, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -51,12 +51,14 @@ describe("cobro al completar la ruta", () => {
   it("al cerrar la factura queda EMITIDA sin pago; al completar la ruta se cobra y queda PAGADA", async () => {
     const p = await cerrado();
     expect(await factura(p.id)).toMatchObject({ estado: "EMITIDA", pago: null, tarjeta: { marca: "VISA", ultimos4: "4242" } });
+    const eventos = espiarEventos();
     await completar(p.id);
     const f = await factura(p.id);
     expect(f).toMatchObject({ estado: "PAGADA", pago: { estado: "APROBADO" } });
     const pago = await prisma.pago.findFirstOrThrow();
     expect(pago).toMatchObject({ metodo: "VISA •••• 4242", estado: "APROBADO" });
     expect(pago.monto.toNumber()).toBe(f.desglose.total);
+    expect(eventos()).toContainEqual(expect.objectContaining({ evento: "factura_cobrada", monto: f.desglose.total, aprobado: true }));
   });
 
   it("si la pasarela rechaza, la factura queda PENDIENTE_PAGO y la entrega no se ve afectada", async () => {

@@ -2,7 +2,7 @@ import { cerrarRutasVencidas } from "./ruteo/cierre.service.js";
 import { enviarNotificacionesPendientes } from "./notificaciones/notificaciones.service.js";
 import { limpiarLimites } from "./http/limite.js";
 import { pagarLiquidaciones } from "./pagos/liquidaciones.service.js";
-import { registrarError } from "./lib/registro.js";
+import { registrarError, registrarInfo } from "./lib/registro.js";
 
 export type ResultadoJobs = { rutasCerradas: number; enviadas: number; fallidas: number; liquidacionesPagadas: number };
 
@@ -19,7 +19,10 @@ export async function ejecutarJobs(ahora: Date = new Date()): Promise<ResultadoJ
   const toca = esHoraDePagar(ahora) && ultimoPago !== ahora.toDateString();
   if (toca) ultimoPago = ahora.toDateString();
   const liquidacionesPagadas = toca ? (await pagarLiquidaciones()).pagadas : 0;
-  return { rutasCerradas, ...avisos, liquidacionesPagadas };
+  const r = { rutasCerradas, ...avisos, liquidacionesPagadas };
+  // Cuando hizo algo, y en el minuto :00 aunque no, para ver en Grafana que sigue corriendo; una línea por minuto taparía el resto.
+  if (ahora.getMinutes() === 0 || Object.values(r).some((n) => n > 0)) registrarInfo("Jobs", r);
+  return r;
 }
 
 export function iniciarJobs(intervaloMs = 60_000): NodeJS.Timeout {

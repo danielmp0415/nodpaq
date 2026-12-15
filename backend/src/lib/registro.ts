@@ -51,4 +51,23 @@ type EventoSeguridad = "login_fallido" | "cuenta_bloqueada" | "codigo_2fa_fallid
 export const registrarSeguridad = (evento: EventoSeguridad, datos: Record<string, unknown> = {}) =>
   console.log(linea("aviso", "Seguridad", { evento, ...datos }));
 
+type EventoNegocio =
+  | "sesion_iniciada" | "sesion_cerrada" | "cuenta_registrada" | "clave_cambiada" | "clave_restablecida" | "dos_pasos_cambiado"
+  | "cuenta_bancaria_cambiada" | "operador_creado" | "operador_cambiado" | "transportista_revisado" | "tarjeta_registrada"
+  | "tarjeta_eliminada" | "pedido_cancelado" | "factura_cobrada" | "liquidaciones_pagadas";
+
+/** Acción de valor que salió bien (OWASP A09: también se registran los éxitos). Mismas reglas: sin correos, claves ni datos de tarjeta. */
+export const registrarEvento = (evento: EventoNegocio, datos: Record<string, unknown> = {}) =>
+  console.log(linea("info", "Evento", { evento, ...datos }));
+
+/** Lo que se escapa de todo try/catch también queda en el log como error (y avisa). Tras una excepción no capturada el proceso
+ *  queda en estado dudoso: se cierra y Docker lo reinicia; espera un poco para que salga la alerta. */
+export function vigilarProceso(proceso: NodeJS.EventEmitter = process, salir: (codigo: number) => void = (codigo) => process.exit(codigo)): void {
+  proceso.on("unhandledRejection", (e: unknown) => registrarError("Promesa rechazada sin manejar", e));
+  proceso.on("uncaughtException", (e: Error) => {
+    registrarError("Error no capturado: el backend se reinicia", e);
+    setTimeout(() => salir(1), 2000).unref();
+  });
+}
+
 export const cuentaDe = (u?: { tabla: string; id: number } | null) => (u ? `${u.tabla}:${u.id}` : undefined);

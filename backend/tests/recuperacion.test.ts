@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { enviarCorreo } from "../src/lib/correo.js";
-import { auth, cookieDe, crearEmpresa, crearTransportista } from "./helpers.js";
+import { auth, cookieDe, crearEmpresa, crearTransportista, espiarEventos } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn() }));
 
@@ -27,7 +27,9 @@ describe("recuperación de contraseña", () => {
     expect((await recuperar("a@ozama.do")).status).toBe(204);
     expect(vi.mocked(enviarCorreo).mock.calls[0][0].para).toBe("a@ozama.do");
     const token = tokenEnviado();
+    const eventos = espiarEventos();
     expect((await restablecer(token, "nueva12345")).status).toBe(204);
+    expect(eventos()).toEqual([expect.objectContaining({ evento: "clave_restablecida", cuenta: expect.stringMatching(/^cliente:\d+$/) as string })]);
     expect((await login("a@ozama.do", "nueva12345")).status).toBe(200);
     expect((await login("a@ozama.do", "secreta123")).status).toBe(401);
     expect((await restablecer(token, "otra12345")).status).toBe(400);

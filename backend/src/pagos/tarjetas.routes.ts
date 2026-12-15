@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../http/autenticacion.js";
 import { digitos, idParam, texto } from "../http/validacion.js";
+import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { eliminarTarjeta, listarTarjetas, predeterminarTarjeta, registrarTarjeta } from "./tarjetas.service.js";
 
 export const tarjetasRouter = Router();
@@ -21,7 +22,9 @@ tarjetasRouter.get("/", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
 });
 
 tarjetasRouter.post("/", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
-  res.status(201).json(await registrarTarjeta(empresa(req.usuario), nueva.parse(req.body)));
+  const t = await registrarTarjeta(empresa(req.usuario), nueva.parse(req.body));
+  registrarEvento("tarjeta_registrada", { cuenta: cuentaDe(req.usuario), tarjeta: t.id });
+  res.status(201).json(t);
 });
 
 tarjetasRouter.patch("/:id/predeterminada", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
@@ -29,5 +32,8 @@ tarjetasRouter.patch("/:id/predeterminada", requireAuth("ADMIN_CLIENTE"), async 
 });
 
 tarjetasRouter.delete("/:id", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
-  res.json(await eliminarTarjeta(empresa(req.usuario), idParam(req.params.id)));
+  const id = idParam(req.params.id);
+  const quedan = await eliminarTarjeta(empresa(req.usuario), id);
+  registrarEvento("tarjeta_eliminada", { cuenta: cuentaDe(req.usuario), tarjeta: id });
+  res.json(quedan);
 });

@@ -3,12 +3,12 @@ import { z } from "zod";
 import { borrarCookie, leerCookie, ponerCookie } from "../../http/cookies.js";
 import { AppError } from "../../http/errores.js";
 import { limitar } from "../../http/limite.js";
-import { cuentaDe, registrarSeguridad } from "../../lib/registro.js";
+import { cuentaDe, registrarEvento, registrarSeguridad } from "../../lib/registro.js";
 import { email, telefono } from "../../http/validacion.js";
 import { completarLogin, iniciarSesion, registrarEmpresa, registrarTransportista, type Resultado } from "./auth.service.js";
 import { enviarCodigo, verificarCodigo } from "./dos-pasos.service.js";
 import { recuperarClave, restablecerClave } from "./recuperacion.service.js";
-import { refDeDesafio } from "./sesion.js";
+import { refDeDesafio, sesionDeToken } from "./sesion.js";
 
 const usuario = {
   nombreUsuario: z.string().min(1).max(100),
@@ -76,7 +76,9 @@ authRouter.post("/login", logins, async (req, res) => {
   else res.json(r);
 });
 // Sin requireAuth: también borra la cookie de un token vencido. No toca versionSesion: los otros dispositivos siguen dentro.
-authRouter.post("/logout", (_req, res) => {
+authRouter.post("/logout", (req, res) => {
+  const token = leerCookie(req, "sesion");
+  registrarEvento("sesion_cerrada", { cuenta: cuentaDe(token ? sesionDeToken(token) : null) });
   borrarCookie(res, "sesion");
   res.status(204).end();
 });

@@ -8,7 +8,7 @@ import { prisma } from "../../db.js";
 import { buscarVigentePorHash, columna, guardarCodigo, invalidar, refDeFila } from "./codigos.js";
 import { actualizarUsuario, revocarSesiones, type UsuarioRef } from "./usuarios.js";
 import { EstadoUsuario } from "../estados.js";
-import { registrarError } from "../../lib/registro.js";
+import { cuentaDe, registrarError, registrarEvento } from "../../lib/registro.js";
 
 const VIGENCIA_MS = 60 * 60_000;
 
@@ -63,4 +63,5 @@ export async function restablecerClave(d: { token: string; password: string }, a
     await revocarSesiones(ref, tx);
     await tx.codigo.updateMany({ where: { ...columna(ref), fechaUso: null }, data: { fechaUso: ahora } });
   });
+  registrarEvento("clave_restablecida", { cuenta: cuentaDe(ref) });
 }

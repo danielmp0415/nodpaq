@@ -8,7 +8,7 @@ import { mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
 import { round2 } from "../ruteo/pricing.js";
 import { cobrarRutaCompletada } from "./cobros.service.js";
 import { obtenerPasarela } from "./pasarela.js";
-import { registrarError } from "../lib/registro.js";
+import { registrarError, registrarEvento } from "../lib/registro.js";
 
 /** Bruto = subtotales de las facturas de la ruta (sin ITBIS; los cancelados ya no son de la ruta). Una sola vez por ruta. */
 async function liquidarRuta(rutaId: number): Promise<void> {
@@ -105,5 +105,6 @@ export async function pagarLiquidaciones(ids?: number[]): Promise<ResultadoPago>
   await liquidarCompletadas();
   const { r, avisos } = await colaPagos(() => pagar(ids));
   await Promise.all(avisos.map(avisar));
+  if (r.pagadas + r.sinCuenta.length + r.fallidas.length > 0) registrarEvento("liquidaciones_pagadas", { pagadas: r.pagadas, total: r.total, sinCuenta: r.sinCuenta.length, fallidas: r.fallidas.length });
   return r;
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../http/autenticacion.js";
 import { EstadoTransportista } from "../core/estados.js";
 import { listarTransportistas, revisarTransportista } from "../core/transportistas/transportistas.service.js";
+import { cuentaDe, registrarEvento } from "../lib/registro.js";
 
 export const transportistasAdminRouter = Router();
 transportistasAdminRouter.use(requireAuth("ADMIN_PLATAFORMA"));
@@ -18,6 +19,8 @@ transportistasAdminRouter.get("/", async (req, res) => {
 
 transportistasAdminRouter.patch("/:id", async (req, res) => {
   const { id } = parametros.parse(req.params);
-  await revisarTransportista(id, cuerpo.parse(req.body).estado);
+  const { estado } = cuerpo.parse(req.body);
+  await revisarTransportista(id, estado);
+  registrarEvento("transportista_revisado", { cuenta: cuentaDe(req.usuario), transportista: id, estado });
   res.status(204).end();
 });

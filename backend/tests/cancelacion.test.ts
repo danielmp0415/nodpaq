@@ -11,7 +11,7 @@ import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { aHoraLocal, parsearFecha } from "../src/lib/fechas.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { horasDeRecogida } from "../src/ruteo/rutas.consultas.js";
-import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
+import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, espiarEventos, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -99,8 +99,10 @@ describe("POST /pedidos/:id/cancelar", () => {
     const facturaA = await prisma.factura.findUniqueOrThrow({ where: { pedidoId: a.id } });
     const { cargoCancelacion: esperado } = (await request(app).get(`/pedidos/${b.id}`).set(auth(cliente.token))).body as Pedido;
     expect([0.1, 0.2]).toContain(esperado!.porcentaje); // la recogida es pasado mañana: entre 24 y 72 h
+    const eventos = espiarEventos();
     const r = await cancelar(b.id);
     expect(r.body).toMatchObject({ cargo: esperado! });
+    expect(eventos()).toContainEqual(expect.objectContaining({ evento: "pedido_cancelado", pedido: b.id, cargo: esperado!.monto }));
     const facturaB = await prisma.factura.findUniqueOrThrow({ where: { pedidoId: b.id } });
     expect(facturaB.subtotal.toNumber()).toBe(esperado!.monto);
     expect(facturaB.estado).toBe("PAGADA");

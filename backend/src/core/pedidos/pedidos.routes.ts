@@ -12,6 +12,7 @@ import { calificarPedido, esquemaCalificacion } from "../calificaciones/califica
 import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { posicionDelPedido } from "../../ruteo/seguimiento.js";
+import { cuentaDe, registrarEvento } from "../../lib/registro.js";
 import { cotizarPedido, crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
 
 export const pedidosRouter = Router();
@@ -56,7 +57,9 @@ pedidosRouter.get("/:id/factura", lectores, async (req, res) => {
 const clientes = requireAuth("ADMIN_CLIENTE", "CLIENTE");
 
 pedidosRouter.post("/:id/cancelar", clientes, async (req, res) => {
-  res.json(await cancelarPedido(req.usuario, parametros.parse(req.params).id));
+  const r = await cancelarPedido(req.usuario, parametros.parse(req.params).id);
+  registrarEvento("pedido_cancelado", { cuenta: cuentaDe(req.usuario), pedido: r.pedido.id, cargo: r.cargo.monto });
+  res.json(r);
 });
 pedidosRouter.post("/:id/calificacion", clientes, async (req, res) => {
   res.json(await calificarPedido(req.usuario, parametros.parse(req.params).id, esquemaCalificacion.parse(req.body)));

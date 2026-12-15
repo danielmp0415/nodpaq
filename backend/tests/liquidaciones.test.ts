@@ -7,7 +7,7 @@ import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 import { pasarelaSimulada, usarPasarela, type Transferencia } from "../src/pagos/pasarela.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
+import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, espiarEventos, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -74,9 +74,11 @@ describe("liquidaciones", () => {
     await rutaCompletada();
     expect((await pagar()).body).toMatchObject({ pagadas: 0, total: 0, sinCuenta: [expect.stringMatching(/^Transportes/) as string] });
     await darCuenta();
+    const eventos = espiarEventos();
     const r = await pagar();
     const [l] = await listar(plataforma, "?estado=PAGADA");
     expect(r.body).toEqual({ pagadas: 1, total: l.neto, sinCuenta: [], fallidas: [] });
+    expect(eventos()).toContainEqual(expect.objectContaining({ evento: "liquidaciones_pagadas", pagadas: 1, total: l.neto, sinCuenta: 0, fallidas: 0 }));
     expect(l.referencia).toMatch(/^SIM-TRF-/);
     expect(vi.mocked(enviarCorreo)).toHaveBeenCalledWith(expect.objectContaining({ asunto: "Te pagamos tus liquidaciones", texto: expect.stringContaining("terminada en 4567") as string }));
     expect((await pagar()).body).toMatchObject({ pagadas: 0 }); // ya no quedan pendientes
