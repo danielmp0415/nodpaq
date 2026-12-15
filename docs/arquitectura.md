@@ -438,5 +438,5 @@ Qué está construido en el prototipo y qué agrega la plataforma completa. Los 
 | Navegador | CSP con nonce por respuesta, HSTS en la API, `frame-ancestors 'none'`, `Permissions-Policy`, COOP y CORP (nginx y helmet) | Igual, más WAF |
 | Secretos | Solo por variables de entorno; en producción exige secretos de 32 caracteres o más | Secrets Manager con rotación |
 | Datos | Tarjetas: solo marca, últimos 4 y token; fotos en un volumen sin acceso directo | Cifrado en reposo (Aurora y S3) y en tránsito |
-| Registro | Logs en JSON con identificador por petición, eventos de seguridad, eventos de valor (entradas, cambios de clave, cobros, cancelaciones, pagos), latido de los jobs, errores no capturados y alertas por correo de errores graves | CloudWatch con alarmas |
+| Registro | Logs en JSON con identificador por petición, eventos de seguridad, eventos de valor (entradas, cambios de clave, cobros, cancelaciones, pagos), latido de los jobs, errores no capturados del backend y del navegador (con source maps fuera de lo publicado) y alertas por correo de errores graves | CloudWatch con alarmas |
 | Dependencias | Dependabot, `npm audit` y SonarCloud en la CI; Actions fijadas por SHA | Igual, más escaneo de imágenes en ECR |

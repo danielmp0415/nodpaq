@@ -165,6 +165,8 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `06-ruteo-precios.spec.ts` | E2E-30 a E2E-34 |
 | `07-consultas.spec.ts` | E2E-35 a E2E-38 |
 | `09-sesion.spec.ts` | E2E-42 a E2E-44 |
+| `10-seguimiento.spec.ts` | E2E-45 |
+| `11-errores.spec.ts` | E2E-46 |
 
 **Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba que un recurso de otra empresa responda 404 y un rol sin permiso 403 (RNF-08). Se ejecuta con `cd e2e && npm run postman`, que levanta un backend aislado y corre la colección con Newman; el reporte HTML (`e2e/postman/reporte/`) sirve de evidencia. Cómo abrirla en la app de Postman: `e2e/postman/README.md`.
 
@@ -213,12 +215,13 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-43 | Admin transportista | Entrar con 2FA marcando «Recordar este dispositivo», cerrar sesión y volver a entrar | El código se pide una sola vez; cerrar sesión no olvida el dispositivo | RF-01.6 | Media | Pasa |
 | E2E-44 | Conductor (teléfono) | Cerrar sesión sin señal y recuperarla; volver a entrar con un cierre pendiente | Sale al instante; el cierre se completa al volver la señal y no borra la sesión nueva | RF-01.3, RNF-07 | Alta | Pasa |
 | E2E-45 | Conductor (teléfono) y cliente | Con una ubicación simulada (geolocation y setGeolocation), abrir la ruta del día y tocar «Iniciar ruta»; el cliente abre el plan de su pedido y el camión avanza | La app enfoca la primera recogida y el conductor ve que comparte su ubicación; el cliente ve «Camión: última ubicación hace N s»; la API devuelve la posición nueva | RF-07.5 | Media | Pasa |
+| E2E-46 | Público | Provocar un error de JavaScript sin capturar en la página de login (abierta con `?token=…`) | El navegador lo manda a `POST /errores-cliente`, que responde 204 y lo deja en el log como error; el reporte lleva la ruta sin la parte de «?» | RNF-01 | Media | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
 | RNF | Cómo se verifica | Meta | Evidencia automática | Medición pendiente |
 |---|---|---|---|---|
-| RNF-01 Seguridad | Hash bcrypt; el código 2FA vence a los 10 minutos y se invalida tras 5 intentos; bloqueo de login; headers de helmet | Login en menos de 2 s | `auth.test.ts`, `dos-pasos.test.ts`, `health.test.ts` | Tiempo de login: 10 intentos con DevTools → Network; anotar el promedio y el máximo |
+| RNF-01 Seguridad | Hash bcrypt; el código 2FA vence a los 10 minutos y se invalida tras 5 intentos; bloqueo de login; headers de helmet | Login en menos de 2 s | `auth.test.ts`, `dos-pasos.test.ts`, `health.test.ts`, `eventos.test.ts`, `peticiones.test.ts`, `erroresNavegador.test.ts`, `lib/reportarError.test.ts` | Tiempo de login: 10 intentos con DevTools → Network; anotar el promedio y el máximo; E2E-46 |
 | RNF-02 Usabilidad | Formulario de una sola pantalla | Confirmación en menos de 3 s | `NuevoPedido.test.tsx` | Medir 10 envíos de pedido en DevTools |
 | RNF-03 Rendimiento | Inserción más barata con Google Maps real | Segundos, no minutos | `insercion.test.ts` (lógica) | Medir 10 pedidos contra rutas de 5 o más paradas con la clave de Google real |
 | RNF-04 Seguridad y confiabilidad de pagos | La tarjeta guarda solo marca, últimos 4 y token; la pasarela es una interfaz reemplazable; una liquidación se paga una sola vez; el precio nunca supera el envío individual | Sin número ni CVV guardados; sin pagos dobles | `tarjetas.test.ts`, `liquidaciones.test.ts`, `pricing.test.ts` | E2E-21, E2E-24, E2E-25, E2E-31 |

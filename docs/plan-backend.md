@@ -121,6 +121,7 @@ Abreviaturas de rol: `AP` = ADMIN_PLATAFORMA, `AT` = ADMIN_TRANSPORTISTA, `CO` =
 | Método | Ruta | Rol | Cuerpo / respuesta |
 |---|---|---|---|
 | GET | `/health` | — | `{status, database}` |
+| POST | `/errores-cliente` | — (abierto; 10 por minuto por IP, cuerpo de 8 KB como mucho) | `{tipo, mensaje, stack?, ruta}` → 204; queda en el log como error, sin alerta por correo |
 | POST | `/auth/registro/empresa` | — | `{razonSocial, nombreComercial?, rnc, contacto, correoEmpresa, sucursal: {nombre, provincia, municipio?, direccion, lat?, lng?}, nombreUsuario, telefono?, email, password}` → 201 `{rol: "ADMIN_CLIENTE"}` + cookie de sesión; crea el cliente, su sucursal principal y el usuario Cliente Administrador en ella |
 | POST | `/auth/registro/transportista` | — | `{razonSocial, rnc, contacto, correoEmpresa, provincia, direccion, nombreUsuario, telefono?, email, password}` → 201 `{rol: "ADMIN_TRANSPORTISTA"}` + cookie de sesión; queda `PENDIENTE` |
 | POST | `/auth/login` | — | `{email, password}` → `{rol}` + cookie de sesión o, con dos pasos activo y sin una cookie de dispositivo válida, `{requiereCodigo: true, desafio}` (y envía el código por correo) |
