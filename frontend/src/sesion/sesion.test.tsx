@@ -97,6 +97,25 @@ describe("sesión", () => {
     expect(await screen.findByText(SIN_RESTAURAR)).toBeTruthy();
   });
 
+  it.each([["alterado", "{no es json"], ["sin id", JSON.stringify(usuarioGuardado({ id: "1" }))]])(
+    "sin señal no restaura un usuario guardado %s",
+    async (_caso, guardado) => {
+      localStorage.setItem("rol", "CONDUCTOR");
+      localStorage.setItem("usuario", guardado);
+      simularApi({ "GET /perfil": { sinRed: true } });
+      montar();
+      expect(await screen.findByText(SIN_RESTAURAR)).toBeTruthy();
+    },
+  );
+
+  it("un rol desconocido del backend no se guarda en localStorage", async () => {
+    simularApi({ "GET /perfil": { cuerpo: { ...perfilFalso("CLIENTE"), rol: "<script>" } } });
+    render(<SesionProvider><Sonda /></SesionProvider>);
+    act(() => screen.getByText("entrar").click());
+    await waitFor(() => expect(screen.getByText(/^<script>/)).toBeTruthy());
+    expect(localStorage.getItem("rol")).toBeNull();
+  });
+
   it("iniciar con /perfil fallando rechaza, no deja rol y cierra la sesión recién abierta", async () => {
     const mock = simularApi({ "GET /perfil": { status: 500 }, "POST /auth/logout": { status: 204 } });
     const capturado: { iniciar?: () => Promise<void> } = {};

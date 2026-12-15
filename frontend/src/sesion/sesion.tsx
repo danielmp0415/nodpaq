@@ -46,14 +46,25 @@ const ROL = "rol";
 // Último usuario del conductor: sin señal, la app reabre con él en vez de cerrar la sesión (modo sin conexión).
 // Se guarda solo lo que muestra la app (no el perfil entero con correo, cédula y licencia).
 const USUARIO = "usuario";
+// Solo se guarda un rol de la lista: lo que venga de la red no llega tal cual a localStorage.
+const rolConocido = (rol: unknown): rol is Rol => typeof rol === "string" && Object.hasOwn(PANELES, rol);
 function guardarUsuario(u: Usuario): void {
+  if (!rolConocido(u.rol)) return;
   localStorage.setItem(ROL, u.rol);
   if (u.rol === "CONDUCTOR") localStorage.setItem(USUARIO, JSON.stringify(u));
 }
+// Lo guardado se puede haber alterado: se usa solo si sigue siendo un conductor con id.
+function leerConductor(): Usuario | null {
+  try {
+    const u = JSON.parse(localStorage.getItem(USUARIO) ?? "null") as Partial<Usuario> | null;
+    return u?.rol === "CONDUCTOR" && typeof u.id === "number" ? (u as Usuario) : null;
+  } catch {
+    return null;
+  }
+}
 function usuarioSinRed(e: unknown): Usuario | null {
-  const guardado = localStorage.getItem(USUARIO);
   const sinRed = e instanceof ErrorApi && e.status === 0;
-  return sinRed && guardado && localStorage.getItem(ROL) === "CONDUCTOR" ? (JSON.parse(guardado) as Usuario) : null;
+  return sinRed && localStorage.getItem(ROL) === "CONDUCTOR" ? leerConductor() : null;
 }
 
 // La cola de confirmaciones no se borra: se envía cuando vuelve a entrar el mismo conductor.
