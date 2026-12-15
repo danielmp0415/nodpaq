@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  // "hidden": genera los .map sin enlazarlos desde el JS; el Dockerfile los saca de lo que sirve nginx (scripts/stack-navegador.mjs).
+  build: { sourcemap: "hidden" },
   html: { cspNonce: "NONCE_CSP" }, // nginx lo cambia por uno distinto en cada respuesta (nginx.conf)
   server: {
     host: "0.0.0.0", // necesario para acceder desde fuera del contenedor

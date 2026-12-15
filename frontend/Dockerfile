@@ -15,7 +15,8 @@ CMD ["sh", "-c", "npm install --ignore-scripts && npm run dev"]
 FROM base AS build
 ARG VITE_API_URL
 ARG VITE_GOOGLE_MAPS_API_KEY
-RUN npm run build
+# Los source maps no se publican (darían el código fuente): quedan en /mapas, fuera de lo que sirve nginx.
+RUN npm run build && mkdir -p /app/mapas && mv dist/assets/*.map /app/mapas/
 
 # Producción (docker-compose.prod.yml): archivos estáticos servidos por nginx sin root (usuario nginx, puerto 8080)
 # Imagen oficial y no nginx-unprivileged: esa tarda semanas en traer las versiones con arreglos de seguridad.
@@ -23,5 +24,6 @@ FROM nginx:1.31.11-alpine AS prod
 RUN sed -i 's,/run/nginx.pid,/tmp/nginx.pid,' /etc/nginx/nginx.conf && chown -R nginx:nginx /var/cache/nginx
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+COPY --from=build /app/mapas /mapas
 USER nginx
 EXPOSE 8080
