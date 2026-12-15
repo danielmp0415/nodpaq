@@ -9,7 +9,9 @@
 .cabecera { display: flex; align-items: center; justify-content: space-between; height: 80px; padding: 0 calc(var(--space-64) + var(--space-16) + var(--space-4)); background: var(--color-marca-rojo-700); color: var(--color-base-blanco); }
 .cabecera a { color: var(--color-base-blanco); font: 600 14px/1.5 var(--font-sans); text-decoration: none; }
 .marca { color: inherit; text-decoration: none; display: flex; align-items: center; gap: var(--space-12); }
-.logo { height: 30px; }
+.logo { height: 34px; }
+/* Mismo tamaño y sitio que en el nav del landing: fila de 48 px a 24 px del borde superior y 72 px del izquierdo. */
+.panel .marca { min-height: 48px; margin: calc(var(--space-24) - var(--space-48)) 0 0 var(--space-24); }
 .tarjeta { display: flex; flex-direction: column; gap: var(--space-16); margin: var(--space-64) auto; padding: var(--space-32); background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); }
 .angosta { width: 350px; }
 .ancha { width: 720px; }
@@ -43,4 +45,10 @@
   .tarjeta { box-sizing: border-box; max-width: calc(100% - 2 * var(--space-16)); margin: var(--space-32) auto; padding: var(--space-24); }
   .fila { grid-template-columns: 1fr; }
   .cabecera { height: 64px; padding: 0 var(--space-16); }
+  .logo { height: 24px; }
+  .panel .marca { min-height: 44px; margin: calc(var(--space-12) - var(--space-24)) 0 0; }
+}
+
+@media (max-width: 380px) {
+  .logo { height: 20px; }
 }
