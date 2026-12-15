@@ -91,6 +91,7 @@ administrador de la plataforma.
 | Panel → **dinero**: comisión del mes (rutas que salieron este mes), por cobrar a clientes (facturas emitidas o rechazadas) y por pagar a transportistas (liquidaciones pendientes), cada uno con un enlace a su lista | `/plataforma` | RF-08.5 |
 | Panel → **«Requiere tu atención»**: transportistas que esperan aprobación (desde cuándo), incidencias abiertas (la última), liquidaciones que no se pueden pagar porque el transportista no tiene cuenta bancaria, transferencias a transportistas que fallaron, cobros rechazados (cuántos y por cuánto) y errores del navegador de las últimas 24 h (cuántos y en qué página; el texto no, porque no está verificado). Cada aviso enlaza a su página | `/plataforma` | RF-08.5, RF-08.6 |
 | **Aprobaciones**: transportistas pendientes, aprobados y rechazados, con un contador en cada pestaña y búsqueda por nombre, RNC o contacto; revisar el detalle y aprobar o rechazar | `/plataforma/aprobaciones` | RF-08.1 |
+| **Suspender transportistas**: desde el detalle de uno aprobado (pestaña «Suspendidos» en Aprobaciones). Suspendido, sus camiones no reciben rutas y sus usuarios (admin y conductores) no entran; se le avisa por correo y sus liquidaciones pendientes se le siguen pagando. No se puede suspender con rutas sin completar. Reactivarlo lo deja aprobado | `/plataforma/aprobaciones/:id` | RF-08.1 |
 | **Empresas**: las empresas cliente (activas y suspendidas) con búsqueda; en el detalle, sus datos y usuarios. **Suspender** una empresa deja fuera al instante a todos sus usuarios y **reactivarla** los devuelve como estaban (sus pedidos en curso siguen). Cada usuario se puede **bloquear**: un usuario bloqueado por la plataforma no lo puede reactivar el admin de su empresa | `/plataforma/empresas` | RF-01.8 |
 | **Pedidos**: todos los pedidos con su detalle, ruta y recibo | `/plataforma/pedidos` | RF-08.2 |
 | **Rutas**: todas las rutas con su detalle y el camión en vivo | `/plataforma/rutas` | RF-08.2, RF-07.5 |
@@ -141,7 +142,6 @@ administrador de la plataforma.
 
 - Pagos y transferencias reales: la pasarela es simulada.
 - Rastreo continuo del camión: solo se muestra la última posición (ver `descripcion-sistema.md`).
-- Suspender transportistas aprobados desde la plataforma (hoy solo se aprueban o rechazan).
 - Exportar a CSV.
 - Paginar en el backend Aprobaciones, Liquidaciones, Cobros y Empresas: hoy traen todo y filtran y buscan en el navegador, lo que basta con cientos de filas.
 
@@ -156,3 +156,4 @@ administrador de la plataforma.
 | 2026-12-15 | Panel de plataforma con dinero (comisión del mes, por cobrar, por pagar), aviso de cobros rechazados y refresco cada minuto; página Cobros; contadores en las pestañas | #174, #175 |
 | 2026-12-15 | Las transferencias fallidas a transportistas se guardan (fecha y motivo) y se ven en Liquidaciones, Ganancias y el panel | #176 |
 | 2026-12-15 | Búsqueda en Aprobaciones, Liquidaciones y Cobros; errores del navegador guardados con su página y aviso en el panel; página Empresas para suspender empresas y bloquear usuarios; Dependabot a diario; e2e sin el job automático (E2E-40 estable) | #177–#181 |
+| 2026-12-15 | Suspensión y reactivación de transportistas aprobados | #182 |
