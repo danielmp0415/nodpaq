@@ -44,8 +44,11 @@ proyecto.
 
 ## Seguimiento del camión (RF-07.5)
 
-**Lo implementado: la última ubicación conocida.** Mientras una ruta está en
-curso (desde la primera recogida) y el conductor tiene la app abierta, su
+**Lo implementado: la última ubicación conocida.** El conductor abre la ruta
+del día y toca «Iniciar ruta»: la ruta pasa a en curso y la app lo deja en la
+tarjeta de la primera recogida (si lo salta o no tiene señal, confirmar la
+primera recogida inicia la ruta igual). Mientras la ruta está en curso y el
+conductor tiene la app abierta, su
 teléfono envía la ubicación cada 10 s y la pantalla le avisa que la está
 compartiendo; con Screen Wake Lock la pantalla no se apaga. El backend guarda
 solo la última posición de cada ruta (tabla `posicion_ruta`, sin historial) y
@@ -66,8 +69,8 @@ se encolan, porque solo importa la última.
 otra app delante (p. ej. Waze), el navegador deja de enviar la ubicación y el
 cliente ve la última conocida con su hora. El navegador solo entrega la
 ubicación en https o en `localhost`, así que una prueba con un teléfono real
-necesita https. El cliente de la primera parada no ve el camión mientras se
-acerca a recogerlo, porque la ruta pasa a «en curso» con la primera recogida.
+necesita https. Si el conductor no toca «Iniciar ruta», la ruta pasa a «en
+curso» con la primera recogida y ese cliente no ve el camión acercarse.
 
 **Trabajo futuro: el rastreo completo.** Supone una app nativa con ubicación
 en segundo plano (que siga enviando con la pantalla bloqueada o en otra app),

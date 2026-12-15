@@ -138,6 +138,7 @@ Abreviaturas de rol: `AP` = ADMIN_PLATAFORMA, `AT` = ADMIN_TRANSPORTISTA, `CO` =
 | PATCH | `/camiones/:placa` | AT | mismos campos opcionales salvo la placa (404 si es ajeno) |
 | GET | `/conductores` | AT | `{id, nombre, cedula, licencia, usuario: {email, telefono} \| null, rutaActual: {id, placa, fechaSalida, estadoOperativo} \| null}[]` (`rutaActual` = la de hoy o la próxima) |
 | PATCH | `/rutas/:id` | AT | `{conductorId}` → `RutaDTO` (404 conductor o ruta ajenos; 409 si la ruta ya está `EN_CURSO`/`COMPLETADA` o el conductor tiene otra ruta ese día) |
+| POST | `/rutas/:id/iniciar` | CO | → 204; `PROGRAMADA` → `EN_CURSO` (repetirlo da 204); 404 si la ruta no es suya; 409 si está abierta, completada o cancelada. Confirmar la primera recogida sigue iniciándola (Tarea 18) |
 | PUT | `/rutas/:id/posicion` | CO | `{lat, lng}` (−90…90, −180…180) → 204; guarda la última posición de la ruta (Tarea 18). 404 si la ruta no es suya; 409 si no está `EN_CURSO`; 429 desde el 9.º envío del minuto |
 | GET | `/rutas/:id/posicion` | AT, AP | `{lat, lng, actualizada} \| null` (null si la ruta no está `EN_CURSO` o aún no hay posición); 404 ruta ajena |
 | GET | `/rutas` | AT, CO, AP | `RutaDTO[]` — AT: su flota; CO: las que tienen su `conductorId`, sin `costoPorKm`/`costoTotal`; AP: todas. `?fecha=YYYY-MM-DD` filtra ("Ruta de hoy") |
@@ -1075,9 +1076,9 @@ Los datos ya están en `db/init/02_plataforma_logistica_seed.sql` (corregidos y 
 
 **Interfaces:**
 - Consumes: `filtroPedidos`, `rutasVisibles` (alcance); `limitar` (`http/limite.ts`).
-- Produces: `PUT /rutas/:id/posicion`, `GET /rutas/:id/posicion`, `GET /pedidos/:id/posicion` (ver el contrato); `olvidarPosicion(tx, rutaId)`, que borra la fila al completar o cancelar la ruta y al reasignarla a otro camión. Una fila por ruta (upsert), sin historial; la hora es la del servidor al recibirla. Las coordenadas no van a ningún log (la línea de la petición lleva la ruta con `:id`, sin cuerpo).
+- Produces: `POST /rutas/:id/iniciar`, `PUT /rutas/:id/posicion`, `GET /rutas/:id/posicion`, `GET /pedidos/:id/posicion` (ver el contrato); `olvidarPosicion(tx, rutaId)`, que borra la fila al completar o cancelar la ruta y al reasignarla a otro camión. Una fila por ruta (upsert), sin historial; la hora es la del servidor al recibirla. Las coordenadas no van a ningún log (la línea de la petición lleva la ruta con `:id`, sin cuerpo).
 
-- [x] **Pruebas** (`tests/seguimiento.test.ts`): guarda solo la última; 409 fuera de `EN_CURSO`; 404 conductor de otra ruta; 403 otros roles; 400 coordenadas inválidas; 429 en el 9.º envío; se borra al completar; el cliente la ve hasta que se entrega su pedido (también antes de su recogida), pedido ajeno 404, null antes de salir; plataforma y transportista dueño la ven, otro transportista 404; la hora vieja se devuelve tal cual; los logs no llevan coordenadas.
+- [x] **Pruebas** (`tests/seguimiento.test.ts`): iniciar pasa a `EN_CURSO` (idempotente; 404 ruta ajena, 403 otros roles, 409 abierta o completada; la recogida sin iniciar sigue funcionando); guarda solo la última; 409 fuera de `EN_CURSO`; 404 conductor de otra ruta; 403 otros roles; 400 coordenadas inválidas; 429 en el 9.º envío; se borra al completar; el cliente la ve hasta que se entrega su pedido (también antes de su recogida), pedido ajeno 404, null antes de salir; plataforma y transportista dueño la ven, otro transportista 404; la hora vieja se devuelve tal cual; los logs no llevan coordenadas.
 - [x] **Commit** — `feat(backend): última ubicación conocida del camión de una ruta en curso`
 
 ---

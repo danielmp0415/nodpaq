@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { API, apiGet, cerrarRutasDe, conductorDeRuta, CUENTAS, crearPedidoApi, diaHabil, entrar, paginaMovil, token } from "./helpers";
+import { apiGet, cerrarRutasDe, conductorDeRuta, CUENTAS, crearPedidoApi, diaHabil, entrar, paginaMovil } from "./helpers";
 
 type Posicion = { lat: number; lng: number; actualizada: string } | null;
 
-// RF-07.5: con la ruta en curso, el teléfono del conductor envía su ubicación (simulada) y el cliente ve la última.
+// RF-07.5: el conductor inicia la ruta y, con ella en curso, el teléfono del conductor envía su ubicación (simulada) y el cliente ve la última.
 test("E2E-45 el cliente ve la última ubicación conocida del camión que lleva su pedido", async ({ browser, page }) => {
   const fecha = diaHabil(47); // fecha propia: no comparte ruta con otros casos
   const { pedido } = await crearPedidoApi(CUENTAS.cliente, { destino: "zonaFranca", pesoKg: 150, volumenM3: 1, fecha });
@@ -11,13 +11,14 @@ test("E2E-45 el cliente ve la última ubicación conocida del camión que lleva 
   const conductor = await conductorDeRuta(pedido.rutaId ?? 0);
   const posicion = () => apiGet<Posicion>(CUENTAS.cliente, `/pedidos/${pedido.id}/posicion`);
   expect(await posicion()).toBeNull(); // la ruta aún no está en curso
-  const recogida = await fetch(`${API}/pedidos/${pedido.id}/recogida`, { method: "POST", headers: { Authorization: `Bearer ${await token(conductor)}` } });
-  expect(recogida.status).toBe(204);
 
   const movil = await paginaMovil(browser, { geolocation: { latitude: 18.47, longitude: -69.89 }, permissions: ["geolocation"] });
   await entrar(movil, conductor);
   await movil.clock.setFixedTime(new Date(`${fecha}T10:00:00-04:00`)); // «hoy» es el día de la ruta; los timers siguen corriendo
   await movil.goto("/conductor");
+  await movil.getByRole("button", { name: "Iniciar ruta" }).click(); // antes de la primera recogida: el cliente ya ve el camión venir
+  await expect(movil.getByText("Ruta iniciada: ve a la primera recogida")).toBeVisible();
+  await expect(movil.getByRole("region", { name: "Parada actual" })).toBeFocused();
   await expect(movil.getByText(/^Estás compartiendo tu ubicación/)).toBeVisible({ timeout: 20_000 });
   expect(await posicion()).toMatchObject({ lat: 18.47, lng: -69.89 });
 
