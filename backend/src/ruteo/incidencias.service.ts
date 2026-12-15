@@ -111,6 +111,20 @@ async function filtroIncidencias(u: UsuarioSesion): Promise<Prisma.IncidenciaWhe
   return { pedidoId: { in: [...(await pedidosDeRutas(rutas.map((r) => r.id))).values()].flat() } };
 }
 
+/** AP, para el panel: cuántas hay abiertas, la última y las rutas que tienen alguna, sin armar el DTO de cada una. */
+export async function resumenAbiertas() {
+  const where = { estado: { not: EstadoIncidencia.RESUELTA } };
+  const [abiertas, ultima] = await Promise.all([
+    prisma.incidencia.findMany({ where, select: { pedidoId: true } }),
+    prisma.incidencia.findFirst({ where, include: { tipo: true }, orderBy: [{ reportadaEn: "desc" }, { id: "desc" }] }),
+  ]);
+  const rutaDe = await rutasDePedidos(abiertas.flatMap((i) => (i.pedidoId === null ? [] : [i.pedidoId])));
+  return {
+    incidenciasAbiertas: abiertas.length, ultimaIncidencia: ultima ? (await aDTOs([ultima]))[0] : null,
+    rutasConIncidencia: [...new Set(rutaDe.values())],
+  };
+}
+
 export async function listarIncidencias(u: UsuarioSesion, soloAbiertas: boolean): Promise<IncidenciaDTO[]> {
   const abiertas: Prisma.IncidenciaWhereInput = soloAbiertas ? { estado: { not: EstadoIncidencia.RESUELTA } } : {};
   const filas = await prisma.incidencia.findMany({

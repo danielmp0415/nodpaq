@@ -8,6 +8,6 @@ panelRouter.get("/empresa", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req,
   res.json(await panelEmpresa(req.usuario));
 });
 
-panelRouter.get("/plataforma", requireAuth("ADMIN_PLATAFORMA"), async (req, res) => {
-  res.json(await panelPlataforma(req.usuario));
+panelRouter.get("/plataforma", requireAuth("ADMIN_PLATAFORMA"), async (_req, res) => {
+  res.json(await panelPlataforma());
 });

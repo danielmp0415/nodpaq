@@ -25,6 +25,7 @@ const transportista = (extra: Partial<TransportistaDTO> = {}): TransportistaDTO 
 const panel: PanelPlataformaDTO = {
   pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionPromedio: 0.76,
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
+  rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500,
   rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
 };
 
@@ -33,12 +34,15 @@ const camion: CamionOpcion = { placa: "L-999111", transportista: "Fletes Ozama",
 describe("Panel de plataforma", () => {
   it("Panel muestra pendientes, incidencias abiertas, ahorro y rutas de hoy con INCIDENCIA", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
-      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [incidencia()] },
+      "GET /panel/plataforma": { cuerpo: panel },
     } });
     expect(await screen.findByText("3 transportistas esperan aprobación")).toBeTruthy();
     expect(screen.getByText("El más antiguo se registró hace 2 d.")).toBeTruthy();
     expect(screen.getByText("2 incidencias abiertas")).toBeTruthy();
     expect(screen.getByText("R-0026: Avería del camión.")).toBeTruthy();
+    expect(screen.getByText("2 liquidaciones no se pueden pagar")).toBeTruthy();
+    expect(screen.getByText("RD$ 12,500.00 a transportistas sin cuenta bancaria.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver liquidaciones" }).getAttribute("href")).toBe("/plataforma/liquidaciones");
     expect(screen.getByText("RD$ 148,800.00")).toBeTruthy();
     expect(screen.getByText("76 %")).toBeTruthy();
     expect(screen.getByText("9 en curso · 3 programadas")).toBeTruthy();
@@ -50,7 +54,7 @@ describe("Panel de plataforma", () => {
 
   it("Panel lista las calificaciones con la empresa y el transportista", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
-      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [] },
+      "GET /panel/plataforma": { cuerpo: panel },
       "GET /calificaciones": { cuerpo: [{ id: 1, pedidoId: 148, fecha: hace(60), conductor: "Rafael Peña", notaConductor: 2, notaServicio: 3, comentario: null, empresa: "Ferretería Sur", transportista: "Transportes Yaque" }] },
     } });
     const tabla = within(await screen.findByRole("table", { name: "Calificaciones de clientes" }));
@@ -63,7 +67,7 @@ describe("Panel de plataforma", () => {
 
   it("Panel muestra la evolución mensual de las calificaciones por transportista", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
-      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [] },
+      "GET /panel/plataforma": { cuerpo: panel },
       "GET /calificaciones/evolucion": { cuerpo: { meses: ["2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"], transportistas: [
         { id: 3, nombre: "Transportes Yaque", total: 4, conductor: 4.25, servicio: 3.5, porMes: [null, null, null, 2.5, null, 4.5] },
       ] } },
@@ -76,7 +80,7 @@ describe("Panel de plataforma", () => {
 
   it("sin calificaciones recientes la evolución lo dice", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
-      "GET /panel/plataforma": { cuerpo: panel }, "GET /incidencias": { cuerpo: [] },
+      "GET /panel/plataforma": { cuerpo: panel },
       "GET /calificaciones/evolucion": { cuerpo: { meses: [], transportistas: [] } },
     } });
     expect(await screen.findByText("Sin calificaciones en los últimos 6 meses.")).toBeTruthy();
@@ -84,8 +88,7 @@ describe("Panel de plataforma", () => {
 
   it("sin pendientes ni incidencias dice que todo está al día", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
-      "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, rutasDeHoy: [] } },
-      "GET /incidencias": { cuerpo: [] },
+      "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, liquidacionesSinCuenta: 0, rutasDeHoy: [] } },
     } });
     expect(await screen.findByText("Todo al día.")).toBeTruthy();
     expect(screen.getByText("No hay rutas hoy.")).toBeTruthy();

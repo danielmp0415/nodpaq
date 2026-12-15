@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { obtenerPanelPlataforma, type PanelPlataformaDTO } from "../../api/admin";
-import { listarIncidencias } from "../../api/incidencias";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
@@ -34,11 +33,12 @@ type Atencion = { titulo: string; detalle: string; a: string; accion: string };
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 function pendientes(p: PanelPlataformaDTO): Atencion[] {
-  const { transportistasPendientes: n, pendienteMasAntiguo: antiguo, incidenciasAbiertas: i, ultimaIncidencia: u } = p;
+  const { transportistasPendientes: n, pendienteMasAntiguo: antiguo, incidenciasAbiertas: i, ultimaIncidencia: u, liquidacionesSinCuenta: l } = p;
   const ruta = u?.rutaId == null ? "Sin ruta" : codigoRuta(u.rutaId);
   return [
     ...(n > 0 ? [{ titulo: `${plural(n, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" }] : []),
     ...(i > 0 ? [{ titulo: plural(i, "incidencia abierta", "incidencias abiertas"), detalle: u ? `${ruta}: ${u.tipo.nombre}.` : "", a: "/plataforma/incidencias", accion: "Ver incidencias" }] : []),
+    ...(l > 0 ? [{ titulo: `${plural(l, "liquidación no se puede pagar", "liquidaciones no se pueden pagar")}`, detalle: `${moneda(p.montoSinCuenta)} a transportistas sin cuenta bancaria.`, a: "/plataforma/liquidaciones", accion: "Ver liquidaciones" }] : []),
   ];
 }
 
@@ -61,15 +61,12 @@ function RequiereAtencion({ p }: { p: PanelPlataformaDTO }) {
   );
 }
 
-const cargar = () => Promise.all([obtenerPanelPlataforma(), listarIncidencias(true)]);
-
 // A1: lo que pasa hoy en la plataforma y lo que necesita revisión.
 export function PanelPlataforma() {
-  const { datos, error, recargar } = useDatos(cargar, []);
+  const { datos: panel, error, recargar } = useDatos(obtenerPanelPlataforma, []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
-  const [panel, abiertas] = datos;
-  const conIncidencia = new Set(abiertas.flatMap((i) => (i.rutaId === null ? [] : [i.rutaId])));
+  if (!panel) return <p>Cargando…</p>;
+  const conIncidencia = new Set(panel.rutasConIncidencia);
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión.</p></div></header>

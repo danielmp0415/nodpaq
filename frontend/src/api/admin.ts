@@ -13,6 +13,11 @@ export type PanelPlataformaDTO = {
   pendienteMasAntiguo: string | null;
   incidenciasAbiertas: number;
   ultimaIncidencia: IncidenciaDTO | null;
+  /** Rutas con alguna incidencia abierta. */
+  rutasConIncidencia: number[];
+  /** Liquidaciones pendientes que el pago automático salta: el transportista no tiene cuenta bancaria. */
+  liquidacionesSinCuenta: number;
+  montoSinCuenta: number;
   ahorroTotal: number;
   rutasDeHoy: RutaDTO[];
 };

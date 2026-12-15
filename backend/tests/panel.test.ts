@@ -19,7 +19,7 @@ type Pedido = { id: number; rutaId: number; precioCotizado: number; precioIndivi
 type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number };
 type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
 type PanelEmpresa = Montos & { usuarios?: number; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[] };
-type PanelPlataforma = { ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[] };
+type PanelPlataforma = { ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[]; rutasConIncidencia: number[] };
 
 let empresa: Awaited<ReturnType<typeof crearEmpresa>>;
 let transportistaId: number;
@@ -172,6 +172,12 @@ describe("GET /panel/plataforma", () => {
     const i3 = (await reportar(p2.id, co2)).body as { id: number };
     expect((await request(app).patch(`/incidencias/${i3.id}`).set(auth(ap.token)).send({ resuelta: true })).status).toBe(200);
 
+    // Una liquidación pendiente sin cuenta bancaria (la cuenta) y una pagada (no cuenta).
+    await prisma.transportista.update({ where: { id: transportistaId }, data: { cuentaBancaria: null } });
+    const liquidacion = { transportistaId, montoBruto: 100, comision: 10, montoNeto: 90 };
+    await prisma.liquidacion.create({ data: { ...liquidacion, rutaId: p1.rutaId, estado: "PENDIENTE" } });
+    await prisma.liquidacion.create({ data: { ...liquidacion, rutaId: p2.rutaId, estado: "PAGADA" } });
+
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(aHoraLocal(parsearFecha(fechaEnDias(2)), 6));
     const r = await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token); // firmado con el reloj falso
@@ -183,8 +189,9 @@ describe("GET /panel/plataforma", () => {
       pedidosActivos: 2, enRuta: 1, rutasHoy: 2, enCursoHoy: 1, programadasHoy: 1,
       ocupacionPromedio: 0.65, // (7000 + 6000) / 2 de 10000 kg; el volumen pesa menos
       transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
-      incidenciasAbiertas: 2, ahorroTotal: round2(ahorro),
+      incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90,
     });
+    expect(body.rutasConIncidencia.sort()).toEqual([p1.rutaId, p2.rutaId].sort());
     expect(body.ultimaIncidencia).toMatchObject({ id: i2.id, estado: "ABIERTA", pedidoId: p2.id });
     expect(i1.id).toBeLessThan(i2.id);
     expect(ids(body.rutasDeHoy).sort()).toEqual([p1.rutaId, p2.rutaId].sort());
@@ -195,6 +202,7 @@ describe("GET /panel/plataforma", () => {
     expect((await get("/panel/plataforma", ap.token)).body).toEqual({
       pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0,
       pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
+      liquidacionesSinCuenta: 0, montoSinCuenta: 0, rutasConIncidencia: [],
     });
   });
 

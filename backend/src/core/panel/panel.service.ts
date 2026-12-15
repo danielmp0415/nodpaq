@@ -1,13 +1,12 @@
 import { prisma } from "../../db.js";
 import { fechaLocal, inicioDeMes, parsearFecha } from "../../lib/fechas.js";
-import { listarIncidencias } from "../../ruteo/incidencias.service.js";
+import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
 import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupacionMedia } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { filtroPedidos } from "../alcance.js";
-import { EstadoPedido, EstadoRuta, EstadoTransportista } from "../estados.js";
+import { EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista } from "../estados.js";
 import { buscarPedidos, type PedidoDTO } from "../pedidos/pedidos.service.js";
-import { listarTransportistas } from "../transportistas/transportistas.service.js";
 
 type Fila = {
   id: number; estado: string; creadoEn: Date; fechaRecogida: Date; rutaId: number | null;
@@ -93,16 +92,30 @@ async function pedidosDePlataforma() {
   return { pedidosActivos, enRuta, ahorroTotal: round2((precioIndividual?.toNumber() ?? 0) - (precioCotizado?.toNumber() ?? 0)) };
 }
 
-export async function panelPlataforma(u: UsuarioSesion, ahora = new Date()) {
+/** Lo que espera al admin: solicitudes de transportistas y liquidaciones que el pago automático salta por no haber cuenta bancaria. */
+async function pendientesDePlataforma() {
+  const pendiente = { estado: EstadoTransportista.PENDIENTE };
+  const [transportistasPendientes, masAntiguo, sinCuenta] = await Promise.all([
+    prisma.transportista.count({ where: pendiente }),
+    prisma.transportista.findFirst({ where: pendiente, orderBy: [{ creadoEn: "asc" }, { id: "asc" }], select: { creadoEn: true } }),
+    prisma.liquidacion.aggregate({
+      where: { estado: EstadoLiquidacion.PENDIENTE, transportista: { cuentaBancaria: null } }, _count: true, _sum: { montoNeto: true },
+    }),
+  ]);
+  return {
+    transportistasPendientes, pendienteMasAntiguo: masAntiguo?.creadoEn.toISOString() ?? null,
+    liquidacionesSinCuenta: sinCuenta._count, montoSinCuenta: sinCuenta._sum.montoNeto?.toNumber() ?? 0,
+  };
+}
+
+export async function panelPlataforma(ahora = new Date()) {
   const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias] = await Promise.all([
-    pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null),
-    listarTransportistas(EstadoTransportista.PENDIENTE), listarIncidencias(u, true),
+    pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null), pendientesDePlataforma(), resumenAbiertas(),
   ]);
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
     pedidosActivos: pedidos.pedidosActivos, enRuta: pedidos.enRuta,
     rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionPromedio,
-    transportistasPendientes: pendientes.length, pendienteMasAntiguo: pendientes[0]?.creadoEn ?? null,
-    incidenciasAbiertas: incidencias.length, ultimaIncidencia: incidencias[0] ?? null, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
+    ...pendientes, ...incidencias, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
   };
 }
