@@ -1,6 +1,8 @@
-import { Link, useNavigate } from "react-router";
+import { useEffect } from "react";
+import { isRouteErrorResponse, Link, useNavigate, useRouteError } from "react-router";
 import { Boton } from "../componentes/Boton";
 import { useBases } from "../lib/bases";
+import { reportarError } from "../lib/reportarError";
 import estilos from "./Errores.module.css";
 
 type Props = { codigo?: string; etiqueta: string; titulo: string; texto: string; children?: React.ReactNode };
@@ -41,12 +43,19 @@ export const SinAcceso = () => (
   </Pantalla>
 );
 
-export const ErrorGeneral = () => (
-  <Pantalla etiqueta="ALGO SALIÓ MAL" titulo="Ocurrió un error inesperado"
-    texto="No pudimos mostrar esta página. Vuelve al inicio e inténtalo de nuevo.">
-    <Acciones />
-  </Pantalla>
-);
+// errorElement de la raíz (rutas.tsx): una página que se rompe al dibujarse cae aquí, y el error se reporta al backend.
+export function ErrorGeneral() {
+  const error = useRouteError();
+  useEffect(() => {
+    if (error !== undefined && !isRouteErrorResponse(error)) reportarError("render", error); // un 404 del router no es un fallo
+  }, [error]);
+  return (
+    <Pantalla etiqueta="ALGO SALIÓ MAL" titulo="Ocurrió un error inesperado"
+      texto="No pudimos mostrar esta página. Vuelve al inicio e inténtalo de nuevo.">
+      <Acciones />
+    </Pantalla>
+  );
+}
 
 export const ErrorAlCargar = ({ mensaje, reintentar }: { mensaje: string; reintentar: () => void }) => (
   <Pantalla etiqueta="NO SE PUDO CARGAR" titulo="No pudimos cargar la información" texto={mensaje}>
