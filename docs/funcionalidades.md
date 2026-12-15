@@ -1,0 +1,149 @@
+# Funcionalidades del sistema
+
+Catálogo de lo que la aplicación **hace hoy**, por rol. Es el estado real del
+código, no el plan: `requerimientos-funcionales.md` dice qué *debe* hacer el
+sistema y este documento dice qué ya está hecho y dónde se ve. Cada
+funcionalidad lleva su requerimiento (RF-xx.x) cuando lo tiene.
+
+**Regla:** todo PR que agregue, cambie o quite una funcionalidad visible
+actualiza este archivo en el mismo PR. Al final hay un registro de cambios.
+
+Roles: **AC** administrador de empresa cliente · **CL** usuario de sucursal ·
+**AT** administrador de transportista · **CO** conductor · **AP**
+administrador de la plataforma.
+
+---
+
+## 1. Público (sin sesión)
+
+| Funcionalidad | Dónde | RF |
+|---|---|---|
+| Página de inicio (landing) con la marca y el logo animado; con sesión abierta lleva al panel del rol | `/` | — |
+| Registro de empresa cliente: datos fiscales, sucursal principal y su administrador | `/registro` | RF-01.1 |
+| Registro de transportista con sus camiones; la cuenta queda **pendiente** hasta que la apruebe el AP | `/registro` | RF-01.2 |
+| Aceptar términos y condiciones (casilla obligatoria para registrarse); páginas de términos y de privacidad | `/terminos`, `/privacidad` | RF-01.9 |
+| Inicio de sesión con **correo o nombre de usuario** y contraseña | `/login` | RF-01.3 |
+| Verificación en dos pasos: código de 6 dígitos por correo, con la opción de recordar el dispositivo 30 días | `/login/codigo` | RF-01.6 |
+| Recuperar la contraseña con un enlace de un solo uso enviado por correo | `/recuperar`, `/restablecer` | RF-01.5 |
+| Página 404 | `*` | — |
+
+## 2. Todos los roles con sesión
+
+| Funcionalidad | RF |
+|---|---|
+| Menú lateral según el rol (en el teléfono se pliega; el conductor lo ve siempre) | RF-01.8 |
+| Perfil: cambiar los datos de contacto, la contraseña y activar o desactivar los dos pasos | RF-01.4, RF-01.6 |
+| Los AC y AT editan además los datos de su organización | RF-01.4 |
+| Control de acceso por rol en el frontend y en el backend: cada uno ve solo sus datos | RF-01.8 |
+| Mensajes de error con «Reintentar» cuando falla una carga | — |
+
+## 3. Empresa cliente (AC y CL)
+
+| Funcionalidad | Dónde | RF |
+|---|---|---|
+| **Panel**: pedidos activos, próxima recogida, gasto y ahorro del mes, ahorro acumulado, ocupación media y pedidos recientes. El AC ve también los usuarios y una fila por sucursal | `/empresa` | RF-02.5 |
+| **Nuevo pedido**: origen, destino, volumen, peso, bultos y fecha. La hora de recogida se sugiere (9:00–17:00) o la elige el cliente, con una ventana de ± 1.5 h garantizada | `/empresa/pedidos/nuevo` | RF-02.1, RF-03.7 |
+| Evaluación de rutas: antes de confirmar se ve en qué ruta entraría y a qué precio, y se avisa si irá solo en una ruta nueva al precio individual | `/empresa/pedidos/:id/evaluacion` | RF-03.1–03.7 |
+| Confirmación del pedido asignado | `/empresa/pedidos/:id/asignado` | RF-03.4 |
+| **Pedidos**: el CL ve los de su sucursal y el AC los de todas, con su estado | `/empresa/pedidos` | RF-02.2, RF-02.3 |
+| Detalle del pedido: resumen, precio estimado o final y estado | `/empresa/pedidos/:id` | RF-02.2, RF-04.2 |
+| Plan de ruta en un mapa, por las calles, sin las direcciones de otras empresas; se ve el camión en vivo (última posición) hasta la entrega | `…/:id/ruta` | RF-02.4, RF-07.5 |
+| Recibo o factura con el desglose y el ITBIS | `…/:id/recibo` | RF-04.3 |
+| Etiquetas por bulto (impresora térmica 100 × 150 mm o carta), mientras el pedido no se haya entregado ni cancelado | `…/:id/etiquetas` | RF-02.7 |
+| Cancelar el pedido antes de la recogida, con un cargo escalonado según las horas que faltan (0 %–40 %; 85 % con la ruta iniciada) | detalle del pedido | RF-04.5 |
+| Calificar un pedido entregado una sola vez: conductor y servicio (1–5) y un comentario | detalle del pedido | RF-02.6 |
+| Métodos de pago (solo AC): registrar tarjetas, elegir la predeterminada y reintentar un cobro rechazado. Solo se guardan la marca, los últimos 4 dígitos y el token | perfil | RF-04.4, RF-04.6 |
+| **Sucursales** (solo AC): crear y editar sucursales con su dirección de recogida | `/empresa/sucursales` | RF-01.7 |
+| **Usuarios** (solo AC): crear, editar y desactivar usuarios de sucursal | `/empresa/usuarios` | RF-01.8 |
+
+## 4. Transportista (AT)
+
+| Funcionalidad | Dónde | RF |
+|---|---|---|
+| Aviso de cuenta pendiente: mientras no la aprueban puede registrar su flota, pero no recibe rutas | todo el menú | RF-01.2 |
+| **Panel** del transportista | `/transportista` | — |
+| **Rutas** asignadas y su detalle: paradas, carga, horarios y el camión en vivo | `/transportista/rutas` | RF-05.2–05.4, RF-07.5 |
+| Cambiar el conductor de una ruta que aún no empezó | detalle de ruta | RF-05.5 |
+| **Flota**: camiones con su capacidad de peso y volumen y su costo por km | `/transportista/flota` | RF-01.2 |
+| **Conductores**: crear y administrar conductores y ver su calificación | `/transportista/conductores` | RF-05.2 |
+| **Ganancias**: liquidaciones (bruto, comisión del 10 %, neto) y su estado | `/transportista/ganancias` | RF-04.7 |
+| Cuenta bancaria para cobrar; cambiarla pide la contraseña | perfil | RF-04.6 |
+| Calificaciones por conductor, sin saber qué empresa las escribió | conductores | RF-02.6 |
+
+## 5. Conductor (CO)
+
+| Funcionalidad | Dónde | RF |
+|---|---|---|
+| **Ruta de hoy**: paradas en orden, carga, bultos y contacto, sin precios | `/conductor` | RF-07.1 |
+| «Iniciar ruta»: la ruta pasa a en curso y lo lleva a la primera recogida | ruta de hoy | RF-07.5 |
+| Envía su ubicación cada 10 s mientras tiene la app abierta, con un aviso en pantalla; la pantalla no se apaga (Wake Lock) | ruta de hoy | RF-07.5 |
+| Confirmar la recogida (el pedido pasa a en tránsito) | ruta de hoy | RF-07.2 |
+| Confirmar la entrega: código del cliente, quién recibe, si llegaron todos los bultos, nota y foto opcionales | `/conductor/rutas/:rutaId/paradas/:pedidoId/entrega` | RF-07.3 |
+| Reportar una incidencia: tipo, detalle y si hace falta pasar la carga a otro camión | `/conductor/rutas/:rutaId/incidencia` | RF-07.4 |
+| **Sin señal**: ve la última copia de la ruta con su hora, y las confirmaciones quedan en cola y se reintentan solas al volver la señal | todas sus pantallas | — |
+| **Mis rutas**: historial de rutas | `/conductor/rutas` | RF-07.1 |
+
+## 6. Administrador de la plataforma (AP)
+
+| Funcionalidad | Dónde | RF |
+|---|---|---|
+| **Panel**: pedidos activos y en ruta, rutas de hoy (en curso y programadas), ocupación promedio, ahorro generado, tabla de rutas de hoy marcadas con INCIDENCIA, calificaciones y su evolución mensual por transportista | `/plataforma` | RF-08.5 |
+| Panel → **«Requiere tu atención»**: transportistas que esperan aprobación (desde cuándo), incidencias abiertas (la última) y liquidaciones que no se pueden pagar porque el transportista no tiene cuenta bancaria (cuántas y por cuánto). Cada aviso enlaza a su página | `/plataforma` | RF-08.5, RF-08.6 |
+| **Aprobaciones**: transportistas pendientes, aprobados y rechazados; revisar el detalle y aprobar o rechazar | `/plataforma/aprobaciones` | RF-08.1 |
+| **Pedidos**: todos los pedidos con su detalle, ruta y recibo | `/plataforma/pedidos` | RF-08.2 |
+| **Rutas**: todas las rutas con su detalle y el camión en vivo | `/plataforma/rutas` | RF-08.2, RF-07.5 |
+| **Incidencias**: consultarlas, resolverlas con una nota y **reasignar** la ruta a otro camión con capacidad (recalcula las horas sin cambiar los precios) | `/plataforma/incidencias` | RF-08.3, RF-08.4 |
+| **Liquidaciones**: pendientes y pagadas; pagar todas o solo las elegidas, con una transferencia por transportista y confirmación previa | `/plataforma/liquidaciones` | RF-08.6 |
+
+## 7. Procesos automáticos (backend)
+
+| Proceso | Cuándo | RF |
+|---|---|---|
+| **Consolidación**: cada pedido nuevo se prueba en las rutas abiertas compatibles, se descartan las que no tienen capacidad y entra donde menos sube el costo (distancias de Google Maps); si no cabe en ninguna, se crea una ruta nueva | al crear un pedido | RF-03.1–03.5 |
+| Reoptimización del orden de las paradas (recoger antes de entregar) | cada vez que entra o sale un pedido | RF-03.6, RF-05.3 |
+| **Precio** prorrateado por ton-km cobrables (el mayor entre el peso real y el volumétrico), recalculado y con el tope del envío individual | cada cambio de la ruta | RF-04.1, RF-04.2 |
+| Horas estimadas de cada parada (salida desde las 6:00, fin a las 22:00 como máximo) | cada cambio de la ruta | RF-05.4 |
+| Cierre de rutas llenas o vencidas, con la factura de cada pedido | job cada minuto | RF-05.1, RF-04.3 |
+| Cobro de las facturas a la tarjeta (pasarela simulada) al completar la ruta | al completar la ruta | RF-04.4 |
+| Liquidación para el transportista (bruto, comisión y neto) | al completar la ruta | RF-04.7 |
+| Pago automático de las liquidaciones pendientes | lunes a las 8:00 | RF-08.6 |
+| Limpieza de los contadores del límite de peticiones | job cada minuto | — |
+
+## 8. Correos
+
+| Correo | Para | RF |
+|---|---|---|
+| Recordatorio un día antes de la recogida, con la hora y el código de entrega | quien creó el pedido | RF-06.1 |
+| Pedido recogido y pedido entregado (con foto y la factura en PDF) | quien creó el pedido | RF-06.2 |
+| Incidencia reportada o cambio de camión, con la nueva hora | AP y clientes afectados | RF-06.3 |
+| Cuenta aprobada o rechazada | transportista | RF-06.4 |
+| Liquidaciones transferidas, con el monto, la referencia y el detalle | transportista | RF-06.5 |
+| Código de dos pasos y enlace de recuperación | usuario | RF-01.5, RF-01.6 |
+| Alerta de error del backend (como máximo una por hora por mensaje, solo en producción) | AP | — |
+
+## 9. Seguridad y operación
+
+- Sesión en cookies; contraseñas con hash; bloqueo de la cuenta tras varios intentos fallidos.
+- Límite de peticiones guardado en la base de datos: login, registro, recuperación (por red y por correo), cotizaciones por empresa, envío de ubicación y reportes de error.
+- Validación de toda entrada con zod; las fotos se validan por tipo y tamaño.
+- Logs en JSON con eventos de seguridad y de negocio (sin correos, claves ni datos de tarjeta), según OWASP A09.
+- Los errores del navegador (excepciones sin capturar y páginas rotas) se reportan al backend. Los source maps no se publican y hay un script para traducir los stacks.
+- Panel de logs opcional con Grafana, Loki y Alloy (`docker-compose.observabilidad.yml`).
+- Calidad: CI obligatoria para entrar a `main`, ESLint estricto, cobertura ≥ 80 %, SonarCloud, Dependabot, pruebas e2e y Postman, Lighthouse y OWASP ZAP (`docs/reportes-*`).
+
+## Fuera de alcance (por ahora)
+
+- Pagos y transferencias reales: la pasarela es simulada.
+- Rastreo continuo del camión: solo se muestra la última posición (ver `descripcion-sistema.md`).
+- Guardar los pagos que fallan y los errores del navegador en la base de datos: hoy solo van al log, así que el panel no puede avisarlos.
+- Administrar empresas cliente y suspender cuentas desde el panel de plataforma.
+- Exportar a CSV.
+
+---
+
+## Registro de cambios
+
+| Fecha | Cambio | PR |
+|---|---|---|
+| 2026-12-15 | Se crea este catálogo con todo lo que la app hace hasta hoy | — |
+| 2026-12-15 | Panel de plataforma: aviso de liquidaciones sin cuenta bancaria; el panel trae las rutas con incidencia en una sola llamada y cuenta en la base en vez de cargar listas | #172 |
