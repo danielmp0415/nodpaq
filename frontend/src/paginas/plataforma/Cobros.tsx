@@ -29,11 +29,12 @@ const Fila = ({ f }: { f: FacturaPorCobrarDTO }) => (
   </tr>
 );
 
+const suma = (lista: FacturaPorCobrarDTO[]) => lista.reduce((s, f) => s + f.total, 0);
+
 function Tabla({ lista, estado }: { lista: FacturaPorCobrarDTO[]; estado: EstadoCobro }) {
-  const total = lista.reduce((s, f) => s + f.total, 0);
   return (
     <div className={comun.tarjeta}>
-      <p className={propios.nota}>{`${NOTA[estado]} Total: ${moneda(total)}.`}</p>
+      <p className={propios.nota}>{`${NOTA[estado]} En esta pestaña: ${moneda(suma(lista))}.`}</p>
       {lista.length === 0 ? <p className={propios.nota}>No hay facturas en este estado.</p> : (
         <table className={comun.tabla} aria-label="Facturas por cobrar">
           <thead><tr><th>Empresa</th><th>Pedido</th><th>Emitida</th><th>Último intento</th><th className={comun.derecha}>Total</th></tr></thead>
@@ -52,6 +53,7 @@ export function Cobros() {
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Cobros</h1><p>Facturas que los clientes aún no han pagado.</p></div></header>
+      {datos && <p className={propios.aviso}>{`Total por cobrar a clientes: ${moneda(suma(datos))}, en ${datos.length} factura(s).`}</p>}
       <FiltroEstado rotulo="Estado del cobro" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <Tabla lista={deEstado(estado)} estado={estado} />}
     </div>

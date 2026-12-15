@@ -112,7 +112,8 @@ describe("Cobros", () => {
       "GET /cobros": { cuerpo: [factura(), factura({ id: 2, pedidoId: 150, empresa: "Colmado Luz", total: 1200, estado: "EMITIDA", ultimoIntento: null })] },
     } });
     expect(await screen.findByText("Ferretería Sur")).toBeTruthy();
-    expect(screen.getByText(/Total: RD\$ 5,900.00/)).toBeTruthy();
+    expect(screen.getByText("Total por cobrar a clientes: RD$ 7,100.00, en 2 factura(s).")).toBeTruthy(); // igual que el panel: las dos pestañas
+    expect(screen.getByText(/En esta pestaña: RD\$ 5,900.00/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "PED-0148" }).getAttribute("href")).toBe("/plataforma/pedidos/148/recibo");
     expect(screen.queryByText("Colmado Luz")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Por cobrar al completar (1)" }));
