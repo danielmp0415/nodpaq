@@ -43,6 +43,10 @@ export function registrarError(mensaje: string, error?: unknown): void {
   alertar(mensaje, datos.error).catch((e: unknown) => console.error(linea("error", "No se pudo enviar la alerta", detalle(e))));
 }
 
+/** Error que pasó en el navegador (http/erroresNavegador.ts). Sin alerta por correo: lo puede mandar cualquiera. */
+export const registrarErrorNavegador = (datos: Record<string, unknown>) =>
+  console.error(linea("error", "Error en el navegador", { origen: "navegador", ...datos }));
+
 export const registrarInfo = (mensaje: string, datos: Record<string, unknown> = {}) => console.log(linea("info", mensaje, datos));
 
 type EventoSeguridad = "login_fallido" | "cuenta_bloqueada" | "codigo_2fa_fallido" | "limite_superado" | "acceso_denegado" | "sesion_invalida";

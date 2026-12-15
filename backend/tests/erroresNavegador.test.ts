@@ -1,0 +1,65 @@
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
+import { createApp } from "../src/app.js";
+import { config } from "../src/config.js";
+import { enviarCorreo } from "../src/lib/correo.js";
+import { limpiar } from "../src/http/erroresNavegador.js";
+import { conCookie, crearUsuario, datosEmpresa } from "./helpers.js";
+
+vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
+
+const app = createApp();
+let log: MockInstance<typeof console.error>;
+beforeEach(() => {
+  log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
+});
+afterEach(() => {
+  config.alertasCorreo = false;
+  vi.restoreAllMocks();
+});
+
+const reporte = { tipo: "render", mensaje: "Cannot read properties of undefined (reading 'lat')", stack: "TypeError: x\n    at Mapa (/assets/index-a1b2.js:1:2345)", ruta: "/empresa/pedidos/7" };
+const enviar = (cuerpo: object, cabeceras: Record<string, string> = {}) =>
+  request(app).post("/errores-cliente").set({ "X-Forwarded-For": "10.9.9.9", ...cabeceras }).send(cuerpo);
+const lineas = () => log.mock.calls.map(([l]) => JSON.parse(String(l)) as Record<string, unknown>);
+
+describe("POST /errores-cliente", () => {
+  it("sin sesión: 204 y una línea de error con origen navegador, sin alerta por correo", async () => {
+    config.alertasCorreo = true;
+    await crearUsuario("ADMIN_PLATAFORMA");
+    expect((await enviar(reporte)).status).toBe(204);
+    expect(lineas()).toEqual([expect.objectContaining({
+      nivel: "error", mensaje: "Error en el navegador", origen: "navegador", tipo: "render",
+      error: reporte.mensaje, stack: reporte.stack, ruta: "/empresa/pedidos/7",
+    })]);
+    expect(lineas()[0].cuenta).toBeUndefined();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(enviarCorreo).not.toHaveBeenCalled();
+  });
+
+  it("con la cookie de sesión dice de qué cuenta es", async () => {
+    const registro = await request(app).post("/auth/registro/empresa").send(datosEmpresa()).expect(201);
+    await enviar(reporte, conCookie(registro)).expect(204);
+    expect(lineas()[0].cuenta).toMatch(/^cliente:\d+$/);
+  });
+
+  it("tapa correos y números largos en el mensaje y el stack", async () => {
+    await enviar({ ...reporte, mensaje: "No se encontró ana.perez@correo.do con cédula 00112345678", stack: "tarjeta 4111111111111111" }).expect(204);
+    expect(lineas()[0]).toMatchObject({ error: "No se encontró [correo] con cédula [número]", stack: "tarjeta [número]" });
+    expect(limpiar("pedido 123456 a las 10:30")).toBe("pedido 123456 a las 10:30"); // los ids y horas se quedan
+  });
+
+  it("rechaza lo que no cumple: tipo, campos de más, ruta con «?» o mensaje largo → 400; más de 8 KB → 413", async () => {
+    for (const malo of [{ ...reporte, tipo: "otro" }, { ...reporte, extra: 1 }, { ...reporte, ruta: "/x?token=1" }, { ...reporte, mensaje: "x".repeat(501) }]) {
+      expect((await enviar(malo)).status).toBe(400);
+    }
+    expect((await enviar({ ...reporte, stack: "x".repeat(9000) })).status).toBe(413);
+    expect(lineas().filter((l) => l.origen === "navegador")).toEqual([]);
+  });
+
+  it("como mucho 10 por minuto por IP: el 11.º → 429", async () => {
+    for (let i = 0; i < 10; i++) await enviar(reporte).expect(204);
+    expect((await enviar(reporte)).status).toBe(429);
+  });
+});

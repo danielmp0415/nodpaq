@@ -15,6 +15,7 @@ import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
 import { panelRouter } from "./core/panel/panel.routes.js";
 import { manejadorErrores } from "./http/errores.js";
 import { registrarPeticiones } from "./http/peticiones.js";
+import { erroresNavegadorRouter } from "./http/erroresNavegador.js";
 import { rechazarNulos } from "./http/validacion.js";
 import { adminRouter } from "./admin.routes.js";
 import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
@@ -42,8 +43,8 @@ export function createApp(): Express {
   app.use(registrarPeticiones);
   app.use(helmet()); // headers de seguridad (nosniff, HSTS, frameguard, sin X-Powered-By)
   app.use(cors({ origin: config.frontendUrl, credentials: true }));
+  app.use("/errores-cliente", erroresNavegadorRouter); // antes del parser general: el suyo acepta como mucho 8 KB
   app.use(express.json({ reviver: rechazarNulos })); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
-
   app.get("/health", salud);
 
   app.use("/auth", authRouter);
