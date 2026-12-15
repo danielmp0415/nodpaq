@@ -1,30 +1,14 @@
+import type { ComponentType } from "react";
 import type { RouteObject } from "react-router";
 import { Layout } from "./componentes/Layout";
 import { RutaProtegida } from "./componentes/RutaProtegida";
-import { DetallePedido } from "./paginas/empresa/DetallePedido";
-import { Etiquetas } from "./paginas/empresa/Etiquetas";
-import { EvaluacionRutas } from "./paginas/empresa/EvaluacionRutas";
-import { NuevoPedido } from "./paginas/empresa/NuevoPedido";
-import { PanelEmpresa } from "./paginas/empresa/PanelEmpresa";
-import { PedidoAsignado } from "./paginas/empresa/PedidoAsignado";
-import { Pedidos } from "./paginas/empresa/Pedidos";
-import { PlanDeRuta } from "./paginas/empresa/PlanDeRuta";
-import { Recibo } from "./paginas/empresa/Recibo";
-import { ResumenPedido } from "./paginas/empresa/ResumenPedido";
-import { Sucursales } from "./paginas/empresa/Sucursales";
-import { Usuarios } from "./paginas/empresa/Usuarios";
 import { ConfirmarEntrega } from "./paginas/conductor/ConfirmarEntrega";
 import { MisRutas } from "./paginas/conductor/MisRutas";
 import { ReportarIncidencia } from "./paginas/conductor/ReportarIncidencia";
 import { RutaDeHoy } from "./paginas/conductor/RutaDeHoy";
 import { ErrorGeneral, NoEncontrada } from "./paginas/Errores";
 import { Perfil } from "./paginas/Perfil";
-import { Conductores } from "./paginas/transportista/Conductores";
 import { DetalleRuta } from "./paginas/transportista/DetalleRuta";
-import { Flota } from "./paginas/transportista/Flota";
-import { Ganancias } from "./paginas/transportista/Ganancias";
-import { PanelTransportista } from "./paginas/transportista/PanelTransportista";
-import { RutasAsignadas } from "./paginas/transportista/RutasAsignadas";
 import { CodigoVerificacion } from "./paginas/publico/CodigoVerificacion";
 import { Landing } from "./paginas/publico/Landing";
 import { Login } from "./paginas/publico/Login";
@@ -33,15 +17,12 @@ import { Registro } from "./paginas/publico/Registro";
 import { Restablecer } from "./paginas/publico/Restablecer";
 import { Privacidad } from "./paginas/publico/Privacidad";
 import { Terminos } from "./paginas/publico/Terminos";
-import { Aprobaciones } from "./paginas/plataforma/Aprobaciones";
-import { Cobros } from "./paginas/plataforma/Cobros";
-import { Errores } from "./paginas/plataforma/Errores";
-import { DetalleEmpresa } from "./paginas/plataforma/DetalleEmpresa";
-import { Empresas } from "./paginas/plataforma/Empresas";
-import { AprobarTransportista } from "./paginas/plataforma/AprobarTransportista";
-import { Incidencias } from "./paginas/plataforma/Incidencias";
-import { Liquidaciones } from "./paginas/plataforma/Liquidaciones";
-import { PanelPlataforma } from "./paginas/plataforma/PanelPlataforma";
+
+// Las páginas de empresa, transportista y plataforma se bajan al entrar a ellas: el landing y el login no cargan toda la app.
+// Las del conductor (y las que comparte) van en el bundle principal: el service worker solo guarda ese, y su app abre sin señal.
+function pagina<K extends string, M extends Record<K, ComponentType>>(cargar: () => Promise<M>, nombre: K) {
+  return { lazy: async () => ({ Component: (await cargar())[nombre] }) };
+}
 
 export const rutas: RouteObject[] = [
   {
@@ -60,25 +41,25 @@ export const rutas: RouteObject[] = [
         children: [{
           element: <Layout />,
           children: [
-            { path: "/empresa", element: <PanelEmpresa /> },
-            { path: "/empresa/pedidos", element: <Pedidos /> },
+            { path: "/empresa", ...pagina(() => import("./paginas/empresa/PanelEmpresa"), "PanelEmpresa") },
+            { path: "/empresa/pedidos", ...pagina(() => import("./paginas/empresa/Pedidos"), "Pedidos") },
             { path: "/empresa/perfil", element: <Perfil /> },
-            { path: "/empresa/pedidos/nuevo", element: <NuevoPedido /> },
-            { path: "/empresa/pedidos/:id/evaluacion", element: <EvaluacionRutas /> },
-            { path: "/empresa/pedidos/:id/asignado", element: <PedidoAsignado /> },
+            { path: "/empresa/pedidos/nuevo", ...pagina(() => import("./paginas/empresa/NuevoPedido"), "NuevoPedido") },
+            { path: "/empresa/pedidos/:id/evaluacion", ...pagina(() => import("./paginas/empresa/EvaluacionRutas"), "EvaluacionRutas") },
+            { path: "/empresa/pedidos/:id/asignado", ...pagina(() => import("./paginas/empresa/PedidoAsignado"), "PedidoAsignado") },
             {
               path: "/empresa/pedidos/:id",
-              element: <DetallePedido />,
+              ...pagina(() => import("./paginas/empresa/DetallePedido"), "DetallePedido"),
               children: [
-                { index: true, element: <ResumenPedido /> },
-                { path: "ruta", element: <PlanDeRuta /> },
-                { path: "recibo", element: <Recibo /> },
-                { path: "etiquetas", element: <Etiquetas /> },
+                { index: true, ...pagina(() => import("./paginas/empresa/ResumenPedido"), "ResumenPedido") },
+                { path: "ruta", ...pagina(() => import("./paginas/empresa/PlanDeRuta"), "PlanDeRuta") },
+                { path: "recibo", ...pagina(() => import("./paginas/empresa/Recibo"), "Recibo") },
+                { path: "etiquetas", ...pagina(() => import("./paginas/empresa/Etiquetas"), "Etiquetas") },
               ],
             },
             {
               element: <RutaProtegida roles={["ADMIN_CLIENTE"]} />,
-              children: [{ path: "/empresa/sucursales", element: <Sucursales /> }, { path: "/empresa/usuarios", element: <Usuarios /> }],
+              children: [{ path: "/empresa/sucursales", ...pagina(() => import("./paginas/empresa/Sucursales"), "Sucursales") }, { path: "/empresa/usuarios", ...pagina(() => import("./paginas/empresa/Usuarios"), "Usuarios") }],
             },
           ],
         }],
@@ -88,12 +69,12 @@ export const rutas: RouteObject[] = [
         children: [{
           element: <Layout />,
           children: [
-            { path: "/transportista", element: <PanelTransportista /> },
-            { path: "/transportista/rutas", element: <RutasAsignadas /> },
+            { path: "/transportista", ...pagina(() => import("./paginas/transportista/PanelTransportista"), "PanelTransportista") },
+            { path: "/transportista/rutas", ...pagina(() => import("./paginas/transportista/RutasAsignadas"), "RutasAsignadas") },
             { path: "/transportista/rutas/:id", element: <DetalleRuta /> },
-            { path: "/transportista/flota", element: <Flota /> },
-            { path: "/transportista/conductores", element: <Conductores /> },
-            { path: "/transportista/ganancias", element: <Ganancias /> },
+            { path: "/transportista/flota", ...pagina(() => import("./paginas/transportista/Flota"), "Flota") },
+            { path: "/transportista/conductores", ...pagina(() => import("./paginas/transportista/Conductores"), "Conductores") },
+            { path: "/transportista/ganancias", ...pagina(() => import("./paginas/transportista/Ganancias"), "Ganancias") },
             { path: "/transportista/perfil", element: <Perfil /> },
           ],
         }],
@@ -112,27 +93,27 @@ export const rutas: RouteObject[] = [
       {
         element: <RutaProtegida roles={["ADMIN_PLATAFORMA"]} />,
         children: [{ element: <Layout />, children: [
-          { path: "/plataforma", element: <PanelPlataforma /> },
-          { path: "/plataforma/aprobaciones", element: <Aprobaciones /> },
-          { path: "/plataforma/aprobaciones/:id", element: <AprobarTransportista /> },
-          { path: "/plataforma/empresas", element: <Empresas /> },
-          { path: "/plataforma/empresas/:id", element: <DetalleEmpresa /> },
-          { path: "/plataforma/pedidos", element: <Pedidos /> },
+          { path: "/plataforma", ...pagina(() => import("./paginas/plataforma/PanelPlataforma"), "PanelPlataforma") },
+          { path: "/plataforma/aprobaciones", ...pagina(() => import("./paginas/plataforma/Aprobaciones"), "Aprobaciones") },
+          { path: "/plataforma/aprobaciones/:id", ...pagina(() => import("./paginas/plataforma/AprobarTransportista"), "AprobarTransportista") },
+          { path: "/plataforma/empresas", ...pagina(() => import("./paginas/plataforma/Empresas"), "Empresas") },
+          { path: "/plataforma/empresas/:id", ...pagina(() => import("./paginas/plataforma/DetalleEmpresa"), "DetalleEmpresa") },
+          { path: "/plataforma/pedidos", ...pagina(() => import("./paginas/empresa/Pedidos"), "Pedidos") },
           {
             path: "/plataforma/pedidos/:id",
-            element: <DetallePedido />,
+            ...pagina(() => import("./paginas/empresa/DetallePedido"), "DetallePedido"),
             children: [
-              { index: true, element: <ResumenPedido /> },
-              { path: "ruta", element: <PlanDeRuta /> },
-              { path: "recibo", element: <Recibo /> },
+              { index: true, ...pagina(() => import("./paginas/empresa/ResumenPedido"), "ResumenPedido") },
+              { path: "ruta", ...pagina(() => import("./paginas/empresa/PlanDeRuta"), "PlanDeRuta") },
+              { path: "recibo", ...pagina(() => import("./paginas/empresa/Recibo"), "Recibo") },
             ],
           },
-          { path: "/plataforma/rutas", element: <RutasAsignadas /> },
+          { path: "/plataforma/rutas", ...pagina(() => import("./paginas/transportista/RutasAsignadas"), "RutasAsignadas") },
           { path: "/plataforma/rutas/:id", element: <DetalleRuta /> },
-          { path: "/plataforma/incidencias", element: <Incidencias /> },
-          { path: "/plataforma/liquidaciones", element: <Liquidaciones /> },
-          { path: "/plataforma/cobros", element: <Cobros /> },
-          { path: "/plataforma/errores", element: <Errores /> },
+          { path: "/plataforma/incidencias", ...pagina(() => import("./paginas/plataforma/Incidencias"), "Incidencias") },
+          { path: "/plataforma/liquidaciones", ...pagina(() => import("./paginas/plataforma/Liquidaciones"), "Liquidaciones") },
+          { path: "/plataforma/cobros", ...pagina(() => import("./paginas/plataforma/Cobros"), "Cobros") },
+          { path: "/plataforma/errores", ...pagina(() => import("./paginas/plataforma/Errores"), "Errores") },
           { path: "/plataforma/perfil", element: <Perfil /> },
         ] }],
       },

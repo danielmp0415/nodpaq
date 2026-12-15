@@ -1,12 +1,21 @@
 import { StrictMode } from "react";
 import { expect } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider, type InitialEntry } from "react-router";
+import { createMemoryRouter, RouterProvider, type InitialEntry, type RouteObject } from "react-router";
 import type { PerfilDTO, Rol } from "../api/tipos";
 import { ToastProvider } from "../componentes/Toast";
 import { rutas } from "../rutas";
 import { SesionProvider } from "../sesion/sesion";
 import { conSesion, perfilFalso, simularApi } from "./fetch";
+
+// Las páginas diferidas se cargan de antemano: así el primer render ya las muestra, como antes del `lazy`.
+async function cargarDiferidas(lista: RouteObject[]): Promise<void> {
+  await Promise.all(lista.map(async (r) => {
+    if (typeof r.lazy === "function") Object.assign(r, await r.lazy(), { lazy: undefined });
+    await cargarDiferidas(r.children ?? []);
+  }));
+}
+await cargarDiferidas(rutas);
 
 // Monta en `ruta` con sesión; RutaProtegida espera a que se restaure la sesión.
 export async function montarConSesion(rol: Rol, ruta: string, extra: Partial<PerfilDTO> = {}) {
