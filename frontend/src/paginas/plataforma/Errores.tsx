@@ -1,0 +1,43 @@
+import { listarErroresNavegador, type ErrorNavegadorDTO } from "../../api/admin";
+import cabecera from "../../componentes/Encabezado.module.css";
+import { fechaCorta, hora } from "../../lib/formato";
+import { useDatos } from "../../lib/useDatos";
+import { ErrorAlCargar } from "../Errores";
+import comun from "../empresa/Pedidos.module.css";
+import propios from "./Plataforma.module.css";
+
+const TIPO: Record<ErrorNavegadorDTO["tipo"], string> = { render: "Página rota", error: "Excepción", promesa: "Promesa sin manejar" };
+
+// El stack viene minificado: se traduce con scripts/stack-navegador.mjs (los source maps no se publican).
+const Fila = ({ e }: { e: ErrorNavegadorDTO }) => (
+  <tr>
+    <td className={comun.mono}>{`${fechaCorta(e.fecha)} ${hora(e.fecha)}`}</td>
+    <td>{TIPO[e.tipo]}</td>
+    <td className={comun.mono}>{e.ruta}</td>
+    <td>
+      {e.mensaje}
+      {e.stack && <details><summary>Stack</summary><pre className={propios.stack}>{e.stack}</pre></details>}
+    </td>
+    <td className={comun.mono}>{e.cuenta ?? "Sin sesión"}</td>
+  </tr>
+);
+
+// Errores que el frontend no pudo manejar; los últimos 100, se borran a los 30 días.
+export function Errores() {
+  const { datos, error, recargar } = useDatos(listarErroresNavegador, []);
+  return (
+    <div className={propios.pagina}>
+      <header className={cabecera.encabezado}><div><h1>Errores del navegador</h1><p>Lo que se rompió en la pantalla de algún usuario. Los últimos 100; se borran a los 30 días.</p></div></header>
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : (
+        <div className={comun.tarjeta}>
+          {datos.length === 0 ? <p className={propios.nota}>No hay errores reportados.</p> : (
+            <table className={comun.tabla} aria-label="Errores del navegador">
+              <thead><tr><th>Cuándo</th><th>Tipo</th><th>Página</th><th>Mensaje</th><th>Cuenta</th></tr></thead>
+              <tbody>{datos.map((e) => <Fila key={e.id} e={e} />)}</tbody>
+            </table>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

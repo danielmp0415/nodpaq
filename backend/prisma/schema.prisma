@@ -426,3 +426,17 @@ model PosicionRuta {
 
   @@map("posicion_ruta")
 }
+
+/// Errores que el frontend no pudo manejar (POST /errores-cliente). El job borra los de más de 30 días.
+model ErrorNavegador {
+  id      Int      @id @default(autoincrement()) @map("id_error")
+  fecha   DateTime @default(now()) @map("fecha_error") @db.Timestamp(3)
+  tipo    String   @map("tipo_error") @db.VarChar(10)
+  mensaje String   @map("mensaje_error") @db.VarChar(500)
+  ruta    String   @map("ruta_error") @db.VarChar(200)
+  stack   String?  @map("stack_error") @db.VarChar(4000)
+  cuenta  String?  @map("cuenta_error") @db.VarChar(40)
+
+  @@index([fecha], map: "ix_error_navegador_fecha")
+  @@map("error_navegador")
+}

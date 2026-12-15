@@ -1,5 +1,6 @@
 import { cerrarRutasVencidas } from "./ruteo/cierre.service.js";
 import { enviarNotificacionesPendientes } from "./notificaciones/notificaciones.service.js";
+import { limpiarErroresNavegador } from "./http/erroresNavegador.js";
 import { limpiarLimites } from "./http/limite.js";
 import { pagarLiquidaciones } from "./pagos/liquidaciones.service.js";
 import { registrarError, registrarInfo } from "./lib/registro.js";
@@ -16,6 +17,7 @@ export async function ejecutarJobs(ahora: Date = new Date()): Promise<ResultadoJ
   const rutasCerradas = await cerrarRutasVencidas(ahora);
   const avisos = await enviarNotificacionesPendientes(ahora);
   await limpiarLimites(ahora);
+  await limpiarErroresNavegador(ahora);
   const toca = esHoraDePagar(ahora) && ultimoPago !== ahora.toDateString();
   if (toca) ultimoPago = ahora.toDateString();
   const liquidacionesPagadas = toca ? (await pagarLiquidaciones()).pagadas : 0;

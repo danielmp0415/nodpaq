@@ -36,3 +36,4 @@
   .pestanas { overflow-x: auto; }
   .pestanas button { white-space: nowrap; }
 }
+.stack { margin: var(--space-8) 0 0; max-width: 60ch; overflow-x: auto; font: 400 12px/1.4 var(--font-mono); white-space: pre; }

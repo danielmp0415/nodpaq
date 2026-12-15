@@ -35,6 +35,7 @@ import { Privacidad } from "./paginas/publico/Privacidad";
 import { Terminos } from "./paginas/publico/Terminos";
 import { Aprobaciones } from "./paginas/plataforma/Aprobaciones";
 import { Cobros } from "./paginas/plataforma/Cobros";
+import { Errores } from "./paginas/plataforma/Errores";
 import { AprobarTransportista } from "./paginas/plataforma/AprobarTransportista";
 import { Incidencias } from "./paginas/plataforma/Incidencias";
 import { Liquidaciones } from "./paginas/plataforma/Liquidaciones";
@@ -127,6 +128,7 @@ export const rutas: RouteObject[] = [
           { path: "/plataforma/incidencias", element: <Incidencias /> },
           { path: "/plataforma/liquidaciones", element: <Liquidaciones /> },
           { path: "/plataforma/cobros", element: <Cobros /> },
+          { path: "/plataforma/errores", element: <Errores /> },
           { path: "/plataforma/perfil", element: <Perfil /> },
         ] }],
       },

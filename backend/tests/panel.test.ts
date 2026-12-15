@@ -184,8 +184,15 @@ describe("GET /panel/plataforma", () => {
     await prisma.factura.update({ where: { id: facturas[1].id }, data: { estado: "PAGADA" } });
     const porCobrar = round2(facturas.filter((_, i) => i !== 1).reduce((s, f) => s + f.total.toNumber(), 0));
 
+    // Errores del navegador: cuentan los de las últimas 24 h (respecto del reloj falso de abajo).
+    const reloj = aHoraLocal(parsearFecha(fechaEnDias(2)), 6);
+    await prisma.errorNavegador.createMany({ data: [
+      { tipo: "error", mensaje: "viejo", ruta: "/a", fecha: new Date(reloj.getTime() - 25 * 3_600_000) },
+      { tipo: "render", mensaje: "reciente", ruta: "/empresa", fecha: new Date(reloj.getTime() - 3_600_000) },
+    ] });
+
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(aHoraLocal(parsearFecha(fechaEnDias(2)), 6));
+    vi.setSystemTime(reloj);
     const r = await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token); // firmado con el reloj falso
     expect(r.status).toBe(200);
     const body = r.body as PanelPlataforma;
@@ -196,6 +203,7 @@ describe("GET /panel/plataforma", () => {
       ocupacionPromedio: 0.65, // (7000 + 6000) / 2 de 10000 kg; el volumen pesa menos
       transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
       incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90, transferenciasFallidas: 1, montoFallido: 90,
+      erroresNavegador: 1, ultimoErrorNavegador: { mensaje: "reciente", ruta: "/empresa" },
       comisionMes: 20, porPagarTransportistas: 90, porCobrar, cobrosRechazados: 1, montoRechazado: facturas[0].total.toNumber(),
     });
     expect(body.rutasConIncidencia.sort()).toEqual([p1.rutaId, p2.rutaId].sort());
@@ -211,6 +219,7 @@ describe("GET /panel/plataforma", () => {
       pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0,
+      erroresNavegador: 0, ultimoErrorNavegador: null,
     });
   });
 

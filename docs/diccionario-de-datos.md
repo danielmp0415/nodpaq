@@ -204,6 +204,20 @@ Contadores de los límites de peticiones (antiabuso) por IP, correo o empresa. S
 | `cuenta_limite` | INTEGER | No |  |  | Peticiones hechas en la ventana vigente |
 | `desde_limite` | TIMESTAMP | No |  |  | Inicio de la ventana vigente |
 
+### `error_navegador`
+
+Errores que el frontend no pudo manejar, para que el administrador de la plataforma los revise. El job borra los de más de 30 días.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_error` | INTEGER | No | autoincremental | PK | Identificador |
+| `fecha_error` | TIMESTAMP | No | ahora |  | Cuándo llegó el reporte (con índice) |
+| `tipo_error` | VARCHAR(10) | No |  |  | render, error o promesa |
+| `mensaje_error` | VARCHAR(500) | No |  |  | Mensaje, con los correos y los números largos tapados |
+| `ruta_error` | VARCHAR(200) | No |  |  | Página donde pasó, sin parámetros |
+| `stack_error` | VARCHAR(4000) | Sí |  |  | Pila de llamadas (minificada; se traduce con los source maps) |
+| `cuenta_error` | VARCHAR(40) | Sí |  |  | «tabla:id» del usuario si tenía sesión; no se guarda la IP |
+
 ## Rutas y pedidos
 
 ### `ruta`

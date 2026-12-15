@@ -1,5 +1,6 @@
 import { prisma } from "../../db.js";
 import { fechaLocal, inicioDeMes, parsearFecha } from "../../lib/fechas.js";
+import { erroresRecientes } from "../../http/erroresNavegador.js";
 import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
 import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupacionMedia } from "../../ruteo/rutas.consultas.js";
@@ -129,14 +130,14 @@ async function finanzasDePlataforma(ahora: Date) {
 }
 
 export async function panelPlataforma(ahora = new Date()) {
-  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas] = await Promise.all([
+  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas, errores] = await Promise.all([
     pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null), pendientesDePlataforma(), resumenAbiertas(),
-    finanzasDePlataforma(ahora),
+    finanzasDePlataforma(ahora), erroresRecientes(ahora),
   ]);
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
     pedidosActivos: pedidos.pedidosActivos, enRuta: pedidos.enRuta,
     rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionPromedio,
-    ...pendientes, ...incidencias, ...finanzas, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
+    ...pendientes, ...incidencias, ...finanzas, ...errores, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
   };
 }
