@@ -1,4 +1,5 @@
 import { prisma } from "../../db.js";
+import type { Prisma } from "@prisma/client";
 import { fechaLocal, inicioDeMes, parsearFecha } from "../../lib/fechas.js";
 import { erroresRecientes } from "../../http/erroresNavegador.js";
 import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
@@ -10,76 +11,80 @@ import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTrans
 import { COBRABLES } from "../../pagos/cobros.service.js";
 import { buscarPedidos, type PedidoDTO } from "../pedidos/pedidos.service.js";
 
-type Fila = {
-  id: number; estado: string; creadoEn: Date; fechaRecogida: Date; rutaId: number | null;
-  cotizado: number; individual: number; sucursalId: number | null;
-};
-
-// shortcut: suma en memoria, pasar a groupBy si una empresa supera unos miles de pedidos
-async function pedidosDelAlcance(u: UsuarioSesion): Promise<Fila[]> {
-  const filas = await prisma.pedido.findMany({
-    where: filtroPedidos(u),
-    select: {
-      id: true, estado: true, creadoEn: true, fechaRecogida: true, rutaId: true, precioCotizado: true, precioIndividual: true,
-      creadoPor: { select: { sucursalId: true } },
-    },
-  });
-  // Un cancelado no gasta ni ahorra (su cargo, si lo hubo, va en su factura).
-  const monto = (f: { estado: string }, d: { toNumber(): number } | null) => (f.estado === EstadoPedido.CANCELADO ? 0 : d?.toNumber() ?? 0);
-  return filas.map(({ precioCotizado, precioIndividual, creadoPor, ...f }) => ({
-    ...f, cotizado: monto(f, precioCotizado), individual: monto(f, precioIndividual), sucursalId: creadoPor.sucursalId,
-  }));
-}
-
-const suma = (filas: Fila[], valor: (f: Fila) => number) => filas.reduce((s, f) => s + valor(f), 0);
 const terminados: string[] = [EstadoPedido.ENTREGADO, EstadoPedido.CANCELADO];
 const porRecoger: string[] = [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO];
 
-/** Activos y montos del mes (sin redondear) de un grupo de pedidos. */
-function delMes(filas: Fila[], desde: Date) {
-  const mes = filas.filter((f) => f.creadoEn >= desde);
-  const gastoMes = suma(mes, (f) => f.cotizado);
-  return { pedidosActivos: filas.filter((f) => !terminados.includes(f.estado)).length, gastoMes, ahorroMes: suma(mes, (f) => f.individual) - gastoMes };
+type Montos = { cotizado: number; individual: number };
+type Grupo = Montos & { creadoPorId: number; estado: string; n: number };
+type Agregados = { estados: Grupo[]; mes: (Montos & { creadoPorId: number })[] };
+type Sumas = { precioCotizado: Prisma.Decimal | null; precioIndividual: Prisma.Decimal | null };
+
+// Un cancelado no gasta ni ahorra (su cargo, si lo hubo, va en su factura).
+const montos = (s: Sumas, estado?: string): Montos => estado === EstadoPedido.CANCELADO
+  ? { cotizado: 0, individual: 0 }
+  : { cotizado: s.precioCotizado?.toNumber() ?? 0, individual: s.precioIndividual?.toNumber() ?? 0 };
+const precios = { precioCotizado: true, precioIndividual: true } as const;
+
+/** Las sumas las hace la base: por usuario y estado (todo) y por usuario (lo del mes). Pocas filas, sea cual sea el volumen. */
+async function agregados(where: Prisma.PedidoWhereInput, desde: Date): Promise<Agregados> {
+  const [porEstado, delMes] = await Promise.all([
+    prisma.pedido.groupBy({ by: ["creadoPorId", "estado"], where, _count: { _all: true }, _sum: precios }),
+    prisma.pedido.groupBy({ by: ["creadoPorId"], where: { AND: [where, { creadoEn: { gte: desde }, estado: { not: EstadoPedido.CANCELADO } }] }, _sum: precios }),
+  ]);
+  return {
+    estados: porEstado.map((g) => ({ creadoPorId: g.creadoPorId, estado: g.estado, n: g._count._all, ...montos(g._sum, g.estado) })),
+    mes: delMes.map((g) => ({ creadoPorId: g.creadoPorId, ...montos(g._sum) })),
+  };
 }
 
-/** La próxima recogida (desde hoy) y los 4 pedidos más nuevos, como PedidoDTO. */
-async function destacados(filas: Fila[], ahora: Date): Promise<{ proximaRecogida: PedidoDTO | null; recientes: PedidoDTO[] }> {
+const suma = (filas: Montos[], k: keyof Montos) => filas.reduce((s, f) => s + f[k], 0);
+const cuenta = (gs: Grupo[], estados: string[], dentro = true) => gs.filter((g) => estados.includes(g.estado) === dentro).reduce((s, g) => s + g.n, 0);
+
+/** Activos y montos del mes (sin redondear). */
+function delMes(a: Agregados) {
+  const gastoMes = suma(a.mes, "cotizado");
+  return { pedidosActivos: cuenta(a.estados, terminados, false), gastoMes, ahorroMes: suma(a.mes, "individual") - gastoMes };
+}
+
+/** La próxima recogida (desde hoy) y los 4 pedidos más nuevos. */
+async function destacados(where: Prisma.PedidoWhereInput, ahora: Date): Promise<{ proximaRecogida: PedidoDTO | null; recientes: PedidoDTO[] }> {
   const hoy = parsearFecha(fechaLocal(ahora));
-  const proxima = filas
-    .filter((f) => porRecoger.includes(f.estado) && f.fechaRecogida >= hoy)
-    .sort((a, b) => a.fechaRecogida.getTime() - b.fechaRecogida.getTime() || a.id - b.id)[0];
-  const recientes = [...filas].sort((a, b) => b.creadoEn.getTime() - a.creadoEn.getTime() || b.id - a.id).slice(0, 4);
-  const ids = [...recientes, ...(proxima ? [proxima] : [])].map((f) => f.id);
-  const dtos = new Map((await buscarPedidos({ where: { id: { in: ids } } })).map((p) => [p.id, p]));
-  return { proximaRecogida: proxima ? dtos.get(proxima.id)! : null, recientes: recientes.map((f) => dtos.get(f.id)!) };
+  const [proxima, recientes] = await Promise.all([
+    buscarPedidos({ where: { AND: [where, { estado: { in: porRecoger }, fechaRecogida: { gte: hoy } }] }, orderBy: [{ fechaRecogida: "asc" }, { id: "asc" }], take: 1 }),
+    buscarPedidos({ where, orderBy: [{ creadoEn: "desc" }, { id: "desc" }], take: 4 }),
+  ]);
+  return { proximaRecogida: proxima[0] ?? null, recientes };
 }
 
 /** Solo AC: usuarios de la empresa y una fila por sucursal (también las que no tienen pedidos). */
-async function datosDeEmpresa(empresaId: number, filas: Fila[], desde: Date) {
+async function datosDeEmpresa(empresaId: number, a: Agregados) {
   const [usuarios, sucursales] = await Promise.all([
-    prisma.usuarioCliente.count({ where: { empresaId } }),
+    prisma.usuarioCliente.findMany({ where: { empresaId }, select: { id: true, sucursalId: true } }),
     prisma.sucursal.findMany({ where: { empresaId }, include: { _count: { select: { usuarios: true } } }, orderBy: { id: "asc" } }),
   ]);
+  const sucursalDe = new Map(usuarios.map((x) => [x.id, x.sucursalId]));
   const porSucursal = sucursales.map((s) => {
-    const t = delMes(filas.filter((f) => f.sucursalId === s.id), desde);
+    const deEsta = (g: { creadoPorId: number }) => sucursalDe.get(g.creadoPorId) === s.id;
+    const t = delMes({ estados: a.estados.filter(deEsta), mes: a.mes.filter(deEsta) });
     return { id: s.id, nombre: s.nombre, direccion: s.direccion, usuarios: s._count.usuarios, ...t, gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes) };
   });
-  return { usuarios, porSucursal };
+  return { usuarios: usuarios.length, porSucursal };
 }
 
+const rutasDe = async (where: Prisma.PedidoWhereInput) =>
+  (await prisma.pedido.findMany({ where: { AND: [where, { rutaId: { not: null } }] }, distinct: ["rutaId"], select: { rutaId: true } })).map((p) => p.rutaId!);
+
 export async function panelEmpresa(u: UsuarioSesion, ahora = new Date()) {
-  const filas = await pedidosDelAlcance(u);
-  const desde = inicioDeMes(ahora);
-  const rutaIds = [...new Set(filas.flatMap((f) => (f.rutaId === null ? [] : [f.rutaId])))];
+  const where = filtroPedidos(u);
+  const a = await agregados(where, inicioDeMes(ahora));
   const [{ proximaRecogida, recientes }, ocupacion, empresa] = await Promise.all([
-    destacados(filas, ahora), ocupacionMedia(rutaIds), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, filas, desde) : {},
+    destacados(where, ahora), rutasDe(where).then(ocupacionMedia), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, a) : {},
   ]);
-  const t = delMes(filas, desde);
-  const individualTotal = suma(filas, (f) => f.individual);
+  const t = delMes(a);
+  const individualTotal = suma(a.estados, "individual");
   return {
-    pedidosActivos: t.pedidosActivos, asignados: filas.filter((f) => porRecoger.includes(f.estado)).length,
-    enTransito: filas.filter((f) => f.estado === EstadoPedido.EN_TRANSITO).length, proximaRecogida,
-    gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes), ahorroTotal: round2(individualTotal - suma(filas, (f) => f.cotizado)),
+    pedidosActivos: t.pedidosActivos, asignados: cuenta(a.estados, porRecoger), enTransito: cuenta(a.estados, [EstadoPedido.EN_TRANSITO]), proximaRecogida,
+    gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes), ahorroTotal: round2(individualTotal - suma(a.estados, "cotizado")),
     individualTotal: round2(individualTotal), ocupacionMedia: ocupacion, ...empresa, recientes,
   };
 }

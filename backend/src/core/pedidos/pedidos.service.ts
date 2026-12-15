@@ -154,7 +154,7 @@ async function aDTOs(filas: Fila[]): Promise<PedidoDTO[]> {
 }
 
 /** PedidoDTO de los pedidos que cumplan la búsqueda (el alcance lo pone quien llama). */
-export async function buscarPedidos(busqueda: Pick<Prisma.PedidoFindManyArgs, "where" | "orderBy">): Promise<PedidoDTO[]> {
+export async function buscarPedidos(busqueda: Pick<Prisma.PedidoFindManyArgs, "where" | "orderBy" | "take">): Promise<PedidoDTO[]> {
   return aDTOs(await prisma.pedido.findMany({ ...busqueda, include: incluir }));
 }
 

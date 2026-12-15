@@ -95,6 +95,17 @@ describe("GET /panel/empresa", () => {
     expect(body.porSucursal![0]).toMatchObject({ pedidosActivos: 2, gastoMes: nuevo.precioCotizado });
   });
 
+  it("un cancelado no cuenta como activo ni suma gasto o ahorro, pero sale en recientes", async () => {
+    await conductor();
+    const vivo = await crear(empresa.token);
+    const cancelado = await crear(empresa.token, { fechaRecogida: fechaEnDias(3) });
+    await prisma.pedido.update({ where: { id: cancelado.id }, data: { estado: "CANCELADO" } });
+    const body = await panel(empresa.token);
+    expect(body).toMatchObject({ pedidosActivos: 1, gastoMes: vivo.precioCotizado, ahorroMes: vivo.ahorro, individualTotal: vivo.precioIndividual });
+    expect(body.porSucursal![0]).toMatchObject({ pedidosActivos: 1, gastoMes: vivo.precioCotizado });
+    expect(body.recientes.map((p) => p.id)).toEqual([cancelado.id, vivo.id]);
+  });
+
   it("sin pedidos → todo 0, ocupación 0 y la sucursal sale igual en porSucursal", async () => {
     const vacia = await crearSucursal(app, empresa.token, "Vacía");
     const body = await panel(empresa.token);
