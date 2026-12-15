@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { cargarConfig } from "../src/config.js";
 
 describe("cargarConfig", () => {
+  it("los jobs automáticos corren salvo JOBS_AUTOMATICOS=no; otro valor se rechaza", () => {
+    const base = { JWT_SECRET: "x", CODIGO_ENTREGA_SECRET: "y" };
+    expect(cargarConfig(base).jobsAutomaticos).toBe(true);
+    expect(cargarConfig({ ...base, JOBS_AUTOMATICOS: "no" }).jobsAutomaticos).toBe(false);
+    expect(() => cargarConfig({ ...base, JOBS_AUTOMATICOS: "false" })).toThrow();
+  });
+
   it("usa los valores por defecto de ruteo", () => {
     const c = cargarConfig({ JWT_SECRET: "x", CODIGO_ENTREGA_SECRET: "y" });
     expect(c.port).toBe(3000);

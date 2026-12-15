@@ -7,5 +7,5 @@ vigilarProceso();
 
 createApp().listen(config.port, () => {
   registrarInfo("Backend escuchando", { puerto: config.port });
-  iniciarJobs();
+  if (config.jobsAutomaticos) iniciarJobs();
 });

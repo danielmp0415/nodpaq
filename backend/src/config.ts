@@ -26,6 +26,8 @@ const esquema = z.object({
   ITBIS: z.coerce.number().min(0).max(1).default(0.18),
   COMISION_PLATAFORMA: z.coerce.number().min(0).max(1).default(0.1),
   NODE_ENV: z.string().default("development"),
+  // Las pruebas e2e lo apagan: mueven el reloj con POST /admin/jobs/ejecutar y un tick real cambiaría sus datos a mitad de un caso.
+  JOBS_AUTOMATICOS: z.enum(["si", "no"]).default("si"),
 }).superRefine((e, ctx) => {
   if (e.NODE_ENV !== "production") return;
   for (const clave of ["JWT_SECRET", "CODIGO_ENTREGA_SECRET"] as const) {
@@ -45,6 +47,7 @@ export function cargarConfig(env: NodeJS.ProcessEnv) {
     itbis: e.ITBIS,
     comision: e.COMISION_PLATAFORMA,
     alertasCorreo: e.NODE_ENV === "production", // errores graves por correo a los admins de plataforma
+    jobsAutomaticos: e.JOBS_AUTOMATICOS === "si",
     simulaciones: e.NODE_ENV !== "production", // «Simular fallo» del pago, solo para la demo
     smtp: { host: e.SMTP_HOST, port: e.SMTP_PORT, user: e.SMTP_USER, pass: e.SMTP_PASS, from: e.MAIL_FROM },
     ruteo: {

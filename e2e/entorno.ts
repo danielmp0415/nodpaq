@@ -29,6 +29,9 @@ export const entornoBackend = (): Record<string, string> => ({
   PORT: "3100",
   FRONTEND_URL: WEB,
   NODE_ENV: "development", // monta /admin/jobs/ejecutar para simular el paso del tiempo
+  // Sin el job de cada minuto: con el reloj real cerraba rutas semilla a mitad de E2E-40 y le asignaba una al conductor que
+  // el caso estaba por desactivar (409), lo que tumbaba también E2E-10, 13 y 45. Los casos corren los jobs a mano.
+  JOBS_AUTOMATICOS: "no",
   JWT_SECRET: "e2e-secret",
   CODIGO_ENTREGA_SECRET: "e2e-secreto-entrega",
   GOOGLE_MAPS_API_KEY: "", // distancias por línea recta: resultados deterministas
