@@ -57,6 +57,31 @@ describe("Ruta de hoy", () => {
     expect(fetchMock.mock.calls.filter(([u, i]) => u.endsWith("/pedidos/140/recogida") && i?.method === "POST")).toHaveLength(1);
   });
 
+  it("con la ruta programada, 'Iniciar ruta' la inicia y lleva a la tarjeta de la primera recogida", async () => {
+    const programada = rutaFalsa(26, { estadoOperativo: "PROGRAMADA" });
+    const { fetchMock } = montar({ "GET /rutas": { cuerpo: [programada] }, "POST /rutas/26/iniciar": { status: 204 } });
+    await userEvent.click(await screen.findByRole("button", { name: "Iniciar ruta" }));
+    expect(await screen.findByText("Ruta iniciada: ve a la primera recogida")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([u, i]) => u.endsWith("/rutas/26/iniciar") && i?.method === "POST")).toHaveLength(1);
+    const tarjeta = screen.getByRole("region", { name: "Parada actual" });
+    expect(document.activeElement).toBe(tarjeta);
+    expect(tarjeta.textContent).toContain("Parada 1 de 4 · Recogida");
+    expect(fetchMock.mock.calls.filter(([u]) => u.endsWith("/rutas")).length).toBeGreaterThan(1); // recarga la ruta
+  });
+
+  it("en curso no muestra 'Iniciar ruta'", async () => {
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(27)] } });
+    await screen.findByRole("button", { name: "Confirmar recogida" });
+    expect(screen.queryByRole("button", { name: "Iniciar ruta" })).toBeNull();
+  });
+
+  it("sin señal 'Iniciar ruta' avisa y la recogida sigue disponible", async () => {
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "PROGRAMADA" })] }, "POST /rutas/26/iniciar": { sinRed: true } });
+    await userEvent.click(await screen.findByRole("button", { name: "Iniciar ruta" }));
+    expect(await screen.findByText("No se pudo conectar con el servidor")).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar recogida" }).disabled).toBe(false);
+  });
+
   it("si la recogida falla muestra el mensaje del backend", async () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "POST /pedidos/140/recogida": { status: 409, cuerpo: { error: "La ruta aún no está cerrada" } } });
     await userEvent.click(await screen.findByRole("button", { name: "Confirmar recogida" }));

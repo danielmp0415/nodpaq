@@ -50,3 +50,7 @@
 .avance .progreso { flex: 1 1 200px; width: auto; }
 .nota { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
 .desplazable { overflow-x: auto; }
+/* Iniciar ruta: botón ancho, arriba de la parada actual (la acción del día). */
+.iniciar { display: flex; flex-direction: column; gap: var(--space-8); }
+.iniciar button { width: 100%; }
+.actual:focus { outline: none; } /* el foco llega por «Iniciar ruta»: el borde rojo ya marca la tarjeta */

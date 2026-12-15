@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { Link } from "react-router";
-import { confirmarRecogida } from "../../api/operacion";
+import { confirmarRecogida, iniciarRuta } from "../../api/operacion";
 import { type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
 import { rutasConCopia } from "../../lib/rutasConCopia";
 import { AvisoCopia } from "./AvisoCopia";
@@ -58,10 +58,12 @@ function Contacto({ p }: { p: ParadaRutaDTO }) {
   );
 }
 
-function TarjetaActual({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
+type PropsTarjeta = { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void; ref?: Ref<HTMLElement> };
+
+function TarjetaActual({ r, p, alConfirmar, ref }: PropsTarjeta) {
   const n = r.paradas.indexOf(p) + 1;
   return (
-    <section aria-label="Parada actual" className={estilos.actual}>
+    <section ref={ref} tabIndex={-1} aria-label="Parada actual" className={estilos.actual}>
       <header>
         <h2>{`Parada ${n} de ${r.paradas.length} · ${tipoParada(p)} en ${p.contacto.empresa}`}</h2>
         <Insignia tono="secundario" texto="AHORA" />
@@ -83,6 +85,22 @@ function TarjetaActual({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; al
   );
 }
 
+/** RF-07.5: la ruta programada se inicia a mano (empieza a compartir la ubicación); sin señal, la primera recogida la inicia igual. */
+function IniciarRuta({ r, alIniciar }: { r: RutaDTO; alIniciar: () => void }) {
+  const toast = useToast();
+  const { error, cargando, enviar } = useEnvio(async () => {
+    await iniciarRuta(r.id);
+    toast("Ruta iniciada: ve a la primera recogida");
+    alIniciar();
+  });
+  return (
+    <form onSubmit={enviar} className={estilos.iniciar}>
+      {error && <p role="alert" className={estilos.error}>{error}</p>}
+      <Boton type="submit" cargando={cargando}>Iniciar ruta</Boton>
+    </form>
+  );
+}
+
 function ListaParadas({ paradas, actual }: { paradas: ParadaRutaDTO[]; actual: number | null }) {
   return (
     <ol className={estilos.lista} aria-label="Paradas">
@@ -101,23 +119,36 @@ function ListaParadas({ paradas, actual }: { paradas: ParadaRutaDTO[]; actual: n
   );
 }
 
+function Encabezado({ r }: { r: RutaDTO }) {
+  const salida = r.estadoOperativo === "EN_CURSO" ? "salió" : "salida";
+  return (
+    <header className={estilos.encabezado}>
+      <div>
+        <h1>{`Ruta ${codigoRuta(r.id)} · ${estadoRuta(r).texto.toLowerCase()}`}</h1>
+        <p>{`${fechaCorta(r.fechaRecogida)} · ${salida} ${hora(r.horaSalida)} · ${r.placa} · ${r.paradas.length} paradas · ${km(r.distanciaTotalKm)}`}</p>
+      </div>
+      <Link className={estilos.secundaria} to={`/conductor/rutas/${r.id}/incidencia`}>Reportar incidencia</Link>
+    </header>
+  );
+}
+
 function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
   const actual = paradaActual(r.paradas);
   const parada = actual === null ? null : r.paradas[actual];
-  const salida = r.estadoOperativo === "EN_CURSO" ? "salió" : "salida";
   const rutaEnMaps = urlRutaEnMaps(r.paradas);
   const paradasMapa = useMemo(() => r.paradas.map((p) => ({ ...p, propia: true })), [r.paradas]); // estable: el mapa no se redibuja
+  const tarjeta = useRef<HTMLElement>(null);
+  const alIniciar = () => {
+    tarjeta.current?.focus(); // la tarjeta ya es la primera recogida: el conductor queda en ella
+    tarjeta.current?.scrollIntoView?.({ block: "start" });
+    recargar();
+  };
   return (
     <div className={estilos.pagina}>
-      <header className={estilos.encabezado}>
-        <div>
-          <h1>{`Ruta ${codigoRuta(r.id)} · ${estadoRuta(r).texto.toLowerCase()}`}</h1>
-          <p>{`${fechaCorta(r.fechaRecogida)} · ${salida} ${hora(r.horaSalida)} · ${r.placa} · ${r.paradas.length} paradas · ${km(r.distanciaTotalKm)}`}</p>
-        </div>
-        <Link className={estilos.secundaria} to={`/conductor/rutas/${r.id}/incidencia`}>Reportar incidencia</Link>
-      </header>
+      <Encabezado r={r} />
+      {r.estadoOperativo === "PROGRAMADA" && <IniciarRuta r={r} alIniciar={alIniciar} />}
       <AvisoUbicacion rutaId={r.id} enCurso={r.estadoOperativo === "EN_CURSO"} />
-      {parada ? <TarjetaActual r={r} p={parada} alConfirmar={recargar} /> : <p className={estilos.aviso}>Todas las paradas de la ruta están hechas</p>}
+      {parada ? <TarjetaActual ref={tarjeta} r={r} p={parada} alConfirmar={recargar} /> : <p className={estilos.aviso}>Todas las paradas de la ruta están hechas</p>}
       <div className={estilos.paradasYMapa}>
         <div className={estilos.tarjeta}><h2>Paradas</h2><p className={estilos.conteo}>{`${r.progreso.hechas} hechas · ${r.progreso.total - r.progreso.hechas} por hacer`}</p><ListaParadas paradas={r.paradas} actual={actual} /></div>
         <div className={estilos.mapaYEnlace}>

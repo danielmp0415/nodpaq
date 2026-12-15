@@ -20,3 +20,6 @@ export function confirmarEntrega(pedidoId: number, { foto, ...campos }: Entrega)
   if (foto) form.append("foto", aArchivo(foto), "foto");
   return api<void>(`/pedidos/${pedidoId}/entrega`, { metodo: "POST", cuerpo: form });
 }
+
+/** PROGRAMADA → EN_CURSO; repetirlo no falla. Sin iniciar, la primera recogida también inicia la ruta. */
+export const iniciarRuta = (rutaId: number) => api<void>(`/rutas/${rutaId}/iniciar`, { metodo: "POST" });
