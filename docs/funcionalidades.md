@@ -87,13 +87,15 @@ administrador de la plataforma.
 
 | Funcionalidad | Dónde | RF |
 |---|---|---|
-| **Panel**: pedidos activos y en ruta, rutas de hoy (en curso y programadas), ocupación promedio, ahorro generado, tabla de rutas de hoy marcadas con INCIDENCIA, calificaciones y su evolución mensual por transportista | `/plataforma` | RF-08.5 |
-| Panel → **«Requiere tu atención»**: transportistas que esperan aprobación (desde cuándo), incidencias abiertas (la última) y liquidaciones que no se pueden pagar porque el transportista no tiene cuenta bancaria (cuántas y por cuánto). Cada aviso enlaza a su página | `/plataforma` | RF-08.5, RF-08.6 |
-| **Aprobaciones**: transportistas pendientes, aprobados y rechazados; revisar el detalle y aprobar o rechazar | `/plataforma/aprobaciones` | RF-08.1 |
+| **Panel**: pedidos activos y en ruta, rutas de hoy (en curso y programadas), ocupación promedio, ahorro generado, tabla de rutas de hoy marcadas con INCIDENCIA, calificaciones y su evolución mensual por transportista. Se actualiza solo cada minuto mientras la pestaña está visible | `/plataforma` | RF-08.5 |
+| Panel → **dinero**: comisión del mes (rutas que salieron este mes), por cobrar a clientes (facturas emitidas o rechazadas) y por pagar a transportistas (liquidaciones pendientes), cada uno con un enlace a su lista | `/plataforma` | RF-08.5 |
+| Panel → **«Requiere tu atención»**: transportistas que esperan aprobación (desde cuándo), incidencias abiertas (la última), liquidaciones que no se pueden pagar porque el transportista no tiene cuenta bancaria y cobros rechazados (cuántos y por cuánto). Cada aviso enlaza a su página | `/plataforma` | RF-08.5, RF-08.6 |
+| **Aprobaciones**: transportistas pendientes, aprobados y rechazados, con un contador en cada pestaña; revisar el detalle y aprobar o rechazar | `/plataforma/aprobaciones` | RF-08.1 |
 | **Pedidos**: todos los pedidos con su detalle, ruta y recibo | `/plataforma/pedidos` | RF-08.2 |
 | **Rutas**: todas las rutas con su detalle y el camión en vivo | `/plataforma/rutas` | RF-08.2, RF-07.5 |
 | **Incidencias**: consultarlas, resolverlas con una nota y **reasignar** la ruta a otro camión con capacidad (recalcula las horas sin cambiar los precios) | `/plataforma/incidencias` | RF-08.3, RF-08.4 |
-| **Liquidaciones**: pendientes y pagadas; pagar todas o solo las elegidas, con una transferencia por transportista y confirmación previa | `/plataforma/liquidaciones` | RF-08.6 |
+| **Liquidaciones**: pendientes y pagadas, con un contador en cada pestaña; pagar todas o solo las elegidas, con una transferencia por transportista y confirmación previa | `/plataforma/liquidaciones` | RF-08.6 |
+| **Cobros**: lo que los clientes aún deben, con el total arriba (el mismo que el panel). Una pestaña para los rechazados (la pasarela rechazó el cobro o la empresa no tiene tarjeta; el cliente puede reintentar) y otra para los que se cobran al completar la ruta. Cada fila enlaza al recibo del pedido | `/plataforma/cobros` | RF-04.4 |
 
 ## 7. Procesos automáticos (backend)
 
@@ -138,6 +140,7 @@ administrador de la plataforma.
 - Guardar los pagos que fallan y los errores del navegador en la base de datos: hoy solo van al log, así que el panel no puede avisarlos.
 - Administrar empresas cliente y suspender cuentas desde el panel de plataforma.
 - Exportar a CSV.
+- Buscar por transportista o empresa en Aprobaciones, Liquidaciones y Cobros. Hoy esas listas traen todo y filtran en el navegador; con muchos datos habrá que paginar en el backend.
 
 ---
 
@@ -147,3 +150,4 @@ administrador de la plataforma.
 |---|---|---|
 | 2026-12-15 | Se crea este catálogo con todo lo que la app hace hasta hoy | — |
 | 2026-12-15 | Panel de plataforma: aviso de liquidaciones sin cuenta bancaria; el panel trae las rutas con incidencia en una sola llamada y cuenta en la base en vez de cargar listas | #172 |
+| 2026-12-15 | Panel de plataforma con dinero (comisión del mes, por cobrar, por pagar), aviso de cobros rechazados y refresco cada minuto; página Cobros; contadores en las pestañas | #174, #175 |
