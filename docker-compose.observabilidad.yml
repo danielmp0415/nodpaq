@@ -1,7 +1,7 @@
 # Logs y panel de producción (opcional). Alloy lee los logs de los contenedores, Loki los guarda 14 días y Grafana los muestra.
 #   docker compose -f docker-compose.observabilidad.yml up -d     → http://localhost:3001
 #   docker compose -f docker-compose.observabilidad.yml down      # con -v borra también los logs guardados
-# Proyecto aparte: ve cualquier copia levantada con docker-compose.prod.yml (carga-prod, carga-pruebas) y la sobrevive.
+# Proyecto aparte: ve producción (carga-prod, carga-pruebas…) y desarrollo, y los sobrevive.
 name: carga-observabilidad
 services:
   alloy:

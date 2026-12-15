@@ -1,5 +1,15 @@
+# Mismo formato de logs que producción: así el panel de docker-compose.observabilidad.yml también muestra
+# desarrollo (en «Copia», la opción «desarrollo»).
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m # como mucho 50 MB por servicio
+    max-file: "5"
+    labels: com.docker.compose.project,com.docker.compose.service # con esto Alloy sabe de quién es cada línea (observabilidad/)
+
 services:
   db:
+    logging: *logs
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -18,6 +28,7 @@ services:
       retries: 10
 
   backend:
+    logging: *logs
     build:
       context: ./backend
       target: dev
@@ -37,6 +48,7 @@ services:
         condition: service_healthy
 
   frontend:
+    logging: *logs
     build:
       context: ./frontend
       target: dev

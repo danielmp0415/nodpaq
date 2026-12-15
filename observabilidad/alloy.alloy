@@ -1,4 +1,4 @@
-// Lee los logs de Docker y los manda a Loki. Solo pasan los contenedores de docker-compose.prod.yml: son los que
+// Lee los logs de Docker y los manda a Loki. Solo pasan los de docker-compose.prod.yml y docker-compose.yml: son los que
 // escriben su proyecto y su servicio en cada línea (logging.options.labels).
 local.file_match "docker" {
   path_targets = [{"__path__" = "/var/lib/docker/containers/*/*-json.log"}]
