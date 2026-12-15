@@ -22,7 +22,8 @@ export async function montarConSesion(rol: Rol, ruta: string, extra: Partial<Per
   const fetchMock = conSesion(rol, extra);
   const router = createMemoryRouter(rutas, { initialEntries: [ruta] });
   render(<SesionProvider><ToastProvider><RouterProvider router={router} /></ToastProvider></SesionProvider>);
-  await waitFor(() => expect(screen.queryByText("Cargando…")).toBeNull());
+  // 5 s: las páginas que se bajan al entrar (rutas.tsx) tardan más de 1 s en importarse con la máquina cargada.
+  await waitFor(() => expect(screen.queryByText("Cargando…")).toBeNull(), { timeout: 5000 });
   return { router, fetchMock };
 }
 
