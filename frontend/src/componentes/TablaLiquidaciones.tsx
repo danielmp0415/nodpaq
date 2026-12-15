@@ -1,10 +1,11 @@
+import { Link } from "react-router";
 import type { LiquidacionDTO } from "../api/liquidaciones";
 import { codigoRuta, fechaCorta, moneda } from "../lib/formato";
 import comun from "../paginas/empresa/Pedidos.module.css";
 import { Insignia } from "./Insignia";
 import estilos from "./TablaLiquidaciones.module.css";
 
-/** Con `seleccion` (plataforma, pendientes) cada fila con cuenta bancaria se puede marcar para pagar. */
+/** `conTransportista` es la vista de plataforma: la ruta enlaza a su detalle. Con `seleccion` (plataforma, pendientes) cada fila con cuenta bancaria se puede marcar para pagar. */
 export type Seleccion = { ids: number[]; alternar: (id: number) => void };
 type Props = { lista: LiquidacionDTO[]; conTransportista?: boolean; seleccion?: Seleccion };
 
@@ -24,7 +25,10 @@ const Fila = ({ l, conTransportista, seleccion }: { l: LiquidacionDTO; conTransp
   <tr>
     {seleccion && <td><Marca l={l} seleccion={seleccion} /></td>}
     {conTransportista && <td><strong>{l.transportista.nombre}</strong></td>}
-    <td className={comun.mono}>{`${codigoRuta(l.rutaId)} · ${l.placa}`}</td>
+    <td className={comun.mono}>
+      {conTransportista ? <Link to={`/plataforma/rutas/${l.rutaId}`} className={comun.enlace}>{codigoRuta(l.rutaId)}</Link> : codigoRuta(l.rutaId)}
+      {` · ${l.placa}`}
+    </td>
     <td className={comun.mono}>{fechaCorta(l.fechaRuta)}</td>
     <td className={`${comun.mono} ${comun.derecha}`}>{moneda(l.bruto)}</td>
     <td className={`${comun.mono} ${comun.derecha}`}>{moneda(l.comision)}</td>
