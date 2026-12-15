@@ -8,8 +8,8 @@ import { limitar } from "./limite.js";
 /** Errores que el frontend no pudo manejar. Abierto (el fallo puede ser en el login): por eso tope por IP, cuerpo chico y sin alertas. */
 export const erroresNavegadorRouter = Router();
 
-// Un mensaje de error puede arrastrar datos del usuario: se tapan los correos y los números largos (cédulas, tarjetas, teléfonos).
-export const limpiar = (texto: string) => texto.replace(/[^\s@]+@[^\s@]+/g, "[correo]").replace(/\d{7,}/g, "[número]");
+// Un mensaje de error puede arrastrar datos del usuario: se tapan las palabras con «@» (correos; sin regex que retroceda) y los números largos (cédulas, tarjetas, teléfonos).
+export const limpiar = (texto: string) => texto.replace(/\S+/g, (palabra) => (palabra.includes("@") ? "[correo]" : palabra)).replace(/\d{7,}/g, "[número]");
 
 const esquema = z.object({
   tipo: z.enum(["render", "error", "promesa"]),
