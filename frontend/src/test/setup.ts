@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, vi } from "vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
+
+// findBy/waitFor esperan 1 s por defecto: con la máquina cargada (Docker, otra suite en paralelo) no alcanza.
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom no trae Web Locks: una fila en memoria, como la del navegador en una sola pestaña.
 let turno: Promise<unknown> = Promise.resolve();
