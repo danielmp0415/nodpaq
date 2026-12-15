@@ -66,6 +66,26 @@ export const listarErroresNavegador = () => api<ErrorNavegadorDTO[]>("/errores-c
 
 export const listarCobros = () => api<FacturaPorCobrarDTO[]>("/cobros");
 
+// Copiado de backend/src/admin/empresas.service.ts.
+export type EstadoEmpresa = "ACTIVO" | "SUSPENDIDA";
+export type EmpresaDTO = {
+  id: number; nombre: string; nombreComercial: string | null; rnc: string; contacto: string | null; correo: string | null;
+  estado: EstadoEmpresa; creadoEn: string; usuarios: number; sucursales: number;
+};
+export type UsuarioEmpresaDTO = {
+  id: number; nombre: string; email: string; telefono: string | null; activo: boolean;
+  /** Lo bloqueó la plataforma: su empresa no puede reactivarlo. */
+  bloqueado: boolean;
+  rol: "ADMIN_CLIENTE" | "CLIENTE"; sucursal: string | null;
+};
+
+export const listarEmpresas = () => api<EmpresaDTO[]>("/admin/empresas");
+export const usuariosDeEmpresa = (id: number) => api<UsuarioEmpresaDTO[]>(`/admin/empresas/${id}/usuarios`);
+export const cambiarEstadoEmpresa = (id: number, estado: EstadoEmpresa) =>
+  api<void>(`/admin/empresas/${id}`, { metodo: "PATCH", cuerpo: { estado } });
+export const activarUsuarioDeEmpresa = (empresaId: number, id: number, activo: boolean) =>
+  api<void>(`/admin/empresas/${empresaId}/usuarios/${id}`, { metodo: "PATCH", cuerpo: { activo } });
+
 export const listarTransportistas = (estado?: EstadoTransportista) =>
   api<TransportistaDTO[]>(`/admin/transportistas${estado ? `?estado=${estado}` : ""}`);
 

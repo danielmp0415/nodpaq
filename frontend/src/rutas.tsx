@@ -36,6 +36,8 @@ import { Terminos } from "./paginas/publico/Terminos";
 import { Aprobaciones } from "./paginas/plataforma/Aprobaciones";
 import { Cobros } from "./paginas/plataforma/Cobros";
 import { Errores } from "./paginas/plataforma/Errores";
+import { DetalleEmpresa } from "./paginas/plataforma/DetalleEmpresa";
+import { Empresas } from "./paginas/plataforma/Empresas";
 import { AprobarTransportista } from "./paginas/plataforma/AprobarTransportista";
 import { Incidencias } from "./paginas/plataforma/Incidencias";
 import { Liquidaciones } from "./paginas/plataforma/Liquidaciones";
@@ -113,6 +115,8 @@ export const rutas: RouteObject[] = [
           { path: "/plataforma", element: <PanelPlataforma /> },
           { path: "/plataforma/aprobaciones", element: <Aprobaciones /> },
           { path: "/plataforma/aprobaciones/:id", element: <AprobarTransportista /> },
+          { path: "/plataforma/empresas", element: <Empresas /> },
+          { path: "/plataforma/empresas/:id", element: <DetalleEmpresa /> },
           { path: "/plataforma/pedidos", element: <Pedidos /> },
           {
             path: "/plataforma/pedidos/:id",

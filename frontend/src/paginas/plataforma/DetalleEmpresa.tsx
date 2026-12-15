@@ -1,0 +1,110 @@
+import { useState } from "react";
+import { Link, useParams } from "react-router";
+import { activarUsuarioDeEmpresa, cambiarEstadoEmpresa, listarEmpresas, usuariosDeEmpresa, type EmpresaDTO, type UsuarioEmpresaDTO } from "../../api/admin";
+import { Boton } from "../../componentes/Boton";
+import { estadoUsuario, Insignia } from "../../componentes/Insignia";
+import { Modal } from "../../componentes/Modal";
+import { useToast } from "../../componentes/Toast";
+import { fechaLarga } from "../../lib/formato";
+import { useDatos } from "../../lib/useDatos";
+import { useEnvio } from "../../lib/useEnvio";
+import { ErrorAlCargar } from "../Errores";
+import comun from "../empresa/Pedidos.module.css";
+import propios from "./Plataforma.module.css";
+
+type Props = { e: EmpresaDTO; recargar: () => void };
+
+function Datos({ e }: { e: EmpresaDTO }) {
+  const filas: [string, string | number][] = [
+    ["Razón social", e.nombre], ["Nombre comercial", e.nombreComercial ?? "—"], ["RNC", e.rnc], ["Persona de contacto", e.contacto ?? "—"],
+    ["Correo", e.correo ?? "—"], ["Sucursales", e.sucursales], ["Registro", fechaLarga(e.creadoEn)],
+  ];
+  return (
+    <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
+      <h2>Datos de la empresa</h2>
+      <dl className={propios.datos}>{filas.map(([r, v]) => <div key={r}><dt>{r}</dt><dd>{v}</dd></div>)}</dl>
+    </section>
+  );
+}
+
+// Suspender pide confirmación; reactivar no (devuelve a cada usuario a como estaba).
+function CambiarEstado({ e, recargar }: Props) {
+  const [confirmar, setConfirmar] = useState(false);
+  const toast = useToast();
+  const suspendida = e.estado === "SUSPENDIDA";
+  const { error, cargando, enviar } = useEnvio(async () => {
+    await cambiarEstadoEmpresa(e.id, suspendida ? "ACTIVO" : "SUSPENDIDA");
+    toast(suspendida ? `${e.nombre} vuelve a tener acceso` : `${e.nombre} quedó suspendida`);
+    setConfirmar(false);
+    recargar();
+  });
+  if (suspendida) return <form onSubmit={enviar}><Boton type="submit" cargando={cargando}>Reactivar empresa</Boton>{error && <p role="alert" className={propios.error}>{error}</p>}</form>;
+  return (
+    <>
+      <Boton type="button" className={propios.peligro} onClick={() => setConfirmar(true)}>Suspender empresa</Boton>
+      <Modal titulo="Suspender empresa" abierto={confirmar} alCerrar={() => setConfirmar(false)}>
+        <form className={propios.formulario} onSubmit={enviar}>
+          <p>{`Ningún usuario de ${e.nombre} podrá entrar hasta que la reactives; quienes estén dentro salen al instante. Sus pedidos en curso siguen.`}</p>
+          {error && <p role="alert" className={propios.error}>{error}</p>}
+          <div className={propios.acciones}>
+            <Boton type="button" variante="secundario" onClick={() => setConfirmar(false)}>Cancelar</Boton>
+            <Boton type="submit" className={propios.peligro} cargando={cargando}>Suspender</Boton>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
+function FilaUsuario({ u, empresaId, recargar }: { u: UsuarioEmpresaDTO; empresaId: number; recargar: () => void }) {
+  const toast = useToast();
+  const estado = u.bloqueado ? { tono: "peligro" as const, texto: "BLOQUEADO" } : estadoUsuario(u.activo);
+  const { cargando, enviar } = useEnvio(async () => {
+    await activarUsuarioDeEmpresa(empresaId, u.id, !u.activo);
+    toast(u.activo ? `${u.nombre} quedó bloqueado; su empresa no puede reactivarlo` : `${u.nombre} puede volver a entrar`);
+    recargar();
+  });
+  return (
+    <tr>
+      <td><strong>{u.nombre}</strong></td>
+      <td>{u.email}</td>
+      <td>{u.rol === "ADMIN_CLIENTE" ? "Administrador" : `Sucursal ${u.sucursal ?? ""}`.trim()}</td>
+      <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
+      <td className={comun.derecha}><form onSubmit={enviar}><Boton type="submit" variante="secundario" cargando={cargando}>{u.activo ? "Bloquear" : "Activar"}</Boton></form></td>
+    </tr>
+  );
+}
+
+function Usuarios({ e, usuarios, recargar }: Props & { usuarios: UsuarioEmpresaDTO[] }) {
+  return (
+    <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
+      <h2>Usuarios</h2>
+      <table className={comun.tabla} aria-label="Usuarios de la empresa">
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
+        <tbody>{usuarios.map((u) => <FilaUsuario key={u.id} u={u} empresaId={e.id} recargar={recargar} />)}</tbody>
+      </table>
+    </section>
+  );
+}
+
+// Sin endpoint de detalle se toma la fila de la lista (como Aprobaciones).
+export function DetalleEmpresa() {
+  const id = Number(useParams().id);
+  const { datos, error, recargar } = useDatos(() => Promise.all([listarEmpresas(), usuariosDeEmpresa(id)]), [id]);
+  if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
+  if (!datos) return <p>Cargando…</p>;
+  const [empresas, usuarios] = datos;
+  const e = empresas.find((x) => x.id === id);
+  if (!e) return <p>Empresa no encontrada</p>;
+  return (
+    <div className={propios.pagina}>
+      <nav className={propios.nota}><Link to="/plataforma/empresas" className={comun.enlace}>Empresas</Link>{` › ${e.nombre}`}</nav>
+      <header className={propios.cabecera}>
+        <div><h1>{e.nombre}</h1>{e.estado === "SUSPENDIDA" && <Insignia tono="peligro" texto="SUSPENDIDA" />}</div>
+        <CambiarEstado e={e} recargar={recargar} />
+      </header>
+      <Datos e={e} />
+      <Usuarios e={e} usuarios={usuarios} recargar={recargar} />
+    </div>
+  );
+}

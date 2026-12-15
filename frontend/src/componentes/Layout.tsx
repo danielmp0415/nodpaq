@@ -38,6 +38,7 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
   ADMIN_PLATAFORMA: [
     { texto: "Panel", a: "/plataforma", icono: LayoutDashboard },
     { texto: "Aprobaciones", a: "/plataforma/aprobaciones", icono: BadgeCheck },
+    { texto: "Empresas", a: "/plataforma/empresas", icono: Building2 },
     { texto: "Pedidos", a: "/plataforma/pedidos", icono: Package },
     { texto: "Rutas", a: "/plataforma/rutas", icono: Route },
     { texto: "Incidencias", a: "/plataforma/incidencias", icono: TriangleAlert },
