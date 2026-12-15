@@ -38,6 +38,9 @@ export async function crearOperador(empresaId: number, d: NuevoOperador) {
 export async function cambiarOperador({ empresaId, id }: Alcance, d: CambioOperador) {
   const actual = await prisma.usuarioCliente.findFirst({ where: { id, empresaId, ...operador } });
   if (!actual) throw new AppError(404, "Usuario no encontrado");
+  if (actual.estado === EstadoUsuario.BLOQUEADO && d.activo !== undefined) {
+    throw new AppError(409, "La plataforma bloqueó a este usuario; solo ella puede reactivarlo");
+  }
   if (d.sucursalId !== undefined) await exigirSucursal(empresaId, d.sucursalId);
   const estado = d.activo === undefined ? undefined : d.activo ? EstadoUsuario.ACTIVO : EstadoUsuario.INACTIVO;
   return prisma.$transaction(async (tx) => {

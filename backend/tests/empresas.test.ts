@@ -8,7 +8,7 @@ vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue
 
 const app = createApp();
 type Empresa = { id: number; nombre: string; estado: string; usuarios: number; sucursales: number };
-type Usuario = { id: number; email: string; activo: boolean; rol: string; sucursal: string | null };
+type Usuario = { id: number; email: string; activo: boolean; bloqueado: boolean; rol: string; sucursal: string | null };
 
 let ap: string;
 let empresa: { id: number; token: string; email: string };
@@ -31,7 +31,7 @@ describe("/admin/empresas", () => {
     const lista = (await get("/admin/empresas").expect(200)).body as Empresa[];
     expect(lista).toEqual([expect.objectContaining({ id: empresa.id, estado: "ACTIVO", usuarios: 1, sucursales: 1 })]);
     const usuarios = (await get(`/admin/empresas/${empresa.id}/usuarios`).expect(200)).body as Usuario[];
-    expect(usuarios).toEqual([expect.objectContaining({ email: empresa.email, activo: true, rol: "ADMIN_CLIENTE", sucursal: "Principal" })]);
+    expect(usuarios).toEqual([expect.objectContaining({ email: empresa.email, activo: true, bloqueado: false, rol: "ADMIN_CLIENTE", sucursal: "Principal" })]);
     expect((await get("/admin/empresas/999999/usuarios")).status).toBe(404);
   });
 
@@ -56,6 +56,19 @@ describe("/admin/empresas", () => {
     await patch(`/admin/empresas/${empresa.id}/usuarios/${u.id}`, { activo: true }).expect(204);
     expect((await login()).status).toBe(200);
     expect((await perfil()).status).toBe(401); // el token de antes de desactivarlo ya no vale
+  });
+
+  it("un usuario de sucursal bloqueado por la plataforma no lo puede reactivar el admin de su empresa", async () => {
+    const op = (await request(app).post("/operadores").set(auth(empresa.token))
+      .send({ nombre: "Rosa", email: "rosa@ozama.do", sucursalId: (await prisma.sucursal.findFirstOrThrow({ where: { empresaId: empresa.id } })).id }).expect(201)).body as { id: number };
+    await patch(`/admin/empresas/${empresa.id}/usuarios/${op.id}`, { activo: false }).expect(204);
+    const usuarios = (await get(`/admin/empresas/${empresa.id}/usuarios`)).body as Usuario[];
+    expect(usuarios.find((u) => u.id === op.id)).toMatchObject({ activo: false, bloqueado: true });
+    const r = await patch(`/operadores/${op.id}`, { activo: true }, empresa.token);
+    expect(r.status).toBe(409);
+    expect((await prisma.usuarioCliente.findUniqueOrThrow({ where: { id: op.id } })).estado).toBe("BLOQUEADO");
+    await patch(`/admin/empresas/${empresa.id}/usuarios/${op.id}`, { activo: true }).expect(204);
+    expect((await prisma.usuarioCliente.findUniqueOrThrow({ where: { id: op.id } })).estado).toBe("ACTIVO");
   });
 
   it("valida: usuario de otra empresa → 404, estado o cuerpo inválido → 400; solo la plataforma → 403", async () => {

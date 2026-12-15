@@ -135,7 +135,7 @@ Cuenta de una persona de una empresa: administrador de la empresa u operador de 
 | `telefono_cliente` | VARCHAR(15) | Sí |  |  | Teléfono |
 | `usuario_cliente` | VARCHAR(50) | No |  | UQ | Usuario |
 | `clave_cliente` | VARCHAR(255) | No |  |  | Hash bcrypt de la contraseña |
-| `estado_usuario_cliente` | VARCHAR(20) | No |  |  | ACTIVO o INACTIVO |
+| `estado_usuario_cliente` | VARCHAR(20) | No |  |  | ACTIVO, INACTIVO (lo desactivó su empresa) o BLOQUEADO (lo bloqueó la plataforma; solo ella lo quita) |
 | `dos_pasos_activo_usuario_cliente` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
 | `version_sesion_usuario_cliente` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
 

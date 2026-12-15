@@ -48,7 +48,8 @@ export const EstadoFactura = {
 
 export const EstadoSucursal = { ACTIVA: "ACTIVA" } as const;
 
-export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO" } as const;
+// BLOQUEADO: lo puso la plataforma y solo ella lo quita (el admin de la empresa no puede reactivarlo).
+export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO", BLOQUEADO: "BLOQUEADO" } as const;
 /** Empresa cliente. Suspendida, sus usuarios no entran (cuentan como INACTIVO) pero conservan su estado propio. */
 export const EstadoEmpresa = { ACTIVO: "ACTIVO", SUSPENDIDA: "SUSPENDIDA" } as const;
 export type EstadoEmpresa = (typeof EstadoEmpresa)[keyof typeof EstadoEmpresa];

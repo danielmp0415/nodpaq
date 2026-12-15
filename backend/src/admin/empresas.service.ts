@@ -28,7 +28,7 @@ export async function usuariosDeEmpresa(empresaId: number) {
     select: { id: true, nombre: true, correo: true, telefono: true, estado: true, tipoUsuario: { select: { nombre: true } }, sucursal: { select: { nombre: true } } },
   });
   return filas.map((u) => ({
-    id: u.id, nombre: u.nombre, email: u.correo, telefono: u.telefono, activo: u.estado === EstadoUsuario.ACTIVO,
+    id: u.id, nombre: u.nombre, email: u.correo, telefono: u.telefono, activo: u.estado === EstadoUsuario.ACTIVO, bloqueado: u.estado === EstadoUsuario.BLOQUEADO,
     rol: u.tipoUsuario.nombre === "Cliente Administrador" ? ("ADMIN_CLIENTE" as const) : ("CLIENTE" as const), sucursal: u.sucursal?.nombre ?? null,
   }));
 }
@@ -40,12 +40,13 @@ export async function cambiarEstadoEmpresa(id: number, estado: EstadoEmpresa): P
   await prisma.empresa.update({ where: { id }, data: { estado } });
 }
 
-/** AP: activa o desactiva un usuario de empresa. Al desactivarlo se invalidan sus sesiones (si lo reactivan, no vuelven). */
+/** AP: bloquea o activa un usuario de empresa. Bloqueado, su empresa no puede reactivarlo; al bloquearlo se invalidan sus
+ *  sesiones (si luego lo activan, los tokens viejos no vuelven a valer). */
 export async function activarUsuarioDeEmpresa({ empresaId, id }: { empresaId: number; id: number }, activo: boolean): Promise<void> {
   const u = await prisma.usuarioCliente.findFirst({ where: { id, empresaId }, select: { id: true } });
   if (!u) throw new AppError(404, "Usuario no encontrado");
   await prisma.$transaction(async (tx) => {
-    await tx.usuarioCliente.update({ where: { id }, data: { estado: activo ? EstadoUsuario.ACTIVO : EstadoUsuario.INACTIVO } });
+    await tx.usuarioCliente.update({ where: { id }, data: { estado: activo ? EstadoUsuario.ACTIVO : EstadoUsuario.BLOQUEADO } });
     if (!activo) await revocarSesiones({ tabla: "cliente", id }, tx);
   });
 }
