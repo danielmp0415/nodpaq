@@ -26,7 +26,7 @@ const panel: PanelPlataformaDTO = {
   pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionPromedio: 0.76,
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
   rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500, transferenciasFallidas: 3, montoFallido: 7300,
-  erroresNavegador: 4, ultimoErrorNavegador: { mensaje: "Cannot read properties of undefined", ruta: "/empresa/pedidos/7" },
+  erroresNavegador: 4, ultimoErrorNavegador: { ruta: "/empresa/pedidos/7" },
   comisionMes: 31250, porPagarTransportistas: 87000, porCobrar: 64300, cobrosRechazados: 1, montoRechazado: 5900,
   rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
 };
@@ -50,7 +50,7 @@ describe("Panel de plataforma", () => {
     expect(screen.getByRole("link", { name: "Ver fallidas" }).getAttribute("href")).toBe("/plataforma/liquidaciones?vista=fallidas");
     expect(screen.getByText("1 cobro rechazado")).toBeTruthy();
     expect(screen.getByText("4 errores en el navegador en las últimas 24 h")).toBeTruthy();
-    expect(screen.getByText("El último, en /empresa/pedidos/7: Cannot read properties of undefined")).toBeTruthy();
+    expect(screen.getByText("El último, en /empresa/pedidos/7.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ver errores" }).getAttribute("href")).toBe("/plataforma/errores");
     expect(screen.getByText("RD$ 5,900.00 que los clientes aún no pagan.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Revisar cobros" }).getAttribute("href")).toBe("/plataforma/cobros");

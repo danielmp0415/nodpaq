@@ -203,7 +203,7 @@ describe("GET /panel/plataforma", () => {
       ocupacionPromedio: 0.65, // (7000 + 6000) / 2 de 10000 kg; el volumen pesa menos
       transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
       incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90, transferenciasFallidas: 1, montoFallido: 90,
-      erroresNavegador: 1, ultimoErrorNavegador: { mensaje: "reciente", ruta: "/empresa" },
+      erroresNavegador: 1, ultimoErrorNavegador: { ruta: "/empresa" },
       comisionMes: 20, porPagarTransportistas: 90, porCobrar, cobrosRechazados: 1, montoRechazado: facturas[0].total.toNumber(),
     });
     expect(body.rutasConIncidencia.sort()).toEqual([p1.rutaId, p2.rutaId].sort());

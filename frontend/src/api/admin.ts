@@ -23,7 +23,8 @@ export type PanelPlataformaDTO = {
   montoFallido: number;
   /** Errores del navegador de las últimas 24 h y el más reciente. */
   erroresNavegador: number;
-  ultimoErrorNavegador: { mensaje: string; ruta: string } | null;
+  /** Solo la página: el texto lo manda el navegador sin verificar y no va al panel. */
+  ultimoErrorNavegador: { ruta: string } | null;
   /** Comisión de las rutas que salieron este mes. */
   comisionMes: number;
   /** Neto de las liquidaciones pendientes. */

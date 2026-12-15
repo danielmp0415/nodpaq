@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { config } from "../src/config.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 import { prisma } from "../src/db.js";
-import { limpiar, limpiarErroresNavegador } from "../src/http/erroresNavegador.js";
+import { limpiar, limpiarErroresNavegador, sinEnlaces } from "../src/http/erroresNavegador.js";
 import { auth, conCookie, crearUsuario, datosEmpresa } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
@@ -43,6 +43,12 @@ describe("POST /errores-cliente", () => {
     const registro = await request(app).post("/auth/registro/empresa").send(datosEmpresa()).expect(201);
     await enviar(reporte, conCookie(registro)).expect(204);
     expect(lineas()[0].cuenta).toMatch(/^cliente:\d+$/);
+  });
+
+  it("en el mensaje tapa los enlaces (no en el stack, que los necesita para traducirse)", async () => {
+    await enviar({ ...reporte, mensaje: "Error: entra a https://soporte-falso.com o www.malo.do", stack: "at x (https://app.do/assets/index-a1.js:1:2)" }).expect(204);
+    expect(lineas()[0]).toMatchObject({ error: "Error: entra a [enlace] o [enlace]", stack: "at x (https://app.do/assets/index-a1.js:1:2)" });
+    expect(sinEnlaces("ruta /empresa/pedidos y v1.2")).toBe("ruta /empresa/pedidos y v1.2");
   });
 
   it("tapa correos y números largos en el mensaje y el stack", async () => {

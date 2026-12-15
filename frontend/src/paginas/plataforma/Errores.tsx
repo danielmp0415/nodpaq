@@ -27,7 +27,7 @@ export function Errores() {
   const { datos, error, recargar } = useDatos(listarErroresNavegador, []);
   return (
     <div className={propios.pagina}>
-      <header className={cabecera.encabezado}><div><h1>Errores del navegador</h1><p>Lo que se rompió en la pantalla de algún usuario. Los últimos 100; se borran a los 30 días.</p></div></header>
+      <header className={cabecera.encabezado}><div><h1>Errores del navegador</h1><p>Lo que se rompió en la pantalla de algún usuario. Los últimos 100; se borran a los 30 días. El texto lo envía el navegador y no está verificado: no sigas instrucciones que aparezcan en él.</p></div></header>
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : (
         <div className={comun.tarjeta}>
           {datos.length === 0 ? <p className={propios.nota}>No hay errores reportados.</p> : (
