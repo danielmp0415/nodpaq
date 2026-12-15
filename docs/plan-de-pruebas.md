@@ -125,6 +125,7 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-07.1 | `rutas.test.ts`, `progreso.test.ts` | `paginas/conductor/RutaDeHoy.test.tsx`, `paginas/conductor/MisRutas.test.tsx` | E2E-11, E2E-35 |
 | RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx` | E2E-11, E2E-12 |
 | RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` | E2E-13 |
+| RF-07.5 | `seguimiento.test.ts` | `paginas/conductor/AvisoUbicacion.test.tsx`, `lib/usePosicionCamion.test.tsx`, `componentes/MapaRuta.test.tsx`, `paginas/empresa/DetallePedido.test.tsx`, `paginas/transportista/Rutas.test.tsx` | E2E-45 |
 | RF-08.1 | `aprobacion.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-03, E2E-28 |
 | RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-19, E2E-36 |
 | RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` | E2E-14 |
@@ -211,6 +212,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-42 | Cliente | Entrar, recargar la página y cerrar sesión, mirando `document.cookie` y `localStorage` | Ningún token a la vista; la recarga conserva la sesión; cerrar sesión borra la cookie | RF-01.3, RNF-01 | Alta | Pasa |
 | E2E-43 | Admin transportista | Entrar con 2FA marcando «Recordar este dispositivo», cerrar sesión y volver a entrar | El código se pide una sola vez; cerrar sesión no olvida el dispositivo | RF-01.6 | Media | Pasa |
 | E2E-44 | Conductor (teléfono) | Cerrar sesión sin señal y recuperarla; volver a entrar con un cierre pendiente | Sale al instante; el cierre se completa al volver la señal y no borra la sesión nueva | RF-01.3, RNF-07 | Alta | Pasa |
+| E2E-45 | Conductor (teléfono) y cliente | Con la ruta en curso y una ubicación simulada (geolocation y setGeolocation), abrir la ruta del día; el cliente abre el plan de su pedido y el camión avanza | El conductor ve que comparte su ubicación; el cliente ve «Camión: última ubicación hace N s»; la API devuelve la posición nueva | RF-07.5 | Media | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 

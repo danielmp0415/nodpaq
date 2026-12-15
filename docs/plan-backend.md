@@ -138,11 +138,14 @@ Abreviaturas de rol: `AP` = ADMIN_PLATAFORMA, `AT` = ADMIN_TRANSPORTISTA, `CO` =
 | PATCH | `/camiones/:placa` | AT | mismos campos opcionales salvo la placa (404 si es ajeno) |
 | GET | `/conductores` | AT | `{id, nombre, cedula, licencia, usuario: {email, telefono} \| null, rutaActual: {id, placa, fechaSalida, estadoOperativo} \| null}[]` (`rutaActual` = la de hoy o la próxima) |
 | PATCH | `/rutas/:id` | AT | `{conductorId}` → `RutaDTO` (404 conductor o ruta ajenos; 409 si la ruta ya está `EN_CURSO`/`COMPLETADA` o el conductor tiene otra ruta ese día) |
+| PUT | `/rutas/:id/posicion` | CO | `{lat, lng}` (−90…90, −180…180) → 204; guarda la última posición de la ruta (Tarea 18). 404 si la ruta no es suya; 409 si no está `EN_CURSO`; 429 desde el 9.º envío del minuto |
+| GET | `/rutas/:id/posicion` | AT, AP | `{lat, lng, actualizada} \| null` (null si la ruta no está `EN_CURSO` o aún no hay posición); 404 ruta ajena |
 | GET | `/rutas` | AT, CO, AP | `RutaDTO[]` — AT: su flota; CO: las que tienen su `conductorId`, sin `costoPorKm`/`costoTotal`; AP: todas. `?fecha=YYYY-MM-DD` filtra ("Ruta de hoy") |
 | POST | `/pedidos` | AC, CL | `{origen:{direccion,provincia,lat,lng}, destino:{…}, volumenM3, pesoKg, bultos, fechaRecogida, descripcion?}` → 201 `{pedido: PedidoDTO, evaluacion: Evaluacion}`. La sucursal es la del usuario |
 | GET | `/pedidos` | AC, CL, AP | `PedidoDTO[]` dentro de su alcance (más reciente primero); `?sucursalId=` para AC y AP |
 | GET | `/pedidos/:id` | AC, CL, AP | `PedidoDTO` |
 | GET | `/pedidos/:id/ruta` | AC, CL, AP | `{rutaId, estado, distanciaTotalKm, paradas[], ocupacion}` para el mapa y el camión |
+| GET | `/pedidos/:id/posicion` | AC, CL, AP | `{lat, lng, actualizada} \| null`: solo con la ruta `EN_CURSO` y el pedido sin entregar ni cancelar (Tarea 18); 404 pedido ajeno |
 | GET | `/pedidos/:id/factura` | AC, CL, AP | `FacturaDTO` (409 si la ruta no ha cerrado) |
 | GET | `/pedidos/:id/foto-entrega` | AC, CL, AP | la imagen (`image/jpeg` o `image/png`); 404 si no hay |
 | POST | `/pedidos/:id/recogida` | CO | → 204; pedido `EN_TRANSITO`; 409 si la ruta no está cerrada o ya se recogió |
@@ -1064,6 +1067,21 @@ Los datos ya están en `db/init/02_plataforma_logistica_seed.sql` (corregidos y 
 
 ---
 
+### Task 18: Seguimiento del camión: última ubicación conocida (RF-07.5)
+
+**Files:**
+- Create: `db/cambios/2026-12-14-posicion-ruta.sql`, `src/ruteo/seguimiento.ts`, `tests/seguimiento.test.ts`
+- Modify: `db/init/01_plataforma_logistica_3FN.sql` y `prisma/schema.prisma` (tabla `posicion_ruta`), `src/ruteo/rutas.routes.ts`, `src/core/pedidos/pedidos.routes.ts`, `src/ruteo/rutas.consultas.ts`, `src/core/pedidos/cancelacion.service.ts`, `src/ruteo/reasignacion.service.ts`
+
+**Interfaces:**
+- Consumes: `filtroPedidos`, `rutasVisibles` (alcance); `limitar` (`http/limite.ts`).
+- Produces: `PUT /rutas/:id/posicion`, `GET /rutas/:id/posicion`, `GET /pedidos/:id/posicion` (ver el contrato); `olvidarPosicion(tx, rutaId)`, que borra la fila al completar o cancelar la ruta y al reasignarla a otro camión. Una fila por ruta (upsert), sin historial; la hora es la del servidor al recibirla. Las coordenadas no van a ningún log (la línea de la petición lleva la ruta con `:id`, sin cuerpo).
+
+- [x] **Pruebas** (`tests/seguimiento.test.ts`): guarda solo la última; 409 fuera de `EN_CURSO`; 404 conductor de otra ruta; 403 otros roles; 400 coordenadas inválidas; 429 en el 9.º envío; se borra al completar; el cliente la ve hasta que se entrega su pedido (también antes de su recogida), pedido ajeno 404, null antes de salir; plataforma y transportista dueño la ven, otro transportista 404; la hora vieja se devuelve tal cual; los logs no llevan coordenadas.
+- [x] **Commit** — `feat(backend): última ubicación conocida del camión de una ruta en curso`
+
+---
+
 ## Fuera de este plan (deliberado)
 
 Lo que muestra Figma y **no** se implementa (el frontend lo omite de las pantallas):
@@ -1073,6 +1091,7 @@ Lo que muestra Figma y **no** se implementa (el frontend lo omite de las pantall
 - 16 Ganancias y liquidaciones; CA5 Facturación; A7 Configuración (tarifas, correos, seguridad: se usan variables de entorno); comisión de la plataforma y "Actividad reciente" (A1).
 - A3: la lista de revisión (RNC en la DGII, seguro, matrícula, licencia) y los documentos PDF de camiones; se aprueba o rechaza mirando los datos y los camiones.
 - 13b: ventana horaria de entrega y contacto de quien recibe en destino (se muestra el contacto de la sucursal); "Cómo llegar" abre Google Maps con la dirección (enlace, sin integración).
+- Rastreo continuo del camión (app nativa en segundo plano, WebSockets/SSE, historial, llegada estimada en vivo): trabajo futuro; ver `docs/descripcion-sistema.md`. La Tarea 18 solo guarda la última ubicación.
 - A6: ubicación GPS de la incidencia. CA3: encargado y estado BORRADOR de sucursal.
 - De seguridad: app autenticadora y códigos de respaldo (el segundo paso es solo por correo), sesiones activas, actividad de la cuenta, privacidad y eliminar cuenta.
 - Preferencias de notificación, exportar CSV, recibo en PDF y logo de la empresa.

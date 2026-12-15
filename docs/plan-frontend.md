@@ -633,3 +633,18 @@ Requiere todo el backend y la semilla (plan-backend, Tarea 17). No hay código n
   12. Borrar la cookie `sesion_5173` a mano (DevTools → Application → Cookies) → la siguiente acción lleva al login con el aviso de sesión expirada.
 - [ ] **Step 3: Corregir** las diferencias (en el lado que no cumpla el Contrato de API) y volver a correr `npm test` en ambos proyectos → PASS.
 - [ ] **Step 4: Commit** — `git commit -m "test: verificación de punta a punta de la demo"`
+
+---
+
+### Task 14: Seguimiento del camión: última ubicación conocida (RF-07.5)
+
+Consume `PUT /rutas/:id/posicion`, `GET /rutas/:id/posicion` y `GET /pedidos/:id/posicion` (plan-backend, Tarea 18). Sin dependencias nuevas ni WebSockets.
+
+**Files:**
+- Create: `src/api/seguimiento.ts`, `src/lib/useCompartirUbicacion.ts`, `src/lib/usePosicionCamion.ts`, `src/lib/ubicacionCamion.ts`, `src/paginas/conductor/AvisoUbicacion.tsx` y sus pruebas
+- Modify: `src/componentes/MapaRuta.tsx` (prop opcional `camion`), `src/paginas/conductor/RutaDeHoy.tsx`, `src/paginas/empresa/PlanDeRuta.tsx` (quita «sin seguimiento en vivo»), `src/paginas/transportista/DetalleRuta.tsx`, `src/paginas/publico/Privacidad.tsx`
+
+- Conductor: con la ruta `EN_CURSO`, `watchPosition` guarda la última lectura y cada 10 s se envía; Screen Wake Lock mientras la app está abierta (se vuelve a pedir al mostrarse). Aviso `role="status"`: compartiendo / sin permiso / sin señal; nunca bloquea recogidas ni entregas y no se encola. Se detiene al salir de la pantalla o al terminar la ruta.
+- Cliente (plan de ruta, hasta que su pedido se entrega), transportista y plataforma (detalle de ruta): consulta cada 10 s, se pausa con `visibilitychange` y consulta al volver. Texto «Camión: última ubicación hace 8 s»; pasados 2 min añade «· puede haber cambiado». Marcador del camión en el mapa, sin redibujar la ruta.
+- [x] **Pruebas**: envío cada 10 s, sin lectura no envía, se detiene al salir y al terminar la ruta, sin permiso, sin geolocalización, sin señal, Wake Lock; consulta cada 10 s, pausa con la pestaña oculta, fallo conserva la última; textos de la hora; marcador en el mapa; plan de ruta y detalle de ruta por rol. E2E-45 con ubicación simulada en Playwright.
+- [x] **Commit** — `feat(frontend): el conductor comparte su ubicación y el cliente ve la última conocida del camión`

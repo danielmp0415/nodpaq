@@ -4,7 +4,7 @@ Base de datos PostgreSQL de la plataforma, en tercera forma normal. Generado el 
 creada por [`db/init/01_plataforma_logistica_3FN.sql`](../db/init/01_plataforma_logistica_3FN.sql) más los cambios de
 [`db/cambios/`](../db/cambios/). Si el esquema cambia, este documento se actualiza en el mismo PR.
 
-**24 tablas y 222 columnas.** Convenciones: cada columna lleva el nombre de su tabla como sufijo; los
+**25 tablas y 226 columnas.** Convenciones: cada columna lleva el nombre de su tabla como sufijo; los
 identificadores son enteros autoincrementales salvo `vehiculo` (placa) y `parada` (clave compuesta); los montos van en pesos
 dominicanos (RD$) y las fechas en hora local de Santo Domingo. Llaves: **PK** primaria, **FK** foránea, **UQ** valor único.
 
@@ -227,6 +227,18 @@ Viaje de un camión con un conductor en una fecha. Agrupa los pedidos consolidad
 | `distancia_km_ruta` | DECIMAL(10,2) | Sí |  |  | Distancia total del recorrido, en km |
 | `costo_total_ruta` | DECIMAL(12,2) | No | 0 |  | Distancia × costo por km del camión (RD$) |
 | `estado_ruta` | VARCHAR(20) | No |  |  | ABIERTA (consolidando), PROGRAMADA, EN_CURSO, COMPLETADA o CANCELADA |
+
+### `posicion_ruta`
+
+Última ubicación conocida del camión de una ruta en curso (RF-07.5). Una fila por ruta, sin historial: cada envío del
+teléfono del conductor la reemplaza y se borra al completar o cancelar la ruta, o al pasarla a otro camión.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_ruta_posicion` | INTEGER | No |  | PK, FK → ruta | Ruta del camión; al borrar la ruta se borra la posición |
+| `latitud_posicion` | DECIMAL(9,6) | No |  |  | Latitud (−90 a 90) |
+| `longitud_posicion` | DECIMAL(9,6) | No |  |  | Longitud (−180 a 180) |
+| `fecha_posicion` | TIMESTAMP | No |  |  | Cuándo la recibió el servidor; el cliente ve «hace N s» |
 
 ### `solicitud`
 
