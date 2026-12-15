@@ -24,6 +24,7 @@ export const EstadoTransportista = {
   PENDIENTE: "PENDIENTE",
   APROBADO: "APROBADO",
   RECHAZADO: "RECHAZADO",
+  SUSPENDIDO: "SUSPENDIDO", // lo suspendió la plataforma: sin rutas nuevas y sus usuarios no entran; reactivado vuelve a APROBADO
 } as const;
 export type EstadoTransportista = (typeof EstadoTransportista)[keyof typeof EstadoTransportista];
 
@@ -54,6 +55,8 @@ export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO", BLOQUEADO
 export const EstadoEmpresa = { ACTIVO: "ACTIVO", SUSPENDIDA: "SUSPENDIDA" } as const;
 export type EstadoEmpresa = (typeof EstadoEmpresa)[keyof typeof EstadoEmpresa];
 
-/** Estado con el que entra un usuario de empresa: el suyo, salvo que su empresa esté suspendida. */
-export const estadoEfectivo = (u: { estado: string; empresa: { estado: string } }) =>
-  u.empresa.estado === EstadoEmpresa.SUSPENDIDA ? EstadoUsuario.INACTIVO : u.estado;
+const SUSPENDIDAS: string[] = [EstadoEmpresa.SUSPENDIDA, EstadoTransportista.SUSPENDIDO];
+
+/** Estado con el que entra un usuario: el suyo, salvo que su organización (empresa o transportista) esté suspendida. */
+export const estadoEfectivo = (u: { estado: string }, organizacion: { estado: string }) =>
+  SUSPENDIDAS.includes(organizacion.estado) ? EstadoUsuario.INACTIVO : u.estado;

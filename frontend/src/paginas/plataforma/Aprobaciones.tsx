@@ -15,6 +15,7 @@ const PESTANAS: { estado: EstadoTransportista; texto: string }[] = [
   { estado: "PENDIENTE", texto: "Pendientes" },
   { estado: "APROBADO", texto: "Aprobados" },
   { estado: "RECHAZADO", texto: "Rechazados" },
+  { estado: "SUSPENDIDO", texto: "Suspendidos" },
 ];
 
 const Fila = ({ t }: { t: TransportistaDTO }) => (
@@ -48,7 +49,7 @@ export function Aprobaciones() {
   const deEstado = (e: EstadoTransportista) => (datos ?? []).filter((t) => t.estado === e && contiene([t.razonSocial, t.rnc, t.contacto], busqueda));
   return (
     <div className={propios.pagina}>
-      <header className={cabecera.encabezado}><div><h1>Aprobaciones</h1><p>Transportistas que se registraron y esperan tu revisión.</p></div></header>
+      <header className={cabecera.encabezado}><div><h1>Aprobaciones</h1><p>Transportistas que se registraron y esperan tu revisión. Desde el detalle de uno aprobado lo puedes suspender.</p></div></header>
       <Campo etiqueta="Buscar transportista" placeholder="Nombre, RNC o contacto" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       <FiltroEstado rotulo="Estado de la solicitud" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <div className={comun.tarjeta}><Tabla lista={deEstado(estado)} /></div>}

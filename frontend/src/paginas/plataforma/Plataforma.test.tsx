@@ -205,6 +205,33 @@ describe("Aprobaciones", () => {
     expect(screen.getByRole("button", { name: "Rechazados (0)" }).getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("un aprobado se suspende tras confirmar; si tiene rutas sin completar se muestra el motivo", async () => {
+    const aprobado = { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] } };
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: {
+      ...aprobado, "PATCH /admin/transportistas/7/suspension": { status: 409, cuerpo: { error: "Tiene rutas sin completar; espera a que terminen o reasígnalas antes de suspenderlo" } },
+    } });
+    expect(await screen.findByText("Cuenta aprobada")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Suspender" }));
+    const modal = within(screen.getByRole("dialog", { name: "Suspender transportista" }));
+    expect(modal.getByText(/liquidaciones pendientes se le siguen pagando/)).toBeTruthy();
+    await userEvent.click(modal.getByRole("button", { name: "Suspender" }));
+    expect(await modal.findByText(/Tiene rutas sin completar/)).toBeTruthy();
+    expect(cuerpos(fetchMock, "/admin/transportistas/7/suspension")).toEqual([{ suspendido: true }]);
+  });
+
+  it("un suspendido se reactiva sin confirmación y aparece en la pestaña Suspendidos", async () => {
+    const lista = { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "SUSPENDIDO" })] } };
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { ...lista, "PATCH /admin/transportistas/7/suspension": { status: 204 } } });
+    expect(await screen.findByText("Cuenta suspendida")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Reactivar" }));
+    await waitFor(() => expect(cuerpos(fetchMock, "/admin/transportistas/7/suspension")).toEqual([{ suspendido: false }]));
+    expect(await screen.findByText("Transportes del Cibao fue reactivado")).toBeTruthy();
+    cleanup();
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api: lista });
+    await userEvent.click(await screen.findByRole("button", { name: "Suspendidos (1)" }));
+    expect(screen.getByText("Transportes del Cibao")).toBeTruthy();
+  });
+
   it("A3: Aprobar llama a PATCH con APROBADO y vuelve a la lista", async () => {
     const { router, fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { ...api, "PATCH /admin/transportistas/7": { status: 204 } } });
     await userEvent.click(await screen.findByRole("button", { name: "Aprobar cuenta" }));

@@ -58,7 +58,7 @@ export const registrarSeguridad = (evento: EventoSeguridad, datos: Record<string
 type EventoNegocio =
   | "sesion_iniciada" | "sesion_cerrada" | "cuenta_registrada" | "clave_cambiada" | "clave_restablecida" | "dos_pasos_cambiado"
   | "cuenta_bancaria_cambiada" | "operador_creado" | "operador_cambiado" | "transportista_revisado" | "tarjeta_registrada"
-  | "tarjeta_eliminada" | "pedido_cancelado" | "factura_cobrada" | "liquidaciones_pagadas" | "empresa_cambiada" | "usuario_cambiado";
+  | "tarjeta_eliminada" | "pedido_cancelado" | "factura_cobrada" | "liquidaciones_pagadas" | "empresa_cambiada" | "usuario_cambiado" | "transportista_suspendido";
 
 /** Acción de valor que salió bien (OWASP A09: también se registran los éxitos). Mismas reglas: sin correos, claves ni datos de tarjeta. */
 export const registrarEvento = (evento: EventoNegocio, datos: Record<string, unknown> = {}) =>

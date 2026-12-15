@@ -35,9 +35,12 @@ export async function estadoSesion({ tabla, id }: UsuarioRef): Promise<{ estado:
   const args = { where: { id }, select: { estado: true, versionSesion: true } };
   if (tabla === "cliente") {
     const c = await prisma.usuarioCliente.findUnique({ where: { id }, select: { ...args.select, empresa: { select: { estado: true } } } });
-    return c && { estado: estadoEfectivo(c), versionSesion: c.versionSesion };
+    return c && { estado: estadoEfectivo(c, c.empresa), versionSesion: c.versionSesion };
   }
-  if (tabla === "transportista") return prisma.usuarioTransportista.findUnique(args);
+  if (tabla === "transportista") {
+    const t = await prisma.usuarioTransportista.findUnique({ where: { id }, select: { ...args.select, transportista: { select: { estado: true } } } });
+    return t && { estado: estadoEfectivo(t, t.transportista), versionSesion: t.versionSesion };
+  }
   return prisma.usuarioAdmin.findUnique(args);
 }
 

@@ -37,7 +37,7 @@ export type PanelPlataformaDTO = {
   rutasDeHoy: RutaDTO[];
 };
 
-export type EstadoTransportista = "PENDIENTE" | "APROBADO" | "RECHAZADO";
+export type EstadoTransportista = "PENDIENTE" | "APROBADO" | "RECHAZADO" | "SUSPENDIDO";
 
 export type TransportistaDTO = {
   id: number; razonSocial: string; rnc: string; contacto: string; correo: string; provincia: string; direccion: string;
@@ -91,6 +91,9 @@ export const listarTransportistas = (estado?: EstadoTransportista) =>
 
 export const revisarTransportista = (id: number, estado: "APROBADO" | "RECHAZADO") =>
   api<void>(`/admin/transportistas/${id}`, { metodo: "PATCH", cuerpo: { estado } });
+
+export const suspenderTransportista = (id: number, suspendido: boolean) =>
+  api<void>(`/admin/transportistas/${id}/suspension`, { metodo: "PATCH", cuerpo: { suspendido } });
 
 export const camionesParaReasignar = (incidenciaId: number) => api<CamionOpcion[]>(`/incidencias/${incidenciaId}/camiones`);
 

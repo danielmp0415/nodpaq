@@ -101,3 +101,56 @@ describe("aprobación de transportistas", () => {
     expect((await revisarEn(prod)(ap, transportistaId, { estado: "APROBADO" })).status).toBe(204);
   });
 });
+
+describe("suspensión de transportistas", () => {
+  const suspender = (token: string, id: number, suspendido: boolean) =>
+    request(app).patch(`/admin/transportistas/${id}/suspension`).set(auth(token)).send({ suspendido });
+
+  async function aprobadoConCamion() {
+    const t = await crearTransportista(app);
+    await crearCamion(app, t.token);
+    const conductor = await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId });
+    const { token: ap } = await crearUsuario("ADMIN_PLATAFORMA", {});
+    return { ...t, conductor: conductor.token, ap };
+  }
+
+  it("suspendido: sus camiones no reciben rutas y sus usuarios quedan fuera; reactivado vuelve todo", async () => {
+    const { token: at, transportistaId, conductor, ap } = await aprobadoConCamion();
+    expect((await request(app).get("/perfil").set(auth(at))).status).toBe(200);
+    expect((await suspender(ap, transportistaId, true)).status).toBe(204);
+    expect(vi.mocked(enviarCorreo).mock.lastCall![0].asunto).toBe("Tu cuenta de transportista fue suspendida");
+    expect((await request(app).get("/perfil").set(auth(at))).status).toBe(401);
+    expect((await request(app).get("/perfil").set(auth(conductor))).status).toBe(401);
+    const lista = await request(app).get("/admin/transportistas?estado=SUSPENDIDO").set(auth(ap));
+    expect(lista.body).toEqual([expect.objectContaining({ id: transportistaId, estado: "SUSPENDIDO" })]);
+    const cliente = await crearEmpresa(app);
+    const post = () => request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
+    expect((await post()).status).toBe(409);
+
+    expect((await suspender(ap, transportistaId, false)).status).toBe(204);
+    expect(vi.mocked(enviarCorreo).mock.lastCall![0].asunto).toBe("Tu cuenta de transportista fue reactivada");
+    expect((await request(app).get("/perfil").set(auth(at))).status).toBe(200);
+    expect((await post()).status).toBe(201);
+  });
+
+  it("con rutas sin completar no se suspende (409) y sigue aprobado", async () => {
+    const { transportistaId, ap } = await aprobadoConCamion();
+    const cliente = await crearEmpresa(app);
+    expect((await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido())).status).toBe(201);
+    const r = await suspender(ap, transportistaId, true);
+    expect(r.status).toBe(409);
+    expect((r.body as { error: string }).error).toMatch(/rutas sin completar/);
+    expect((await prisma.transportista.findUniqueOrThrow({ where: { id: transportistaId } })).estado).toBe("APROBADO");
+  });
+
+  it("solo se suspende un aprobado y solo se reactiva un suspendido; 404, 400 y 403", async () => {
+    const { token: at, ap, transportistaId } = await pendiente();
+    expect((await suspender(ap, transportistaId, true)).status).toBe(409);
+    await prisma.transportista.update({ where: { id: transportistaId }, data: { estado: "APROBADO" } });
+    expect((await suspender(ap, transportistaId, false)).status).toBe(409);
+    expect((await suspender(ap, 999_999, true)).status).toBe(404);
+    const malo = await request(app).patch(`/admin/transportistas/${transportistaId}/suspension`).set(auth(ap)).send({ suspendido: "si" });
+    expect(malo.status).toBe(400);
+    expect((await suspender(at, transportistaId, true)).status).toBe(403);
+  });
+});

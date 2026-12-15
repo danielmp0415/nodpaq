@@ -85,7 +85,7 @@ Empresa de transporte que aporta camiones y conductores. Opera solo después de 
 | `tipo_cuenta_transportista` | VARCHAR(10) | Sí |  |  | AHORRO o CORRIENTE |
 | `cuenta_bancaria_transportista` | VARCHAR(30) | Sí |  |  | Número de la cuenta donde recibe las liquidaciones |
 | `titular_cuenta_transportista` | VARCHAR(100) | Sí |  |  | Titular de la cuenta |
-| `estado_transportista` | VARCHAR(20) | No |  |  | PENDIENTE, APROBADO o RECHAZADO (lo decide la plataforma) |
+| `estado_transportista` | VARCHAR(20) | No |  |  | PENDIENTE, APROBADO, RECHAZADO o SUSPENDIDO (lo decide la plataforma). Suspendido no recibe rutas y sus usuarios no entran; reactivado vuelve a APROBADO |
 | `fecha_registro_transportista` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de registro |
 
 ### `conductor`

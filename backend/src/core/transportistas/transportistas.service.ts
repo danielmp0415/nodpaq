@@ -2,7 +2,8 @@ import { prisma } from "../../db.js";
 import { config } from "../../config.js";
 import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
-import { EstadoTransportista } from "../estados.js";
+import { EstadoRuta, EstadoTransportista } from "../estados.js";
+import { serializar } from "../../lib/serializar.js";
 import { registrarError } from "../../lib/registro.js";
 
 export type Revision = typeof EstadoTransportista.APROBADO | typeof EstadoTransportista.RECHAZADO;
@@ -41,8 +42,7 @@ async function destinatarios(id: number): Promise<string[]> {
   return [...new Set([t.correo, ...t.usuarios.map((u) => u.correo)].filter((c): c is string => !!c))];
 }
 
-async function avisar(id: number, estado: Revision): Promise<void> {
-  const contenido = correoDe(estado);
+async function avisar(id: number, contenido: { asunto: string; texto: string }): Promise<void> {
   for (const para of await destinatarios(id)) {
     try {
       await enviarCorreo({ para, ...contenido });
@@ -58,5 +58,30 @@ export async function revisarTransportista(id: number, estado: Revision): Promis
     const existe = await prisma.transportista.count({ where: { id } });
     throw existe ? new AppError(409, "El transportista ya fue revisado") : new AppError(404, "Transportista no encontrado");
   }
-  await avisar(id, estado);
+  await avisar(id, correoDe(estado));
+}
+
+const SIN_COMPLETAR = [EstadoRuta.ABIERTA, EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
+
+const correoSuspension = (suspender: boolean) => suspender
+  ? { asunto: "Tu cuenta de transportista fue suspendida", texto: `Tus camiones no recibirán rutas y tus usuarios no podrán entrar. Las liquidaciones pendientes se te siguen pagando. Para más información escribe a ${config.smtp.from}.` }
+  : { asunto: "Tu cuenta de transportista fue reactivada", texto: "Ya puedes volver a entrar y tus camiones vuelven a recibir rutas." };
+
+/** Por la cola de las consolidaciones: así no se le asigna una ruta entre la comprobación y el cambio. */
+async function cambiarSuspension(id: number, suspender: boolean): Promise<void> {
+  const [desde, hasta] = suspender ? [EstadoTransportista.APROBADO, EstadoTransportista.SUSPENDIDO] : [EstadoTransportista.SUSPENDIDO, EstadoTransportista.APROBADO];
+  const t = await prisma.transportista.findUnique({ where: { id }, select: { estado: true } });
+  if (!t) throw new AppError(404, "Transportista no encontrado");
+  if (t.estado !== desde) throw new AppError(409, suspender ? "Solo se suspende un transportista aprobado" : "El transportista no está suspendido");
+  // Con rutas por hacer, sus conductores no podrían entregarlas: primero se completan o se reasignan.
+  if (suspender && (await prisma.ruta.count({ where: { estado: { in: SIN_COMPLETAR }, camion: { transportistaId: id } } })) > 0) {
+    throw new AppError(409, "Tiene rutas sin completar; espera a que terminen o reasígnalas antes de suspenderlo");
+  }
+  await prisma.transportista.update({ where: { id }, data: { estado: hasta } });
+}
+
+/** AP: suspende (sin rutas nuevas y sin acceso de sus usuarios) o reactiva a un transportista, y le avisa por correo. */
+export async function suspenderTransportista(id: number, suspender: boolean): Promise<void> {
+  await serializar(() => cambiarSuspension(id, suspender));
+  await avisar(id, correoSuspension(suspender));
 }

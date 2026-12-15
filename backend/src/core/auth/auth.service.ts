@@ -42,17 +42,17 @@ async function buscarCuenta(where: { correo: string } | { usuario: string }): Pr
   const include = { tipoUsuario: true };
   const [c, t, a] = await Promise.all([
     prisma.usuarioCliente.findUnique({ where, include: { ...include, empresa: { select: { estado: true } } } }),
-    prisma.usuarioTransportista.findUnique({ where, include }),
+    prisma.usuarioTransportista.findUnique({ where, include: { ...include, transportista: { select: { estado: true } } } }),
     prisma.usuarioAdmin.findUnique({ where, include }),
   ]);
   const nulos = { clienteId: null, sucursalId: null, transportistaId: null, conductorId: null };
   if (c) {
     const sesion = { ...nulos, id: c.id, tabla: "cliente" as const, rol: rolDeTipo(c.tipoUsuario.nombre), version: c.versionSesion, clienteId: c.empresaId, sucursalId: c.sucursalId };
-    return { correo: c.correo, clave: c.clave, estado: estadoEfectivo(c), dosPasos: c.dosPasos, sesion };
+    return { correo: c.correo, clave: c.clave, estado: estadoEfectivo(c, c.empresa), dosPasos: c.dosPasos, sesion };
   }
   if (t) {
     const sesion = { ...nulos, id: t.id, tabla: "transportista" as const, rol: rolDeTipo(t.tipoUsuario.nombre), version: t.versionSesion, transportistaId: t.transportistaId, conductorId: t.conductorId };
-    return { correo: t.correo, clave: t.clave, estado: t.estado, dosPasos: t.dosPasos, sesion };
+    return { correo: t.correo, clave: t.clave, estado: estadoEfectivo(t, t.transportista), dosPasos: t.dosPasos, sesion };
   }
   if (a) return { correo: a.correo, clave: a.clave, estado: a.estado, dosPasos: a.dosPasos, sesion: { ...nulos, id: a.id, tabla: "admin", rol: rolDeTipo(a.tipoUsuario.nombre), version: a.versionSesion } };
   return null;
