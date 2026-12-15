@@ -199,6 +199,7 @@ model Ruta {
   conductor        Conductor    @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_conductor")
   pedidos          Pedido[]
   liquidacion      Liquidacion?
+  posicion         PosicionRuta?
 
   @@index([conductorId], map: "ix_ruta_conductor")
   @@index([estado, fechaSalida], map: "ix_ruta_estado_salida")
@@ -411,4 +412,15 @@ model Codigo {
 
   @@index([proposito, fechaExpiracion], map: "ix_codigo_vigente")
   @@map("codigo_verificacion")
+}
+
+/// Última ubicación conocida del camión mientras la ruta está EN_CURSO; sin historial.
+model PosicionRuta {
+  rutaId Int      @id @map("id_ruta_posicion")
+  lat    Decimal  @map("latitud_posicion") @db.Decimal(9, 6)
+  lng    Decimal  @map("longitud_posicion") @db.Decimal(9, 6)
+  fecha  DateTime @map("fecha_posicion") @db.Timestamp(3)
+  ruta   Ruta     @relation(fields: [rutaId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_posicion_ruta")
+
+  @@map("posicion_ruta")
 }

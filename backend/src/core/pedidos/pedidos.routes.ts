@@ -11,6 +11,7 @@ import { cancelarPedido } from "./cancelacion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
 import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
+import { posicionDelPedido } from "../../ruteo/seguimiento.js";
 import { cotizarPedido, crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
 
 export const pedidosRouter = Router();
@@ -42,6 +43,10 @@ pedidosRouter.get("/:id", lectores, async (req, res) => {
 
 pedidosRouter.get("/:id/ruta", lectores, async (req, res) => {
   res.json(await planDelPedido(req.usuario, parametros.parse(req.params).id));
+});
+
+pedidosRouter.get("/:id/posicion", lectores, async (req, res) => {
+  res.json(await posicionDelPedido(req.usuario, parametros.parse(req.params).id));
 });
 
 pedidosRouter.get("/:id/factura", lectores, async (req, res) => {

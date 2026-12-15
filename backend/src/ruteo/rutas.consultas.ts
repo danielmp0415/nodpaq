@@ -9,6 +9,7 @@ import {
 import { AppError } from "../http/errores.js";
 import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { estadoOperativo, type Progreso } from "./progreso.js";
+import { olvidarPosicion } from "./seguimiento.js";
 
 export type ParadaPlan = {
   orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string; horaEstimada: Date | null;
@@ -144,6 +145,7 @@ export async function completarSiTermino(tx: Prisma.TransactionClient, rutaId: n
   // La parada más tardía y no la última en llegar: las confirmadas sin señal llegan después con su hora real.
   const { _max } = await tx.paradaRuta.aggregate({ where: paradas, _max: { horaReal: true } });
   await tx.ruta.update({ where: { id: rutaId }, data: { estado: EstadoRuta.COMPLETADA, llegadaReal: _max.horaReal ?? ahora } });
+  await olvidarPosicion(tx, rutaId);
 }
 
 export type FacturaRuteo = {

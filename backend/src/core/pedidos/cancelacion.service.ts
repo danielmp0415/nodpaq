@@ -8,6 +8,7 @@ import { datosFactura } from "../../ruteo/cierre.service.js";
 import { guardarRutaAbierta, rutaSinPedido, type RutaArmada } from "../../ruteo/consolidacion.service.js";
 import { guardarHoras, nuevoHorario, type HorarioPendiente } from "../../ruteo/reasignacion.service.js";
 import { completarSiTermino, horasDeRecogida } from "../../ruteo/rutas.consultas.js";
+import { olvidarPosicion } from "../../ruteo/seguimiento.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { EstadoFactura, EstadoPedido, EstadoRuta } from "../estados.js";
 import { CANCELABLES, cargoCancelacion, type Cargo } from "./cancelacion.js";
@@ -30,6 +31,7 @@ async function prepararRuta(ruta: Ruta, pedidoId: number): Promise<Ajuste> {
 async function ajustarRuta(tx: Prisma.TransactionClient, a: Ajuste, ahora: Date): Promise<void> {
   if (a.abierta === null || a.horario === null) {
     await tx.ruta.update({ where: { id: a.ruta.id }, data: { estado: EstadoRuta.CANCELADA } });
+    await olvidarPosicion(tx, a.ruta.id);
   } else if (a.abierta) {
     await guardarRutaAbierta(tx, a.ruta.id, a.abierta);
   } else if (a.horario) {

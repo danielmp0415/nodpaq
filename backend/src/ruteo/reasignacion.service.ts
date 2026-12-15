@@ -13,6 +13,7 @@ import { medir } from "./consolidacion.service.js";
 import { simularHorario, ventanasDe } from "./horario.js";
 import { obtenerIncidencia, type IncidenciaDTO } from "./incidencias.service.js";
 import type { Parada } from "./insercion.js";
+import { olvidarPosicion } from "./seguimiento.js";
 import { registrarError } from "../lib/registro.js";
 
 const REASIGNABLES: string[] = [EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
@@ -91,6 +92,7 @@ async function guardar(tx: Prisma.TransactionClient, { caso, camion, horario, ad
     data: { camionPlaca: camion.camion.placa, conductorId: camion.conductor.id, llegadaEstimada: horario.llegada },
   });
   await guardarHoras(tx, horario);
+  await olvidarPosicion(tx, caso.ruta.id); // era la del camión anterior
 }
 
 type Aviso = { pedido: PedidoRuta; para: string; placa: string; hora: Date | undefined; ahora: Date };

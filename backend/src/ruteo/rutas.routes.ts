@@ -7,8 +7,10 @@ import { conductorDelTransportista } from "../core/camiones/conductores.service.
 import { EstadoRuta, rutaVigente } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
 import { AppError } from "../http/errores.js";
+import { limitar } from "../http/limite.js";
 import { diaLocal, esquemaFecha } from "../lib/fechas.js";
 import { listarRutas, rutasDTO, type RutaDTO } from "./rutas.consultas.js";
+import { esquemaPosicion, guardarPosicion, posicionDeRuta } from "./seguimiento.js";
 
 export const rutasRouter = Router();
 
@@ -42,4 +44,17 @@ rutasRouter.get("/", requireAuth("ADMIN_TRANSPORTISTA", "CONDUCTOR", "ADMIN_PLAT
 rutasRouter.patch("/:id", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
   const { id } = z.object({ id: entero }).parse(req.params);
   res.json(await reasignarConductor(req.usuario, id, cambio.parse(req.body).conductorId));
+});
+
+// El teléfono envía cada 10 s (6 por minuto): 8 deja margen para reintentos sin permitir abuso.
+const envios = limitar({ nombre: "posicion", max: 8, ventanaMs: 60_000, mensaje: "Demasiados envíos de ubicación", clave: (req) => `conductor:${req.usuario.conductorId ?? -1}` });
+
+rutasRouter.put("/:id/posicion", requireAuth("CONDUCTOR"), envios, async (req, res) => {
+  const { id } = z.object({ id: entero }).parse(req.params);
+  await guardarPosicion(req.usuario, id, esquemaPosicion.parse(req.body));
+  res.status(204).end();
+});
+
+rutasRouter.get("/:id/posicion", requireAuth("ADMIN_TRANSPORTISTA", "ADMIN_PLATAFORMA"), async (req, res) => {
+  res.json(await posicionDeRuta(req.usuario, z.object({ id: entero }).parse(req.params).id));
 });

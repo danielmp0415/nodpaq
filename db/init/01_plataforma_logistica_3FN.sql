@@ -415,3 +415,14 @@ CREATE TABLE IF NOT EXISTS limite_peticion (
     cuenta_limite INTEGER      NOT NULL,
     desde_limite  TIMESTAMP(3) NOT NULL       -- inicio de la ventana vigente
 );
+
+-- ---------------------------------------------------------------------
+-- 12. Última ubicación conocida del camión de una ruta en curso (sin historial). También en db/cambios/.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS posicion_ruta (
+    id_ruta_posicion    INTEGER      PRIMARY KEY,   -- una fila por ruta: cada envío la reemplaza
+    latitud_posicion    DECIMAL(9,6) NOT NULL,
+    longitud_posicion   DECIMAL(9,6) NOT NULL,
+    fecha_posicion      TIMESTAMP(3) NOT NULL,      -- cuándo la tomó el teléfono del conductor
+    CONSTRAINT fk_posicion_ruta FOREIGN KEY (id_ruta_posicion) REFERENCES ruta (id_ruta) ON DELETE CASCADE
+);
