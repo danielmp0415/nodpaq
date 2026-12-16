@@ -14,6 +14,7 @@ describe("GraficoMensual", () => {
   it("con dos pestañas las muestra y cambia de pestaña y de lateral", () => {
     const { container } = render(<GraficoMensual datos={datos} pestanas={[pedidos, ingresos]} mes="2026-10" elegir={vi.fn()} />);
     expect(container.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(2); // Recharts dibuja de verdad
+    expect(container.querySelector("svg[tabindex]")).toBeNull(); // el teclado va por los botones de mes
     expect(screen.getByRole("button", { name: "Pedidos" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("la dona")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Ingresos" }));
@@ -46,7 +47,8 @@ describe("GraficoMensual", () => {
 
 describe("GraficoPedidos", () => {
   it("lista cada estado con su cuenta y los activos al centro", () => {
-    render(<GraficoPedidos porEstado={[{ estado: "EN_TRANSITO", n: 4 }, { estado: "ENTREGADO", n: 8 }]} activos={12} mes="2026-10" />);
+    const { container } = render(<GraficoPedidos porEstado={[{ estado: "EN_TRANSITO", n: 4 }, { estado: "ENTREGADO", n: 8 }]} activos={12} mes="2026-10" />);
+    expect(container.querySelector("svg[tabindex]")).toBeNull();
     expect(screen.getByText("En tránsito 4")).toBeTruthy();
     expect(screen.getByText("Entregado 8")).toBeTruthy();
     expect(screen.getByText("12 activos")).toBeTruthy();
@@ -55,5 +57,6 @@ describe("GraficoPedidos", () => {
   it("sin pedidos lo dice con el nombre del mes", () => {
     render(<GraficoPedidos porEstado={[]} activos={3} mes="2026-10" />);
     expect(screen.getByText("Sin pedidos en octubre")).toBeTruthy();
+    expect(screen.getByText("3 activos")).toBeTruthy(); // los activos son de ahora, no del mes
   });
 });

@@ -20,11 +20,11 @@ const texto = (estado: string) => { const t = estadoPedido(estado).texto; return
 /** Dona: pedidos del mes por estado, con los activos de ahora al centro. */
 export function GraficoPedidos({ porEstado, activos, mes }: Props) {
   const datos = porEstado.filter((e) => e.n > 0).map((e) => ({ ...e, nombre: texto(e.estado), fill: COLOR[e.estado] ?? "var(--color-neutral-200)" }));
-  if (datos.length === 0) return <p className={estilos.vacio}>{`Sin pedidos en ${nombreMes(mes)}`}</p>;
+  if (datos.length === 0) return <div className={estilos.vacio}><p>{`${activos} activos`}</p><p>{`Sin pedidos en ${nombreMes(mes)}`}</p></div>;
   return (
     <figure className={estilos.dona}>
       <div className={estilos.anillo}>
-        <PieChart width={180} height={180}>
+        <PieChart width={180} height={180} accessibilityLayer={false}>
           <Pie data={datos} dataKey="n" nameKey="nombre" innerRadius={58} outerRadius={84} paddingAngle={1} stroke="var(--color-base-blanco)" strokeWidth={2} isAnimationActive={false} />
         </PieChart>
         <p className={estilos.centro}>{`${activos} activos`}</p>

@@ -45,7 +45,7 @@ function Barras({ datos, pestana, mes, elegir }: Omit<Props, "pestanas"> & { pes
   return (
     <div role="img" aria-label={resumen(datos, pestana)} className={estilos.lienzo}>
       <ResponsiveContainer width="100%" height={240} initialDimension={{ width: 600, height: 240 }}>
-        <BarChart data={datos} onClick={(e) => { if (typeof e.activeLabel === "string") elegir(e.activeLabel); }}>
+        <BarChart data={datos} accessibilityLayer={false} onClick={(e) => { if (typeof e.activeLabel === "string") elegir(e.activeLabel); }}>
           <CartesianGrid vertical={false} stroke="var(--color-neutral-200)" />
           <XAxis dataKey="mes" tickFormatter={mesCorto} tick={TEXTO} tickLine={false} axisLine={{ stroke: "var(--color-neutral-300)" }} />
           <YAxis tickFormatter={(n: number) => compacto.format(n)} tick={TEXTO} tickLine={false} axisLine={false} width={48} />

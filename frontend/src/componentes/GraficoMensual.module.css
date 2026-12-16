@@ -22,4 +22,6 @@
 .estados { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-700); }
 .estados li { display: flex; align-items: center; gap: var(--space-8); }
 .punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-.vacio { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-500); }
+.vacio { font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-500); }
+.vacio p { margin: 0; }
+.vacio p:first-child { font-weight: 600; color: var(--color-neutral-900); }
