@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 
 const camiones = [
-  { placa: "L-284519", capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 64 },
-  { placa: "L-301772", capacidadPesoKg: 3500, capacidadVolumenM3: 16, costoPorKm: 52 },
+  { placa: "L-284519", capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 64, modelo: "trailer", color: "#1E6FD9" },
+  { placa: "L-301772", capacidadPesoKg: 3500, capacidadVolumenM3: 16, costoPorKm: 52, modelo: "carga", color: "#FDBC22" },
 ];
 
 type Api = Parameters<typeof montarConApi>[0]["api"];
@@ -41,7 +41,7 @@ describe("Flota (RF-01.2)", () => {
     await userEvent.click(within(modal).getByRole("button", { name: "Registrar camión" }));
     expect(await screen.findByText("Camión registrado")).toBeTruthy();
     expect(screen.getByText("L-310245")).toBeTruthy();
-    expect(cuerpos(fetchMock, "/camiones").at(-1)).toEqual({ placa: "L-310245", capacidadPesoKg: 2500, capacidadVolumenM3: 12, costoPorKm: 45 });
+    expect(cuerpos(fetchMock, "/camiones").at(-1)).toEqual({ ...nuevo, modelo: "carga", color: "#FDBC22" });
   });
 
   it("editar camión abre el overlay con sus datos y guarda con PATCH", async () => {
@@ -54,7 +54,21 @@ describe("Flota (RF-01.2)", () => {
     await userEvent.click(within(modal).getByRole("button", { name: "Guardar cambios" }));
     expect(await screen.findByText("RD$ 70.00/km")).toBeTruthy();
     expect(screen.getByText("Camión actualizado")).toBeTruthy();
-    expect(cuerpos(fetchMock, "/camiones/L-284519")[0]).toEqual({ capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 70 });
+    expect(cuerpos(fetchMock, "/camiones/L-284519")[0]).toEqual({ capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 70, modelo: "trailer", color: "#1E6FD9" });
+  });
+
+  it("elige ilustración y color (fijo u otro) y los envía", async () => {
+    const { fetchMock } = montar({ "PATCH /camiones/L-301772": { cuerpo: { ...camiones[1], modelo: "trailer", color: "#123ABC" } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Editar L-301772" }));
+    const modal = screen.getByRole("dialog");
+    await userEvent.click(within(modal).getByRole("radio", { name: "Tráiler" }));
+    await userEvent.click(within(modal).getByRole("radio", { name: "Rojo" }));
+    expect(within(modal).getByRole<HTMLInputElement>("radio", { name: "Rojo" }).checked).toBe(true);
+    fireEvent.input(within(modal).getByLabelText("Otro color"), { target: { value: "#123abc" } });
+    expect(within(modal).getByRole<HTMLInputElement>("radio", { name: "Rojo" }).checked).toBe(false);
+    await userEvent.click(within(modal).getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByText("Camión actualizado")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/camiones/L-301772")[0]).toMatchObject({ modelo: "trailer", color: "#123ABC" });
   });
 
   it("placa duplicada (409) muestra el error en el formulario", async () => {

@@ -23,8 +23,17 @@ describe("camiones", () => {
     const c = { placa: " abc 123 ", capacidadVolumenM3: 30, capacidadPesoKg: 10000, costoPorKm: 5000 };
     const r = await request(app).post("/camiones").set(auth(token)).send(c);
     expect(r.status).toBe(201);
-    expect(r.body).toEqual({ placa: "ABC123", capacidadVolumenM3: 30, capacidadPesoKg: 10000, costoPorKm: 5000 });
+    expect(r.body).toEqual({ placa: "ABC123", capacidadVolumenM3: 30, capacidadPesoKg: 10000, costoPorKm: 5000, modelo: "carga", color: "#FDBC22" });
     expect((await request(app).get("/camiones").set(auth(token))).body).toEqual([r.body]);
+  });
+
+  it("guarda ilustración y color; modelo o color inválido → 400", async () => {
+    const { token } = await crearTransportista(app);
+    const { placa } = await crearCamion(app, token);
+    const ok = await request(app).patch(`/camiones/${placa}`).set(auth(token)).send({ modelo: "trailer", color: "#1e6fd9" });
+    expect(ok.body).toMatchObject({ modelo: "trailer", color: "#1E6FD9" });
+    expect((await request(app).patch(`/camiones/${placa}`).set(auth(token)).send({ modelo: "moto" })).status).toBe(400);
+    expect((await request(app).patch(`/camiones/${placa}`).set(auth(token)).send({ color: "red" })).status).toBe(400);
   });
 
   it("carácter nulo en la placa de la URL → 400", async () => {

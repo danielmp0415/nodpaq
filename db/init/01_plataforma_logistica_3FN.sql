@@ -98,6 +98,8 @@ CREATE TABLE vehiculo (
     poliza_seguro_vehiculo         VARCHAR(30),
     vencimiento_poliza_vehiculo    DATE,
     costo_km_vehiculo              DECIMAL(10,2) NOT NULL,   -- nuevo: base del costo de la ruta (RF-04.1)
+    modelo_vehiculo                VARCHAR(10)  NOT NULL DEFAULT 'carga',   -- ilustración: carga | trailer
+    color_vehiculo                 CHAR(7)      NOT NULL DEFAULT '#FDBC22', -- color de la ilustración (#RRGGBB)
     CONSTRAINT fk_vehiculo_transportista
         FOREIGN KEY (id_transportista_vehiculo) REFERENCES transportista (id_transportista)
 );

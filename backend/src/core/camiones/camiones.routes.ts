@@ -13,7 +13,11 @@ camionesRouter.use(requireAuth("ADMIN_TRANSPORTISTA"));
 const placa = z.string().transform((s) => s.replace(/\s/g, "").toUpperCase()).pipe(z.string().min(1).max(10).refine(sinNulo));
 // Decimal(10,2): mínimo 0.01 (si no, se redondea a 0) y menor que 10^8.
 const medida = z.number().min(0.01).lt(100_000_000);
-const nuevo = z.object({ placa, capacidadVolumenM3: medida, capacidadPesoKg: medida, costoPorKm: medida }).strict();
+const modelo = z.enum(["carga", "trailer"]);
+const color = z.string().regex(/^#[0-9A-Fa-f]{6}$/).transform((s) => s.toUpperCase());
+const nuevo = z
+  .object({ placa, capacidadVolumenM3: medida, capacidadPesoKg: medida, costoPorKm: medida, modelo: modelo.optional(), color: color.optional() })
+  .strict();
 const cambios = nuevo.omit({ placa: true }).partial().strict();
 
 const dto = (c: Camion) => ({
@@ -21,6 +25,8 @@ const dto = (c: Camion) => ({
   capacidadVolumenM3: c.capacidadVolumenM3.toNumber(),
   capacidadPesoKg: c.capacidadPesoKg.toNumber(),
   costoPorKm: c.costoPorKm.toNumber(),
+  modelo: c.modelo,
+  color: c.color,
 });
 
 camionesRouter.post("/", async (req, res) => {

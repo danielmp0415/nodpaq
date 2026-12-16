@@ -6,7 +6,7 @@ const ruta = (id: number, extra: Partial<RutaDTO>): RutaDTO => ({
   id, estado: "PLANIFICADA", estadoOperativo: "PROGRAMADA", progreso: { hechas: 0, total: 4 }, fechaRecogida: "2026-11-20", placa: "A",
   conductor: null, distanciaTotalKm: 10, horaSalida: "2026-11-20T11:30:00.000Z", capacidadPesoKg: 1, capacidadVolumenM3: 1, paradas: [], ...extra,
 });
-const camion = (placa: string) => ({ placa, capacidadPesoKg: 1, capacidadVolumenM3: 1, costoPorKm: 1 });
+const camion = (placa: string) => ({ placa, capacidadPesoKg: 1, capacidadVolumenM3: 1, costoPorKm: 1, modelo: "carga" as const, color: "#FDBC22" });
 
 it("resumenTransportista cuenta camiones disponibles y la próxima salida", () => {
   const rutas = [

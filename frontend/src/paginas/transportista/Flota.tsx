@@ -1,8 +1,9 @@
 import { useState, type ChangeEvent } from "react";
 import { crearCamion, editarCamion, listarCamiones } from "../../api/camiones";
-import type { Camion } from "../../api/tipos";
+import type { Apariencia, Camion } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
+import { IlustracionCamion } from "../../componentes/IlustracionCamion";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Modal } from "../../componentes/Modal";
 import { Tarjeta } from "../../componentes/Tarjeta";
@@ -13,6 +14,7 @@ import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import { useEnvio } from "../../lib/useEnvio";
 import estilos from "./Flota.module.css";
+import { COLORES, SelectorApariencia } from "./SelectorApariencia";
 
 type Texto = TextoCamion;
 type Errores = ErroresCamion;
@@ -49,17 +51,19 @@ type PropsModal = { camion: Camion | null; alGuardar: (c: Camion) => void; alCer
 function ModalCamion({ camion, alGuardar, alCerrar }: PropsModal) {
   const [t, setT] = useState<Texto>(inicial(camion));
   const [errores, setErrores] = useState<Errores>({});
+  const [apariencia, setApariencia] = useState<Apariencia>({ modelo: camion?.modelo ?? "carga", color: camion?.color ?? COLORES[0].hex });
   const { error, cargando, enviar } = useEnvio(async () => {
     const nuevos = validar(t, !camion);
     setErrores(nuevos);
     if (Object.keys(nuevos).length) return;
-    const datos = { capacidadPesoKg: Number(t.peso), capacidadVolumenM3: Number(t.volumen), costoPorKm: Number(t.costo) };
+    const datos = { capacidadPesoKg: Number(t.peso), capacidadVolumenM3: Number(t.volumen), costoPorKm: Number(t.costo), ...apariencia };
     alGuardar(await (camion ? editarCamion(camion.placa, datos) : crearCamion({ placa: t.placa.trim(), ...datos })));
   });
   return (
     <Modal titulo={camion ? `Editar camión ${camion.placa}` : "Registrar camión"} abierto alCerrar={alCerrar}>
       <form className={estilos.formulario} onSubmit={enviar} noValidate>
         <Campos t={t} errores={errores} cambiar={setT} fijarPlaca={!!camion} />
+        <SelectorApariencia valor={apariencia} cambiar={setApariencia} />
         {camion && <p className={estilos.nota}>Los cambios de capacidad aplican a rutas nuevas. El costo por km solo se puede cambiar cuando el camión no tiene rutas pendientes.</p>}
         {error && <p role="alert" className={estilos.error}>{error}</p>}
         <div className={estilos.acciones}>
@@ -74,6 +78,7 @@ function ModalCamion({ camion, alGuardar, alCerrar }: PropsModal) {
 function TarjetaCamion({ camion, editar }: { camion: Camion; editar: () => void }) {
   return (
     <Tarjeta className={estilos.camion}>
+      <IlustracionCamion modelo={camion.modelo} color={camion.color} />
       <h2 className={estilos.placa}>{camion.placa}</h2>
       <dl>
         <div className={estilos.dato}><dt>Capacidad de peso</dt><dd>{kg(camion.capacidadPesoKg)}</dd></div>

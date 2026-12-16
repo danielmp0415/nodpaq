@@ -27,8 +27,10 @@ export type PerfilDTO = {
   conductor: { cedula: string; licencia: string } | null;
 };
 
-export type Camion = { placa: string; capacidadVolumenM3: number; capacidadPesoKg: number; costoPorKm: number };
-export type NuevoCamion = Camion;
+export type ModeloCamion = "carga" | "trailer";
+export type Apariencia = { modelo: ModeloCamion; color: string };
+export type Camion = { placa: string; capacidadVolumenM3: number; capacidadPesoKg: number; costoPorKm: number } & Apariencia;
+export type NuevoCamion = Omit<Camion, keyof Apariencia> & Partial<Apariencia>;
 
 export type RegistroEmpresa = {
   razonSocial: string;

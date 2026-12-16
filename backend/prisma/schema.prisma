@@ -111,6 +111,8 @@ model Camion {
   polizaSeguro       String?       @map("poliza_seguro_vehiculo") @db.VarChar(30)
   vencimientoPoliza  DateTime?     @map("vencimiento_poliza_vehiculo") @db.Date
   costoPorKm         Decimal       @map("costo_km_vehiculo") @db.Decimal(10, 2)
+  modelo             String        @default("carga") @map("modelo_vehiculo") @db.VarChar(10)
+  color              String        @default("#FDBC22") @map("color_vehiculo") @db.Char(7)
   transportista      Transportista @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehiculo_transportista")
   rutas              Ruta[]
 
