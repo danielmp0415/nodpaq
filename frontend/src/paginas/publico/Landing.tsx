@@ -8,6 +8,7 @@ import edificio from "../../assets/landing/edificio.webp";
 import hero from "../../assets/landing/hero.webp";
 import tormenta from "../../assets/landing/tormenta.webp";
 import { Logo } from "../../componentes/Logo";
+import { useParallax } from "../../lib/useParallax";
 import { useSeccionActiva } from "../../lib/useSeccionActiva";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { CallePasos } from "./CallePasos";
@@ -197,11 +198,15 @@ function Preguntas() {
   );
 }
 
+// La foto de la tormenta se mueve más lento que la página (intensidad media: 10 % de su alto).
 function Cierre() {
+  const banda = useRef<HTMLElement>(null);
+  const foto = useRef<HTMLImageElement>(null);
+  useParallax(banda, foto, 10);
   return (
     <>
-      <section className={estilos.cta}>
-        <img className={estilos.fondo} src={tormenta} alt="" loading="lazy" />
+      <section ref={banda} className={estilos.cta}>
+        <img ref={foto} className={`${estilos.fondo} ${estilos.fotoCierre}`} src={tormenta} alt="" loading="lazy" />
         <h2>Tu próxima carga ya tiene con quién viajar.</h2>
         <Pastilla to="/registro" grande>Crear cuenta</Pastilla>
       </section>
