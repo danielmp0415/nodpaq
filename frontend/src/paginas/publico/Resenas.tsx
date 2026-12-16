@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { RESENAS, type Resena } from "./resenas";
+import { RESENAS, type Resena } from "../../datos/resenas-demo";
 import estilos from "./Resenas.module.css";
 
 const INTERVALO_MS = 6000;

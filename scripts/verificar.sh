@@ -17,6 +17,12 @@ if grep -rnE "(prisma|tx)\.(pedido|camion|empresa|sucursal|usuario[A-Za-z]*|tran
   echo "ruteo/ accede directo a tablas de Core: usa las funciones de core/" >&2; exit 1
 fi
 
+# Mac y Windows no distinguen mayúsculas: con Resenas.tsx y resenas.ts, "./Resenas" carga el .ts y la app sale en blanco.
+# Linux (la CI) sí las distingue, así que no lo notaría sin esta revisión.
+echo "==> Nombres que chocan por mayúsculas"
+choques="$(git ls-files | sed -nE 's/\.(ts|tsx|js|jsx|mjs)$//p' | sort -u | awk '{l=tolower($0); if (l in v && v[l]!=$0) print v[l]" <-> "$0; v[l]=$0}')"
+[[ -z "$choques" ]] || { echo "FALLO: renombra uno de cada par:"; echo "$choques"; exit 1; } >&2
+
 # E2E (Playwright): backend y frontend propios en 3100/5174 con la BD <POSTGRES_DB>_e2e y Mailpit; no tocan la BD de desarrollo.
 echo "==> Pruebas E2E"
 # Binarios locales y sin scripts de instalación: npx podría bajar paquetes que no están en el lockfile.
