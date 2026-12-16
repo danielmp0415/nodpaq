@@ -7,6 +7,7 @@
 .mono { font: 500 14px/1.4 var(--font-mono); color: var(--color-neutral-900); white-space: nowrap; }
 .tenue { font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
 .tabla .tenue { display: block; }
+.tenue .enlace { font: inherit; }
 
 
 /* Tablas */

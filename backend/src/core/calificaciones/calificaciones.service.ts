@@ -57,8 +57,8 @@ export async function promediosPorConductor(transportistaId: number): Promise<Ma
 }
 
 const incluirLista = {
-  conductor: { select: { nombre: true, transportista: { select: { nombre: true } } } },
-  pedido: { select: { creadoPor: { select: { empresa: { select: { nombre: true } } } } } },
+  conductor: { select: { nombre: true, transportista: { select: { id: true, nombre: true } } } },
+  pedido: { select: { creadoPor: { select: { empresa: { select: { id: true, nombre: true } } } } } },
 } satisfies Prisma.CalificacionInclude;
 type FilaLista = Prisma.CalificacionGetPayload<{ include: typeof incluirLista }>;
 
@@ -66,7 +66,10 @@ const aLista = (c: FilaLista, verTodo: boolean) => ({
   id: c.id, pedidoId: c.pedidoId, fecha: c.creadaEn.toISOString(), conductor: c.conductor.nombre,
   notaConductor: c.notaConductor, notaServicio: c.notaServicio, comentario: c.comentario,
   // El transportista no sabe qué empresa calificó; la plataforma ve todo.
-  ...(verTodo ? { empresa: c.pedido.creadoPor.empresa.nombre, transportista: c.conductor.transportista.nombre } : {}),
+  ...(verTodo ? {
+    empresa: c.pedido.creadoPor.empresa.nombre, empresaId: c.pedido.creadoPor.empresa.id,
+    transportista: c.conductor.transportista.nombre, transportistaId: c.conductor.transportista.id,
+  } : {}),
 });
 
 /** Últimas calificaciones: las de sus conductores para el transportista, todas para la plataforma. */

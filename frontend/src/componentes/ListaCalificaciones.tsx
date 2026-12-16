@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { listarCalificaciones, type CalificacionListada } from "../api/calificaciones";
 import { codigoPedido, fechaCorta } from "../lib/formato";
 import { useDatos } from "../lib/useDatos";
@@ -9,9 +10,10 @@ function Fila({ c, verTodo }: { c: CalificacionListada; verTodo: boolean }) {
   return (
     <tr>
       <td className={comun.mono}>{fechaCorta(c.fecha)}</td>
-      <td className={comun.mono}>{codigoPedido(c.pedidoId)}</td>
-      {verTodo && <td>{c.empresa}</td>}
-      <td>{c.conductor}{verTodo && <span className={comun.tenue}>{c.transportista}</span>}</td>
+      {/* Solo la plataforma tiene a dónde ir: el transportista no ve pedidos ni empresas. */}
+      <td className={comun.mono}>{verTodo ? <Link to={`/plataforma/pedidos/${c.pedidoId}`} className={comun.enlace}>{codigoPedido(c.pedidoId)}</Link> : codigoPedido(c.pedidoId)}</td>
+      {verTodo && <td><Link to={`/plataforma/empresas/${c.empresaId}`} className={comun.enlace}>{c.empresa}</Link></td>}
+      <td>{c.conductor}{verTodo && <span className={comun.tenue}><Link to={`/plataforma/aprobaciones/${c.transportistaId}`} className={comun.enlace}>{c.transportista}</Link></span>}</td>
       <td><Estrellas valor={c.notaConductor} /></td>
       <td><Estrellas valor={c.notaServicio} /></td>
       <td>{c.comentario ?? "—"}</td>

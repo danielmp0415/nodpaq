@@ -87,7 +87,7 @@ describe("ver calificaciones", () => {
 
     const admin = await crearUsuario("ADMIN_PLATAFORMA");
     const deLaPlataforma = await request(app).get("/calificaciones").set(auth(admin.token));
-    expect(deLaPlataforma.body).toMatchObject([{ pedidoId: id, empresa: "Ferretería Sur", transportista: expect.any(String) as string }]);
+    expect(deLaPlataforma.body).toMatchObject([{ pedidoId: id, empresa: "Ferretería Sur", empresaId: expect.any(Number) as number, transportista: expect.any(String) as string, transportistaId: transportista.transportistaId }]);
     const lista = await request(app).get("/admin/transportistas").set(auth(admin.token));
     expect(lista.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: transportista.transportistaId, calificacion: 4.5 })]));
   });

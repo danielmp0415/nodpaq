@@ -103,6 +103,7 @@ describe("Conductores (RF-01.2)", () => {
     expect(tabla.getByText("Muy amable")).toBeTruthy();
     expect(tabla.getByText("PED-0148")).toBeTruthy();
     expect(tabla.queryByText("Empresa")).toBeNull();
+    expect(tabla.queryByRole("link")).toBeNull(); // el transportista no tiene páginas de pedidos ni empresas
   });
 
   it("sin calificaciones lo dice", async () => {

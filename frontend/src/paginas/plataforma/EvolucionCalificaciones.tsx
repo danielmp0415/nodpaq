@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { obtenerEvolucionCalificaciones } from "../../api/calificaciones";
 import { decimal1 } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
@@ -26,7 +27,7 @@ export function EvolucionCalificaciones() {
           <tbody>
             {datos.transportistas.map((t) => (
               <tr key={t.id}>
-                <td>{t.nombre}</td><td className={comun.mono}>{t.total}</td>
+                <td><Link to={`/plataforma/aprobaciones/${t.id}`} className={comun.enlace}>{t.nombre}</Link></td><td className={comun.mono}>{t.total}</td>
                 <td className={comun.mono}>{nota(t.conductor)}</td><td className={comun.mono}>{nota(t.servicio)}</td>
                 {t.porMes.map((n, i) => <td key={datos.meses[i]} className={comun.mono}>{nota(n)}</td>)}
               </tr>

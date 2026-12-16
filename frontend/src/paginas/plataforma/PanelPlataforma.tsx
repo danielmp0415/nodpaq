@@ -40,17 +40,17 @@ function MetricasDinero({ p }: { p: PanelPlataformaDTO }) {
   );
 }
 
-type Atencion = { titulo: string; detalle: string; a: string; accion: string };
+type Atencion = { titulo: string; detalle: ReactNode; a: string; accion: string };
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 // Cada aviso aparece solo si su cuenta es mayor que cero.
 function pendientes(p: PanelPlataformaDTO): Atencion[] {
   const { pendienteMasAntiguo: antiguo, ultimaIncidencia: u, ultimoErrorNavegador: e } = p;
-  const ruta = u?.rutaId == null ? "Sin ruta" : codigoRuta(u.rutaId);
+  const ruta = u?.rutaId == null ? "Sin ruta" : <Link to={`/plataforma/rutas/${u.rutaId}`} className={comun.enlace}>{codigoRuta(u.rutaId)}</Link>;
   const avisos: [number, Atencion][] = [
     [p.transportistasPendientes, { titulo: `${plural(p.transportistasPendientes, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" }],
-    [p.incidenciasAbiertas, { titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? `${ruta}: ${u.tipo.nombre}.` : "", a: "/plataforma/incidencias", accion: "Ver incidencias" }],
+    [p.incidenciasAbiertas, { titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? <>{ruta}{`: ${u.tipo.nombre}.`}</> : "", a: "/plataforma/incidencias", accion: "Ver incidencias" }],
     [p.liquidacionesSinCuenta, { titulo: plural(p.liquidacionesSinCuenta, "liquidación no se puede pagar", "liquidaciones no se pueden pagar"), detalle: `${moneda(p.montoSinCuenta)} a transportistas sin cuenta bancaria.`, a: "/plataforma/liquidaciones", accion: "Ver liquidaciones" }],
     [p.transferenciasFallidas, { titulo: plural(p.transferenciasFallidas, "transferencia a transportista falló", "transferencias a transportistas fallaron"), detalle: `${moneda(p.montoFallido)} siguen pendientes; se reintentan el lunes o puedes pagarlas ya.`, a: "/plataforma/liquidaciones?vista=fallidas", accion: "Ver fallidas" }],
     [p.cobrosRechazados, { titulo: plural(p.cobrosRechazados, "cobro rechazado", "cobros rechazados"), detalle: `${moneda(p.montoRechazado)} que los clientes aún no pagan.`, a: "/plataforma/cobros", accion: "Revisar cobros" }],

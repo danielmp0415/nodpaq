@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { listarIncidencias, resolverIncidencia, type IncidenciaDTO } from "../../api/incidencias";
 import { Boton } from "../../componentes/Boton";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -34,12 +35,12 @@ function Resolver({ id, alCerrar, alResolver }: { id: number; alCerrar: () => vo
   );
 }
 
-const Dato = ({ rotulo, children }: { rotulo: string; children: string | number }) => <div><dt>{rotulo}</dt><dd>{children}</dd></div>;
+const Dato = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => <div><dt>{rotulo}</dt><dd>{children}</dd></div>;
 
 function Datos({ i }: { i: IncidenciaDTO }) {
   return (
     <dl className={propios.datos}>
-      <Dato rotulo="Ruta">{i.rutaId === null ? "Sin ruta" : `${codigoRuta(i.rutaId)} · ${i.placa ?? "—"}`}</Dato>
+      <Dato rotulo="Ruta">{i.rutaId === null ? "Sin ruta" : <><Link to={`/plataforma/rutas/${i.rutaId}`} className={comun.enlace}>{codigoRuta(i.rutaId)}</Link>{` · ${i.placa ?? "—"}`}</>}</Dato>
       <Dato rotulo="Transportista">{i.transportista ?? "—"}</Dato>
       <Dato rotulo="Paradas pendientes">{i.paradasPendientes}</Dato>
       <Dato rotulo="Clientes afectados">{`${i.clientesAfectados} · ya recibieron un correo`}</Dato>

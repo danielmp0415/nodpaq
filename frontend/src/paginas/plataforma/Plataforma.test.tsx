@@ -41,7 +41,8 @@ describe("Panel de plataforma", () => {
     expect(await screen.findByText("3 transportistas esperan aprobación")).toBeTruthy();
     expect(screen.getByText("El más antiguo se registró hace 2 d.")).toBeTruthy();
     expect(screen.getByText("2 incidencias abiertas")).toBeTruthy();
-    expect(screen.getByText("R-0026: Avería del camión.")).toBeTruthy();
+    expect(screen.getByText(": Avería del camión.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "R-0026" }).getAttribute("href")).toBe("/plataforma/rutas/26");
     expect(screen.getByText("2 liquidaciones no se pueden pagar")).toBeTruthy();
     expect(screen.getByText("RD$ 12,500.00 a transportistas sin cuenta bancaria.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ver liquidaciones" }).getAttribute("href")).toBe("/plataforma/liquidaciones");
@@ -69,13 +70,15 @@ describe("Panel de plataforma", () => {
   it("Panel lista las calificaciones con la empresa y el transportista", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
       "GET /panel/plataforma": { cuerpo: panel },
-      "GET /calificaciones": { cuerpo: [{ id: 1, pedidoId: 148, fecha: hace(60), conductor: "Rafael Peña", notaConductor: 2, notaServicio: 3, comentario: null, empresa: "Ferretería Sur", transportista: "Transportes Yaque" }] },
+      "GET /calificaciones": { cuerpo: [{ id: 1, pedidoId: 148, fecha: hace(60), conductor: "Rafael Peña", notaConductor: 2, notaServicio: 3, comentario: null, empresa: "Ferretería Sur", empresaId: 7, transportista: "Transportes Yaque", transportistaId: 3 }] },
     } });
     const tabla = within(await screen.findByRole("table", { name: "Calificaciones de clientes" }));
     expect(screen.getByRole("table", { name: "Calificaciones de clientes" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(tabla.getByText("Empresa")).toBeTruthy();
-    expect(tabla.getByText("Ferretería Sur")).toBeTruthy();
-    expect(tabla.getByText("Transportes Yaque")).toBeTruthy();
+    const href = (name: string) => tabla.getByRole("link", { name }).getAttribute("href");
+    expect(href("PED-0148")).toBe("/plataforma/pedidos/148");
+    expect(href("Ferretería Sur")).toBe("/plataforma/empresas/7");
+    expect(href("Transportes Yaque")).toBe("/plataforma/aprobaciones/3");
     expect(tabla.getByRole("img", { name: "2 de 5" })).toBeTruthy();
   });
 
@@ -90,6 +93,7 @@ describe("Panel de plataforma", () => {
     expect(screen.getByRole("table", { name: "Evolución de calificaciones" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(tabla.getAllByRole("columnheader").slice(4).map((th) => th.textContent)).toEqual(["jun", "jul", "ago", "sept", "oct", "nov"]);
     expect(tabla.getAllByRole("cell").map((td) => td.textContent)).toEqual(["Transportes Yaque", "4", "4.3", "3.5", "—", "—", "—", "2.5", "—", "4.5"]);
+    expect(tabla.getByRole("link", { name: "Transportes Yaque" }).getAttribute("href")).toBe("/plataforma/aprobaciones/3");
   });
 
   it("sin calificaciones recientes la evolución lo dice", async () => {
@@ -362,7 +366,8 @@ describe("Incidencias de plataforma", () => {
     await userEvent.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(cuerpos(fetchMock, "/incidencias/12/reasignar")).toEqual([{ placa: "L-999111" }]);
-    expect(screen.getByText(/R-0026 · L-999111/)).toBeTruthy();
+    expect(screen.getByText(/· L-999111/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "R-0026" }).getAttribute("href")).toBe("/plataforma/rutas/26");
     expect(screen.getAllByText("EN PROCESO").length).toBeGreaterThan(0);
     expect(screen.getByText("Pedidos reasignados")).toBeTruthy();
   });
