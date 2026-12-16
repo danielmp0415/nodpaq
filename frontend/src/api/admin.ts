@@ -26,7 +26,7 @@ export type PanelPlataformaDTO = {
   erroresNavegador: number;
   /** Solo la página: el texto lo manda el navegador sin verificar y no va al panel. */
   ultimoErrorNavegador: { ruta: string } | null;
-  /** Comisión de las rutas que salieron este mes. */
+  /** Comisión de las rutas que salieron en el mes elegido. */
   comisionMes: number;
   /** Neto de las liquidaciones pendientes. */
   porPagarTransportistas: number;
@@ -34,11 +34,15 @@ export type PanelPlataformaDTO = {
   porCobrar: number;
   cobrosRechazados: number;
   montoRechazado: number;
-  /** Pagos aprobados desde el día 1 del mes. */
+  /** Pagos aprobados en el mes elegido. */
   cobradoMes: number;
   cobrosMes: number;
   ahorroTotal: number;
   rutasDeHoy: RutaDTO[];
+  /** 12 meses que terminan en el actual; comisión y cobrado en RD$. */
+  serie: { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number }[];
+  /** Pedidos del mes elegido por estado. */
+  pedidosPorEstado: { estado: string; n: number }[];
 };
 
 export type EstadoTransportista = "PENDIENTE" | "APROBADO" | "RECHAZADO" | "SUSPENDIDO";
@@ -53,7 +57,7 @@ export type CamionOpcion = {
   conductorLibre: { id: number; nombre: string };
 };
 
-export const obtenerPanelPlataforma = () => api<PanelPlataformaDTO>("/panel/plataforma");
+export const obtenerPanelPlataforma = (mes: string) => api<PanelPlataformaDTO>(`/panel/plataforma?mes=${mes}`);
 
 // Copiado de backend/src/pagos/cobros.service.ts (facturasPorCobrar).
 export type EstadoCobro = "EMITIDA" | "PENDIENTE_PAGO" | "PAGADA";

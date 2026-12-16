@@ -1,8 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { CamionOpcion, FacturaPorCobrarDTO, PanelPlataformaDTO, TransportistaDTO } from "../../api/admin";
 import type { IncidenciaDTO } from "../../api/incidencias";
+import { ultimosMeses } from "../../lib/formato";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 import { pedidoFalso } from "../../test/pedido";
@@ -29,6 +30,8 @@ const panel: PanelPlataformaDTO = {
   erroresNavegador: 4, ultimoErrorNavegador: { ruta: "/empresa/pedidos/7" },
   comisionMes: 31250, porPagarTransportistas: 87000, porCobrar: 64300, cobrosRechazados: 1, montoRechazado: 5900, cobradoMes: 42000, cobrosMes: 6,
   rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
+  serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, rutas: i, comision: 1000 * i, cobrado: 500 * i })),
+  pedidosPorEstado: [{ estado: "ENTREGADO", n: 5 }, { estado: "EN_TRANSITO", n: 2 }],
 };
 
 const camion: CamionOpcion = { placa: "L-999111", transportista: "Fletes Ozama", capacidadPesoKg: 8000, capacidadVolumenM3: 32, conductorLibre: { id: 5, nombre: "Luis Mejía" } };
@@ -67,6 +70,34 @@ describe("Panel de plataforma", () => {
     expect(screen.getByRole("table", { name: "Rutas de hoy" })).toBeTruthy();
     expect(screen.getByText("L-301772")).toBeTruthy();
     expect(screen.queryByText(/Actividad reciente/)).toBeNull();
+  });
+
+  it("el mes de la url se pide al backend, rotula las cifras y se puede cambiar y volver", async () => {
+    const [, , elegido = "", anterior = ""] = ultimosMeses(12).reverse();
+    const nombre = (m: string) => new Intl.DateTimeFormat("es", { month: "long", timeZone: "America/Santo_Domingo" }).format(new Date(`${m}-15T12:00:00`)).toUpperCase();
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: `/plataforma?mes=${elegido}`, api: { "GET /panel/plataforma": { cuerpo: panel } } });
+    expect(await screen.findByText(`COMISIÓN DE ${nombre(elegido)}`)).toBeTruthy();
+    expect(screen.getByText(`COBRADO EN ${nombre(elegido)}`)).toBeTruthy();
+    const pedidas = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/panel/plataforma"));
+    expect(pedidas().at(-1)).toContain(`?mes=${elegido}`);
+    const botones = within(screen.getByRole("group", { name: "Mes" })).getAllByRole("button");
+    await userEvent.click(botones[ultimosMeses(12).indexOf(anterior)]);
+    expect(await screen.findByText(`COMISIÓN DE ${nombre(anterior)}`)).toBeTruthy();
+    expect(pedidas().at(-1)).toContain(`?mes=${anterior}`);
+    await userEvent.click(screen.getByRole("button", { name: "Volver a este mes" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Volver a este mes" })).toBeNull());
+    expect(pedidas().at(-1)).toContain(`?mes=${ultimosMeses(12).at(-1)}`);
+  });
+
+  it("al recargar cada minuto sigue pidiendo el mes elegido", async () => {
+    const elegido = ultimosMeses(12)[8] ?? "";
+    vi.useFakeTimers({ shouldAdvanceTime: true }); // antes de montar: el intervalo de 60 s es el falso
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: `/plataforma?mes=${elegido}`, api: { "GET /panel/plataforma": { cuerpo: panel } } });
+    await screen.findByText("Requiere tu atención");
+    const pedidas = () => fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/panel/plataforma"));
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    await waitFor(() => expect(pedidas().length).toBeGreaterThan(1));
+    expect(pedidas().every((u) => u.endsWith(`?mes=${elegido}`))).toBe(true);
   });
 
   it("Panel lista las calificaciones con la empresa y el transportista", async () => {

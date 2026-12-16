@@ -4,8 +4,11 @@ import { obtenerPanelPlataforma, type PanelPlataformaDTO } from "../../api/admin
 import cabecera from "../../componentes/Encabezado.module.css";
 import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
-import { codigoRuta, moneda, porcentaje } from "../../lib/formato";
+import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
+import { GraficoPedidos } from "../../componentes/GraficoPedidos";
+import { codigoRuta, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
+import { useMes } from "../../lib/useMes";
 import { useRecargarCada } from "../../lib/useRecargarCada";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
@@ -24,19 +27,20 @@ function Metricas({ p }: { p: PanelPlataformaDTO }) {
       <Metrica rotulo="PEDIDOS ACTIVOS"><p className={estilos.grande}>{p.pedidosActivos}</p><p className={estilos.nota}>{`${p.enRuta} en ruta`}</p></Metrica>
       <Metrica rotulo="RUTAS DE HOY"><p className={estilos.grande}>{p.rutasHoy}</p><p className={estilos.nota}>{`${p.enCursoHoy} en curso · ${p.programadasHoy} programadas`}</p></Metrica>
       <Metrica rotulo="OCUPACIÓN PROMEDIO"><p className={estilos.grande}>{porcentaje(p.ocupacionPromedio)}</p></Metrica>
-      <Metrica rotulo="AHORRO GENERADO"><p className={estilos.dato}>{moneda(p.ahorroTotal)}</p><p className={estilos.nota}>vs. envíos individuales</p></Metrica>
+      <Metrica rotulo="AHORRO GENERADO (HISTÓRICO)"><p className={estilos.dato}>{moneda(p.ahorroTotal)}</p><p className={estilos.nota}>vs. envíos individuales</p></Metrica>
     </div>
   );
 }
 
 // Cada enlace lleva a la lista que explica el número.
-function MetricasDinero({ p }: { p: PanelPlataformaDTO }) {
+function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
+  const nombre = nombreMes(mes).toUpperCase();
   return (
     <div className={estilos.metricas}>
-      <Metrica rotulo="COMISIÓN DEL MES"><p className={estilos.dato}>{moneda(p.comisionMes)}</p><p className={estilos.nota}>rutas que salieron este mes</p></Metrica>
-      <Metrica rotulo="COBRADO ESTE MES"><p className={estilos.dato}>{moneda(p.cobradoMes)}</p><Link to="/plataforma/cobros?vista=pagados" className={comun.enlace}>{`${p.cobrosMes} pago(s) procesado(s)`}</Link></Metrica>
-      <Metrica rotulo="POR COBRAR A CLIENTES"><p className={estilos.dato}>{moneda(p.porCobrar)}</p><Link to="/plataforma/cobros" className={comun.enlace}>Ir a cobros</Link></Metrica>
-      <Metrica rotulo="POR PAGAR A TRANSPORTISTAS"><p className={estilos.dato}>{moneda(p.porPagarTransportistas)}</p><Link to="/plataforma/liquidaciones" className={comun.enlace}>Ir a liquidaciones</Link></Metrica>
+      <Metrica rotulo={`COMISIÓN DE ${nombre}`}><p className={estilos.dato}>{moneda(p.comisionMes)}</p><p className={estilos.nota}>rutas que salieron ese mes</p></Metrica>
+      <Metrica rotulo={`COBRADO EN ${nombre}`}><p className={estilos.dato}>{moneda(p.cobradoMes)}</p><Link to="/plataforma/cobros?vista=pagados" className={comun.enlace}>{`${p.cobrosMes} pago(s) procesado(s)`}</Link></Metrica>
+      <Metrica rotulo="POR COBRAR A CLIENTES (AHORA)"><p className={estilos.dato}>{moneda(p.porCobrar)}</p><Link to="/plataforma/cobros" className={comun.enlace}>Ir a cobros</Link></Metrica>
+      <Metrica rotulo="POR PAGAR A TRANSPORTISTAS (AHORA)"><p className={estilos.dato}>{moneda(p.porPagarTransportistas)}</p><Link to="/plataforma/liquidaciones" className={comun.enlace}>Ir a liquidaciones</Link></Metrica>
     </div>
   );
 }
@@ -79,18 +83,38 @@ function RequiereAtencion({ p }: { p: PanelPlataformaDTO }) {
   );
 }
 
+const AMARILLO = "var(--color-secondary-500)";
+const NEUTRO = "var(--color-neutral-600)";
+
+function Grafico({ p, mes, elegir }: { p: PanelPlataformaDTO; mes: string; elegir: (m: string) => void }) {
+  const pestanas: Pestana[] = [
+    { id: "pedidos", texto: "Pedidos", series: [{ clave: "pedidos", nombre: "Pedidos", color: AMARILLO }], formato: String,
+      lateral: <GraficoPedidos porEstado={p.pedidosPorEstado} activos={p.pedidosActivos} mes={mes} /> },
+    { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
+    { id: "ingresos", texto: "Ingresos", series: [{ clave: "comision", nombre: "Comisión", color: AMARILLO }, { clave: "cobrado", nombre: "Cobrado", color: NEUTRO }], formato: moneda },
+  ];
+  return (
+    <div className={`${comun.tarjeta} ${estilos.seccion}`}>
+      <h2>Actividad por mes</h2>
+      <GraficoMensual datos={p.serie} pestanas={pestanas} mes={mes} elegir={elegir} />
+    </div>
+  );
+}
+
 // A1: lo que pasa hoy en la plataforma y lo que necesita revisión.
 export function PanelPlataforma() {
-  const { datos: panel, error, recargar } = useDatos(obtenerPanelPlataforma, []);
+  const { mes, esActual, elegir, volver } = useMes();
+  const { datos: panel, error, recargar } = useDatos(() => obtenerPanelPlataforma(mes), [mes]);
   useRecargarCada(recargar, 60_000);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!panel) return <p>Cargando…</p>;
   const conIncidencia = new Set(panel.rutasConIncidencia);
   return (
     <div className={propios.pagina}>
-      <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión. Se actualiza cada minuto.</p></div></header>
+      <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión. Se actualiza cada minuto.</p></div>{!esActual && <button type="button" className={comun.enlace} onClick={volver}>Volver a este mes</button>}</header>
       <Metricas p={panel} />
-      <MetricasDinero p={panel} />
+      <MetricasDinero p={panel} mes={mes} />
+      <Grafico p={panel} mes={mes} elegir={elegir} />
       <RequiereAtencion p={panel} />
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
         <h2>Rutas de hoy</h2>
