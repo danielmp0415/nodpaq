@@ -6,6 +6,7 @@ import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
+import { VolverAlMes } from "../../componentes/VolverAlMes";
 import { codigoRuta, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { useMes } from "../../lib/useMes";
@@ -97,17 +98,22 @@ function Grafico({ p, mes, elegir }: { p: PanelPlataformaDTO; mes: string; elegi
   );
 }
 
+// Cada respuesta trae el mes que pidió: los rótulos nunca nombran un mes con cifras de otro.
+const cargarMes = (mes: string) => obtenerPanelPlataforma(mes).then((panel) => ({ mes, panel }));
+
 // A1: lo que pasa hoy en la plataforma y lo que necesita revisión.
 export function PanelPlataforma() {
-  const { mes, esActual, elegir, volver } = useMes();
-  const { datos: panel, error, recargar } = useDatos(() => obtenerPanelPlataforma(mes), [mes]);
+  const { mes: pedido, elegir } = useMes();
+  // Mientras llega otro mes se sigue viendo el anterior (con aria-busy), sin vaciar la página.
+  const { ultimos, error, cargando, recargar } = useDatos(() => cargarMes(pedido), [pedido]);
   useRecargarCada(recargar, 60_000);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!panel) return <p>Cargando…</p>;
+  if (!ultimos) return <p>Cargando…</p>;
+  const { mes, panel } = ultimos;
   const conIncidencia = new Set(panel.rutasConIncidencia);
   return (
-    <div className={propios.pagina}>
-      <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión. Se actualiza cada minuto.</p></div>{!esActual && <button type="button" className={comun.enlace} onClick={volver}>Volver a este mes</button>}</header>
+    <div className={propios.pagina} aria-busy={cargando}>
+      <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión. Se actualiza cada minuto.</p></div><VolverAlMes /></header>
       <Metricas p={panel} />
       <MetricasDinero p={panel} mes={mes} />
       <Grafico p={panel} mes={mes} elegir={elegir} />

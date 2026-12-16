@@ -89,6 +89,27 @@ describe("Panel de plataforma", () => {
     expect(pedidas().at(-1)).toContain(`?mes=${ultimosMeses(12).at(-1)}`);
   });
 
+  it("al cambiar de mes se ven las cifras anteriores con su mes hasta que llegan las nuevas, sin perder la pestaña", async () => {
+    const [, , elegido = "", anterior = ""] = ultimosMeses(12).reverse();
+    const nombre = (m: string) => new Intl.DateTimeFormat("es", { month: "long", timeZone: "America/Santo_Domingo" }).format(new Date(`${m}-15T12:00:00`)).toUpperCase();
+    const respuesta: { cuerpo: PanelPlataformaDTO; espera?: Promise<void> } = { cuerpo: panel };
+    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: `/plataforma?mes=${elegido}`, api: { "GET /panel/plataforma": respuesta } });
+    expect(await screen.findByText(`COMISIÓN DE ${nombre(elegido)}`)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Ingresos" }));
+    expect(router.state.location.search).toContain("grafico=ingresos");
+    let llegar = () => undefined as void;
+    Object.assign(respuesta, { cuerpo: { ...panel, comisionMes: 99999 }, espera: new Promise<void>((r) => { llegar = r; }) });
+    await userEvent.click(within(screen.getByRole("group", { name: "Mes" })).getAllByRole("button")[ultimosMeses(12).indexOf(anterior)]);
+    expect(screen.queryByText("Cargando…")).toBeNull();
+    expect(screen.getByText(`COMISIÓN DE ${nombre(elegido)}`)).toBeTruthy(); // cifras viejas con su propio mes
+    expect(screen.getByText("RD$ 31,250.00")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ingresos" }).getAttribute("aria-pressed")).toBe("true");
+    act(() => llegar());
+    expect(await screen.findByText(`COMISIÓN DE ${nombre(anterior)}`)).toBeTruthy();
+    expect(screen.getByText("RD$ 99,999.00")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ingresos" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("al recargar cada minuto sigue pidiendo el mes elegido", async () => {
     const elegido = ultimosMeses(12)[8] ?? "";
     vi.useFakeTimers({ shouldAdvanceTime: true }); // antes de montar: el intervalo de 60 s es el falso

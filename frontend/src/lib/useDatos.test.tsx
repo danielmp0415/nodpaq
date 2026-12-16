@@ -37,6 +37,20 @@ describe("useDatos", () => {
     expect(result.current.cargando).toBe(false);
   });
 
+  it("ultimos conserva lo último que cargó bien al cambiar deps y ante un error", async () => {
+    const cargar = vi.fn((n: number) => (n === 3 ? Promise.reject(new Error("falla")) : Promise.resolve(`dato${n}`)));
+    const { result, rerender } = renderHook(({ n }) => useDatos<string>(() => cargar(n), [n]), { initialProps: { n: 1 } });
+    expect(result.current.ultimos).toBeNull();
+    await waitFor(() => expect(result.current.ultimos).toBe("dato1"));
+    rerender({ n: 2 });
+    expect(result.current.datos).toBeNull();
+    expect(result.current.ultimos).toBe("dato1");
+    await waitFor(() => expect(result.current.ultimos).toBe("dato2"));
+    rerender({ n: 3 });
+    await waitFor(() => expect(result.current.error).toBe("falla"));
+    expect(result.current.ultimos).toBe("dato2");
+  });
+
   it("expone el error", async () => {
     const { result } = renderHook(() => useDatos<string>(() => Promise.reject(new Error("falló")), []));
     await waitFor(() => expect(result.current.error).toBe("falló"));

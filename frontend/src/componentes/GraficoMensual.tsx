@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Rectangle, ResponsiveContainer, Tooltip, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { useSearchParams } from "react-router";
 import { mesCorto, nombreMes } from "../lib/formato";
 import estilos from "./GraficoMensual.module.css";
 
@@ -12,16 +13,27 @@ type Props = { datos: Fila[]; pestanas: Pestana[]; mes: string; elegir: (m: stri
 const compacto = new Intl.NumberFormat("es", { notation: "compact" });
 const TEXTO = { fill: "var(--color-neutral-500)", fontSize: 12 };
 
+/** Pestaña activa en `?grafico=<id>` (sobrevive a recargas y a cambiar de mes); id desconocido → la primera. */
+function usePestana(pestanas: Pestana[]) {
+  const [parametros, setParametros] = useSearchParams();
+  const pestana = pestanas.find((p) => p.id === parametros.get("grafico")) ?? pestanas[0];
+  const ver = (id: string) => setParametros((p) => {
+    const nuevos = new URLSearchParams(p);
+    nuevos.set("grafico", id);
+    return nuevos;
+  });
+  return { pestana, ver };
+}
+
 /** Barras de 12 meses con pestañas por medida; el mes elegido va resaltado y se elige también con botones. */
 export function GraficoMensual({ datos, pestanas, mes, elegir }: Props) {
-  const [id, setId] = useState(pestanas[0]?.id);
-  const pestana = pestanas.find((p) => p.id === id) ?? pestanas[0];
+  const { pestana, ver } = usePestana(pestanas);
   if (!pestana) return null;
   return (
     <div className={estilos.grafico}>
       {pestanas.length > 1 && (
         <div role="group" aria-label="Qué mide el gráfico" className={estilos.pestanas}>
-          {pestanas.map((p) => <button key={p.id} type="button" aria-pressed={p.id === pestana.id} onClick={() => setId(p.id)}>{p.texto}</button>)}
+          {pestanas.map((p) => <button key={p.id} type="button" aria-pressed={p.id === pestana.id} onClick={() => ver(p.id)}>{p.texto}</button>)}
         </div>
       )}
       <div className={estilos.cuerpo}>

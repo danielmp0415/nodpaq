@@ -120,9 +120,9 @@ describe("Panel de la empresa (05, CA1)", () => {
 
   it("la dona está en la pestaña Pedidos y no en Ingresos", async () => {
     montarCliente();
-    expect(await screen.findByText("4 activos")).toBeTruthy();
+    expect(await screen.findByText("4 activos ahora")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Ingresos" }));
-    expect(screen.queryByText("4 activos")).toBeNull();
+    expect(screen.queryByText("4 activos ahora")).toBeNull();
     expect(screen.queryByRole("button", { name: "Rutas" })).toBeNull();
   });
 

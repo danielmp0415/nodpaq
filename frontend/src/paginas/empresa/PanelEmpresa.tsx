@@ -8,6 +8,7 @@ import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { Precio } from "../../componentes/Precio";
+import { VolverAlMes } from "../../componentes/VolverAlMes";
 import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { nombreCorto, trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
@@ -130,10 +131,11 @@ const Recientes = ({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal
 
 // El panel no trae cuántos pedidos suma el ahorro acumulado: CLIENTE lo cuenta con GET /pedidos.
 // Ese conteo es opcional: si falla, el panel se muestra igual, sin "· n pedidos".
-async function cargar({ esAdmin, mes }: { esAdmin: boolean; mes: string }): Promise<{ panel: PanelEmpresaDTO; total: number | null }> {
+// Devuelve también el mes pedido: los rótulos nombran siempre el mes de las cifras que se ven.
+async function cargar({ esAdmin, mes }: { esAdmin: boolean; mes: string }): Promise<{ mes: string; panel: PanelEmpresaDTO; total: number | null }> {
   const total = esAdmin ? Promise.resolve(null) : listarPedidos().then((p) => p.length, () => null);
   const [panel, n] = await Promise.all([obtenerPanelEmpresa(mes), total]);
-  return { panel, total: n };
+  return { mes, panel, total: n };
 }
 
 type Vista = { panel: PanelEmpresaDTO; total: number | null; nombre: string; mes: string; elegir: (m: string) => void };
@@ -152,7 +154,7 @@ function Grafico({ panel, mes, elegir }: Pick<Vista, "panel" | "mes" | "elegir">
 
 const VistaEmpresa = (v: Vista) => (
   <>
-    <Encabezado titulo="Panel de la empresa" texto={`Todas las sucursales de ${v.nombre} en un vistazo.`} />
+    <Encabezado titulo="Panel de la empresa" texto={`Todas las sucursales de ${v.nombre} en un vistazo.`}><VolverAlMes /></Encabezado>
     <MetricasEmpresa panel={v.panel} mes={v.mes} />
     <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
     <PorSucursal filas={v.panel.porSucursal ?? []} mes={v.mes} />
@@ -162,7 +164,7 @@ const VistaEmpresa = (v: Vista) => (
 
 const VistaSucursal = (v: Vista) => (
   <>
-    <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${v.nombre}: activos, próxima recogida y ahorro.`} />
+    <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${v.nombre}: activos, próxima recogida y ahorro.`}><VolverAlMes /></Encabezado>
     <MetricasSucursal panel={v.panel} total={v.total} mes={v.mes} />
     <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
     <Recientes pedidos={v.panel.recientes} conSucursal={false} />
@@ -172,16 +174,16 @@ const VistaSucursal = (v: Vista) => (
 export function PanelEmpresa() {
   const { usuario } = useSesion();
   const esAdmin = usuario?.rol === "ADMIN_CLIENTE";
-  const { mes, esActual, elegir, volver } = useMes();
-  const { datos, error, recargar } = useDatos(() => cargar({ esAdmin, mes }), [esAdmin, mes]);
+  const { mes, elegir } = useMes();
+  // Mientras llega otro mes se sigue viendo el anterior (con aria-busy), sin vaciar la página.
+  const { ultimos, error, cargando, recargar } = useDatos(() => cargar({ esAdmin, mes }), [esAdmin, mes]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!ultimos) return <p>Cargando…</p>;
   const nombre = (esAdmin ? usuario?.organizacion : usuario?.sucursal) ?? "";
-  const vista = { nombre, mes, elegir };
+  const vista = { ...ultimos, nombre, elegir };
   return (
-    <div className={comun.pagina}>
-      {!esActual && <button type="button" className={comun.enlace} onClick={volver}>Volver a este mes</button>}
-      {esAdmin ? <VistaEmpresa {...datos} {...vista} /> : <VistaSucursal {...datos} {...vista} />}
+    <div className={comun.pagina} aria-busy={cargando}>
+      {esAdmin ? <VistaEmpresa {...vista} /> : <VistaSucursal {...vista} />}
     </div>
   );
 }
