@@ -1,9 +1,5 @@
 .resenas { display: flex; flex-direction: column; gap: var(--space-48); padding: 120px var(--gutter); background: var(--color-base-papel); }
-.cabecera { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: var(--space-48); }
-.cabecera h2 { max-width: 18ch; margin: 0; font: 600 clamp(36px, 4vw, 56px)/1.05 var(--font-sans); letter-spacing: -0.03em; color: var(--color-neutral-900); text-wrap: balance; }
-/* El aviso va a la vista, no en letra chica: las opiniones son de ejemplo. */
-.aviso { margin: 0; padding: var(--space-16) var(--space-24); border-radius: 14px; background: #fff6dc; color: #5c4300; font: 400 15px/1.5 var(--font-sans); }
-.aviso span { display: block; margin-bottom: var(--space-4); font-weight: 700; }
+.resenas h2 { max-width: 18ch; margin: 0; font: 600 clamp(36px, 4vw, 56px)/1.05 var(--font-sans); letter-spacing: -0.03em; color: var(--color-neutral-900); text-wrap: balance; }
 
 .pista { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--space-24)) / 3); gap: var(--space-24); margin: 0; padding: 0; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .pista::-webkit-scrollbar { display: none; }
@@ -35,7 +31,6 @@
   .flecha, .puntos button { transition: none; }
 }
 @media (max-width: 1100px) {
-  .cabecera { grid-template-columns: 1fr; align-items: start; gap: var(--space-24); }
   .pista { grid-auto-columns: calc((100% - var(--space-24)) / 2); }
 }
 @media (max-width: 767px) {

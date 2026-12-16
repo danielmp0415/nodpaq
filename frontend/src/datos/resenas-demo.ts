@@ -1,6 +1,6 @@
 // Opiniones de EJEMPLO para la landing. El prototipo no tiene clientes reales: los autores son las personas
 // y empresas ficticias de los datos de prueba (db/init/02_plataforma_logistica_seed.sql) y cada cita habla de
-// una función que el prototipo sí tiene. La sección lo dice a la vista; en producción se cambian por reseñas reales.
+// una función que el prototipo sí tiene. Que son de ejemplo se explica en la defensa y en el documento; en producción se cambian por reseñas reales.
 
 export type Resena = { cita: string; nombre: string; cargo: string; empresa: string; tipo: "Cliente" | "Transportista"; nota: 4 | 5 };
 

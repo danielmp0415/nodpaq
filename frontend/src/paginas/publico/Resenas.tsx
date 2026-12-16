@@ -9,7 +9,7 @@ function Tarjeta({ r }: { r: Resena }) {
   return (
     <li className={estilos.tarjeta}>
       <figure>
-        <p className={estilos.estrellas} role="img" aria-label={`${r.nota} de 5, de ejemplo`}>{"★".repeat(r.nota)}<span>{"★".repeat(5 - r.nota)}</span></p>
+        <p className={estilos.estrellas} role="img" aria-label={`${r.nota} de 5`}>{"★".repeat(r.nota)}<span>{"★".repeat(5 - r.nota)}</span></p>
         <blockquote>{r.cita}</blockquote>
         <figcaption>
           <span className={`${estilos.inicial} ${r.tipo === "Cliente" ? estilos.cliente : estilos.transportista}`} aria-hidden="true">{iniciales(r.nombre)}</span>
@@ -66,11 +66,8 @@ export function Resenas() {
   return (
     <section id="resenas" className={estilos.resenas} aria-labelledby="titulo-resenas"
       onMouseEnter={pausar(true)} onMouseLeave={pausar(false)} onFocus={pausar(true)} onBlur={pausar(false)}>
-      <div className={estilos.cabecera}>
-        <h2 id="titulo-resenas">Así lo contarían quienes lo usan.</h2>
-        <p className={estilos.aviso}><span>Opiniones de ejemplo</span>El prototipo todavía no tiene clientes: estas opiniones son ficticias y usan los datos de prueba. En producción, aquí se muestran reseñas reales de empresas y transportistas.</p>
-      </div>
-      <ul ref={pista} className={estilos.pista} tabIndex={0} aria-label="Opiniones de ejemplo" onKeyDown={teclas}>
+      <h2 id="titulo-resenas">Lo que cambia cuando la carga se comparte.</h2>
+      <ul ref={pista} className={estilos.pista} tabIndex={0} aria-label="Opiniones" onKeyDown={teclas}>
         {RESENAS.map((r) => <Tarjeta key={r.nombre} r={r} />)}
       </ul>
       <div className={estilos.mandos}>

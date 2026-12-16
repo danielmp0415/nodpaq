@@ -14,7 +14,7 @@ function movimientoReducido(si: boolean) {
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: si && q.includes("reduce"), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
 }
 
-const puntos = () => within(screen.getByRole("region", { name: /así lo contarían/i })).getAllByRole("button", { name: /ir a la opinión/i });
+const puntos = () => within(screen.getByRole("region", { name: /lo que cambia/i })).getAllByRole("button", { name: /ir a la opinión/i });
 const actual = () => puntos().findIndex((b) => b.getAttribute("aria-current") === "true");
 
 beforeEach(() => {
@@ -27,13 +27,12 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe("Resenas", () => {
-  it("muestra las seis opiniones y el aviso de que son de ejemplo", () => {
+  it("muestra el título y las seis opiniones", () => {
     render(<Resenas />);
     expect(screen.getAllByRole("listitem")).toHaveLength(RESENAS.length);
-    expect(screen.getByText(/opiniones de ejemplo/i, { selector: "span" })).toBeTruthy();
-    expect(screen.getByText(/en producción, aquí se muestran reseñas reales/i)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Lo que cambia cuando la carga se comparte." })).toBeTruthy();
     expect(screen.getByText("MR")).toBeTruthy();
-    expect(screen.getAllByRole("img", { name: "4 de 5, de ejemplo" })).toHaveLength(2);
+    expect(screen.getAllByRole("img", { name: "4 de 5" })).toHaveLength(2);
   });
 
   it("con tres tarjetas visibles hay cuatro posiciones y las flechas dan la vuelta", () => {
@@ -50,7 +49,7 @@ describe("Resenas", () => {
 
   it("se maneja con las flechas del teclado", () => {
     render(<Resenas />);
-    const pista = screen.getByRole("list", { name: "Opiniones de ejemplo" });
+    const pista = screen.getByRole("list", { name: "Opiniones" });
     fireEvent.keyDown(pista, { key: "ArrowRight" });
     expect(actual()).toBe(1);
     fireEvent.keyDown(pista, { key: "ArrowLeft" });
@@ -61,7 +60,7 @@ describe("Resenas", () => {
 
   it("avanza sola cada 6 s y se pausa con el puntero encima", () => {
     render(<Resenas />);
-    const seccion = screen.getByRole("region", { name: /así lo contarían/i });
+    const seccion = screen.getByRole("region", { name: /lo que cambia/i });
     act(() => { vi.advanceTimersByTime(6000); });
     expect(actual()).toBe(1);
     fireEvent.mouseEnter(seccion);
