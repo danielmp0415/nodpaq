@@ -1,6 +1,6 @@
 import { prisma } from "../../db.js";
 import type { Prisma } from "@prisma/client";
-import { fechaLocal, inicioDeMes, parsearFecha } from "../../lib/fechas.js";
+import { fechaLocal, parsearFecha } from "../../lib/fechas.js";
 import { claveMes, porMes, rangoDeMes, ultimos12 } from "../../lib/meses.js";
 import { erroresRecientes } from "../../http/erroresNavegador.js";
 import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
@@ -27,10 +27,10 @@ const montos = (s: Sumas, estado?: string): Montos => estado === EstadoPedido.CA
 const precios = { precioCotizado: true, precioIndividual: true } as const;
 
 /** Las sumas las hace la base: por usuario y estado (todo) y por usuario (lo del mes). Pocas filas, sea cual sea el volumen. */
-async function agregados(where: Prisma.PedidoWhereInput, desde: Date): Promise<Agregados> {
+async function agregados(where: Prisma.PedidoWhereInput, rango: { gte: Date; lt: Date }): Promise<Agregados> {
   const [porEstado, delMes] = await Promise.all([
     prisma.pedido.groupBy({ by: ["creadoPorId", "estado"], where, _count: { _all: true }, _sum: precios }),
-    prisma.pedido.groupBy({ by: ["creadoPorId"], where: { AND: [where, { creadoEn: { gte: desde }, estado: { not: EstadoPedido.CANCELADO } }] }, _sum: precios }),
+    prisma.pedido.groupBy({ by: ["creadoPorId"], where: { AND: [where, { creadoEn: rango, estado: { not: EstadoPedido.CANCELADO } }] }, _sum: precios }),
   ]);
   return {
     estados: porEstado.map((g) => ({ creadoPorId: g.creadoPorId, estado: g.estado, n: g._count._all, ...montos(g._sum, g.estado) })),
@@ -38,6 +38,7 @@ async function agregados(where: Prisma.PedidoWhereInput, desde: Date): Promise<A
   };
 }
 
+const aNumero = (d: { toNumber(): number } | null) => d?.toNumber() ?? 0;
 const suma = (filas: Montos[], k: keyof Montos) => filas.reduce((s, f) => s + f[k], 0);
 const cuenta = (gs: Grupo[], estados: string[], dentro = true) => gs.filter((g) => estados.includes(g.estado) === dentro).reduce((s, g) => s + g.n, 0);
 
@@ -75,18 +76,31 @@ async function datosDeEmpresa(empresaId: number, a: Agregados) {
 const rutasDe = async (where: Prisma.PedidoWhereInput) =>
   (await prisma.pedido.findMany({ where: { AND: [where, { rutaId: { not: null } }] }, distinct: ["rutaId"], select: { rutaId: true } })).map((p) => p.rutaId!);
 
-export async function panelEmpresa(u: UsuarioSesion, ahora = new Date()) {
+/** Pedidos, gasto y ahorro de los últimos 12 meses (sin cancelados en gasto/ahorro). shortcut: agrupa en JS; con decenas de miles de pedidos, agrupar en SQL. */
+async function serieEmpresa(where: Prisma.PedidoWhereInput, ahora: Date) {
+  const meses = ultimos12(ahora);
+  const creadoEn = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[11]).lt };
+  const filas = await prisma.pedido.findMany({ where: { AND: [where, { creadoEn }] }, select: { creadoEn: true, estado: true, precioCotizado: true, precioIndividual: true } });
+  const sinCancelados = filas.filter((f) => f.estado !== EstadoPedido.CANCELADO);
+  const pedidos = porMes(filas, { fecha: (f) => f.creadoEn, valor: () => 1 }, meses);
+  const gasto = porMes(sinCancelados, { fecha: (f) => f.creadoEn, valor: (f) => aNumero(f.precioCotizado) }, meses);
+  const individual = porMes(sinCancelados, { fecha: (f) => f.creadoEn, valor: (f) => aNumero(f.precioIndividual) }, meses);
+  return meses.map((mes, i) => ({ mes, pedidos: pedidos[i], gasto: round2(gasto[i]), ahorro: round2(individual[i] - gasto[i]) }));
+}
+
+export async function panelEmpresa(u: UsuarioSesion, mes?: string, ahora = new Date()) {
   const where = filtroPedidos(u);
-  const a = await agregados(where, inicioDeMes(ahora));
-  const [{ proximaRecogida, recientes }, ocupacion, empresa] = await Promise.all([
+  const a = await agregados(where, rangoDeMes(mes ?? claveMes(ahora)));
+  const [{ proximaRecogida, recientes }, ocupacion, empresa, serie, porEstado] = await Promise.all([
     destacados(where, ahora), rutasDe(where).then(ocupacionMedia), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, a) : {},
+    serieEmpresa(where, ahora), pedidosPorEstado(mes ?? claveMes(ahora), where),
   ]);
   const t = delMes(a);
   const individualTotal = suma(a.estados, "individual");
   return {
     pedidosActivos: t.pedidosActivos, asignados: cuenta(a.estados, porRecoger), enTransito: cuenta(a.estados, [EstadoPedido.EN_TRANSITO]), proximaRecogida,
     gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes), ahorroTotal: round2(individualTotal - suma(a.estados, "cotizado")),
-    individualTotal: round2(individualTotal), ocupacionMedia: ocupacion, ...empresa, recientes,
+    individualTotal: round2(individualTotal), ocupacionMedia: ocupacion, ...empresa, recientes, serie, pedidosPorEstado: porEstado,
   };
 }
 
@@ -99,8 +113,6 @@ async function pedidosDePlataforma() {
   const { precioCotizado, precioIndividual } = precios._sum;
   return { pedidosActivos, enRuta, ahorroTotal: round2((precioIndividual?.toNumber() ?? 0) - (precioCotizado?.toNumber() ?? 0)) };
 }
-
-const aNumero = (d: { toNumber(): number } | null) => d?.toNumber() ?? 0;
 
 /** Lo que espera al admin: solicitudes de transportistas y liquidaciones sin cuenta bancaria o cuya última transferencia falló. */
 async function pendientesDePlataforma() {
@@ -155,10 +167,10 @@ async function seriePlataforma(ahora: Date) {
   return meses.map((mes, i) => ({ mes, pedidos: pedidosN[i], rutas: rutasN[i], comision: round2(comision[i]), cobrado: round2(cobrado[i]) }));
 }
 
-/** Pedidos creados en el mes elegido, por estado (solo los que tienen alguno). */
-async function pedidosPorEstado(mes: string) {
-  const grupos = await prisma.pedido.groupBy({ by: ["estado"], where: { creadoEn: rangoDeMes(mes) }, _count: true });
-  return grupos.map((g) => ({ estado: g.estado, n: g._count })).sort((a, b) => b.n - a.n);
+/** Pedidos creados en el mes elegido (dentro de `donde`), por estado (solo los que tienen alguno). */
+async function pedidosPorEstado(mes: string, donde: Prisma.PedidoWhereInput = {}) {
+  const grupos = await prisma.pedido.groupBy({ by: ["estado"], where: { AND: [donde, { creadoEn: rangoDeMes(mes) }] }, _count: true });
+  return grupos.map((g) => ({ estado: g.estado, n: g._count })).sort((a, b) => b.n - a.n || a.estado.localeCompare(b.estado));
 }
 
 export async function panelPlataforma(mes?: string, ahora = new Date()) {

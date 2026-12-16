@@ -19,7 +19,8 @@ const cercano = {
 type Pedido = { id: number; rutaId: number; precioCotizado: number; precioIndividual: number; ahorro: number };
 type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number };
 type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
-type PanelEmpresa = Montos & { usuarios?: number; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[] };
+type SerieEmpresa = { mes: string; pedidos: number; gasto: number; ahorro: number };
+type PanelEmpresa = Montos & { serie: SerieEmpresa[]; pedidosPorEstado: { estado: string; n: number }[]; usuarios?: number; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[] };
 type Serie = { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number };
 type PanelPlataforma = { serie: Serie[]; pedidosPorEstado: { estado: string; n: number }[]; ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[]; rutasConIncidencia: number[] };
 
@@ -45,7 +46,7 @@ async function crear(token: string, extra: Record<string, unknown> = {}): Promis
   return (r.body as { pedido: Pedido }).pedido;
 }
 const get = (ruta: string, token: string) => request(app).get(ruta).set(auth(token));
-const panel = async (token: string) => (await get("/panel/empresa", token)).body as PanelEmpresa;
+const panel = async (token: string, mes = "") => (await get(`/panel/empresa${mes && `?mes=${mes}`}`, token)).body as PanelEmpresa;
 const conductor = () => crearUsuario("CONDUCTOR", { transportistaId });
 const recoger = (id: number, token: string) => request(app).post(`/pedidos/${id}/recogida`).set(auth(token));
 const entregar = (id: number, token: string) =>
@@ -97,6 +98,34 @@ describe("GET /panel/empresa", () => {
     expect(body.porSucursal![0]).toMatchObject({ pedidosActivos: 2, gastoMes: nuevo.precioCotizado });
   });
 
+  it("?mes= trae gasto y sucursal del mes; la serie y la dona respetan el alcance y los cancelados", async () => {
+    await conductor();
+    const b = await crearSucursal(app, empresa.token, "Santiago");
+    const otra = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: b.id });
+    const [viejo, cancelado, vivo] = [await crear(empresa.token), await crear(empresa.token, { fechaRecogida: fechaEnDias(3) }), await crear(empresa.token, { fechaRecogida: fechaEnDias(4) })];
+    const pasado = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 10, 12);
+    for (const p of [viejo, cancelado]) await prisma.pedido.update({ where: { id: p.id }, data: { creadoEn: pasado } });
+    await prisma.pedido.update({ where: { id: cancelado.id }, data: { estado: "CANCELADO" } });
+    const mes = claveMes(pasado);
+
+    const delPasado = await panel(empresa.token, mes);
+    expect(delPasado.gastoMes).toBe(viejo.precioCotizado);
+    expect(delPasado.porSucursal![0]).toMatchObject({ gastoMes: viejo.precioCotizado, ahorroMes: viejo.ahorro });
+    expect(delPasado.pedidosPorEstado).toContainEqual({ estado: "CANCELADO", n: 1 });
+    expect(delPasado.pedidosPorEstado.reduce((s, e) => s + e.n, 0)).toBe(2);
+    expect(delPasado.serie.find((f) => f.mes === mes)).toEqual({ mes, pedidos: 2, gasto: viejo.precioCotizado, ahorro: viejo.ahorro });
+    const actual = await panel(empresa.token);
+    expect(actual).toMatchObject({ gastoMes: vivo.precioCotizado });
+    expect(actual.pedidosPorEstado.reduce((s, e) => s + e.n, 0)).toBe(1);
+    const ajeno = await panel(otra.token, mes);
+    expect(ajeno.serie.every((f) => f.pedidos === 0)).toBe(true);
+    expect(ajeno.pedidosPorEstado).toEqual([]);
+  });
+
+  it("?mes inválido o futuro → 400", async () => {
+    for (const mes of ["hola", "2026-13", "2999-01"]) expect((await get(`/panel/empresa?mes=${mes}`, empresa.token)).status).toBe(400);
+  });
+
   it("un cancelado no cuenta como activo ni suma gasto o ahorro, pero sale en recientes", async () => {
     await conductor();
     const vivo = await crear(empresa.token);
@@ -113,7 +142,8 @@ describe("GET /panel/empresa", () => {
     const body = await panel(empresa.token);
     expect(body).toEqual({
       pedidosActivos: 0, asignados: 0, enTransito: 0, proximaRecogida: null, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0, individualTotal: 0,
-      ocupacionMedia: 0, usuarios: 1, recientes: [],
+      ocupacionMedia: 0, usuarios: 1, recientes: [], pedidosPorEstado: [],
+      serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, gasto: 0, ahorro: 0 })),
       porSucursal: [
         { id: empresa.sucursalId, nombre: "Principal", direccion: "Av. 27 de Febrero 1", usuarios: 1, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0 },
         { id: vacia.id, nombre: "Vacía", direccion: "Calle 2", usuarios: 0, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0 },
