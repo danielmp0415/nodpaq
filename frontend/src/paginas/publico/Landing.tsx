@@ -13,6 +13,7 @@ import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { CallePasos } from "./CallePasos";
 import { Pastilla } from "./Pastilla";
 import { Problema } from "./Problema";
+import { Pruebalo } from "./Pruebalo";
 import { Resenas } from "./Resenas";
 import estilos from "./Landing.module.css";
 
@@ -51,6 +52,7 @@ function useBajado() {
 
 const ENLACES = [
   { id: "como-funciona", texto: "Cómo funciona" },
+  { id: "cotizar", texto: "Cotizar" },
   { id: "para-quien", texto: "Para quién" },
   { id: "preguntas", texto: "Preguntas" },
 ] as const;
@@ -218,7 +220,7 @@ export function Landing() {
   return (
     <div className={estilos.landing}>
       <Navegacion />
-      <main><Hero /><Problema /><Pasos /><Perfiles /><Resenas /><Preguntas /><Cierre /></main>
+      <main><Hero /><Problema /><Pasos /><Pruebalo /><Perfiles /><Resenas /><Preguntas /><Cierre /></main>
     </div>
   );
 }

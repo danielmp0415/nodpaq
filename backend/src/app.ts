@@ -14,6 +14,7 @@ import { conductoresRouter } from "./core/camiones/conductores.routes.js";
 import { operadoresRouter } from "./core/usuarios/operadores.routes.js";
 import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
 import { panelRouter } from "./core/panel/panel.routes.js";
+import { publicoRouter } from "./core/publico/publico.routes.js";
 import { manejadorErrores } from "./http/errores.js";
 import { registrarPeticiones } from "./http/peticiones.js";
 import { erroresNavegadorRouter } from "./http/erroresNavegador.js";
@@ -65,6 +66,7 @@ export function createApp(): Express {
   app.use("/operadores", operadoresRouter);
   app.use("/pedidos", pedidosRouter);
   app.use("/panel", panelRouter);
+  app.use("/publico", publicoRouter);
   app.use("/rutas", rutasRouter);
   app.use("/incidencias", incidenciasRouter);
   app.use("/calificaciones", calificacionesRouter);

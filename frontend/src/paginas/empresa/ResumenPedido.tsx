@@ -5,9 +5,10 @@ import { nuloSi } from "../../api/cliente";
 import type { Ocupacion, PedidoDTO } from "../../api/tipos";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import {
-  codigoRuta, decimal1, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2, ventana,
+  codigoRuta, decimal1, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2, ventana,
 } from "../../lib/formato";
 import { useBases } from "../../lib/bases";
+import { PASO_ACTUAL, pasosPedido } from "../../lib/pasosPedido";
 import { useDatos } from "../../lib/useDatos";
 import { CalificarPedido } from "./CalificarPedido";
 import { LineaEstado } from "./LineaEstado";
@@ -15,25 +16,12 @@ import { Fila, usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
 import comun from "./Pedidos.module.css";
 
-const cuando = (iso: string) => `${fechaCorta(iso)} ${hora(iso)}`;
-const PASO_ACTUAL: Record<PedidoDTO["estado"], number> = { ASIGNADO: 0, PROGRAMADO: 0, EN_TRANSITO: 1, ENTREGADO: 3, CANCELADO: -1 }; // ENTREGADO: el último paso ya está hecho
-
-// Pasos de la línea temporal: en un pedido cancelado no se promete la hora prevista.
-function pasosDe(p: PedidoDTO) {
-  const prevista = p.estado !== "CANCELADO" && p.horaRecogidaEstimada && `previsto ${cuando(p.horaRecogidaEstimada)}`;
-  return [
-    { texto: "Asignado a ruta", detalle: cuando(p.creadoEn) },
-    { texto: "En tránsito", detalle: p.recogidoEn ? cuando(p.recogidoEn) : prevista },
-    { texto: "Entregado", detalle: p.entrega && cuando(p.entrega.en) },
-  ];
-}
-
 function Estado({ p }: { p: PedidoDTO }) {
   const cancelado = p.estado === "CANCELADO";
   return (
     <section className={estilos.tarjeta}>
       <p className={estilos.rotulo}>ESTADO DEL PEDIDO</p>
-      <LineaEstado pasos={pasosDe(p)} actual={PASO_ACTUAL[p.estado]} />
+      <LineaEstado pasos={pasosPedido({ ...p, entregadoEn: p.entrega?.en ?? null })} actual={PASO_ACTUAL[p.estado]} />
       {p.estado === "EN_TRANSITO" && p.recogidoEn && <p className={estilos.ayuda}>{`Recogido a las ${hora(p.recogidoEn)}`}</p>}
       {cancelado && <p className={estilos.ayuda}>Este pedido se canceló.</p>}
       {!cancelado && !p.recogidoEn && p.ventanaRecogida && <p className={estilos.ayuda}>{`Ventana garantizada de recogida: ${ventana(p.ventanaRecogida)}`}</p>}
