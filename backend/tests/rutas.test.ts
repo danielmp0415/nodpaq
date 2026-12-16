@@ -62,9 +62,10 @@ describe("GET /rutas", () => {
       estado: "ABIERTA", fechaRecogida: fechaEnDias(2), placa: t1.placa, conductor: { nombre: "Cond", telefono: "8095550000" },
       distanciaTotalKm: ruta.distanciaTotalKm!.toNumber(), costoPorKm: 5000, costoTotal: ruta.costoTotal.toNumber(),
       horaSalida: ruta.fechaSalida.toISOString(), capacidadPesoKg: 10000, capacidadVolumenM3: 30,
+      transportista: { id: t1.transportistaId },
     });
     expect(rutas[0].paradas).toEqual([
-      expect.objectContaining({ orden: 0, tipo: "RECOGIDA", pedidoId: a.id, direccion: "Av. Isabel Aguiar 120, Herrera", pesoKg: 1000, volumenM3: 2, bultos: 10, estadoPedido: "ASIGNADO" }),
+      expect.objectContaining({ orden: 0, tipo: "RECOGIDA", pedidoId: a.id, direccion: "Av. Isabel Aguiar 120, Herrera", pesoKg: 1000, volumenM3: 2, bultos: 10, estadoPedido: "ASIGNADO", empresaId: cliente.clienteId }),
       expect.objectContaining({ orden: 1, tipo: "ENTREGA", pedidoId: a.id }),
     ]);
     expect(rutas[0].paradas[0].contacto).toEqual({ empresa: empresa.nombre, sucursal: "Principal", telefono: "8091112222" });

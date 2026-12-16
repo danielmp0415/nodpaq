@@ -27,6 +27,14 @@ const login = () => request(app).post("/auth/login").send({ email: empresa.email
 const perfil = () => get("/perfil", empresa.token);
 
 describe("/admin/empresas", () => {
+  it("las sucursales de una empresa; 404 si no existe", async () => {
+    const r = await get(`/admin/empresas/${empresa.id}/sucursales`);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual([expect.objectContaining({ esPrincipal: true, pedidosMes: 0 })]);
+    expect((await get("/admin/empresas/999999/sucursales")).status).toBe(404);
+    expect((await get(`/admin/empresas/${empresa.id}/sucursales`, empresa.token)).status).toBe(403);
+  });
+
   it("lista las empresas con sus usuarios y sucursales, y los usuarios de una", async () => {
     const lista = (await get("/admin/empresas").expect(200)).body as Empresa[];
     expect(lista).toEqual([expect.objectContaining({ id: empresa.id, estado: "ACTIVO", usuarios: 1, sucursales: 1 })]);

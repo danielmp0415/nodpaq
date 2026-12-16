@@ -89,7 +89,21 @@ export async function usuariosDeTransportista(transportistaId: number) {
     where: { transportistaId }, orderBy: { id: "asc" },
     select: { id: true, nombre: true, correo: true, telefono: true, estado: true, tipoUsuario: { select: { nombre: true } } },
   });
-  return filas.map((u) => ({ id: u.id, nombre: u.nombre, email: u.correo, telefono: u.telefono, rol: rolDeTipo(u.tipoUsuario.nombre), activo: u.estado === EstadoUsuario.ACTIVO }));
+  return filas.map((u) => ({
+    id: u.id, nombre: u.nombre, email: u.correo, telefono: u.telefono, rol: rolDeTipo(u.tipoUsuario.nombre), activo: u.estado === EstadoUsuario.ACTIVO, bloqueado: u.estado === EstadoUsuario.BLOQUEADO,
+  }));
+}
+
+/** AP: bloquea o activa un usuario de transportista. Bloqueado, su transportista no puede reactivarlo; al bloquearlo se
+ *  invalidan sus sesiones. Un conductor con rutas sin completar no se bloquea: quedarían sin quien las haga. */
+export async function activarUsuarioDeTransportista({ transportistaId, id }: { transportistaId: number; id: number }, activo: boolean): Promise<void> {
+  const u = await prisma.usuarioTransportista.findFirst({ where: { id, transportistaId }, select: { conductorId: true } });
+  if (!u) throw new AppError(404, "Usuario no encontrado");
+  if (!activo && u.conductorId !== null && (await prisma.ruta.count({ where: { conductorId: u.conductorId, estado: { in: SIN_COMPLETAR } } })) > 0) {
+    throw new AppError(409, "Tiene rutas sin completar; el transportista debe reasignarlas antes de bloquearlo");
+  }
+  const data = activo ? { estado: EstadoUsuario.ACTIVO } : { estado: EstadoUsuario.BLOQUEADO, versionSesion: { increment: 1 } };
+  await prisma.usuarioTransportista.update({ where: { id }, data });
 }
 
 export async function suspenderTransportista(id: number, suspender: boolean): Promise<void> {

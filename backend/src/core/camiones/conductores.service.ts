@@ -16,7 +16,7 @@ export async function conductorDelTransportista(conductorId: number, transportis
 }
 
 /** Conductores que pueden recibir rutas: sin usuario (alta antigua por SQL) o con el usuario activo. */
-export const conductorHabilitado = { NOT: { usuario: { is: { estado: EstadoUsuario.INACTIVO } } } };
+export const conductorHabilitado = { NOT: { usuario: { is: { estado: { not: EstadoUsuario.ACTIVO } } } } };
 
 export type NuevoConductor = Persona & { cedula: string; licencia: string };
 type Alcance = { transportistaId: number; id: number };
@@ -47,5 +47,7 @@ export async function activarConductor({ transportistaId, id }: Alcance, activo:
   }
   // Al desactivar se invalidan sus tokens: si luego lo reactivan, los viejos no deben volver a valer.
   const data = activo ? { estado: EstadoUsuario.ACTIVO } : { estado: EstadoUsuario.INACTIVO, versionSesion: { increment: 1 } };
-  await prisma.usuarioTransportista.update({ where: { id: c.usuario.id }, data });
+  // Condicional: si la plataforma lo bloqueó (aunque sea entre la lectura y aquí), no se toca.
+  const { count } = await prisma.usuarioTransportista.updateMany({ where: { id: c.usuario.id, estado: { not: EstadoUsuario.BLOQUEADO } }, data });
+  if (count === 0) throw new AppError(409, "La plataforma bloqueó a este conductor; solo ella puede reactivarlo");
 }

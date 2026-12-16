@@ -1,5 +1,5 @@
 import { Router } from "express";
-import type { Sucursal } from "@prisma/client";
+import type { Prisma, Sucursal } from "@prisma/client";
 import { z } from "zod";
 import { idParam, texto } from "../../http/validacion.js";
 import { prisma } from "../../db.js";
@@ -37,11 +37,14 @@ async function exigirNombreLibre(empresaId: number, nombre: string, exceptoId?: 
   if (repetida) throw new AppError(409, "Ya existe una sucursal con ese nombre");
 }
 
+export async function listarSucursales(where: Prisma.SucursalWhereInput) {
+  const filas = await prisma.sucursal.findMany({ where, include: incluir, orderBy: { id: "asc" } });
+  return Promise.all(filas.map(dto));
+}
+
 sucursalesRouter.get("/", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res) => {
   const { rol, clienteId, sucursalId } = req.usuario;
-  const where = rol === "CLIENTE" ? { id: sucursalId ?? -1 } : { empresaId: clienteId ?? -1 };
-  const filas = await prisma.sucursal.findMany({ where, include: incluir, orderBy: { id: "asc" } });
-  res.json(await Promise.all(filas.map(dto)));
+  res.json(await listarSucursales(rol === "CLIENTE" ? { id: sucursalId ?? -1 } : { empresaId: clienteId ?? -1 }));
 });
 
 sucursalesRouter.post("/", requireAuth("ADMIN_CLIENTE"), async (req, res) => {

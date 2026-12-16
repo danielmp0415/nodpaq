@@ -2,6 +2,7 @@ import { prisma } from "../db.js";
 import { AppError } from "../http/errores.js";
 import { revocarSesiones } from "../core/auth/usuarios.js";
 import { EstadoEmpresa, EstadoUsuario } from "../core/estados.js";
+import { listarSucursales } from "../core/sucursales/sucursales.routes.js";
 
 /** AP: todas las empresas cliente, las más nuevas primero, con cuántos usuarios y sucursales tienen. */
 export async function listarEmpresas() {
@@ -31,6 +32,12 @@ export async function usuariosDeEmpresa(empresaId: number) {
     id: u.id, nombre: u.nombre, email: u.correo, telefono: u.telefono, activo: u.estado === EstadoUsuario.ACTIVO, bloqueado: u.estado === EstadoUsuario.BLOQUEADO,
     rol: u.tipoUsuario.nombre === "Cliente Administrador" ? ("ADMIN_CLIENTE" as const) : ("CLIENTE" as const), sucursal: u.sucursal?.nombre ?? null,
   }));
+}
+
+/** AP: las sucursales de una empresa, como las ve su administrador. */
+export async function sucursalesDeEmpresa(empresaId: number) {
+  await exigirEmpresa(empresaId);
+  return listarSucursales({ empresaId });
 }
 
 /** Suspender deja fuera a todos sus usuarios al instante (requireAuth mira el estado de la empresa); reactivar los devuelve

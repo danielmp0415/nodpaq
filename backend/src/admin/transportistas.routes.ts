@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../http/autenticacion.js";
 import { EstadoTransportista } from "../core/estados.js";
-import { listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista } from "../core/transportistas/transportistas.service.js";
+import { activarUsuarioDeTransportista, listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista } from "../core/transportistas/transportistas.service.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
 
 export const transportistasAdminRouter = Router();
@@ -36,5 +36,16 @@ transportistasAdminRouter.patch("/:id/suspension", async (req, res) => {
   const { suspendido } = suspension.parse(req.body);
   await suspenderTransportista(id, suspendido);
   registrarEvento("transportista_suspendido", { cuenta: cuentaDe(req.usuario), transportista: id, suspendido });
+  res.status(204).end();
+});
+
+const deUsuario = z.object({ id: parametros.shape.id, usuarioId: parametros.shape.id });
+const activo = z.object({ activo: z.boolean() }).strict();
+
+transportistasAdminRouter.patch("/:id/usuarios/:usuarioId", async (req, res) => {
+  const { id: transportistaId, usuarioId } = deUsuario.parse(req.params);
+  const { activo: valor } = activo.parse(req.body);
+  await activarUsuarioDeTransportista({ transportistaId, id: usuarioId }, valor);
+  registrarEvento("usuario_cambiado", { cuenta: cuentaDe(req.usuario), transportista: transportistaId, usuario: usuarioId, activo: valor });
   res.status(204).end();
 });

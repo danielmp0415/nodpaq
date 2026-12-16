@@ -78,26 +78,29 @@ export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
 }
 
 // recibidoPor: quién firmó la entrega (solo en paradas ENTREGA ya hechas).
-export type ParadaRutaDTO = ParadaPlan & { pesoKg: number; volumenM3: number; bultos: number; estadoPedido: EstadoPedido; contacto: ContactoPedido["contacto"]; recibidoPor: string | null };
+export type ParadaRutaDTO = ParadaPlan & {
+  pesoKg: number; volumenM3: number; bultos: number; estadoPedido: EstadoPedido; empresaId: number; contacto: ContactoPedido["contacto"]; recibidoPor: string | null;
+};
 export type RutaDTO = Progreso & {
-  id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null;
+  id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null; transportista: { id: number; nombre: string };
   distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; horaSalida: string;
   capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
 };
-type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string> };
+type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string>; transportistas: Map<number, string> };
 const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? { nombre: c.nombre, telefono: c.telefono } : null);
 
 function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
   const cargas = new Map(plan.ocupacion.cargas.map((c) => [c.pedidoId, c]));
   const paradas = plan.paradas.map((p): ParadaRutaDTO => {
-    const { estado, bultos, contacto } = extras.contactos.get(p.pedidoId)!;
+    const { estado, bultos, contacto, empresaId } = extras.contactos.get(p.pedidoId)!;
     const { pesoKg, volumenM3 } = cargas.get(p.pedidoId)!;
     const recibidoPor = p.tipo === "ENTREGA" ? extras.recibidos.get(p.pedidoId) ?? null : null;
-    return { ...p, pesoKg, volumenM3, bultos, estadoPedido: estado, contacto, recibidoPor };
+    return { ...p, pesoKg, volumenM3, bultos, estadoPedido: estado, empresaId, contacto, recibidoPor };
   });
   return {
     id: ruta.id, estado: plan.estado, estadoOperativo: plan.estadoOperativo, progreso: plan.progreso, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
-    conductor: sinCorreo(extras.conductores.get(ruta.conductorId)), distanciaTotalKm: plan.distanciaTotalKm,
+    conductor: sinCorreo(extras.conductores.get(ruta.conductorId)),
+    transportista: { id: camion.transportistaId, nombre: extras.transportistas.get(camion.transportistaId) ?? "" }, distanciaTotalKm: plan.distanciaTotalKm,
     costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), horaSalida: ruta.fechaSalida.toISOString(),
     capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, paradas,
   };
@@ -106,10 +109,12 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
 export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
   const planes = await cargarPlanes(rutas);
   const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
-  const [contactos, conductores, recibidos] = await Promise.all([
+  const [contactos, conductores, recibidos, transportistas] = await Promise.all([
     contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)), recibidosDePedidos(ids),
+    prisma.transportista.findMany({ where: { id: { in: planes.map((p) => p.camion.transportistaId) } }, select: { id: true, nombre: true } }),
   ]);
-  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos }));
+  const nombres = new Map(transportistas.map((t) => [t.id, t.nombre]));
+  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas: nombres }));
 }
 
 /** Rutas que deja ver `filtro` (de `rutasVisibles`), opcionalmente solo las del día local `fecha` (YYYY-MM-DD). */

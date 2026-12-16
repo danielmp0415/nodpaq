@@ -3,7 +3,7 @@ import { z } from "zod";
 import { EstadoEmpresa } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
-import { activarUsuarioDeEmpresa, cambiarEstadoEmpresa, listarEmpresas, usuariosDeEmpresa } from "./empresas.service.js";
+import { activarUsuarioDeEmpresa, cambiarEstadoEmpresa, listarEmpresas, sucursalesDeEmpresa, usuariosDeEmpresa } from "./empresas.service.js";
 
 export const empresasAdminRouter = Router();
 empresasAdminRouter.use(requireAuth("ADMIN_PLATAFORMA"));
@@ -20,6 +20,10 @@ empresasAdminRouter.get("/", async (_req, res) => {
 
 empresasAdminRouter.get("/:id/usuarios", async (req, res) => {
   res.json(await usuariosDeEmpresa(parametros.parse(req.params).id));
+});
+
+empresasAdminRouter.get("/:id/sucursales", async (req, res) => {
+  res.json(await sucursalesDeEmpresa(parametros.parse(req.params).id));
 });
 
 empresasAdminRouter.patch("/:id", async (req, res) => {

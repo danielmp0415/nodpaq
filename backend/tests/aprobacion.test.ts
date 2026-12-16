@@ -167,4 +167,36 @@ describe("usuarios de un transportista", () => {
     expect((await ver(ap, 999_999)).status).toBe(404);
     expect((await ver(t.token, t.transportistaId)).status).toBe(403);
   });
+
+  const activar = (token: string, ids: [number, number], activo: boolean) =>
+    request(app).patch(`/admin/transportistas/${ids[0]}/usuarios/${ids[1]}`).set(auth(token)).send({ activo });
+
+  it("la plataforma bloquea a un conductor: queda fuera, no recibe rutas y su transportista no puede reactivarlo", async () => {
+    const t = await crearTransportista(app);
+    const c = await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId });
+    const { conductorId } = await prisma.usuarioTransportista.findUniqueOrThrow({ where: { id: c.id } });
+    const { token: ap } = await crearUsuario("ADMIN_PLATAFORMA", {});
+    expect((await activar(ap, [t.transportistaId, c.id], false)).status).toBe(204);
+    expect((await request(app).get("/perfil").set(auth(c.token))).status).toBe(401);
+    const usuarios = await request(app).get(`/admin/transportistas/${t.transportistaId}/usuarios`).set(auth(ap));
+    expect((usuarios.body as { id: number; bloqueado: boolean }[]).find((u) => u.id === c.id)?.bloqueado).toBe(true);
+    const propio = await request(app).patch(`/conductores/${conductorId}`).set(auth(t.token)).send({ activo: true });
+    expect(propio.status).toBe(409);
+    expect((await activar(ap, [t.transportistaId, c.id], true)).status).toBe(204);
+    expect((await prisma.usuarioTransportista.findUniqueOrThrow({ where: { id: c.id } })).estado).toBe("ACTIVO");
+  });
+
+  it("no bloquea a un conductor con rutas sin completar; usuario de otro transportista → 404", async () => {
+    const t = await crearTransportista(app);
+    await crearCamion(app, t.token);
+    const c = await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId });
+    const { token: ap } = await crearUsuario("ADMIN_PLATAFORMA", {});
+    const cliente = await crearEmpresa(app);
+    expect((await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido())).status).toBe(201);
+    const r = await activar(ap, [t.transportistaId, c.id], false);
+    expect(r.status).toBe(409);
+    expect((r.body as { error: string }).error).toMatch(/rutas sin completar/);
+    const otro = await crearTransportista(app);
+    expect((await activar(ap, [otro.transportistaId, c.id], false)).status).toBe(404);
+  });
 });
