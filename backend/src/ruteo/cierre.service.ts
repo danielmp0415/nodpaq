@@ -9,7 +9,7 @@ import { serializar } from "../lib/serializar.js";
 import { cargarRuta, horarioDe, medir } from "./consolidacion.service.js";
 import type { Parada } from "./insercion.js";
 import { round2 } from "./pricing.js";
-import { registrarError } from "../lib/registro.js";
+import { registrarError, registrarEvento } from "../lib/registro.js";
 
 type Precio = { precioCotizado: number; precioIndividual: number };
 /** Lo que cambia en la ruta y en sus pedidos al pasar a un camión más barato. */
@@ -65,7 +65,9 @@ export async function cerrarRuta(rutaId: number, ahora: Date): Promise<boolean> 
   const [dist, resumenes] = await Promise.all([medir(pedidos), resumenesDePedidos(pedidos.map((p) => p.id))]);
   const { horas, llegada } = horarioDe({ secuencia, pedidos, minutos: dist.minutos });
   const cambio = await cambiarCamion(ruta, camion, resumenes);
-  return prisma.$transaction((tx) => guardarCierre(tx, { ruta, secuencia, horas, llegada, precios: cambio?.precios ?? resumenes, cambioRuta: cambio?.ruta, ahora }));
+  const cerrada = await prisma.$transaction((tx) => guardarCierre(tx, { ruta, secuencia, horas, llegada, precios: cambio?.precios ?? resumenes, cambioRuta: cambio?.ruta, ahora }));
+  if (cerrada) registrarEvento("ruta_cerrada", { ruta: rutaId, pedidos: pedidos.length, placa: cambio?.ruta?.camionPlaca ?? ruta.camionPlaca });
+  return cerrada;
 }
 
 /** Cierra las rutas ABIERTA cuyo corte ya pasó, empezando por la del camión más barato: al cambiar lo deja libre para las

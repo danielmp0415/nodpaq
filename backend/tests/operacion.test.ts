@@ -12,7 +12,7 @@ import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 import { horaLocal } from "../src/notificaciones/notificaciones.service.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, espiarEventos, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -125,6 +125,20 @@ describe("hechaEn: tolerancia de reloj y llegada de la ruta", () => {
 });
 
 describe("recogida y entrega", () => {
+  it("crear, cerrar, recoger y entregar dejan cada uno su evento con el pedido y la ruta", async () => {
+    const eventos = espiarEventos();
+    const { id, rutaId } = await cerrado();
+    await recoger(id);
+    await entregar(id, { foto: FOTO });
+    expect(eventos().map((e) => e.evento)).toEqual(["pedido_creado", "ruta_cerrada", "recogida_confirmada", "entrega_confirmada"]);
+    expect(eventos()).toEqual([
+      expect.objectContaining({ pedido: id, ruta: rutaId, cuenta: expect.any(String) as string }),
+      expect.objectContaining({ ruta: rutaId, pedidos: 1, placa: expect.any(String) as string }),
+      expect.objectContaining({ pedido: id, cuenta: expect.any(String) as string }),
+      expect.objectContaining({ pedido: id, foto: true }),
+    ]);
+  });
+
   it("recoger y entregar con foto: ENTREGADO, paradas hechas, ruta COMPLETADA, foto visible y dos correos", async () => {
     const { id, rutaId } = await cerrado();
     expect((await recoger(id)).status).toBe(204);

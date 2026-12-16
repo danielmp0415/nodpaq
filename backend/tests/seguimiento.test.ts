@@ -4,7 +4,7 @@ import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
+import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, espiarEventos, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -130,7 +130,10 @@ describe("POST /rutas/:id/iniciar", () => {
   const estado = async () => (await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } })).estado;
 
   it("el conductor inicia su ruta programada: pasa a EN_CURSO y ya puede enviar su ubicación", async () => {
+    const eventos = espiarEventos();
     expect((await iniciar()).status).toBe(204);
+    expect(eventos()).toContainEqual(expect.objectContaining({ evento: "ruta_iniciada", ruta: a.rutaId }));
+    vi.restoreAllMocks();
     expect(await estado()).toBe("EN_CURSO");
     expect((await enviar()).status).toBe(204);
     expect((await get(`/pedidos/${a.id}/posicion`, clienteA)).body).toMatchObject(AQUI); // antes de su recogida

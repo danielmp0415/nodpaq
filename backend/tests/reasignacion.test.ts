@@ -6,7 +6,7 @@ import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 import { horaLocal } from "../src/notificaciones/notificaciones.service.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, espiarEventos, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -120,8 +120,10 @@ describe("POST /incidencias/:id/reasignar", () => {
     const f = await flota();
     const antes = await paradas();
     const opciones = (await get(`/incidencias/${incId}/camiones`)).body as Opcion[];
+    const eventos = espiarEventos();
     const r = await reasignar(opciones[0].placa);
     expect(r.status).toBe(200);
+    expect(eventos()).toContainEqual(expect.objectContaining({ evento: "camion_reasignado", incidencia: incId, ruta: rutaId, placa: opciones[0].placa }));
     const correoCond = (await prisma.usuarioTransportista.findUniqueOrThrow({ where: { id: f.cond.id } })).correo;
     expect(r.body).toMatchObject({
       id: incId, placa: f.grande.placa, transportista: f.nombre, conductor: { nombre: "Cond", email: correoCond },

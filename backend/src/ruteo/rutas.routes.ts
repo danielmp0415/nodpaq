@@ -9,6 +9,7 @@ import { requireAuth } from "../http/autenticacion.js";
 import { AppError } from "../http/errores.js";
 import { limitar } from "../http/limite.js";
 import { diaLocal, esquemaFecha } from "../lib/fechas.js";
+import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { listarRutas, rutasDTO, type RutaDTO } from "./rutas.consultas.js";
 import { esquemaPosicion, guardarPosicion, posicionDeRuta } from "./seguimiento.js";
 
@@ -57,7 +58,9 @@ async function iniciarRuta(u: UsuarioSesion, rutaId: number): Promise<void> {
 }
 
 rutasRouter.post("/:id/iniciar", requireAuth("CONDUCTOR"), async (req, res) => {
-  await iniciarRuta(req.usuario, z.object({ id: entero }).parse(req.params).id);
+  const { id } = z.object({ id: entero }).parse(req.params);
+  await iniciarRuta(req.usuario, id);
+  registrarEvento("ruta_iniciada", { cuenta: cuentaDe(req.usuario), ruta: id });
   res.status(204).end();
 });
 

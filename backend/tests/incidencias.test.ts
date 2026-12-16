@@ -5,7 +5,7 @@ import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
+import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, espiarEventos, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -60,8 +60,10 @@ const resolver = (id: number, cuerpo: object = { resuelta: true, nota: "Goma cam
 
 describe("POST /incidencias", () => {
   it("guarda la incidencia y avisa a los admins de plataforma y a los clientes con pedidos sin entregar (no a los ya entregados)", async () => {
+    const eventos = espiarEventos();
     const r = await reportar({ lat: 18.5, lng: -69.9 });
     expect(r.status).toBe(201);
+    expect(eventos()).toContainEqual(expect.objectContaining({ evento: "incidencia_reportada", incidencia: (r.body as { id: number }).id, pedido: b.id, cuenta: `transportista:${conductor.id}` }));
     const usuarioConductor = await prisma.usuarioTransportista.findUniqueOrThrow({ where: { id: conductor.id } });
     expect(r.body).toEqual({
       id: expect.any(Number) as number, tipo: { id: 2, nombre: "Avería del vehículo" }, pedidoId: b.id, rutaId: b.rutaId, placa,

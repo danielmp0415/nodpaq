@@ -24,7 +24,9 @@ const lectores = requireAuth("ADMIN_CLIENTE", "CLIENTE", "ADMIN_PLATAFORMA");
 const conductor = requireAuth("CONDUCTOR");
 
 pedidosRouter.post("/", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res) => {
-  res.status(201).json(await crearPedido(req.usuario, esquemaNuevoPedido.parse(req.body)));
+  const r = await crearPedido(req.usuario, esquemaNuevoPedido.parse(req.body));
+  registrarEvento("pedido_creado", { cuenta: cuentaDe(req.usuario), pedido: r.pedido.id, ruta: r.pedido.rutaId });
+  res.status(201).json(r);
 });
 
 // Cada cotización pide distancias a Google (de pago): tope por empresa para que nadie gaste la cuota de todos.
@@ -81,7 +83,9 @@ pedidosRouter.get("/:id/foto-entrega", lectores, async (req, res, next) => {
 });
 
 pedidosRouter.post("/:id/recogida", conductor, async (req, res) => {
-  await confirmarRecogida(req.usuario, parametros.parse(req.params).id, horaConfirmacion(esquemaRecogida.parse(req.body)?.hechaEn));
+  const { id } = parametros.parse(req.params);
+  await confirmarRecogida(req.usuario, id, horaConfirmacion(esquemaRecogida.parse(req.body)?.hechaEn));
+  registrarEvento("recogida_confirmada", { cuenta: cuentaDe(req.usuario), pedido: id });
   res.status(204).end();
 });
 
@@ -91,5 +95,6 @@ pedidosRouter.post("/:id/entrega", conductor, subida, async (req, res) => {
   const { id } = parametros.parse(req.params);
   const { hechaEn, ...datos } = esquemaEntrega.parse(req.body);
   await confirmarEntrega(req.usuario, { ...datos, foto: req.file?.buffer, pedidoId: id }, horaConfirmacion(hechaEn));
+  registrarEvento("entrega_confirmada", { cuenta: cuentaDe(req.usuario), pedido: id, foto: req.file !== undefined });
   res.status(204).end();
 });
