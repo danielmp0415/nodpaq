@@ -1,5 +1,5 @@
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { auth, conTarjeta, crearCamion, crearEmpresa, crearTransportista, crearUsuario, nuevoPedido } from "./helpers.js";
@@ -32,8 +32,8 @@ describe("POST /publico/cotizacion", () => {
 
   it("nunca cobra más que el camión completo", async () => {
     await conFlota();
-    const { body } = await cotizar({ origen: SANTO_DOMINGO, destino: SANTIAGO, pesoKg: 25_000 });
-    expect((body as { participacion: number }).participacion).toBe(1);
+    const r = await cotizar({ origen: SANTO_DOMINGO, destino: SANTIAGO, pesoKg: 25_000 });
+    expect((r.body as { participacion: number }).participacion).toBe(1);
   });
 
   it("solo cuenta camiones de transportistas aprobados", async () => {
