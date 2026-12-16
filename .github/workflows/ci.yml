@@ -39,15 +39,12 @@ jobs:
 
   verificar:
     needs: cambios
-    # !cancelled() en vez de always(): si cambios falla o no corre (push a main), verificar corre
+    # Solo en PRs (y a mano): en main ya entra el mismo código que pasó aquí (strict + rebase).
+    # !cancelled() en vez de always(): si cambios falla o no corre (workflow_dispatch), verificar corre
     # completo; pero si la ejecución se cancela (push nuevo), no arranca igual.
-    if: ${{ !cancelled() && needs.cambios.outputs.solo_textos != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'push' && needs.cambios.outputs.solo_textos != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      # Solo un booleano: el token va únicamente al paso de Sonar, no a npm ci ni a Docker.
-      # Sonar corre solo en main: el plan gratuito en repo privado no analiza otras ramas.
-      SONAR_ACTIVO: ${{ secrets.SONAR_TOKEN != '' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,24 +72,61 @@ jobs:
       - name: Verificar
         run: ./scripts/verificar.sh
 
+      - name: Logs de Docker si falla
+        if: failure()
+        run: docker compose logs --tail=100
+
+      - name: Apagar contenedores
+        if: always()
+        run: docker compose down -v
+
+  # Solo al fusionar en main: el PR ya pasó verificar con este mismo código (strict + rebase),
+  # así que aquí solo se genera la cobertura que pide Sonar (sin lint, build ni e2e).
+  # Sonar corre solo en main: el plan gratuito en repo privado no analiza otras ramas.
+  sonar:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Sonar necesita el historial para saber qué código es nuevo
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Crear .env de prueba
+        run: cp .env.example .env
+
+      - name: Instalar dependencias
+        run: |
+          (cd backend && npm ci --ignore-scripts && ./node_modules/.bin/prisma generate)
+          (cd frontend && npm ci --ignore-scripts)
+
+      # Los tests del backend usan Postgres (<POSTGRES_DB>_test): solo se levanta la BD.
+      - name: Tests con cobertura
+        run: |
+          docker compose up -d --wait db
+          (cd backend && npm test)
+          (cd frontend && npm test)
+
       # Las rutas del lcov son relativas a cada paquete; Sonar corre desde la raíz.
       - name: Ajustar rutas de cobertura
-        if: env.SONAR_ACTIVO == 'true'
         run: |
           sed -i 's|^SF:src/|SF:backend/src/|' backend/coverage/lcov.info
           sed -i 's|^SF:src/|SF:frontend/src/|' frontend/coverage/lcov.info
 
       # Informativo: si Sonar falla, la CI sigue en verde.
       - name: SonarQube Cloud
-        if: env.SONAR_ACTIVO == 'true'
         continue-on-error: true
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-
-      - name: Logs de Docker si falla
-        if: failure()
-        run: docker compose logs --tail=100
 
       - name: Apagar contenedores
         if: always()
