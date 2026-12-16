@@ -17,6 +17,7 @@ Esta skill complementa la estrategia de commits de `CLAUDE.md`: no la reemplaza.
 | Abrir un PR | Sí, una ejecución |
 | `git push` a una rama **con PR abierto** | Sí, una ejecución por push (la cancelada también cobra lo que alcanzó a correr) |
 | Fusionar un PR en `main` | Sí, otra ejecución (push a `main`) |
+| PR que solo toca `*.md`, `.claude/skills/` o `imagenes/` | Casi nada: el job `cambios` lo detecta y `verificar` se salta (cuenta como aprobado) |
 | Fusionar un PR mientras hay **otros PRs abiertos** | Sí: `main` exige ramas al día (`strict`), así que cada PR abierto se rebasa y vuelve a correr completo |
 
 ## Reglas
