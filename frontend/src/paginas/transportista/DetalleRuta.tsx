@@ -18,6 +18,7 @@ import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const Dato = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
   <div><dt>{rotulo}</dt><dd>{children}</dd></div>
@@ -160,7 +161,7 @@ export function DetalleRuta() {
   const { plataforma } = useBases();
   const { datos, error, recargar } = useDatos(() => cargarRutas(plataforma), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const ruta = datos.rutas.find((r) => String(r.id) === id);
   return ruta ? <Vista r={ruta} incidencia={datos.conIncidencia.has(ruta.id)} /> : <p>Ruta no encontrada</p>;
 }

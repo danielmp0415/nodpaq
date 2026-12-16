@@ -10,6 +10,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const PESTANAS: { estado: EstadoEmpresa; texto: string }[] = [
   { estado: "ACTIVO", texto: "Activas" },
@@ -49,7 +50,7 @@ export function Empresas() {
       <header className={cabecera.encabezado}><div><h1>Empresas</h1><p>Las empresas cliente registradas, sus usuarios y su estado.</p></div></header>
       <Campo etiqueta="Buscar empresa" placeholder="Nombre, RNC o contacto" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       <FiltroEstado rotulo="Estado de la empresa" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
-      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <div className={comun.tarjeta}><Tabla lista={deEstado(estado)} /></div>}
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <Cargando forma="tabla" /> : <div className={comun.tarjeta}><Tabla lista={deEstado(estado)} /></div>}
     </div>
   );
 }

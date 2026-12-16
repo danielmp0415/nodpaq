@@ -13,6 +13,7 @@ import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar, PedidoNoEncontrado } from "../Errores";
 import { CancelarPedido } from "./CancelarPedido";
 import estilos from "./DetallePedido.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 /** El pedido que cargó el detalle, para las pestañas (Resumen, Plan de ruta, Recibo). */
 export const usePedido = () => useOutletContext<PedidoDTO>();
@@ -56,7 +57,7 @@ export function DetallePedido() {
   const id = Number(useParams().id);
   const { datos, error, recargar } = useDatos(() => nuloSi(404, obtenerPedido(id)).then((pedido) => ({ pedido })), [id]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   if (!datos.pedido) return <PedidoNoEncontrado />;
   return (
     <div className={estilos.pagina}>

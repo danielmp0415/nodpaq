@@ -10,6 +10,7 @@ import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import { usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const sinSeguimiento: string[] = ["ENTREGADO", "CANCELADO"];
 
@@ -21,7 +22,7 @@ export function PlanDeRuta() {
   const seguir = plan?.estadoOperativo === "EN_CURSO" && !sinSeguimiento.includes(estado);
   const camion = usePosicionCamion(useCallback(() => posicionDelPedido(id), [id]), seguir);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!plan) return <p>Cargando…</p>;
+  if (!plan) return <Cargando />;
   return (
     <div className={estilos.columnas}>
       <section className={`${estilos.tarjeta} ${estilos.mapa}`}>

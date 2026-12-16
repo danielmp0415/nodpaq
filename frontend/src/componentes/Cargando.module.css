@@ -1,0 +1,13 @@
+.cargando, .cuerpo { display: flex; flex-direction: column; gap: var(--space-24); }
+.encabezado { display: flex; flex-direction: column; gap: var(--space-12); }
+.tarjeta { display: flex; flex-direction: column; gap: var(--space-12); padding: var(--space-24); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); background: var(--color-base-blanco); }
+.metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-24); }
+.fila { display: grid; grid-template-columns: 72px 1fr 88px 64px; gap: var(--space-16); align-items: center; padding: var(--space-12) 0; border-bottom: 1px solid var(--color-neutral-100); }
+.fila:last-child { border-bottom: 0; }
+.hueso, .titulo, .cifra { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--color-neutral-100) 0%, var(--color-neutral-200) 40%, var(--color-neutral-100) 80%) 0 0 / 300% 100%; animation: brillo 1.4s linear infinite; }
+.hueso { height: 12px; }
+.titulo { width: 220px; max-width: 60%; height: 30px; }
+.cifra { width: 45%; height: 34px; margin: var(--space-4) 0; }
+@keyframes brillo { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .hueso, .titulo, .cifra { animation: none; } }
+@media screen and (max-width: 767px) { .fila { grid-template-columns: 56px 1fr 64px; } .fila > :last-child { display: none; } }

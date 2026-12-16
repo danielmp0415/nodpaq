@@ -15,6 +15,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 // «Fallidas» son pendientes cuya última transferencia falló: se pueden reintentar desde ahí.
 type Vista = EstadoLiquidacion | "FALLIDA";
@@ -98,7 +99,7 @@ export function Liquidaciones() {
       <header className={cabecera.encabezado}><div><h1>Liquidaciones</h1><p>Lo que se le debe a cada transportista por sus rutas completadas, ya sin la comisión. Los lunes a las 8:00 se pagan solas.</p></div></header>
       <Campo etiqueta="Buscar transportista" placeholder="Nombre o placa" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       <FiltroEstado rotulo="Estado de la liquidación" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
-      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : contenido}
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <Cargando forma="tabla" /> : contenido}
       {pago && <ModalPagar pago={pago} cerrar={cerrar} />}
     </div>
   );

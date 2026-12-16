@@ -85,26 +85,40 @@ function Disparador() {
 }
 
 describe("Toast", () => {
-  it("aparece y se va a los 3 s", async () => {
+  it("aparece y se va a los 4 s", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<ToastProvider><Disparador /></ToastProvider>);
     await userEvent.click(screen.getByText("avisar"));
     expect(screen.getByRole("status").textContent).toBe("Guardado");
-    await act(() => vi.advanceTimersByTimeAsync(3100));
+    await act(() => vi.advanceTimersByTimeAsync(4100));
     expect(screen.getByRole("status").textContent).toBe("");
   });
 
-  it("la región de estado siempre está montada y repetir el mensaje reinicia los 3 s", async () => {
+  it("la región de estado siempre está montada y repetir el mensaje reinicia los 4 s", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<ToastProvider><Disparador /></ToastProvider>);
     expect(screen.getByRole("status").textContent).toBe("");
     await userEvent.click(screen.getByText("avisar"));
     await act(() => vi.advanceTimersByTimeAsync(2000));
     await userEvent.click(screen.getByText("avisar"));
-    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
     expect(screen.getByRole("status").textContent).toBe("Guardado");
     await act(() => vi.advanceTimersByTimeAsync(1100));
     expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("antes de irse baja (clase de salida) y los errores llevan su propio tono", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const Fallar = () => { const t = useToast(); return <button onClick={() => t("No se pudo", "error")}>fallar</button>; };
+    render(<ToastProvider><Disparador /><Fallar /></ToastProvider>);
+    await userEvent.click(screen.getByText("fallar"));
+    const aviso = () => screen.getByRole("status").firstElementChild!;
+    expect(aviso().className).toMatch(/error/);
+    expect(aviso().className).not.toMatch(/saliendo/);
+    await act(() => vi.advanceTimersByTimeAsync(3800));
+    expect(aviso().className).toMatch(/saliendo/);
+    await userEvent.click(screen.getByText("avisar"));
+    expect(aviso().className).toMatch(/exito/);
   });
 
   it("useToast fuera del proveedor falla", () => {

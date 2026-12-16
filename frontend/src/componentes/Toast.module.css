@@ -1,1 +1,10 @@
-.toast { position: fixed; right: var(--space-24); bottom: var(--space-24); z-index: 20; padding: var(--space-12) var(--space-16); background: var(--color-neutral-900); color: var(--color-base-blanco); border-radius: var(--radius-input); font: 500 14px/1.5 var(--font-sans); }
+.toast { position: fixed; right: var(--space-24); bottom: var(--space-24); z-index: 20; display: flex; align-items: flex-start; gap: var(--space-12); max-width: min(420px, calc(100vw - 2 * var(--space-24))); padding: var(--space-12) var(--space-16); background: var(--color-neutral-900); color: var(--color-base-blanco); border-radius: var(--radius-card); box-shadow: 0 12px 30px -10px rgb(21 24 30 / 0.45); font: 500 14px/1.5 var(--font-sans); animation: entrar 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.icono { flex: none; margin-top: 1px; }
+.exito .icono { color: #4ade80; }
+.error .icono { color: #f87171; }
+.info .icono { color: var(--color-primary-300); }
+.saliendo { animation: salir 250ms ease both; }
+@keyframes entrar { from { transform: translateY(140%); opacity: 0; } }
+@keyframes salir { to { transform: translateY(30%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .toast, .saliendo { animation: none; } }
+@media screen and (max-width: 767px) { .toast { left: var(--space-16); right: var(--space-16); bottom: var(--space-16); max-width: none; } }

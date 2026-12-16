@@ -94,7 +94,7 @@ export function MetodosPago() {
   const [ocupado, setOcupado] = useState(false); // una acción a la vez: evita doble clic
   const actuar = (accion: () => Promise<TarjetaPago[]>, aviso: string) => {
     setOcupado(true);
-    accion().then((lista) => { setActualizadas(lista); toast(aviso); }, (e: unknown) => toast(mensajeDeError(e))).finally(() => setOcupado(false));
+    accion().then((lista) => { setActualizadas(lista); toast(aviso); }, (e: unknown) => toast(mensajeDeError(e), "error")).finally(() => setOcupado(false));
   };
   const cerrar = (agregada: boolean) => {
     setAbierto(false);

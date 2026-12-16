@@ -16,6 +16,7 @@ import { TarjetaCamion } from "../transportista/Flota";
 import comun from "../empresa/Pedidos.module.css";
 import { FilaUsuario } from "./FilaUsuario";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 function Datos({ t }: { t: TransportistaDTO }) {
   const filas: [string, string | number][] = [
@@ -160,7 +161,7 @@ export function AprobarTransportista() {
   const id = Number(useParams().id);
   const { datos, error, recargar } = useDatos(() => Promise.all([listarTransportistas(), usuariosDeTransportista(id), camionesDeTransportista(id)]), [id]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const [lista, usuarios, camiones] = datos;
   const t = lista.find((x) => x.id === id);
   return t ? <Vista t={t} usuarios={usuarios} camiones={camiones} recargar={recargar} /> : <p>Transportista no encontrado</p>;

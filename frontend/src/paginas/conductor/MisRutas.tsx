@@ -12,6 +12,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { hoy } from "./RutaDeHoy";
 import estilos from "./RutaDeHoy.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const recorrido = (r: RutaDTO) =>
   `${nombreCorto(r.paradas[0]?.direccion ?? "")} → ${nombreCorto(r.paradas[r.paradas.length - 1]?.direccion ?? "")}`;
@@ -105,7 +106,7 @@ function separar(rutas: RutaDTO[]) {
 export function MisRutas() {
   const { datos, error, recargar } = useDatos(() => rutasConCopia(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const g = separar(datos.rutas);
   return (
     <div className={estilos.pagina}>

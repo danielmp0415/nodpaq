@@ -18,6 +18,7 @@ import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import { carga } from "./RutaDeHoy";
 import estilos from "./Formulario.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 type Valores = { recibidoPor: string; codigo: string; bultos: boolean; nota: string };
 const INICIAL: Valores = { recibidoPor: "", codigo: "", bultos: true, nota: "" };
@@ -134,7 +135,7 @@ export function ConfirmarEntrega() {
   const { rutaId, pedidoId } = useParams();
   const { datos, error, recargar } = useDatos(() => rutasConCopia(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const parada = datos.rutas.find((r) => String(r.id) === rutaId)?.paradas.find((p) => p.tipo === "ENTREGA" && String(p.pedidoId) === pedidoId);
   if (!parada) return <p>Parada no encontrada</p>;
   return (

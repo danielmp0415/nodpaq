@@ -18,6 +18,7 @@ import { useValores } from "../../lib/useValores";
 import { ErrorAlCargar } from "../Errores";
 import tablas from "./Pedidos.module.css";
 import estilos from "./Sucursales.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 // `operador` null = invitar uno nuevo; si existe, solo se cambia su sucursal.
 type PropsModal = { operador: Operador | null; sucursales: Sucursal[]; alGuardar: () => void; alCerrar: () => void };
@@ -112,7 +113,7 @@ export function Usuarios() {
   const { alternar, confirmacion } = useAlternar(recargar);
   const toast = useToast();
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const [lista, sucursales] = datos;
   const guardado = () => {
     toast(editando ? "Sucursal cambiada" : "Invitación enviada");

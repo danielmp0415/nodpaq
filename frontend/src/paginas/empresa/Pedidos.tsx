@@ -18,6 +18,7 @@ import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
 import { ConfirmarCancelacion } from "./CancelarPedido";
 import estilos from "./Pedidos.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const ESTADOS: { valor: EstadoPedido; texto: string }[] = [
   { valor: "ASIGNADO", texto: "Asignado a ruta" },
@@ -202,7 +203,7 @@ export function Pedidos() {
   const [pagina, setPagina] = useState(1);
   const filtrar = (f: Filtros) => { setFiltros(f); setPagina(1); };
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!pedidos) return <p>Cargando…</p>;
+  if (!pedidos) return <Cargando />;
   const vacio = pedidos.length === 0 && !sucursal && !plataforma;
   return (
     <div className={estilos.pagina}>

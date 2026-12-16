@@ -9,6 +9,7 @@ import { useToast } from "../../componentes/Toast";
 import { codigoPedido, codigoRuta, fechaLarga, hora, moneda, ventana } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import estilos from "./NuevoPedido.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 function Horario({ pedido: { horaRecogidaEstimada: estimada, ventanaRecogida: v } }: { pedido: PedidoDTO }) {
   if (!estimada || !v) return <p className={estilos.ayuda}>La hora se calcula al cerrar la ruta. Te la enviamos por correo un día antes.</p>;
@@ -59,7 +60,7 @@ export function PedidoAsignado() {
   const { datos, error } = useDatos(() => Promise.all([obtenerPedido(id), obtenerRuta(id)]), [id]);
   useAvisoCreado(id);
   if (error) return <p role="alert" className={estilos.error}>{error}</p>;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const [pedido, plan] = datos;
   const estado = estadoPedido(pedido.estado);
   return (

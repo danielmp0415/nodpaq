@@ -13,6 +13,7 @@ import { ErrorAlCargar } from "../Errores";
 import { useEnvio } from "../../lib/useEnvio";
 import tablas from "./Pedidos.module.css";
 import estilos from "./Sucursales.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 type Errores = { nombre?: string; punto?: string };
 
@@ -86,7 +87,7 @@ export function Sucursales() {
   const [editando, setEditando] = useState<Sucursal | null | undefined>(undefined); // null = nueva
   const lista = propias ?? datos;
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!lista) return <p>Cargando…</p>;
+  if (!lista) return <Cargando />;
   const guardada = (s: Sucursal) => {
     setPropias(reemplazar(lista, s));
     setEditando(undefined);

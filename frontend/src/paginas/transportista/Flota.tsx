@@ -15,6 +15,7 @@ import { ErrorAlCargar } from "../Errores";
 import { useEnvio } from "../../lib/useEnvio";
 import estilos from "./Flota.module.css";
 import { COLORES, SelectorApariencia } from "./SelectorApariencia";
+import { Cargando } from "../../componentes/Cargando";
 
 type Texto = TextoCamion;
 type Errores = ErroresCamion;
@@ -102,7 +103,7 @@ export function Flota() {
   const toast = useToast();
   const lista = propios ?? datos;
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!lista) return <p>Cargando…</p>;
+  if (!lista) return <Cargando />;
   const guardado = (c: Camion) => {
     setPropios(reemplazar(lista, c));
     toast(editando ? "Camión actualizado" : "Camión registrado");

@@ -15,6 +15,7 @@ import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 type Cambio = (i: IncidenciaDTO) => void;
 
@@ -123,6 +124,6 @@ function Vista({ lista }: { lista: IncidenciaDTO[] }) {
 export function Incidencias() {
   const { datos, error, recargar } = useDatos(() => listarIncidencias(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   return <Vista lista={datos} />;
 }

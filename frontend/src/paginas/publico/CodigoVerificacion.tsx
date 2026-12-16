@@ -28,7 +28,7 @@ function useReenvio(desafio: string) {
       () => toast("Te enviamos un código nuevo"),
       (e: unknown) => {
         setBloqueado(false);
-        toast(mensajeDeError(e));
+        toast(mensajeDeError(e), "error");
       },
     );
   };

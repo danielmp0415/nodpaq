@@ -13,6 +13,8 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import panel from "../empresa/PanelEmpresa.module.css";
 import propios from "../plataforma/Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
+import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
 
 const delMes = (iso: string | null, mes: string) => iso !== null && diaLocal(iso).slice(0, 7) === mes;
 
@@ -35,8 +37,8 @@ function Metricas({ lista, mes }: { lista: LiquidacionDTO[]; mes: string }) {
   const pagado = sumaNeto(lista.filter((l) => l.estado === "PAGADA" && delMes(l.fecha, mes)));
   return (
     <div className={`${comun.tarjeta} ${panel.metricas}`}>
-      <div className={panel.metrica}><p className={panel.rotulo}>POR COBRAR (AHORA)</p><p className={panel.dato}>{moneda(pendiente)}</p></div>
-      <div className={panel.metrica}><p className={panel.rotulo}>{`PAGADO EN ${nombreMes(mes).toUpperCase()}`}</p><p className={panel.dato}>{moneda(pagado)}</p></div>
+      <div className={panel.metrica}><p className={panel.rotulo}>POR COBRAR (AHORA)</p><p className={panel.dato}><Cifra texto={moneda(pendiente)} /></p></div>
+      <div className={panel.metrica}><p className={panel.rotulo}>{`PAGADO EN ${nombreMes(mes).toUpperCase()}`}</p><p className={panel.dato}><Cifra texto={moneda(pagado)} /></p></div>
     </div>
   );
 }
@@ -46,7 +48,7 @@ export function Ganancias() {
   const { mes, elegir } = useMes();
   const { datos, error, recargar } = useDatos(() => Promise.all([listarLiquidaciones(), obtenerPerfil()]), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando forma="panel" />;
   const [lista, perfil] = datos;
   return (
     <div className={propios.pagina}>
@@ -54,7 +56,7 @@ export function Ganancias() {
       {!perfil.organizacion?.cuentaBancaria && (
         <p role="alert" className={propios.aviso}>Sin cuenta bancaria no te podemos pagar. <Link to="/transportista/perfil">Regístrala en tu perfil</Link></p>
       )}
-      <Metricas lista={lista} mes={mes} />
+      <CifrasAnimadas clave="ganancias"><Metricas lista={lista} mes={mes} /></CifrasAnimadas>
       <div className={comun.tarjeta}><h2>Actividad por mes</h2><GraficoMensual datos={serieGanancias(lista)} pestanas={pestanas} mes={mes} elegir={elegir} /></div>
       <div className={comun.tarjeta}><TablaLiquidaciones lista={lista.filter((l) => l.estado === "PENDIENTE" || delMes(l.fecha, mes))} /></div>
     </div>

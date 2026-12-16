@@ -13,6 +13,7 @@ import { DocumentoFactura } from "./Factura";
 import { PasarelaPago } from "./PasarelaPago";
 import comun from "./DetallePedido.module.css";
 import estilos from "./Recibo.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const ESTADOS_PAGO: Record<FacturaDTO["estado"], { tono: Tono; texto: string }> = {
   EMITIDA: { tono: "neutro", texto: "SE COBRA AL COMPLETAR LA RUTA" },
@@ -29,7 +30,8 @@ function Pago({ factura, alPagar }: { factura: FacturaDTO; alPagar: () => void }
   const estado = ESTADOS_PAGO[factura.estado];
   const terminar = (f: FacturaDTO) => {
     setAbierta(false);
-    toast(f.estado === "PAGADA" ? "Pago aprobado" : "El pago fue rechazado: la factura sigue pendiente");
+    if (f.estado === "PAGADA") toast("Pago aprobado");
+    else toast("El pago fue rechazado: la factura sigue pendiente", "error");
     alPagar();
   };
   return (
@@ -58,7 +60,7 @@ export function Recibo() {
   const { datos, error, recargar } = useDatos(() => nuloSi(409, obtenerFactura(id)).then((factura) => ({ factura })), [id]);
   useTituloFactura(datos?.factura);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   if (!datos.factura) return <section className={comun.tarjeta}><p className={comun.ayuda}>El recibo se emite cuando la ruta cierra</p></section>;
   return (
     <div className={estilos.recibo}>

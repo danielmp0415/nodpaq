@@ -10,6 +10,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const PESTANAS: { estado: EstadoTransportista; texto: string }[] = [
   { estado: "PENDIENTE", texto: "Pendientes" },
@@ -52,7 +53,7 @@ export function Aprobaciones() {
       <header className={cabecera.encabezado}><div><h1>Transportistas</h1><p>Los transportistas registrados: aprueba a los que esperan revisión y, desde el detalle de uno aprobado, suspéndelo.</p></div></header>
       <Campo etiqueta="Buscar transportista" placeholder="Nombre, RNC o contacto" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
       <FiltroEstado rotulo="Estado de la solicitud" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
-      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <div className={comun.tarjeta}><Tabla lista={deEstado(estado)} /></div>}
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <Cargando forma="tabla" /> : <div className={comun.tarjeta}><Tabla lista={deEstado(estado)} /></div>}
     </div>
   );
 }

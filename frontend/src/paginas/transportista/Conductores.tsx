@@ -19,6 +19,7 @@ import { ErrorAlCargar } from "../Errores";
 import tablas from "../empresa/Pedidos.module.css";
 import estilos from "./Conductores.module.css";
 import { ModalConductor } from "./ModalConductor";
+import { Cargando } from "../../componentes/Cargando";
 
 type Ruta = NonNullable<Conductor["rutaActual"]>;
 
@@ -152,7 +153,7 @@ export function Conductores() {
   const toast = useToast();
   const { alternar, confirmacion } = useAlternar(recargar);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const listo = (mensaje: string) => () => {
     setElegido(null);
     setAgregando(false);

@@ -12,6 +12,7 @@ import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 function EstadoRuta({ r, incidente }: { r: RutaDTO; incidente: boolean }) {
   return (
@@ -66,7 +67,7 @@ export function RutasAsignadas() {
   const { plataforma } = useBases();
   const { datos, error, recargar } = useDatos(() => cargarRutas(plataforma), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const rutas = plataforma ? datos.rutas : datos.rutas.filter((r) => r.estadoOperativo !== "COMPLETADA");
   return (
     <div className={comun.pagina}>

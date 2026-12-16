@@ -19,6 +19,7 @@ import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import estilos from "./RutaDeHoy.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 export const hoy = () => diaLocal(new Date().toISOString());
 export const tipoParada = (p: ParadaRutaDTO) => (p.tipo === "RECOGIDA" ? "Recogida" : "Entrega");
@@ -168,7 +169,7 @@ export function RutaDeHoy() {
     return () => window.removeEventListener("cola-enviada", recargar);
   }, [recargar]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const ruta = rutaDelConductor(datos.rutas, hoy());
   return <><AvisoCopia copiaDe={datos.copiaDe} />{ruta ? <Vista r={ruta} recargar={recargar} /> : (
     <div className={estilos.vacio}>

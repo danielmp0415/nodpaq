@@ -7,6 +7,7 @@ import { useEnvio } from "../lib/useEnvio";
 import { Boton } from "./Boton";
 import { Modal } from "./Modal";
 import estilos from "./ModalReasignar.module.css";
+import { Cargando } from "./Cargando";
 
 type Props = { incidenciaId: number; alCerrar: () => void; alReasignar: (i: IncidenciaDTO) => void };
 
@@ -31,7 +32,7 @@ export function ModalReasignar({ incidenciaId, alCerrar, alReasignar }: Props) {
   return (
     <Modal titulo="Reasignar pedidos" abierto alCerrar={alCerrar}>
       <form className={estilos.formulario} onSubmit={enviar}>
-        {!datos && !errorCarga && <p>Cargando…</p>}
+        {!datos && !errorCarga && <Cargando forma="tabla" filas={3} />}
         {datos?.length === 0 && <p>No hay camiones libres con capacidad para esa fecha</p>}
         <fieldset className={estilos.opciones}>
           <legend className={estilos.leyenda}>Camión que recibe la carga</legend>

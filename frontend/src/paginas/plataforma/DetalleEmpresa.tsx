@@ -13,6 +13,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { FilaUsuario } from "./FilaUsuario";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 type Props = { e: EmpresaDTO; recargar: () => void };
 
@@ -103,7 +104,7 @@ export function DetalleEmpresa() {
   const id = Number(useParams().id);
   const { datos, error, recargar } = useDatos(() => Promise.all([listarEmpresas(), usuariosDeEmpresa(id), sucursalesDeEmpresa(id)]), [id]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const [empresas, usuarios, sucursales] = datos;
   const e = empresas.find((x) => x.id === id);
   if (!e) return <p>Empresa no encontrada</p>;

@@ -10,6 +10,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const PESTANAS: { estado: EstadoCobro; texto: string }[] = [
   { estado: "PENDIENTE_PAGO", texto: "Rechazados" },
@@ -73,7 +74,7 @@ export function Cobros() {
         <Campo etiqueta="Hasta" type="date" min={desde || undefined} value={hasta} onChange={(e) => setHasta(e.target.value)} />
       </div>
       <FiltroEstado rotulo="Estado del cobro" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
-      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <Tabla lista={deEstado(estado)} estado={estado} />}
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <Cargando forma="tabla" /> : <Tabla lista={deEstado(estado)} estado={estado} />}
     </div>
   );
 }

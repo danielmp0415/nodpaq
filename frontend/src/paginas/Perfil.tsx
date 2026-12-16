@@ -17,6 +17,7 @@ import { MetodosPago } from "./MetodosPago";
 import { useEnvio } from "../lib/useEnvio";
 import { useValores } from "../lib/useValores";
 import estilos from "./Perfil.module.css";
+import { Cargando } from "../componentes/Cargando";
 
 type Valores = Record<string, string>;
 type CampoOrg = [clave: "contacto" | "correo" | "provincia" | "direccion", etiqueta: string];
@@ -196,7 +197,7 @@ function DosPasos({ perfil }: { perfil: PerfilDTO }) {
 export function Perfil() {
   const { datos, error, recargar } = useDatos(obtenerPerfil, []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   return (
     <div className={estilos.pagina}>
       <header>

@@ -160,7 +160,7 @@ function useRegistrar({ valores, esEmpresa, camiones }: DatosRegistro, hayErrore
     await iniciar();
     if (esEmpresa) return void navegar(panelDeRol(r.rol));
     const fallo = await crearCamiones(nuevos);
-    toast(fallo ?? "Tu cuenta quedó pendiente de aprobación");
+    toast(fallo ?? "Tu cuenta quedó pendiente de aprobación", fallo ? "error" : "info");
     void navegar(fallo ? "/transportista/flota" : panelDeRol(r.rol));
   };
 }

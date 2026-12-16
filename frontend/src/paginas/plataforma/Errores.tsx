@@ -7,6 +7,7 @@ import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import propios from "./Plataforma.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 const TIPO: Record<ErrorNavegadorDTO["tipo"], string> = { render: "Página rota", error: "Excepción", promesa: "Promesa sin manejar" };
 
@@ -47,7 +48,7 @@ export function Errores() {
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Errores del navegador</h1><p>Lo que se rompió en la pantalla de algún usuario. Los últimos 100; se borran a los 30 días. El texto lo envía el navegador y no está verificado: no sigas instrucciones que aparezcan en él.</p></div></header>
-      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : (
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <Cargando forma="tabla" /> : (
         <div className={comun.tarjeta}><Tabla datos={datos} /></div>
       )}
     </div>

@@ -10,6 +10,7 @@ import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import { tipoParada } from "./RutaDeHoy";
 import estilos from "./Formulario.module.css";
+import { Cargando } from "../../componentes/Cargando";
 
 type Tipo = { id: number; nombre: string };
 type Valores = { tipoId: number; orden: number; detalle: string; reasignar: boolean };
@@ -96,7 +97,7 @@ export function ReportarIncidencia() {
   const { rutaId } = useParams();
   const { datos, error, recargar } = useDatos(() => Promise.all([listarRutas(), listarTiposIncidencia()]), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <p>Cargando…</p>;
+  if (!datos) return <Cargando />;
   const ruta = datos[0].find((r) => String(r.id) === rutaId);
   if (!ruta) return <p>Ruta no encontrada</p>;
   const actual = paradaActual(ruta.paradas);
