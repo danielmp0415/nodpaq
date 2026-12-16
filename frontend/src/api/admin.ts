@@ -55,7 +55,7 @@ export const obtenerPanelPlataforma = () => api<PanelPlataformaDTO>("/panel/plat
 // Copiado de backend/src/pagos/cobros.service.ts (facturasPorCobrar).
 export type EstadoCobro = "EMITIDA" | "PENDIENTE_PAGO";
 export type FacturaPorCobrarDTO = {
-  id: number; pedidoId: number; empresa: string; total: number; estado: EstadoCobro; emitidaEn: string; ultimoIntento: string | null;
+  id: number; pedidoId: number; empresa: string; empresaId: number; total: number; estado: EstadoCobro; emitidaEn: string; ultimoIntento: string | null;
 };
 
 // Copiado de backend/src/http/erroresNavegador.ts (GET /errores-cliente).

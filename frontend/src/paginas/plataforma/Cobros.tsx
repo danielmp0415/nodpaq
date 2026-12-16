@@ -23,7 +23,7 @@ const NOTA: Record<EstadoCobro, string> = {
 
 const Fila = ({ f }: { f: FacturaPorCobrarDTO }) => (
   <tr>
-    <td><strong>{f.empresa}</strong></td>
+    <td><Link to={`/plataforma/empresas/${f.empresaId}`} className={comun.enlace}><strong>{f.empresa}</strong></Link></td>
     <td className={comun.mono}><Link to={`/plataforma/pedidos/${f.pedidoId}/recibo`} className={comun.enlace}>{codigoPedido(f.pedidoId)}</Link></td>
     <td className={comun.mono}>{fechaCorta(f.emitidaEn)}</td>
     <td className={comun.mono}>{f.ultimoIntento ? fechaCorta(f.ultimoIntento) : "—"}</td>

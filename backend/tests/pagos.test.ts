@@ -213,10 +213,11 @@ describe("GET /cobros", () => {
     const ap = (await crearUsuario("ADMIN_PLATAFORMA")).token;
     const r = await request(app).get("/cobros").set(auth(ap));
     expect(r.status).toBe(200);
-    const filas = r.body as { pedidoId: number; estado: string; empresa: string; total: number; ultimoIntento: string | null }[];
+    const filas = r.body as { pedidoId: number; estado: string; empresa: string; empresaId: number; total: number; ultimoIntento: string | null }[];
     expect(filas.map((f) => [f.pedidoId, f.estado])).toEqual([[rechazada.id, "PENDIENTE_PAGO"], [emitida.id, "EMITIDA"]]);
     expect(filas[0].ultimoIntento).not.toBeNull();
     expect(filas[0].empresa).toBeTruthy();
+    expect(filas[0].empresaId).toBe(cliente.clienteId);
     expect(filas[1]).toMatchObject({ ultimoIntento: null, total: (await factura(emitida.id)).desglose.total });
   });
 

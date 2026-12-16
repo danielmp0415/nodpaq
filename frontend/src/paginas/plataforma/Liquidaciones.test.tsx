@@ -24,6 +24,7 @@ describe("Liquidaciones (plataforma)", () => {
     expect(await screen.findByText("SIN CUENTA BANCARIA")).toBeTruthy();
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Pagar R-0003 de TransVega" }).disabled).toBe(true);
     expect(screen.getByRole("link", { name: "R-0003" }).getAttribute("href")).toBe("/plataforma/rutas/3");
+    expect(screen.getByRole("link", { name: "TransVega" }).getAttribute("href")).toBe("/plataforma/aprobaciones/3");
     const seleccionadas = screen.getByRole<HTMLButtonElement>("button", { name: "Pagar seleccionadas (0)" });
     expect(seleccionadas.disabled).toBe(true);
     await userEvent.click(screen.getByRole("checkbox", { name: "Pagar R-0002 de Carga Express del Sur" }));

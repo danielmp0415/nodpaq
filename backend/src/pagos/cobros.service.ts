@@ -56,10 +56,10 @@ export async function cobrarRutaCompletada(rutaId: number): Promise<void> {
 export async function facturasPorCobrar() {
   const filas = await prisma.factura.findMany({
     where: { estado: { in: COBRABLES } }, orderBy: [{ emitidaEn: "asc" }, { id: "asc" }],
-    include: { pedido: { select: { creadoPor: { select: { empresa: { select: { nombre: true } } } } } }, pago: { select: { fecha: true } } },
+    include: { pedido: { select: { creadoPor: { select: { empresaId: true, empresa: { select: { nombre: true } } } } } }, pago: { select: { fecha: true } } },
   });
   return filas.map((f) => ({
-    id: f.id, pedidoId: f.pedidoId, empresa: f.pedido.creadoPor.empresa.nombre, total: f.total.toNumber(), estado: f.estado,
+    id: f.id, pedidoId: f.pedidoId, empresa: f.pedido.creadoPor.empresa.nombre, empresaId: f.pedido.creadoPor.empresaId, total: f.total.toNumber(), estado: f.estado,
     emitidaEn: f.emitidaEn.toISOString(), ultimoIntento: f.pago?.fecha.toISOString() ?? null,
   }));
 }

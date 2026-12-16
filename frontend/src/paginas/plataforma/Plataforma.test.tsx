@@ -115,7 +115,7 @@ describe("Panel de plataforma", () => {
 
 describe("Cobros", () => {
   const factura = (extra: Partial<FacturaPorCobrarDTO> = {}): FacturaPorCobrarDTO => ({
-    id: 1, pedidoId: 148, empresa: "Ferretería Sur", total: 5900, estado: "PENDIENTE_PAGO", emitidaEn: hace(3 * 1440), ultimoIntento: hace(1440), ...extra,
+    id: 1, pedidoId: 148, empresa: "Ferretería Sur", empresaId: 4, total: 5900, estado: "PENDIENTE_PAGO", emitidaEn: hace(3 * 1440), ultimoIntento: hace(1440), ...extra,
   });
 
   it("muestra primero los rechazados con su total y enlaza al recibo; la otra pestaña, los que se cobran al completar", async () => {
@@ -126,6 +126,7 @@ describe("Cobros", () => {
     expect(screen.getByText("Total por cobrar a clientes: RD$ 7,100.00, en 2 factura(s).")).toBeTruthy(); // igual que el panel: las dos pestañas
     expect(screen.getByText(/En esta pestaña: RD\$ 5,900.00/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "PED-0148" }).getAttribute("href")).toBe("/plataforma/pedidos/148/recibo");
+    expect(screen.getByRole("link", { name: "Ferretería Sur" }).getAttribute("href")).toBe("/plataforma/empresas/4");
     expect(screen.queryByText("Colmado Luz")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Por cobrar al completar (1)" }));
     expect(await screen.findByText("Colmado Luz")).toBeTruthy();

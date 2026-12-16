@@ -5,7 +5,7 @@ import comun from "../paginas/empresa/Pedidos.module.css";
 import { Insignia } from "./Insignia";
 import estilos from "./TablaLiquidaciones.module.css";
 
-/** `conTransportista` es la vista de plataforma: la ruta enlaza a su detalle. Con `seleccion` (plataforma, pendientes) cada fila con cuenta bancaria se puede marcar para pagar. */
+/** `conTransportista` es la vista de plataforma: el transportista y la ruta enlazan a su detalle. Con `seleccion` (plataforma, pendientes) cada fila con cuenta bancaria se puede marcar para pagar. */
 export type Seleccion = { ids: number[]; alternar: (id: number) => void };
 type Props = { lista: LiquidacionDTO[]; conTransportista?: boolean; seleccion?: Seleccion };
 
@@ -24,7 +24,7 @@ function Marca({ l, seleccion }: { l: LiquidacionDTO; seleccion: Seleccion }) {
 const Fila = ({ l, conTransportista, seleccion }: { l: LiquidacionDTO; conTransportista: boolean; seleccion?: Seleccion }) => (
   <tr>
     {seleccion && <td><Marca l={l} seleccion={seleccion} /></td>}
-    {conTransportista && <td><strong>{l.transportista.nombre}</strong></td>}
+    {conTransportista && <td><Link to={`/plataforma/aprobaciones/${l.transportista.id}`} className={comun.enlace}><strong>{l.transportista.nombre}</strong></Link></td>}
     <td className={comun.mono}>
       {conTransportista ? <Link to={`/plataforma/rutas/${l.rutaId}`} className={comun.enlace}>{codigoRuta(l.rutaId)}</Link> : codigoRuta(l.rutaId)}
       {` · ${l.placa}`}
