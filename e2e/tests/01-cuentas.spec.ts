@@ -235,6 +235,7 @@ test("E2E-39 el admin de la empresa invita a un usuario de sucursal y luego lo d
   await entrar(page, CUENTAS.adminEmpresa);
   await page.goto("/empresa/usuarios");
   await page.getByRole("row", { name: /Rosa E2E/ }).getByRole("button", { name: "Desactivar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Desactivar" }).click();
   await expect(page.getByText("Rosa E2E ya no puede entrar")).toBeVisible();
   await expect(page.getByRole("row", { name: /Rosa E2E/ }).getByText("INACTIVO")).toBeVisible();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
@@ -265,6 +266,7 @@ test("E2E-40 el admin del transportista da de alta un conductor y luego lo desac
   await entrar(page, TRANSPORTISTA.email, "Nueva-Clave-E2E");
   await page.goto("/transportista/conductores");
   await page.getByRole("row", { name: /Mario E2E/ }).getByRole("button", { name: "Desactivar" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Desactivar" }).click();
   await expect(page.getByText("Mario E2E ya no puede entrar ni recibir rutas")).toBeVisible();
   await expect(page.getByRole("row", { name: /Mario E2E/ }).getByText("INACTIVO")).toBeVisible();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
