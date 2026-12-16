@@ -69,6 +69,19 @@ jobs:
           (cd frontend && npm ci --ignore-scripts)
           (cd e2e && npm ci --ignore-scripts && ./node_modules/.bin/playwright install --with-deps chromium)
 
+      # Docker Hub limita las descargas anónimas por IP y los runners de GitHub se comparten.
+      # Sin los secretos (p. ej. PRs de Dependabot) se sigue sin sesión.
+      - name: Entrar a Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          else
+            echo "Sin credenciales de Docker Hub: descargas anónimas."
+          fi
+
       - name: Verificar
         run: ./scripts/verificar.sh
 
@@ -107,6 +120,19 @@ jobs:
         run: |
           (cd backend && npm ci --ignore-scripts && ./node_modules/.bin/prisma generate)
           (cd frontend && npm ci --ignore-scripts)
+
+      # Docker Hub limita las descargas anónimas por IP y los runners de GitHub se comparten.
+      # Sin los secretos (p. ej. PRs de Dependabot) se sigue sin sesión.
+      - name: Entrar a Docker Hub
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -n "$DOCKERHUB_TOKEN" ]; then
+            echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+          else
+            echo "Sin credenciales de Docker Hub: descargas anónimas."
+          fi
 
       # Los tests del backend usan Postgres (<POSTGRES_DB>_test): solo se levanta la BD.
       - name: Tests con cobertura
