@@ -8,6 +8,8 @@ Claude puede hacer commit y push del progreso sin pedir permiso cada vez, siguie
 
 ## Pasar a main (automático, solo si funciona)
 `main` está protegida en GitHub: solo acepta cambios con la CI (`verificar`) en verde.
+Antes de abrir un PR o hacer push con uno abierto, seguir la skill `subir-a-github`
+(un PR a la vez, cuidar los minutos de Actions).
 Al terminar una tarea, sin preguntar al usuario:
 1. `git fetch && git rebase origin/main` en la rama (si cambió, `git push --force-with-lease`).
 2. `./scripts/verificar.sh` (compila backend y frontend, levanta Docker, revisa `/health`
