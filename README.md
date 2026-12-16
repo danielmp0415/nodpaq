@@ -41,7 +41,7 @@ The database is created on first start from `db/init/` with demo data. Every dem
 account uses the password `demo1234` (see `db/init/02_plataforma_logistica_seed.sql`).
 Sign in with the email or the username (e.g. `mrodriguez`). To get every email in your own inbox, see `db/correos-demo.sql`.
 
-Browse the database with Prisma Studio: `./scripts/desarrollo/db-ui.sh` (http://localhost:5555).
+Browse the database with Prisma Studio at http://localhost:5555 (`levantar.sh` starts it; `./scripts/desarrollo/db-ui.sh` restarts it if closed).
 Export, share and reset data: [`db/README.md`](db/README.md).
 
 ### Testing and quality
@@ -130,7 +130,7 @@ La BD se crea la primera vez desde `db/init/` con datos de demo. Todas las cuent
 demo usan la clave `demo1234` (ver `db/init/02_plataforma_logistica_seed.sql`).
 Se entra con el correo o el usuario (p. ej. `mrodriguez`). Para recibir todos los correos en tu buzón, ver `db/correos-demo.sql`.
 
-Ver la BD con Prisma Studio: `./scripts/desarrollo/db-ui.sh` (http://localhost:5555).
+Ver la BD con Prisma Studio en http://localhost:5555 (lo levanta `levantar.sh`; `./scripts/desarrollo/db-ui.sh` lo vuelve a levantar si se cerró).
 Exportar, compartir y reiniciar datos: [`db/README.md`](db/README.md).
 
 ### Pruebas y calidad
