@@ -144,6 +144,20 @@ describe("Cobros", () => {
     expect(screen.getByText("Total por cobrar a clientes: RD$ 7,100.00, en 2 factura(s).")).toBeTruthy();
   });
 
+  it("la pestaña Pagados muestra los cobros procesados con su fecha y no suman al total por cobrar; la búsqueda también los filtra", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: {
+      "GET /cobros": { cuerpo: [factura(), factura({ id: 2, pedidoId: 150, empresa: "Colmado Luz", total: 1200, estado: "PAGADA" }), factura({ id: 3, pedidoId: 151, empresa: "Ferretería Sur", total: 800, estado: "PAGADA" })] },
+    } });
+    expect(await screen.findByText("Total por cobrar a clientes: RD$ 5,900.00, en 1 factura(s).")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Pagados (2)" }));
+    expect(screen.getByRole("columnheader", { name: "Pagada" })).toBeTruthy();
+    expect(screen.getByText(/En esta pestaña: RD\$ 2,000.00/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Buscar empresa"), "colmado");
+    expect(screen.getByRole("button", { name: "Pagados (1)" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "PED-0150" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "PED-0151" })).toBeNull();
+  });
+
   it("sin facturas lo dice", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: { "GET /cobros": { cuerpo: [] } } });
     expect(await screen.findByText("No hay facturas en este estado.")).toBeTruthy();

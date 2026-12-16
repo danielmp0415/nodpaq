@@ -51,11 +51,11 @@ export async function cobrarRutaCompletada(rutaId: number): Promise<void> {
   }
 }
 
-/** AP: facturas que faltan por cobrar, las más viejas primero. EMITIDA: la ruta aún no se completa; PENDIENTE_PAGO: la pasarela
- *  rechazó el cobro o la empresa no tiene tarjeta (el cliente puede reintentar). */
+/** AP: facturas por cobrar y cobradas, las más viejas primero. EMITIDA: la ruta aún no se completa; PENDIENTE_PAGO: la pasarela
+ *  rechazó el cobro o la empresa no tiene tarjeta (el cliente puede reintentar); PAGADA: ultimoIntento es la fecha del pago. */
 export async function facturasPorCobrar() {
   const filas = await prisma.factura.findMany({
-    where: { estado: { in: COBRABLES } }, orderBy: [{ emitidaEn: "asc" }, { id: "asc" }],
+    where: { estado: { in: [...COBRABLES, EstadoFactura.PAGADA] } }, orderBy: [{ emitidaEn: "asc" }, { id: "asc" }],
     include: { pedido: { select: { creadoPor: { select: { empresaId: true, empresa: { select: { nombre: true } } } } } }, pago: { select: { fecha: true } } },
   });
   return filas.map((f) => ({

@@ -53,7 +53,7 @@ export type CamionOpcion = {
 export const obtenerPanelPlataforma = () => api<PanelPlataformaDTO>("/panel/plataforma");
 
 // Copiado de backend/src/pagos/cobros.service.ts (facturasPorCobrar).
-export type EstadoCobro = "EMITIDA" | "PENDIENTE_PAGO";
+export type EstadoCobro = "EMITIDA" | "PENDIENTE_PAGO" | "PAGADA";
 export type FacturaPorCobrarDTO = {
   id: number; pedidoId: number; empresa: string; empresaId: number; total: number; estado: EstadoCobro; emitidaEn: string; ultimoIntento: string | null;
 };
