@@ -5,10 +5,14 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Sonar una vez al día (08:00 UTC) en vez de en cada merge: ahorra ~7 min de Actions por PR.
+  schedule:
+    - cron: '0 8 * * *'
 
 # Si llega un push nuevo a la misma rama/PR, cancela la ejecución anterior.
+# El evento va en el grupo para que un merge a main no cancele la corrida diaria de Sonar.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -39,10 +43,10 @@ jobs:
 
   verificar:
     needs: cambios
-    # Solo en PRs (y a mano, o relanzado por revisar-prs): en main no se repite.
+    # Solo en PRs (y a mano, o relanzado por revisar-prs): en main y en la corrida diaria no se repite.
     # !cancelled() en vez de always(): si cambios falla o no corre (workflow_dispatch), verificar corre
     # completo; pero si la ejecución se cancela (push nuevo), no arranca igual.
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.cambios.outputs.solo_textos != 'true' }}
+    if: ${{ !cancelled() && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && needs.cambios.outputs.solo_textos != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -93,11 +97,11 @@ jobs:
         if: always()
         run: docker compose down -v
 
-  # Solo al fusionar en main: el PR ya pasó verificar (y revisar-prs re-verifica los que se cruzan),
+  # Una vez al día sobre main (schedule corre siempre en la rama por defecto): el PR ya pasó verificar,
   # así que aquí solo se genera la cobertura que pide Sonar (sin lint, build ni e2e).
   # Sonar corre solo en main: el plan gratuito en repo privado no analiza otras ramas.
   sonar:
-    if: github.event_name == 'push'
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

@@ -6,8 +6,8 @@ description: Use when about to push, open a pull request, re-run CI, or merge in
 # Subir a GitHub sin gastar minutos de Actions
 
 Los minutos de GitHub Actions son limitados (plan de estudiante, repo privado). Cada ejecución
-de `verificar` dura ~15 min y corre en el PR; al fusionar en `main` solo corre el job liviano
-`sonar` (tests con cobertura + Sonar, sin lint, build ni e2e).
+de `verificar` dura ~15 min y corre en el PR; al fusionar en `main` solo corre `revisar-prs`
+(~1 min). Sonar (tests con cobertura, ~7 min) corre una vez al día, no en cada merge.
 Esta skill complementa la estrategia de commits de `CLAUDE.md`: no la reemplaza.
 
 ## Qué dispara la CI (y qué no)
@@ -17,7 +17,7 @@ Esta skill complementa la estrategia de commits de `CLAUDE.md`: no la reemplaza.
 | `git push` de una rama **sin PR abierto** | No |
 | Abrir un PR | Sí, una ejecución |
 | `git push` a una rama **con PR abierto** | Sí, una ejecución por push (la cancelada también cobra lo que alcanzó a correr) |
-| Fusionar un PR en `main` | Poco: solo el job `sonar` (tests + Sonar), no `verificar` completo |
+| Fusionar un PR en `main` | Casi nada: solo `revisar-prs` (~1 min). Sonar corre aparte, una vez al día |
 | PR que solo toca `*.md`, `.claude/skills/` o `imagenes/` | Casi nada: el job `cambios` lo detecta y `verificar` se salta (cuenta como aprobado) |
 | Fusionar un PR mientras hay **otros PRs abiertos** | Solo los PRs que tocan alguno de los mismos archivos: el job `revisar-prs` los rebasa y relanza `verificar`. Los demás entran sin repetir (`main` no exige ramas al día) |
 
