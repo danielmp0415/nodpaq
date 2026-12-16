@@ -35,6 +35,8 @@ test("E2E-26 el transportista ve sus ganancias: lo pagado por ruta, sin la comis
   await entrar(page, CUENTAS.adminTransportista);
   await page.getByRole("link", { name: "Ganancias" }).click();
   await expect(page.getByRole("heading", { name: "Ganancias" })).toBeVisible();
+  // La semilla pagó R-0001 el 2026-10-10: la tabla muestra lo pagado del mes elegido.
+  await page.goto("/transportista/ganancias?mes=2026-10");
   const r1 = page.getByRole("row", { name: /R-0001/ });
   await expect(r1.getByText("RD$ 10,850.00")).toBeVisible();
   await expect(r1.getByText("RD$ 1,085.00")).toBeVisible();

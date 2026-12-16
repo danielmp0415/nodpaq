@@ -75,7 +75,7 @@ test("E2E-18 el admin del transportista cambia el conductor de una ruta que no h
 
 test("E2E-19 la plataforma ve su panel y la evolución de calificaciones", async ({ page }) => {
   await entrar(page, CUENTAS.plataforma);
-  for (const rotulo of ["PEDIDOS ACTIVOS", "RUTAS DE HOY", "OCUPACIÓN PROMEDIO", "AHORRO GENERADO"]) {
+  for (const rotulo of ["PEDIDOS ACTIVOS", "RUTAS DE HOY", "OCUPACIÓN PROMEDIO", "AHORRO GENERADO (HISTÓRICO)"]) {
     await expect(page.getByText(rotulo, { exact: true })).toBeVisible();
   }
   // Con la suite completa está la calificación de E2E-16; si este archivo corre solo, el panel lo dice.
