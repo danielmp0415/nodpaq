@@ -29,28 +29,33 @@ function Datos({ e }: { e: EmpresaDTO }) {
   );
 }
 
-// Suspender pide confirmación; reactivar no (devuelve a cada usuario a como estaba).
+// Suspender y reactivar piden confirmación; reactivar devuelve a cada usuario a como estaba.
+const textosEstado = (e: EmpresaDTO) => (e.estado === "SUSPENDIDA"
+  ? { titulo: "Reactivar empresa", texto: `Los usuarios de ${e.nombre} vuelven a poder entrar, cada uno como estaba antes de suspenderla; los bloqueados siguen bloqueados.`, boton: "Reactivar", peligro: false }
+  : { titulo: "Suspender empresa", texto: `Ningún usuario de ${e.nombre} podrá entrar hasta que la reactives; quienes estén dentro salen al instante. Sus pedidos en curso siguen.`, boton: "Suspender", peligro: true });
+
 function CambiarEstado({ e, recargar }: Props) {
   const [confirmar, setConfirmar] = useState(false);
   const toast = useToast();
   const suspendida = e.estado === "SUSPENDIDA";
+  const t = textosEstado(e);
+  const estilo = t.peligro ? propios.peligro : undefined;
   const { error, cargando, enviar } = useEnvio(async () => {
     await cambiarEstadoEmpresa(e.id, suspendida ? "ACTIVO" : "SUSPENDIDA");
     toast(suspendida ? `${e.nombre} vuelve a tener acceso` : `${e.nombre} quedó suspendida`);
     setConfirmar(false);
     recargar();
   });
-  if (suspendida) return <form onSubmit={enviar}><Boton type="submit" cargando={cargando}>Reactivar empresa</Boton>{error && <p role="alert" className={propios.error}>{error}</p>}</form>;
   return (
     <>
-      <Boton type="button" className={propios.peligro} onClick={() => setConfirmar(true)}>Suspender empresa</Boton>
-      <Modal titulo="Suspender empresa" abierto={confirmar} alCerrar={() => setConfirmar(false)}>
+      <Boton type="button" className={estilo} onClick={() => setConfirmar(true)}>{t.titulo}</Boton>
+      <Modal titulo={t.titulo} abierto={confirmar} alCerrar={() => setConfirmar(false)}>
         <form className={propios.formulario} onSubmit={enviar}>
-          <p>{`Ningún usuario de ${e.nombre} podrá entrar hasta que la reactives; quienes estén dentro salen al instante. Sus pedidos en curso siguen.`}</p>
+          <p>{t.texto}</p>
           {error && <p role="alert" className={propios.error}>{error}</p>}
           <div className={propios.acciones}>
             <Boton type="button" variante="secundario" onClick={() => setConfirmar(false)}>Cancelar</Boton>
-            <Boton type="submit" className={propios.peligro} cargando={cargando}>Suspender</Boton>
+            <Boton type="submit" className={estilo} cargando={cargando}>{t.boton}</Boton>
           </div>
         </form>
       </Modal>

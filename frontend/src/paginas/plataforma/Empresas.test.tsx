@@ -40,7 +40,7 @@ describe("Empresas (plataforma)", () => {
     expect(await screen.findByText("Ferretería Sur, SRL quedó suspendida")).toBeTruthy();
   });
 
-  it("detalle: una suspendida se reactiva sin confirmación; los usuarios se bloquean o desbloquean con confirmación", async () => {
+  it("detalle: una suspendida se reactiva con confirmación; los usuarios se bloquean o desbloquean con confirmación", async () => {
     const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/empresas/4", api: {
       "GET /admin/empresas": { cuerpo: [empresa({ estado: "SUSPENDIDA" })] },
       "GET /admin/empresas/4/usuarios": { cuerpo: [usuario(), usuario({ id: 11, nombre: "Rosa", activo: false, bloqueado: true, rol: "CLIENTE", sucursal: "Norte" })] },
@@ -60,6 +60,10 @@ describe("Empresas (plataforma)", () => {
     await userEvent.click(desbloquear.getByRole("button", { name: "Activar" }));
     await waitFor(() => expect(cuerpos(fetchMock, "/admin/empresas/4/usuarios/11")).toEqual([{ activo: true }]));
     await userEvent.click(screen.getByRole("button", { name: "Reactivar empresa" }));
+    expect(cuerpos(fetchMock, "/admin/empresas/4")).toEqual([]); // espera la confirmación
+    const reactivar = within(await screen.findByRole("dialog", { name: "Reactivar empresa" }));
+    expect(reactivar.getByText(/cada uno como estaba/)).toBeTruthy();
+    await userEvent.click(reactivar.getByRole("button", { name: "Reactivar" }));
     await waitFor(() => expect(cuerpos(fetchMock, "/admin/empresas/4")).toEqual([{ estado: "ACTIVO" }]));
   });
 
