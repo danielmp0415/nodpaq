@@ -1,6 +1,6 @@
 import type { Prisma, Ruta } from "@prisma/client";
 import { prisma } from "../db.js";
-import { camionesPorPlaca, type CamionRuteo } from "../core/camiones/camiones.service.js";
+import { camionesPorPlaca, transportistasDeCamiones, type CamionRuteo } from "../core/camiones/camiones.service.js";
 import { conductoresPorId, type ConductorRuta } from "../core/camiones/conductores.service.js";
 import { EstadoRuta, rutaVigente, type EstadoPedido } from "../core/estados.js";
 import {
@@ -86,7 +86,7 @@ export type RutaDTO = Progreso & {
   distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; horaSalida: string;
   capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
 };
-type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string>; transportistas: Map<number, string> };
+type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string>; transportistas: Map<string, string> };
 const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? { nombre: c.nombre, telefono: c.telefono } : null);
 
 function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
@@ -100,7 +100,7 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
   return {
     id: ruta.id, estado: plan.estado, estadoOperativo: plan.estadoOperativo, progreso: plan.progreso, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
     conductor: sinCorreo(extras.conductores.get(ruta.conductorId)),
-    transportista: { id: camion.transportistaId, nombre: extras.transportistas.get(camion.transportistaId) ?? "" }, distanciaTotalKm: plan.distanciaTotalKm,
+    transportista: { id: camion.transportistaId, nombre: extras.transportistas.get(ruta.camionPlaca) ?? "" }, distanciaTotalKm: plan.distanciaTotalKm,
     costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), horaSalida: ruta.fechaSalida.toISOString(),
     capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, paradas,
   };
@@ -111,10 +111,9 @@ export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
   const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
   const [contactos, conductores, recibidos, transportistas] = await Promise.all([
     contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)), recibidosDePedidos(ids),
-    prisma.transportista.findMany({ where: { id: { in: planes.map((p) => p.camion.transportistaId) } }, select: { id: true, nombre: true } }),
+    transportistasDeCamiones(rutas.map((r) => r.camionPlaca)),
   ]);
-  const nombres = new Map(transportistas.map((t) => [t.id, t.nombre]));
-  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas: nombres }));
+  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas }));
 }
 
 /** Rutas que deja ver `filtro` (de `rutasVisibles`), opcionalmente solo las del día local `fecha` (YYYY-MM-DD). */
