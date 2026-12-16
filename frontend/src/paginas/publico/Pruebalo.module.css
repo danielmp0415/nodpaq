@@ -2,10 +2,16 @@
 .encabezado { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: var(--space-24); }
 .encabezado h2 { max-width: 16ch; margin: 0; font: 600 clamp(36px, 4vw, 56px)/1.05 var(--font-sans); letter-spacing: -0.03em; color: var(--color-neutral-900); text-wrap: balance; }
 
-/* Pestañas como un interruptor de dos posiciones. */
-.pestanas { display: inline-flex; gap: var(--space-4); padding: var(--space-4); border-radius: 999px; background: var(--color-neutral-100); }
-.pestanas button { min-height: 44px; padding: 0 var(--space-24); border: 0; border-radius: 999px; background: transparent; color: var(--color-neutral-600); font: 600 15px/1 var(--font-sans); cursor: pointer; transition: background-color 200ms ease, color 200ms ease; }
-.pestanas button[aria-selected="true"] { background: var(--color-base-blanco); color: var(--color-neutral-900); box-shadow: 0 1px 3px rgb(21 24 30 / 0.12); }
+/* Pestañas como un interruptor: una sola pastilla blanca se desliza detrás del texto hasta la pestaña elegida. */
+.pestanas { position: relative; isolation: isolate; display: inline-flex; gap: var(--space-4); padding: var(--space-4); border-radius: 999px; background: var(--color-neutral-100); }
+.deslizante { position: absolute; top: var(--space-4); bottom: var(--space-4); left: 0; z-index: -1; border-radius: 999px; background: var(--color-base-blanco); box-shadow: 0 1px 3px rgb(21 24 30 / 0.12), 0 4px 12px -6px rgb(21 24 30 / 0.18); transition: transform 480ms cubic-bezier(0.32, 0.72, 0, 1), width 480ms cubic-bezier(0.32, 0.72, 0, 1), scale 200ms ease, opacity 150ms ease; will-change: transform; }
+.pestanas button { min-height: 44px; padding: 0 var(--space-24); border: 0; border-radius: 999px; background: transparent; color: var(--color-neutral-600); font: 600 15px/1 var(--font-sans); cursor: pointer; transition: color 300ms ease; -webkit-tap-highlight-color: transparent; }
+.pestanas button:hover { color: var(--color-neutral-900); }
+.pestanas button[aria-selected="true"] { color: var(--color-neutral-900); }
+.pestanas:has(button:active) .deslizante { scale: 0.97; }
+
+/* El contenido nuevo entra suave al cambiar de pestaña. */
+.contenido { animation: aparecer 320ms ease both; }
 
 .panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-32); align-items: start; padding: var(--space-32); border: 1px solid var(--color-neutral-200); border-radius: var(--radio-foto); background: var(--color-base-blanco); }
 .formulario { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-16); align-content: start; }
@@ -33,7 +39,7 @@
 @keyframes aparecer { from { opacity: 0; transform: translateY(8px); } }
 @keyframes llenar { from { width: 0; } }
 
-@media (prefers-reduced-motion: reduce) { .resultado, .barra span { animation: none; } .pestanas button, .boton { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .resultado, .barra span, .contenido { animation: none; } .pestanas button, .boton, .deslizante { transition: none; } }
 @media (max-width: 1100px) { .panel { grid-template-columns: 1fr; } }
 @media (max-width: 767px) { .precios { flex-direction: column; align-items: flex-start; gap: var(--space-4); } }
 @media (max-width: 767px) {

@@ -50,6 +50,25 @@ async function rastrear(api: Parameters<typeof simularApi>[0]) {
   return mock;
 }
 
+describe("Pestañas", () => {
+  it("la pastilla se mueve a la pestaña elegida y las flechas del teclado cambian de pestaña", async () => {
+    simularApi({});
+    montar();
+    const pastilla = document.querySelector<HTMLElement>("[class*=deslizante]")!;
+    expect(pastilla.style.transition).toBe("none"); // la primera medida no se anima
+    await userEvent.click(screen.getByRole("tab", { name: "Rastrear un pedido" }));
+    expect(pastilla.style.transition).toBe("");
+    expect(pastilla.style.transform).toBe("translateX(0px)");
+    expect(screen.getByLabelText("Código del pedido")).toBeTruthy();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("tab", { name: "Cotizar un envío" }).getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: "Cotizar un envío" }));
+    await userEvent.keyboard("{Enter}{ArrowUp}");
+    expect(screen.getByLabelText("Origen")).toBeTruthy();
+    window.dispatchEvent(new Event("resize"));
+  });
+});
+
 describe("Rastrear sin cuenta", () => {
   it("con código y correo muestra la carretera con el paso actual", async () => {
     const api = await rastrear({ "POST /publico/rastreo": { cuerpo: rastreo } });
