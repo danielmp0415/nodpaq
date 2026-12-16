@@ -1,15 +1,11 @@
 import { Link } from "react-router";
 import { obtenerEvolucionCalificaciones } from "../../api/calificaciones";
-import { decimal1 } from "../../lib/formato";
+import { decimal1, mesCorto } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import comun from "../empresa/Pedidos.module.css";
 import seccion from "../transportista/Rutas.module.css";
 
 const nota = (n: number | null) => (n === null ? "—" : decimal1(n));
-const mesCorto = (yyyyMm: string) => {
-  const [y, m] = yyyyMm.split("-").map(Number);
-  return new Intl.DateTimeFormat("es", { month: "short" }).format(new Date(y, m - 1, 1));
-};
 
 /** RF-02.6: cómo evolucionan las notas de cada transportista mes a mes (nota combinada conductor + servicio). */
 export function EvolucionCalificaciones() {

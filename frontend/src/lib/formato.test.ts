@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { aFechaLocal, codigoIncidencia, codigoPedido, codigoRuta, decimal1, diaLocal, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje2 } from "./formato";
+import { describe, expect, it, vi } from "vitest";
+import { aFechaLocal, codigoIncidencia, codigoPedido, codigoRuta, decimal1, diaLocal, fechaCorta, fechaLarga, hora, kg, m3, mesActual, mesCorto, moneda, nombreMes, porcentaje2, ultimosMeses } from "./formato";
 
 describe("formato", () => {
   it("formatea como en Figma", () => {
@@ -38,4 +38,31 @@ describe("formato", () => {
 
 it("moneda: un negativo que redondea a cero no lleva signo", () => {
   expect(moneda(-0.001)).toBe("RD$ 0.00");
+});
+
+describe("meses", () => {
+  it("nombreMes y mesCorto de un \"AAAA-MM\"", () => {
+    expect(nombreMes("2026-10")).toBe("octubre");
+    expect(nombreMes("2027-01")).toBe("enero");
+    expect(mesCorto("2026-10")).toBe("oct");
+  });
+
+  it("nombreMes sin argumento es el mes actual", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T02:00:00Z")); // 30 nov 22:00 en Santo Domingo
+    expect(nombreMes()).toBe("noviembre");
+    expect(mesActual()).toBe("2026-11");
+  });
+
+  it("ultimosMeses cruza el año, del más viejo al más nuevo", () => {
+    expect(ultimosMeses(3, "2027-01")).toEqual(["2026-11", "2026-12", "2027-01"]);
+    expect(ultimosMeses(12, "2026-12")).toHaveLength(12);
+    expect(ultimosMeses(12, "2026-12")[0]).toBe("2026-01");
+  });
+
+  it("ultimosMeses termina por defecto en el mes actual", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2027-01-10T12:00:00Z"));
+    expect(ultimosMeses(2)).toEqual(["2026-12", "2027-01"]);
+  });
 });

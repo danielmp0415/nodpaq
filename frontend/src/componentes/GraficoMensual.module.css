@@ -1,0 +1,25 @@
+.grafico { display: flex; flex-direction: column; gap: var(--space-16); }
+.pestanas { display: flex; gap: var(--space-24); border-bottom: 1px solid var(--color-neutral-200); }
+.pestanas button { padding: var(--space-8) 0; border: 0; border-bottom: 2px solid transparent; background: none; font: 500 14px/1.5 var(--font-sans); color: var(--color-neutral-500); cursor: pointer; }
+.pestanas button[aria-pressed="true"] { color: var(--color-neutral-900); border-bottom-color: var(--color-secondary-400); }
+.cuerpo { display: flex; gap: var(--space-24); align-items: flex-start; }
+.barras { flex: 1; min-width: 0; }
+.lienzo { cursor: pointer; }
+.lateral { flex: 0 0 260px; }
+.leyenda { color: var(--color-neutral-700); font: 400 12px/1.5 var(--font-sans); }
+.meses { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-8); }
+.meses button { padding: var(--space-4) var(--space-8); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-input); background: var(--color-base-blanco); font: 500 12px/1.4 var(--font-sans); color: var(--color-neutral-600); cursor: pointer; }
+.meses button[aria-pressed="true"] { background: var(--color-secondary-200); border-color: var(--color-secondary-400); color: var(--color-neutral-900); }
+.pestanas button:focus-visible, .meses button:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
+@media screen and (max-width: 1023px) {
+  .cuerpo { flex-direction: column; align-items: stretch; }
+  .lateral { flex-basis: auto; }
+}
+/* Dona de pedidos (GraficoPedidos) */
+.dona { margin: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-12); }
+.anillo { position: relative; width: 180px; height: 180px; }
+.centro { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font: 600 14px/1.3 var(--font-sans); color: var(--color-neutral-900); pointer-events: none; }
+.estados { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-700); }
+.estados li { display: flex; align-items: center; gap: var(--space-8); }
+.punto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.vacio { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-500); }

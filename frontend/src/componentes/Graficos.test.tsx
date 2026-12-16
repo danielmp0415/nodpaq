@@ -1,0 +1,59 @@
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { GraficoMensual, type Pestana } from "./GraficoMensual";
+import { GraficoPedidos } from "./GraficoPedidos";
+
+const datos = [
+  { mes: "2026-09", pedidos: 3, ingresos: 100 },
+  { mes: "2026-10", pedidos: 5, ingresos: 250 },
+];
+const pedidos: Pestana = { id: "pedidos", texto: "Pedidos", series: [{ clave: "pedidos", nombre: "Pedidos", color: "var(--color-secondary-400)" }], formato: String, lateral: <p>la dona</p> };
+const ingresos: Pestana = { id: "ingresos", texto: "Ingresos", series: [{ clave: "ingresos", nombre: "Ingresos", color: "var(--color-secondary-400)" }], formato: (n) => `RD$ ${n}` };
+
+describe("GraficoMensual", () => {
+  it("con dos pestañas las muestra y cambia de pestaña y de lateral", () => {
+    const { container } = render(<GraficoMensual datos={datos} pestanas={[pedidos, ingresos]} mes="2026-10" elegir={vi.fn()} />);
+    expect(container.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(2); // Recharts dibuja de verdad
+    expect(screen.getByRole("button", { name: "Pedidos" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("la dona")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ingresos" }));
+    expect(screen.getByRole("button", { name: "Ingresos" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("la dona")).toBeNull();
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain("oct RD$ 250");
+  });
+
+  it("con una sola pestaña no las muestra", () => {
+    render(<GraficoMensual datos={datos} pestanas={[ingresos]} mes="2026-10" elegir={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Ingresos" })).toBeNull();
+  });
+
+  it("los botones de mes eligen y marcan el mes elegido", () => {
+    const elegir = vi.fn();
+    render(<GraficoMensual datos={datos} pestanas={[ingresos]} mes="2026-10" elegir={elegir} />);
+    const meses = within(screen.getByRole("group", { name: "Mes" }));
+    expect(meses.getByRole("button", { name: "oct" }).getAttribute("aria-pressed")).toBe("true");
+    expect(meses.getByRole("button", { name: "sept" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(meses.getByRole("button", { name: "oct" }));
+    expect(elegir).toHaveBeenCalledWith("2026-10");
+  });
+
+  it("la barra del mes elegido va opaca y las demás atenuadas", () => {
+    const { container } = render(<GraficoMensual datos={datos} pestanas={[ingresos]} mes="2026-10" elegir={vi.fn()} />);
+    const opacidades = [...container.querySelectorAll(".recharts-bar-rectangle path")].map((p) => p.getAttribute("fill-opacity"));
+    expect(opacidades).toEqual(["0.4", "1"]);
+  });
+});
+
+describe("GraficoPedidos", () => {
+  it("lista cada estado con su cuenta y los activos al centro", () => {
+    render(<GraficoPedidos porEstado={[{ estado: "EN_TRANSITO", n: 4 }, { estado: "ENTREGADO", n: 8 }]} activos={12} mes="2026-10" />);
+    expect(screen.getByText("En tránsito 4")).toBeTruthy();
+    expect(screen.getByText("Entregado 8")).toBeTruthy();
+    expect(screen.getByText("12 activos")).toBeTruthy();
+  });
+
+  it("sin pedidos lo dice con el nombre del mes", () => {
+    render(<GraficoPedidos porEstado={[]} activos={3} mes="2026-10" />);
+    expect(screen.getByText("Sin pedidos en octubre")).toBeTruthy();
+  });
+});

@@ -42,5 +42,20 @@ export const decimal1 = (n: number) => n.toFixed(1);
 export const diaLocal = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA }).format(new Date(iso));
 /** Si el instante cae en el mes actual (hora de Santo Domingo). */
 export const esteMes = (iso: string | null) => iso !== null && diaLocal(iso).slice(0, 7) === diaLocal(new Date().toISOString()).slice(0, 7);
-/** "noviembre" (mes actual en Santo Domingo). */
-export const nombreMes = (d = new Date()) => new Intl.DateTimeFormat("es", { month: "long", timeZone: ZONA }).format(d);
+/** "AAAA-MM" del mes actual en Santo Domingo. */
+export const mesActual = () => diaLocal(new Date().toISOString()).slice(0, 7);
+// Día 15 a mediodía: ni la zona del navegador ni la de Santo Domingo lo corren de mes.
+const medioMes = (aaaaMm: string) => new Date(`${aaaaMm}-15T12:00:00`);
+/** "noviembre": de una fecha (por defecto, el mes actual en Santo Domingo) o de "AAAA-MM". */
+export const nombreMes = (d: Date | string = new Date()) =>
+  new Intl.DateTimeFormat("es", { month: "long", timeZone: ZONA }).format(typeof d === "string" ? medioMes(d) : d);
+/** "2026-10" → "oct". */
+export const mesCorto = (aaaaMm: string) => new Intl.DateTimeFormat("es", { month: "short", timeZone: ZONA }).format(medioMes(aaaaMm));
+/** Los `n` meses "AAAA-MM" que terminan en `hasta` (incluido), del más viejo al más nuevo. */
+export function ultimosMeses(n: number, hasta = mesActual()): string[] {
+  const [a = 0, m = 1] = hasta.split("-").map(Number);
+  return Array.from({ length: n }, (_, i) => {
+    const f = new Date(a, m - n + i, 1);
+    return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`;
+  });
+}
