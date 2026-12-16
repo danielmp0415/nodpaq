@@ -11,6 +11,7 @@ import tormenta from "../../assets/landing/tormenta.webp";
 import { Logo } from "../../componentes/Logo";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { CallePasos } from "./CallePasos";
+import { Resenas } from "./Resenas";
 import estilos from "./Landing.module.css";
 
 const DATOS_PROBLEMA = [
@@ -209,7 +210,7 @@ export function Landing() {
   return (
     <div className={estilos.landing}>
       <Navegacion />
-      <main><Hero /><Problema /><Pasos /><Perfiles /><Preguntas /><Cierre /></main>
+      <main><Hero /><Problema /><Pasos /><Perfiles /><Resenas /><Preguntas /><Cierre /></main>
     </div>
   );
 }

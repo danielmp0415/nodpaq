@@ -1,0 +1,47 @@
+.resenas { display: flex; flex-direction: column; gap: var(--space-48); padding: 120px var(--gutter); background: var(--color-base-papel); }
+.cabecera { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; gap: var(--space-48); }
+.cabecera h2 { max-width: 18ch; margin: 0; font: 600 clamp(36px, 4vw, 56px)/1.05 var(--font-sans); letter-spacing: -0.03em; color: var(--color-neutral-900); text-wrap: balance; }
+/* El aviso va a la vista, no en letra chica: las opiniones son de ejemplo. */
+.aviso { margin: 0; padding: var(--space-16) var(--space-24); border-radius: 14px; background: #fff6dc; color: #5c4300; font: 400 15px/1.5 var(--font-sans); }
+.aviso span { display: block; margin-bottom: var(--space-4); font-weight: 700; }
+
+.pista { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--space-24)) / 3); gap: var(--space-24); margin: 0; padding: 0; overflow-x: auto; list-style: none; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.pista::-webkit-scrollbar { display: none; }
+.pista:focus-visible { outline: 2px solid var(--color-marca-rojo-700); outline-offset: 6px; border-radius: 20px; }
+.tarjeta { scroll-snap-align: start; }
+.tarjeta figure { display: flex; flex-direction: column; gap: var(--space-24); height: 100%; margin: 0; padding: var(--space-32); border: 1px solid var(--color-neutral-200); border-radius: 20px; background: var(--color-base-blanco); }
+.estrellas { margin: 0; color: var(--color-secondary-500); font-size: 18px; letter-spacing: 2px; }
+.estrellas span { color: var(--color-neutral-200); }
+.tarjeta blockquote { flex: 1; margin: 0; font: 400 19px/1.55 var(--font-sans); color: var(--color-neutral-900); }
+.tarjeta blockquote::before { content: "“"; display: block; height: 28px; font: 700 56px/1 Georgia, serif; color: var(--color-marca-rojo-700); }
+.tarjeta figcaption { display: flex; align-items: center; gap: var(--space-12); padding-top: var(--space-16); border-top: 1px solid var(--color-neutral-100); }
+.tarjeta figcaption b { display: block; font: 600 16px/1.3 var(--font-sans); color: var(--color-neutral-900); }
+.tarjeta figcaption span span { font: 400 14px/1.4 var(--font-sans); color: var(--color-neutral-600); }
+.inicial { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--color-base-blanco); font: 700 15px/1 var(--font-sans); }
+.cliente { background: var(--color-marca-rojo-700); }
+.transportista { background: var(--color-primary-700); }
+.tipo { margin-left: auto; padding: var(--space-4) var(--space-12); border-radius: 999px; background: var(--color-neutral-100); color: var(--color-neutral-600); font: 600 12px/1.4 var(--font-sans); }
+
+.mandos { display: flex; align-items: center; gap: var(--space-12); }
+.flecha { width: 48px; height: 48px; border: 1px solid var(--color-neutral-300); border-radius: 50%; background: var(--color-base-blanco); color: var(--color-neutral-900); font-size: 18px; cursor: pointer; transition: background-color 180ms, border-color 180ms; }
+.flecha:hover { border-color: var(--color-neutral-900); }
+.flecha:focus-visible, .puntos button:focus-visible { outline: 2px solid var(--color-marca-rojo-700); outline-offset: 3px; }
+.puntos { display: flex; gap: var(--space-8); margin-left: var(--space-12); }
+.puntos button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 5px; background: var(--color-neutral-300); cursor: pointer; transition: width 300ms, background-color 300ms; }
+.puntos button[aria-current="true"] { width: 28px; background: var(--color-marca-rojo-700); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pista { scroll-behavior: auto; }
+  .flecha, .puntos button { transition: none; }
+}
+@media (max-width: 1100px) {
+  .cabecera { grid-template-columns: 1fr; align-items: start; gap: var(--space-24); }
+  .pista { grid-auto-columns: calc((100% - var(--space-24)) / 2); }
+}
+@media (max-width: 767px) {
+  .resenas { gap: var(--space-32); padding: var(--space-64) var(--gutter); }
+  .pista { grid-auto-columns: 86%; gap: var(--space-16); }
+  .tarjeta figure { padding: var(--space-24); }
+  .tarjeta blockquote { font-size: 17px; }
+  .tipo { display: none; }
+}
