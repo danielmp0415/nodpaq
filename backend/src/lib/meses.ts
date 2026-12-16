@@ -20,6 +20,7 @@ export const ultimos12 = (ahora: Date): string[] =>
   Array.from({ length: 12 }, (_, i) => claveMes(new Date(ahora.getFullYear(), ahora.getMonth() - 11 + i, 1)));
 
 /** Suma `valor` por mes, alineado a `meses`; 0 si no hay filas. Ignora filas fuera de `meses`. */
+// eslint-disable-next-line max-params -- firma fijada por el plan; los paneles la llaman con 4 argumentos
 export function porMes<T>(filas: T[], fecha: (f: T) => Date, valor: (f: T) => number, meses: string[]): number[] {
   const suma = new Map(meses.map((m) => [m, 0]));
   for (const f of filas) {
