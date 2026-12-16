@@ -94,6 +94,8 @@ describe("GET /pedidos/:id", () => {
     const d = r.body as Ped;
     expect(d).toMatchObject({ estado: "ASIGNADO", rutaId: p1.rutaId, precioCotizado: p2.precioCotizado, precioIndividual: p2.precioIndividual, ahorro: p2.ahorro });
     expect(d.ahorro).toBeGreaterThan(0);
+    const ruta = await prisma.ruta.findUniqueOrThrow({ where: { id: p1.rutaId }, include: { camion: true } });
+    expect(r.body).toMatchObject({ transporte: { placa: ruta.camionPlaca, conductor: "C", transportista: { id: ruta.camion.transportistaId } } });
     expect(d.participacion).toBeGreaterThan(0);
     expect(d.participacion).toBeLessThan(1);
     expect(d.tonKm).toBeGreaterThan(0);

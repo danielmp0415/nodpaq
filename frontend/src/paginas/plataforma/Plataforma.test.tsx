@@ -332,14 +332,24 @@ describe("Pedidos y rutas de plataforma", () => {
     expect(screen.getByRole("link", { name: "Plan de ruta" }).getAttribute("href")).toBe("/plataforma/pedidos/148/ruta");
   });
 
+  it("el detalle de un pedido enlaza a su ruta y a su transportista", async () => {
+    const pedido = pedidoFalso({ transporte: { placa: "L-284519", conductor: "Pedro Gómez", transportista: { id: 7, nombre: "Transportes Cibao" } } });
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/pedidos/148", api: { "GET /pedidos/148": { cuerpo: pedido } } });
+    expect((await screen.findByRole("link", { name: "Transportes Cibao" })).getAttribute("href")).toBe("/plataforma/aprobaciones/7");
+    expect(screen.getByRole("link", { name: "R-0034" }).getAttribute("href")).toBe("/plataforma/rutas/34");
+    expect(screen.getByText("Pedro Gómez")).toBeTruthy();
+  });
+
   it("Pedidos de plataforma muestra la columna Ruta", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/pedidos", api: { "GET /pedidos": { cuerpo: [pedidoFalso()] } } });
     expect(await screen.findByText("R-0034")).toBeTruthy();
   });
 
   it("Rutas lista todas y el detalle vuelve a /plataforma/rutas", async () => {
-    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "GET /incidencias": { cuerpo: [] } } });
-    await userEvent.click(await screen.findByRole("link", { name: "Ver ruta" }));
+    const r = rutaFalsa(26, { transportista: { id: 7, nombre: "Transportes Cibao" } });
+    const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas", api: { "GET /rutas": { cuerpo: [r] }, "GET /incidencias": { cuerpo: [] } } });
+    expect((await screen.findByRole("link", { name: "Transportes Cibao" })).getAttribute("href")).toBe("/plataforma/aprobaciones/7");
+    await userEvent.click(screen.getByRole("link", { name: "Ver ruta" }));
     expect(router.state.location.pathname).toBe("/plataforma/rutas/26");
     expect((await screen.findByRole("link", { name: "Volver a rutas" })).getAttribute("href")).toBe("/plataforma/rutas");
   });

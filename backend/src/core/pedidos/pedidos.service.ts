@@ -33,7 +33,13 @@ export const esquemaNuevoPedido = z.object({
 });
 export type NuevoPedido = z.infer<typeof esquemaNuevoPedido>;
 
-const incluir = { creadoPor: { include: { sucursal: true } }, ruta: { select: { estado: true } }, calificacion: true } satisfies Prisma.PedidoInclude;
+const incluir = {
+  creadoPor: { include: { sucursal: true } },
+  ruta: {
+    select: { estado: true, camionPlaca: true, conductor: { select: { nombre: true } }, camion: { select: { transportista: { select: { id: true, nombre: true } } } } },
+  },
+  calificacion: true,
+} satisfies Prisma.PedidoInclude;
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
 
@@ -52,6 +58,9 @@ const cargoDe = (p: Fila, { r, recogida }: Extras) => cargoCancelacion({
   estado: p.estado, precio: r.precioCotizado, fechaRecogida: p.fechaRecogida, rutaIniciada: p.ruta?.estado === EstadoRuta.EN_CURSO, recogida,
 }, new Date());
 
+/** Quién lleva el pedido; mientras la ruta está abierta, al cerrarla puede pasar a un camión más barato. */
+const transporteDTO = ({ ruta: r }: Fila) => r && { placa: r.camionPlaca, conductor: r.conductor.nombre, transportista: r.camion.transportista };
+
 const ventanaDTO = (p: Fila) => (p.ventanaInicio && p.ventanaFin ? { inicio: p.ventanaInicio.toISOString(), fin: p.ventanaFin.toISOString() } : null);
 
 // La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
@@ -64,7 +73,7 @@ function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
     origen: { direccion: p.origenDireccion, provincia: p.origenProvincia, lat: num(p.origenLat), lng: num(p.origenLng) },
     destino: { direccion: p.destinoDireccion, provincia: p.destinoProvincia, lat: num(p.destinoLat), lng: num(p.destinoLng) },
     volumenM3: p.volumenM3.toNumber(), pesoKg: p.pesoKg.toNumber(), bultos: p.bultos,
-    fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId,
+    fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId, transporte: transporteDTO(p),
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
     tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: recogida?.estimada?.toISOString() ?? null,
     ventanaRecogida: ventanaDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),

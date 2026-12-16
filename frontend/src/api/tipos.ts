@@ -91,6 +91,8 @@ export type PedidoDTO = {
   bultos: number;
   fechaRecogida: string;
   rutaId: number | null;
+  /** Quién lo lleva; null sin ruta (cancelado). Con la ruta abierta el camión aún puede cambiar al cerrarla. */
+  transporte: { placa: string; conductor: string; transportista: { id: number; nombre: string } } | null;
   precioCotizado: number;
   precioIndividual: number;
   ahorro: number;

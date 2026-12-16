@@ -54,6 +54,14 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.getByText("TÚ 800 kg")).toBeTruthy();
   });
 
+  it("Resumen muestra quién lleva el pedido, sin enlaces para el cliente", async () => {
+    montar("/empresa/pedidos/148", { pedido: { transporte: { placa: "L-284519", conductor: "Pedro Gómez", transportista: { id: 7, nombre: "Transportes Cibao" } } } });
+    expect(within(await screen.findByText("Transportista").then((e) => e.parentElement!)).getByText("Transportes Cibao")).toBeTruthy();
+    expect(within(fila("Conductor")).getByText("Pedro Gómez")).toBeTruthy();
+    expect(within(fila("Camión")).getByText("L-284519")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Transportes Cibao" })).toBeNull();
+  });
+
   it("Resumen muestra el código de entrega", async () => {
     montar("/empresa/pedidos/148");
     expect(await screen.findByText("123456")).toBeTruthy();

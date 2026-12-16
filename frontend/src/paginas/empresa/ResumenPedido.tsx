@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { Link } from "react-router";
 import { obtenerFotoEntrega, obtenerRuta } from "../../api/pedidos";
 import { nuloSi } from "../../api/cliente";
 import type { Ocupacion, PedidoDTO } from "../../api/tipos";
@@ -6,11 +7,13 @@ import { CamionCarga } from "../../componentes/CamionCarga";
 import {
   codigoRuta, decimal1, fechaCorta, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2, ventana,
 } from "../../lib/formato";
+import { useBases } from "../../lib/bases";
 import { useDatos } from "../../lib/useDatos";
 import { CalificarPedido } from "./CalificarPedido";
 import { LineaEstado } from "./LineaEstado";
 import { Fila, usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
+import comun from "./Pedidos.module.css";
 
 const cuando = (iso: string) => `${fechaCorta(iso)} ${hora(iso)}`;
 const PASO_ACTUAL: Record<PedidoDTO["estado"], number> = { ASIGNADO: 0, PROGRAMADO: 0, EN_TRANSITO: 1, ENTREGADO: 3, CANCELADO: -1 }; // ENTREGADO: el último paso ya está hecho
@@ -88,6 +91,21 @@ function Capacidad({ id }: { id: number }) {
   );
 }
 
+/** La plataforma navega a la ruta y al transportista; el cliente solo los ve. */
+function Transporte({ rutaId, t }: { rutaId: number; t: NonNullable<PedidoDTO["transporte"]> }) {
+  const { plataforma } = useBases();
+  const enlace = (a: string, texto: string) => (plataforma ? <Link to={a} className={comun.enlace}>{texto}</Link> : texto);
+  return (
+    <section className={estilos.tarjeta}>
+      <p className={estilos.rotulo}>TRANSPORTE</p>
+      <Fila rotulo="Ruta">{enlace(`/plataforma/rutas/${rutaId}`, codigoRuta(rutaId))}</Fila>
+      <Fila rotulo="Transportista">{enlace(`/plataforma/aprobaciones/${t.transportista.id}`, t.transportista.nombre)}</Fila>
+      <Fila rotulo="Conductor">{t.conductor}</Fila>
+      <Fila rotulo="Camión">{t.placa}</Fila>
+    </section>
+  );
+}
+
 function Datos({ p }: { p: PedidoDTO }) {
   const recogida = [fechaLarga(p.fechaRecogida), ...(p.horaRecogidaEstimada ? [hora(p.horaRecogidaEstimada)] : [])].join(" · ");
   return (
@@ -120,6 +138,7 @@ export function ResumenPedido() {
       <Estado p={p} />
       {p.entrega ? <Entrega id={p.id} entrega={p.entrega} /> : p.estado !== "ENTREGADO" && p.codigoEntrega && <CodigoEntrega codigo={p.codigoEntrega} />}
       <CalificarPedido pedido={p} />
+      {p.transporte && p.rutaId !== null && <Transporte rutaId={p.rutaId} t={p.transporte} />}
       <Capacidad id={p.id} />
       <Datos p={p} />
     </>
