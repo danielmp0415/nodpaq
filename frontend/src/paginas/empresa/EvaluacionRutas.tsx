@@ -42,20 +42,6 @@ const Titulo = () => (
   <header><h1>Evaluando rutas</h1><p>Comparamos tu pedido con las rutas que salen en una fecha compatible.</p></header>
 );
 
-// 07a0: mientras el backend evalúa (se muestra en Nuevo pedido durante el envío).
-export function EvaluandoRutas({ fecha }: { fecha: string }) {
-  return (
-    <div className={estilos.pagina}>
-      <Titulo />
-      <section className={`${estilos.tarjeta} ${estilos.evaluacion}`} aria-busy="true">
-        <Encabezado fecha={fecha} />
-        {[0, 1, 2].map((i) => <div key={i} className={`${estilos.candidata} ${estilos.esqueleto}`}><span /><span /><span /></div>)}
-        <p className={estilos.duracion}>Evaluando rutas con fecha compatible…</p>
-      </section>
-    </div>
-  );
-}
-
 function FilaCandidata({ c, pedido }: { c: Candidata; pedido: PedidoDTO }) {
   const [titulo, detalle] = textos(c, pedido);
   const descartada = c.resultado === "DESCARTADA";

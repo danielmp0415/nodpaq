@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { mensajeDeError } from "../../api/cliente";
 import { cotizarPedido, crearPedido } from "../../api/pedidos";
@@ -6,12 +6,12 @@ import { obtenerPerfil } from "../../api/perfil";
 import { listarSucursales, puntoDe } from "../../api/sucursales";
 import type { Cotizacion, NuevoPedido as Pedido, Punto } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
+import { BotonCamion, type FaseCamion } from "../../componentes/BotonCamion";
 import { Campo } from "../../componentes/Campo";
 import { CampoDireccion } from "../../componentes/CampoDireccion";
 import { MapaPuntos, type PuntoMapa } from "../../componentes/MapaPuntos";
-import { fechaLarga, hora, kg, m3, moneda, ventana } from "../../lib/formato";
+import { codigoPedido, fechaCorta, fechaLarga, hora, kg, m3, moneda, ventana } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
-import { EvaluandoRutas } from "./EvaluacionRutas";
 import estilos from "./NuevoPedido.module.css";
 
 type Valores = { peso: string; volumen: string; bultos: string; fecha: string; hora: string; descripcion: string };
@@ -85,28 +85,58 @@ function useCotizar(f: Formulario, setErrores: (e: Errores) => void) {
 const conHoraSugerida = (f: Formulario, c: Cotizacion | null): Pedido =>
   f.valores.hora || !c ? aPedido(f) : { ...aPedido(f), horaRecogida: hora(c.horaRecogida) };
 
-function useCrear(f: Formulario) {
+/** Duraciones de la animación del botón (ms). Las pruebas las ponen en 0. */
+export const TIEMPOS = { transformarse: 700, rotular: 380, salir: 1050, leer: 2400 };
+const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const movimientoReducido = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+type Creado = Awaited<ReturnType<typeof crearPedido>>;
+
+// El botón se vuelve camión mientras el servidor crea el pedido; con la respuesta sale con el código y deja la
+// confirmación unos segundos antes de pasar a la evaluación. Si falla, vuelve a ser botón con el error.
+function useEnvioCamion() {
   const navegar = useNavigate();
+  const [fase, setFase] = useState<FaseCamion>("inicio");
+  const [creado, setCreado] = useState<Creado | null>(null);
+  const vivo = useRef(true);
+  useEffect(() => { // StrictMode monta, desmonta y vuelve a montar: se reactiva al montar
+    vivo.current = true;
+    return () => { vivo.current = false; };
+  }, []);
+  const correr = async (crear: () => Promise<Creado>) => {
+    const reducido = movimientoReducido(), inicio = Date.now();
+    setFase("cargando");
+    const restante = () => espera(reducido ? 0 : Math.max(0, TIEMPOS.transformarse - (Date.now() - inicio)));
+    const r = await crear().finally(restante); // que la transformación termine aunque el servidor responda rápido
+    if (!vivo.current) return;
+    setCreado(r);
+    if (!reducido) { await espera(TIEMPOS.rotular); setFase("sale"); await espera(TIEMPOS.salir); }
+    setFase("listo");
+    await espera(TIEMPOS.leer);
+    if (vivo.current) void navegar(`/empresa/pedidos/${r.pedido.id}/evaluacion`, { state: { evaluacion: r.evaluacion, pedido: r.pedido } });
+  };
+  return { fase, setFase, creado, correr };
+}
+
+function useCrear(f: Formulario) {
   const [errores, setErrores] = useState<Errores>({});
-  const [estado, setEstado] = useState({ enviando: false, error: "" });
+  const [error, setError] = useState("");
   const enCurso = useRef(false); // evita pedidos duplicados por doble clic
   const cotizar = useCotizar(f, setErrores);
+  const camion = useEnvioCamion();
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     const nuevos = validar(f, fechaMinima());
     setErrores(nuevos);
     if (enCurso.current || Object.keys(nuevos).length > 0) return;
     enCurso.current = true;
-    setEstado({ enviando: true, error: "" });
-    crearPedido(conHoraSugerida(f, cotizar.cotizacion)).then(
-      ({ pedido, evaluacion }) => void navegar(`/empresa/pedidos/${pedido.id}/evaluacion`, { state: { evaluacion, pedido } }),
-      (err: unknown) => {
-        enCurso.current = false;
-        setEstado({ enviando: false, error: mensajeDeError(err) });
-      },
-    );
+    setError("");
+    camion.correr(() => crearPedido(conHoraSugerida(f, cotizar.cotizacion))).catch((err: unknown) => {
+      enCurso.current = false;
+      camion.setFase("inicio");
+      setError(mensajeDeError(err));
+    });
   };
-  return { errores, ...estado, enviar, cotizar };
+  return { errores, error, enviar, cotizar, camion };
 }
 
 const corto = (p: Punto | null) => p?.direccion.split(",")[0] ?? "—";
@@ -179,24 +209,41 @@ function Campos({ formulario, errores }: PropsCampos) {
   );
 }
 
+function detalleRecogida(p: Creado["pedido"]) {
+  const dia = `Recogida ${fechaCorta(p.fechaRecogida)}`;
+  return p.ventanaRecogida ? `${dia} · ${ventana(p.ventanaRecogida)}` : dia;
+}
+
+function EnvioCamion({ camion, monto }: { camion: ReturnType<typeof useEnvioCamion>; monto?: string }) {
+  const { fase, creado } = camion;
+  const codigo = creado ? codigoPedido(creado.pedido.id) : "";
+  const confirmacion = creado && { titulo: "Pedido creado", detalle: detalleRecogida(creado.pedido), etiqueta: "PEDIDO", codigo };
+  return (
+    <>
+      <BotonCamion texto="Crear pedido" monto={monto} fase={fase} rotulo={codigo || "CARGANDO…"} confirmacion={confirmacion} />
+      <p className="solo-lector" role="status">{fase === "cargando" ? "Creando tu pedido…" : creado ? `Pedido ${codigo} creado` : ""}</p>
+    </>
+  );
+}
+
 export function NuevoPedido() {
   const formulario = useFormulario();
-  const { errores, enviando, error, enviar, cotizar } = useCrear(formulario.f);
-  if (enviando) return <EvaluandoRutas fecha={formulario.f.valores.fecha} />;
+  const { errores, error, enviar, cotizar, camion } = useCrear(formulario.f);
+  const monto = cotizar.cotizacion ? moneda(cotizar.cotizacion.precio) : undefined;
   return (
     <div className={estilos.pagina}>
       <nav className={estilos.migas} aria-label="Ruta de navegación"><Link to="/empresa/pedidos">Pedidos</Link><span>›</span><strong>Nuevo pedido</strong></nav>
       <header><h1>Nuevo pedido</h1><p>Completa los datos y buscamos la ruta compartida más barata.</p></header>
       <div className={estilos.columnas}>
-        <form className={`${estilos.tarjeta} ${estilos.formulario}`} onSubmit={enviar} noValidate>
+        <form className={`${estilos.tarjeta} ${estilos.formulario}`} onSubmit={enviar} noValidate inert={camion.fase !== "inicio"}>
           <Campos formulario={formulario} errores={errores} />
           <p className={estilos.ayuda}>Validamos cada campo antes de enviar. Solo juntamos pedidos con fecha compatible.</p>
           {(error || cotizar.errorCotizar) && <p role="alert" className={estilos.error}>{error || cotizar.errorCotizar}</p>}
           <div className={estilos.acciones}>
             <Boton type="button" variante="secundario" cargando={cotizar.cotizando} onClick={cotizar.cotizar}>Ver precio y horario</Boton>
-            <Boton type="submit">Crear pedido</Boton>
             <Link to="/empresa" className={estilos.cancelar}>Cancelar</Link>
           </div>
+          <EnvioCamion camion={camion} monto={monto} />
         </form>
         <VistaPrevia f={formulario.f} cotizacion={cotizar.cotizacion} />
       </div>

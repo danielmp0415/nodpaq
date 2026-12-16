@@ -40,10 +40,6 @@
 .motivo .detalle { font: 400 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
 .resultado { font: 700 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
 .insigniaGanadora { padding: var(--space-4) var(--space-8); border-radius: 4px; background: var(--color-neutral-900); font: 700 12px/1.4 var(--font-mono); color: var(--color-secondary-500); }
-.esqueleto span { height: 10px; border-radius: 4px; background: var(--color-neutral-200); }
-.esqueleto span:nth-child(1) { width: 64px; height: 18px; }
-.esqueleto span:nth-child(2) { width: 156px; }
-.esqueleto span:nth-child(3) { width: 256px; }
 .duracion { margin: 0; font: 500 14px/1.4 var(--font-mono); color: var(--color-neutral-600); }
 .pieEvaluacion { display: flex; justify-content: space-between; align-items: center; }
 .rutaNueva { margin: 0; padding: var(--space-16); border: 1px dashed var(--color-neutral-300); border-radius: var(--radius-card); font: 600 16px/1.5 var(--font-sans); color: var(--color-neutral-900); }

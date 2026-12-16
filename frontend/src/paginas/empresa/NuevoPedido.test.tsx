@@ -1,11 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Cotizacion, Rol, Sucursal } from "../../api/tipos";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 import { evaluacionFalsa, pedidoFalso, sucursalesFalsas } from "../../test/pedido";
-import { fechaMinima } from "./NuevoPedido";
+import { fechaMinima, TIEMPOS } from "./NuevoPedido";
+
+const tiemposReales = { ...TIEMPOS };
+beforeEach(() => Object.assign(TIEMPOS, { transformarse: 0, rotular: 0, salir: 0, leer: 0 }));
+afterEach(() => Object.assign(TIEMPOS, tiemposReales));
 
 type Api = Parameters<typeof montarConApi>[0]["api"];
 
@@ -16,11 +20,11 @@ const cotizacion = (extra: Partial<Cotizacion> = {}): Cotizacion => ({
   ventana: { inicio: "2026-11-20T11:30:00Z", fin: "2026-11-20T14:30:00Z" }, ...extra,
 });
 
-type Opciones = { rol?: Rol; sucursalId?: number; sucursales?: Sucursal[]; api?: Api };
+type Opciones = { rol?: Rol; sucursalId?: number; sucursales?: Sucursal[]; api?: Api; estricto?: boolean };
 
-async function montar({ rol = "CLIENTE", sucursalId = 2, sucursales = sucursalesFalsas, api = {} }: Opciones = {}) {
+async function montar({ rol = "CLIENTE", sucursalId = 2, sucursales = sucursalesFalsas, api = {}, estricto = false }: Opciones = {}) {
   const r = montarConApi({
-    rol, ruta: "/empresa/pedidos/nuevo", perfil: { sucursal: { id: sucursalId, nombre: "x" } },
+    rol, ruta: "/empresa/pedidos/nuevo", perfil: { sucursal: { id: sucursalId, nombre: "x" } }, estricto,
     api: { "GET /sucursales": { cuerpo: sucursales }, "POST /pedidos": creado, ...api },
   });
   await screen.findByRole("heading", { name: "Nuevo pedido" });
@@ -34,7 +38,9 @@ async function llenar({ peso = "800", volumen = "3", bultos = "12" } = {}) {
   if (bultos) await userEvent.type(screen.getByLabelText("Bultos"), bultos);
 }
 
-const crear = () => userEvent.click(screen.getByRole("button", { name: "Crear pedido" }));
+const botonCrear = () => screen.getByRole("button", { name: /^Crear pedido/ });
+const crear = () => userEvent.click(botonCrear());
+const fase = () => botonCrear().closest("[data-fase]")!.getAttribute("data-fase");
 
 function diferida() {
   let resolver = () => {};
@@ -43,14 +49,16 @@ function diferida() {
 }
 
 describe("Nuevo pedido", () => {
-  it("envío correcto: muestra 07a0 mientras espera y luego la evaluación", async () => {
+  it("envío correcto: el botón se vuelve camión mientras espera, sale con el código y pasa a la evaluación", async () => {
     const d = diferida();
     const { router, fetchMock } = await montar({ api: { "POST /pedidos": { ...creado, espera: d.espera } } });
     await llenar();
     await crear();
-    expect(await screen.findByText(/Buscando la ruta más barata/)).toBeTruthy();
-    expect(screen.getByText(/Evaluando rutas con fecha compatible/)).toBeTruthy();
+    expect(fase()).toBe("cargando");
+    expect(screen.getByText("Creando tu pedido…")).toBeTruthy();
     d.resolver();
+    expect(await screen.findByText("Pedido PED-0148 creado")).toBeTruthy();
+    expect(screen.getByText(/^Recogida /)).toBeTruthy();
     await waitFor(() => expect(router.state.location.pathname).toBe("/empresa/pedidos/148/evaluacion"));
     expect(await screen.findByText("Excede volumen disponible")).toBeTruthy();
     expect(cuerpos(fetchMock, "/pedidos")[0]).toEqual({
@@ -60,11 +68,38 @@ describe("Nuevo pedido", () => {
     });
   });
 
+  it("con «reducir movimiento» no sale el camión: pasa directo a la confirmación y luego a la evaluación", async () => {
+    vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    const { router } = await montar();
+    await llenar();
+    await crear();
+    expect(await screen.findByText("Pedido PED-0148 creado")).toBeTruthy();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/empresa/pedidos/148/evaluacion"));
+  });
+
+  it("en StrictMode (como en desarrollo) el camión también termina y pasa a la evaluación", async () => {
+    const { router } = await montar({ estricto: true });
+    await llenar();
+    await crear();
+    await waitFor(() => expect(router.state.location.pathname).toBe("/empresa/pedidos/148/evaluacion"));
+  });
+
+  it("si se sale de la página mientras el camión espera, no navega después", async () => {
+    const d = diferida();
+    const { router } = await montar({ api: { "POST /pedidos": { ...creado, espera: d.espera } } });
+    await llenar();
+    await crear();
+    await router.navigate("/empresa");
+    d.resolver();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(router.state.location.pathname).toBe("/empresa");
+  });
+
   it("doble clic en Crear pedido envía una sola vez", async () => {
     const d = diferida();
     const { fetchMock } = await montar({ api: { "POST /pedidos": { ...creado, espera: d.espera } } });
     await llenar();
-    await userEvent.dblClick(screen.getByRole("button", { name: "Crear pedido" }));
+    await userEvent.dblClick(botonCrear());
     expect(cuerpos(fetchMock, "/pedidos")).toHaveLength(1);
     d.resolver();
   });
@@ -75,6 +110,7 @@ describe("Nuevo pedido", () => {
     await userEvent.type(screen.getByLabelText("Descripción de la carga (opcional)"), "Cajas de jugo");
     await crear();
     expect(await screen.findByText("No se pudo calcular la distancia")).toBeTruthy();
+    expect(fase()).toBe("inicio"); // el camión vuelve a ser botón
     expect(screen.getByLabelText<HTMLInputElement>("Peso (kg)").value).toBe("800");
     expect(screen.getByLabelText<HTMLInputElement>("Descripción de la carga (opcional)").value).toBe("Cajas de jugo");
     expect(screen.getByLabelText<HTMLSelectElement>("Destino (entrega)").value).toBe("Villa Mella, Santo Domingo Norte");
@@ -130,7 +166,9 @@ describe("Nuevo pedido", () => {
     const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion() } } });
     await llenar();
     await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
-    expect(await screen.findByText("RD$ 1,200.00")).toBeTruthy();
+    expect(await screen.findByText("Precio estimado")).toBeTruthy();
+    expect(screen.getAllByText("RD$ 1,200.00")).toHaveLength(2); // en la vista previa y al lado de «Crear pedido»
+    expect(botonCrear().textContent).toContain("RD$ 1,200.00");
     expect(screen.getByText("Recogida sugerida")).toBeTruthy();
     expect(screen.getByText("09:00")).toBeTruthy();
     expect(screen.getByText("07:30–10:30")).toBeTruthy();
