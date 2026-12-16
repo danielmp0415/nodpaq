@@ -168,6 +168,18 @@ describe("usuarios de un transportista", () => {
     expect((await ver(t.token, t.transportistaId)).status).toBe(403);
   });
 
+  it("la plataforma ve sus camiones; 404 si no existe, 403 a otro rol", async () => {
+    const t = await crearTransportista(app);
+    const c = await crearCamion(app, t.token);
+    const { token: ap } = await crearUsuario("ADMIN_PLATAFORMA", {});
+    const ver = (token: string, id: number) => request(app).get(`/admin/transportistas/${id}/camiones`).set(auth(token));
+    const r = await ver(ap, t.transportistaId);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual([expect.objectContaining({ placa: c.placa, capacidadPesoKg: expect.any(Number) as number, costoPorKm: expect.any(Number) as number })]);
+    expect((await ver(ap, 999_999)).status).toBe(404);
+    expect((await ver(t.token, t.transportistaId)).status).toBe(403);
+  });
+
   const activar = (token: string, ids: [number, number], activo: boolean) =>
     request(app).patch(`/admin/transportistas/${ids[0]}/usuarios/${ids[1]}`).set(auth(token)).send({ activo });
 

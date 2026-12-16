@@ -4,6 +4,9 @@ import { requireAuth } from "../http/autenticacion.js";
 import { EstadoTransportista } from "../core/estados.js";
 import { activarUsuarioDeTransportista, listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista } from "../core/transportistas/transportistas.service.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
+import { prisma } from "../db.js";
+import { AppError } from "../http/errores.js";
+import { camionDTO } from "../core/camiones/camiones.routes.js";
 
 export const transportistasAdminRouter = Router();
 transportistasAdminRouter.use(requireAuth("ADMIN_PLATAFORMA"));
@@ -27,6 +30,13 @@ transportistasAdminRouter.patch("/:id", async (req, res) => {
 
 transportistasAdminRouter.get("/:id/usuarios", async (req, res) => {
   res.json(await usuariosDeTransportista(parametros.parse(req.params).id));
+});
+
+transportistasAdminRouter.get("/:id/camiones", async (req, res) => {
+  const { id } = parametros.parse(req.params);
+  const t = await prisma.transportista.findUnique({ where: { id }, select: { camiones: { orderBy: { placa: "asc" } } } });
+  if (!t) throw new AppError(404, "Transportista no encontrado");
+  res.json(t.camiones.map(camionDTO));
 });
 
 const suspension = z.object({ suspendido: z.boolean() }).strict();

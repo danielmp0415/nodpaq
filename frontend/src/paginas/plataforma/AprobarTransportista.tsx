@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Mail } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
-import { activarUsuarioDeTransportista, listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista, type TransportistaDTO, type UsuarioTransportistaDTO } from "../../api/admin";
+import { activarUsuarioDeTransportista, camionesDeTransportista, listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista, type TransportistaDTO, type UsuarioTransportistaDTO } from "../../api/admin";
 import { Boton } from "../../componentes/Boton";
 import { Insignia, type Tono } from "../../componentes/Insignia";
 import { Modal } from "../../componentes/Modal";
@@ -9,7 +9,10 @@ import { useToast } from "../../componentes/Toast";
 import { fechaLarga } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
+import type { Camion } from "../../api/tipos";
 import { ErrorAlCargar } from "../Errores";
+import flota from "../transportista/Flota.module.css";
+import { TarjetaCamion } from "../transportista/Flota";
 import comun from "../empresa/Pedidos.module.css";
 import { FilaUsuario } from "./FilaUsuario";
 import propios from "./Plataforma.module.css";
@@ -104,7 +107,7 @@ function Acciones({ t, recargar }: { t: TransportistaDTO; recargar: () => void }
 
 const ROL: Record<UsuarioTransportistaDTO["rol"], string> = { ADMIN_TRANSPORTISTA: "Administrador", CONDUCTOR: "Conductor" };
 
-function Usuarios({ t, usuarios, recargar }: Vistas) {
+function Usuarios({ t, usuarios, recargar }: Omit<Vistas, "camiones">) {
   return (
     <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
       <h2>Usuarios</h2>
@@ -118,9 +121,20 @@ function Usuarios({ t, usuarios, recargar }: Vistas) {
   );
 }
 
-type Vistas = { t: TransportistaDTO; usuarios: UsuarioTransportistaDTO[]; recargar: () => void };
+function Camiones({ camiones }: { camiones: Camion[] }) {
+  return (
+    <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
+      <h2>Camiones</h2>
+      {camiones.length === 0 ? <p className={propios.nota}>Todavía no ha registrado camiones.</p> : (
+        <div className={flota.rejilla}>{camiones.map((c) => <TarjetaCamion key={c.placa} camion={c} />)}</div>
+      )}
+    </section>
+  );
+}
 
-function Vista({ t, usuarios, recargar }: Vistas) {
+type Vistas = { t: TransportistaDTO; usuarios: UsuarioTransportistaDTO[]; camiones: Camion[]; recargar: () => void };
+
+function Vista({ t, usuarios, camiones, recargar }: Vistas) {
   const pendiente = t.estado === "PENDIENTE";
   return (
     <div className={propios.pagina}>
@@ -135,18 +149,19 @@ function Vista({ t, usuarios, recargar }: Vistas) {
       </header>
       <Datos t={t} />
       <Usuarios t={t} usuarios={usuarios} recargar={recargar} />
+      <Camiones camiones={camiones} />
       {pendiente && <p className={propios.aviso}><Mail size={16} strokeWidth={1.5} aria-hidden="true" />{`Al aprobar, enviamos un correo de bienvenida a ${t.correo}. Si rechazas, le pedimos por correo que corrija los datos.`}</p>}
     </div>
   );
 }
 
-// A3: sin endpoint de detalle se toma la fila de la lista; sin tabla de camiones (el backend no la da al admin).
+// A3: sin endpoint de detalle se toma la fila de la lista.
 export function AprobarTransportista() {
   const id = Number(useParams().id);
-  const { datos, error, recargar } = useDatos(() => Promise.all([listarTransportistas(), usuariosDeTransportista(id)]), [id]);
+  const { datos, error, recargar } = useDatos(() => Promise.all([listarTransportistas(), usuariosDeTransportista(id), camionesDeTransportista(id)]), [id]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const [lista, usuarios] = datos;
+  const [lista, usuarios, camiones] = datos;
   const t = lista.find((x) => x.id === id);
-  return t ? <Vista t={t} usuarios={usuarios} recargar={recargar} /> : <p>Transportista no encontrado</p>;
+  return t ? <Vista t={t} usuarios={usuarios} camiones={camiones} recargar={recargar} /> : <p>Transportista no encontrado</p>;
 }

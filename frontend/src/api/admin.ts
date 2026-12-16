@@ -1,7 +1,7 @@
 import { api } from "./cliente";
 import type { IncidenciaDTO } from "./incidencias";
 import type { RutaDTO } from "./rutas";
-import type { Sucursal } from "./tipos";
+import type { Camion, Sucursal } from "./tipos";
 
 // Copiado de backend/src/core/panel/panel.service.ts (panelPlataforma).
 export type PanelPlataformaDTO = {
@@ -84,6 +84,7 @@ export const listarEmpresas = () => api<EmpresaDTO[]>("/admin/empresas");
 export type UsuarioTransportistaDTO = {
   id: number; nombre: string; email: string; telefono: string | null; rol: "ADMIN_TRANSPORTISTA" | "CONDUCTOR"; activo: boolean; bloqueado: boolean;
 };
+export const camionesDeTransportista = (id: number) => api<Camion[]>(`/admin/transportistas/${id}/camiones`);
 export const usuariosDeTransportista = (id: number) => api<UsuarioTransportistaDTO[]>(`/admin/transportistas/${id}/usuarios`);
 export const activarUsuarioDeTransportista = (transportistaId: number, id: number, activo: boolean) =>
   api<void>(`/admin/transportistas/${transportistaId}/usuarios/${id}`, { metodo: "PATCH", cuerpo: { activo } });

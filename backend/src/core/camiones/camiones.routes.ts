@@ -20,7 +20,7 @@ const nuevo = z
   .strict();
 const cambios = nuevo.omit({ placa: true }).partial().strict();
 
-const dto = (c: Camion) => ({
+export const camionDTO = (c: Camion) => ({
   placa: c.placa,
   capacidadVolumenM3: c.capacidadVolumenM3.toNumber(),
   capacidadPesoKg: c.capacidadPesoKg.toNumber(),
@@ -33,7 +33,7 @@ camionesRouter.post("/", async (req, res) => {
   const datos = nuevo.parse(req.body);
   try {
     const c = await prisma.camion.create({ data: { ...datos, transportistaId: req.usuario.transportistaId ?? -1 } });
-    res.status(201).json(dto(c));
+    res.status(201).json(camionDTO(c));
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new AppError(409, "La placa ya está registrada");
     throw e;
@@ -42,7 +42,7 @@ camionesRouter.post("/", async (req, res) => {
 
 camionesRouter.get("/", async (req, res) => {
   const filas = await prisma.camion.findMany({ where: { transportistaId: req.usuario.transportistaId ?? -1 }, orderBy: { placa: "asc" } });
-  res.json(filas.map(dto));
+  res.json(filas.map(camionDTO));
 });
 
 const pendiente = (clave: string) => ({ camionPlaca: clave, estado: { notIn: [EstadoRuta.COMPLETADA, EstadoRuta.CANCELADA] } });
@@ -73,5 +73,5 @@ async function actualizarCamion(clave: string, transportistaId: number, datos: z
 camionesRouter.patch("/:placa", async (req, res) => {
   const datos = cambios.parse(req.body);
   const clave = placa.parse(req.params.placa);
-  res.json(dto(await actualizarCamion(clave, req.usuario.transportistaId ?? -1, datos)));
+  res.json(camionDTO(await actualizarCamion(clave, req.usuario.transportistaId ?? -1, datos)));
 });

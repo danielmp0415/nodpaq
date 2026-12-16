@@ -185,7 +185,9 @@ describe("Aprobaciones", () => {
   const usuarios = { "GET /admin/transportistas/7/usuarios": { cuerpo: [
     { id: 1, nombre: "Ana Duarte", email: "ana@cibao.do", telefono: null, rol: "ADMIN_TRANSPORTISTA", activo: true, bloqueado: false },
     { id: 2, nombre: "Rafael Peña", email: "rafael@cibao.do", telefono: null, rol: "CONDUCTOR", activo: false, bloqueado: true },
-  ] } };
+  ] },
+    "GET /admin/transportistas/7/camiones": { cuerpo: [{ placa: "L-123456", capacidadPesoKg: 9000, capacidadVolumenM3: 30, costoPorKm: 55, modelo: "carga", color: "#7A1F2B" }] },
+  };
   const api = { "GET /admin/transportistas": { cuerpo: [transportista()] }, ...usuarios };
 
   it("Aprobaciones lista pendientes y abre el detalle A3", async () => {
@@ -199,6 +201,8 @@ describe("Aprobaciones", () => {
     expect(screen.getByText("Persona de contacto")).toBeTruthy();
     expect(screen.getByText(/Revisa los datos antes de aprobar/)).toBeTruthy();
     expect(screen.getByText(/Al aprobar, enviamos/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "L-123456" })).toBeTruthy(); // sus camiones, solo lectura
+    expect(screen.queryByRole("button", { name: "Editar L-123456" })).toBeNull();
   });
 
   it("Aprobaciones muestra la calificación promedio del transportista", async () => {

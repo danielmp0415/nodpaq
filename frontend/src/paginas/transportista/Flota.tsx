@@ -75,7 +75,8 @@ function ModalCamion({ camion, alGuardar, alCerrar }: PropsModal) {
   );
 }
 
-function TarjetaCamion({ camion, editar }: { camion: Camion; editar: () => void }) {
+/** Sin `editar` es solo lectura (la plataforma la usa en el detalle del transportista). */
+export function TarjetaCamion({ camion, editar }: { camion: Camion; editar?: () => void }) {
   return (
     <Tarjeta className={estilos.camion}>
       <IlustracionCamion modelo={camion.modelo} color={camion.color} />
@@ -85,7 +86,7 @@ function TarjetaCamion({ camion, editar }: { camion: Camion; editar: () => void 
         <div className={estilos.dato}><dt>Capacidad de volumen</dt><dd>{m3(camion.capacidadVolumenM3)}</dd></div>
         <div className={estilos.dato}><dt>Costo por km</dt><dd>{`${moneda(camion.costoPorKm)}/km`}</dd></div>
       </dl>
-      <Boton variante="secundario" aria-label={`Editar ${camion.placa}`} onClick={editar}>Editar</Boton>
+      {editar && <Boton variante="secundario" aria-label={`Editar ${camion.placa}`} onClick={editar}>Editar</Boton>}
     </Tarjeta>
   );
 }
