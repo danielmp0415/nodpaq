@@ -58,6 +58,11 @@ function CambiarEstado({ e, recargar }: Props) {
   );
 }
 
+// Bloquear y desbloquear piden confirmación; activar a uno que solo desactivó su empresa, no.
+const textosConfirmar = (u: UsuarioEmpresaDTO) => (u.activo
+  ? { titulo: "Bloquear usuario", texto: `${u.nombre} no podrá entrar y su empresa no podrá reactivarlo; solo tú puedes desbloquearlo.`, boton: "Bloquear" }
+  : { titulo: "Desbloquear usuario", texto: `${u.nombre} está bloqueado. Si lo activas podrá volver a entrar y su empresa podrá gestionarlo de nuevo.`, boton: "Activar" });
+
 function FilaUsuario({ u, empresaId, recargar }: { u: UsuarioEmpresaDTO; empresaId: number; recargar: () => void }) {
   const [confirmar, setConfirmar] = useState(false);
   const aplicar = useCambioConAviso(recargar);
@@ -70,8 +75,8 @@ function FilaUsuario({ u, empresaId, recargar }: { u: UsuarioEmpresaDTO; empresa
       <td>{u.rol === "ADMIN_CLIENTE" ? "Administrador" : `Sucursal ${u.sucursal ?? ""}`.trim()}</td>
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
       <td className={comun.derecha}>
-        <Boton type="button" variante="secundario" onClick={u.activo ? () => setConfirmar(true) : cambiar}>{u.activo ? "Bloquear" : "Activar"}</Boton>
-        {confirmar && <Confirmar textos={{ titulo: "Bloquear usuario", texto: `${u.nombre} no podrá entrar y su empresa no podrá reactivarlo; solo tú puedes desbloquearlo.`, boton: "Bloquear" }} alConfirmar={cambiar} alCerrar={() => setConfirmar(false)} />}
+        <Boton type="button" variante="secundario" onClick={u.activo || u.bloqueado ? () => setConfirmar(true) : cambiar}>{u.activo ? "Bloquear" : "Activar"}</Boton>
+        {confirmar && <Confirmar textos={textosConfirmar(u)} alConfirmar={cambiar} alCerrar={() => setConfirmar(false)} />}
       </td>
     </tr>
   );
