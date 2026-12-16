@@ -134,7 +134,8 @@ export async function crearPedido(page: Page, c: Carga): Promise<number> {
   await page.getByLabel("Bultos").fill(String(c.bultos));
   await page.getByLabel("Fecha de recogida").fill(c.fecha);
   await page.getByRole("button", { name: "Crear pedido" }).click();
-  await expect(page).toHaveURL(/\/empresa\/pedidos\/\d+\/evaluacion/);
+  // El botón se vuelve camión, sale y deja la confirmación ~4.5 s antes de pasar a la evaluación.
+  await expect(page).toHaveURL(/\/empresa\/pedidos\/\d+\/evaluacion/, { timeout: 15_000 });
   return Number(/pedidos\/(\d+)/.exec(page.url())?.[1]);
 }
 
