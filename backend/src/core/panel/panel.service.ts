@@ -1,6 +1,7 @@
 import { prisma } from "../../db.js";
 import type { Prisma } from "@prisma/client";
 import { fechaLocal, inicioDeMes, parsearFecha } from "../../lib/fechas.js";
+import { claveMes, porMes, rangoDeMes, ultimos12 } from "../../lib/meses.js";
 import { erroresRecientes } from "../../http/erroresNavegador.js";
 import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
 import { round2 } from "../../ruteo/pricing.js";
@@ -120,12 +121,13 @@ async function pendientesDePlataforma() {
 }
 
 /** Dinero: comisión de las rutas que salieron este mes, lo cobrado este mes, lo que falta cobrar a los clientes y lo que falta pagar a los transportistas. */
-async function finanzasDePlataforma(ahora: Date) {
+async function finanzasDePlataforma(mes: string) {
+  const rango = rangoDeMes(mes);
   const [comision, porPagar, facturas, cobrado] = await Promise.all([
-    prisma.liquidacion.aggregate({ where: { ruta: { fechaSalida: { gte: inicioDeMes(ahora) } } }, _sum: { comision: true } }),
+    prisma.liquidacion.aggregate({ where: { ruta: { fechaSalida: rango } }, _sum: { comision: true } }),
     prisma.liquidacion.aggregate({ where: { estado: EstadoLiquidacion.PENDIENTE }, _sum: { montoNeto: true } }),
     prisma.factura.groupBy({ by: ["estado"], where: { estado: { in: COBRABLES } }, _count: true, _sum: { total: true } }),
-    prisma.pago.aggregate({ where: { estado: "APROBADO", fecha: { gte: inicioDeMes(ahora) } }, _count: true, _sum: { monto: true } }),
+    prisma.pago.aggregate({ where: { estado: "APROBADO", fecha: rango }, _count: true, _sum: { monto: true } }),
   ]);
   const rechazadas = facturas.find((f) => f.estado === EstadoFactura.PENDIENTE_PAGO);
   return {
@@ -136,15 +138,40 @@ async function finanzasDePlataforma(ahora: Date) {
   };
 }
 
-export async function panelPlataforma(ahora = new Date()) {
-  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas, errores] = await Promise.all([
+/** Una consulta por fuente con los 12 meses; shortcut: agrupa en JS las filas de 12 meses; con decenas de miles, agrupar en SQL (date_trunc). */
+async function seriePlataforma(ahora: Date) {
+  const meses = ultimos12(ahora);
+  const rango = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[11]).lt };
+  const [pedidos, rutas, liquidaciones, pagos] = await Promise.all([
+    prisma.pedido.findMany({ where: { creadoEn: rango }, select: { creadoEn: true } }),
+    prisma.ruta.findMany({ where: { fechaSalida: rango }, select: { fechaSalida: true } }),
+    prisma.liquidacion.findMany({ where: { ruta: { fechaSalida: rango } }, select: { comision: true, ruta: { select: { fechaSalida: true } } } }),
+    prisma.pago.findMany({ where: { estado: "APROBADO", fecha: rango }, select: { fecha: true, monto: true } }),
+  ]);
+  const pedidosN = porMes(pedidos, { fecha: (f) => f.creadoEn, valor: () => 1 }, meses);
+  const rutasN = porMes(rutas, { fecha: (f) => f.fechaSalida, valor: () => 1 }, meses);
+  const comision = porMes(liquidaciones, { fecha: (f) => f.ruta.fechaSalida, valor: (f) => f.comision.toNumber() }, meses);
+  const cobrado = porMes(pagos, { fecha: (f) => f.fecha, valor: (f) => f.monto.toNumber() }, meses);
+  return meses.map((mes, i) => ({ mes, pedidos: pedidosN[i], rutas: rutasN[i], comision: round2(comision[i]), cobrado: round2(cobrado[i]) }));
+}
+
+/** Pedidos creados en el mes elegido, por estado (solo los que tienen alguno). */
+async function pedidosPorEstado(mes: string) {
+  const grupos = await prisma.pedido.groupBy({ by: ["estado"], where: { creadoEn: rangoDeMes(mes) }, _count: true });
+  return grupos.map((g) => ({ estado: g.estado, n: g._count })).sort((a, b) => b.n - a.n);
+}
+
+export async function panelPlataforma(mes?: string, ahora = new Date()) {
+  const elegido = mes ?? claveMes(ahora);
+  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas, errores, serie, porEstado] = await Promise.all([
     pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null), pendientesDePlataforma(), resumenAbiertas(),
-    finanzasDePlataforma(ahora), erroresRecientes(ahora),
+    finanzasDePlataforma(elegido), erroresRecientes(ahora), seriePlataforma(ahora), pedidosPorEstado(elegido),
   ]);
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
     pedidosActivos: pedidos.pedidosActivos, enRuta: pedidos.enRuta,
     rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionPromedio,
     ...pendientes, ...incidencias, ...finanzas, ...errores, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
+    serie, pedidosPorEstado: porEstado,
   };
 }

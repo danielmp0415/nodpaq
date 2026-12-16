@@ -5,6 +5,7 @@ import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 import { aHoraLocal, inicioDeMes, parsearFecha } from "../src/lib/fechas.js";
+import { claveMes, ultimos12 } from "../src/lib/meses.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { auth, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
@@ -19,7 +20,8 @@ type Pedido = { id: number; rutaId: number; precioCotizado: number; precioIndivi
 type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number };
 type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
 type PanelEmpresa = Montos & { usuarios?: number; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[] };
-type PanelPlataforma = { ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[]; rutasConIncidencia: number[] };
+type Serie = { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number };
+type PanelPlataforma = { serie: Serie[]; pedidosPorEstado: { estado: string; n: number }[]; ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[]; rutasConIncidencia: number[] };
 
 let empresa: Awaited<ReturnType<typeof crearEmpresa>>;
 let transportistaId: number;
@@ -209,6 +211,7 @@ describe("GET /panel/plataforma", () => {
       { tipo: "render", mensaje: "reciente", ruta: "/empresa", fecha: new Date(reloj.getTime() - 3_600_000) },
     ] });
 
+    const mesCreacion = claveMes(new Date()); // los pedidos se crearon con el reloj real
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(reloj);
     const r = await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token); // firmado con el reloj falso
@@ -229,6 +232,48 @@ describe("GET /panel/plataforma", () => {
     expect(body.ultimaIncidencia).toMatchObject({ id: i2.id, estado: "ABIERTA", pedidoId: p2.id });
     expect(i1.id).toBeLessThan(i2.id);
     expect(ids(body.rutasDeHoy).sort()).toEqual([p1.rutaId, p2.rutaId].sort());
+    // La serie y la dona cuentan lo mismo (el reloj falso puede caer en otro mes: se busca por clave).
+    expect(body.serie.find((f) => f.mes === mesCreacion)?.pedidos).toBe(3);
+    expect(body.serie.reduce((s, f) => s + f.rutas, 0)).toBe(2);
+    const dona = (await get(`/panel/plataforma?mes=${mesCreacion}`, (await crearUsuario("ADMIN_PLATAFORMA")).token)).body as PanelPlataforma;
+    expect(dona.pedidosPorEstado.reduce((s, e) => s + e.n, 0)).toBe(3);
+  });
+
+  it("?mes= mueve las cifras del mes y no las del momento", async () => {
+    const ahora = new Date();
+    const delMes = (delta: number) => new Date(ahora.getFullYear(), ahora.getMonth() + delta, 10, 12);
+    await crearCamion(app, atToken);
+    await conductor();
+    await conductor();
+    const [a, b] = [await crear(empresa.token, { pesoKg: 6000 }), await crear(empresa.token, { pesoKg: 6000 })];
+    expect(a.rutaId).not.toBe(b.rutaId);
+    await cerrarRuta(a.rutaId, new Date());
+    await prisma.ruta.update({ where: { id: a.rutaId }, data: { fechaSalida: delMes(-1) } });
+    await prisma.ruta.update({ where: { id: b.rutaId }, data: { fechaSalida: delMes(1) } });
+    const liquidacion = { transportistaId, montoBruto: 100, montoNeto: 90, estado: "PENDIENTE" };
+    await prisma.liquidacion.create({ data: { ...liquidacion, comision: 10, rutaId: a.rutaId } });
+    await prisma.liquidacion.create({ data: { ...liquidacion, comision: 7, rutaId: b.rutaId } });
+    const factura = await prisma.factura.findFirstOrThrow();
+    await prisma.pago.create({ data: { facturaId: factura.id, monto: 300, metodo: "visa", estado: "APROBADO", fecha: delMes(-1) } });
+    const token = (await crearUsuario("ADMIN_PLATAFORMA")).token;
+    const pasado = (await get(`/panel/plataforma?mes=${claveMes(delMes(-1))}`, token)).body as Record<string, number>;
+    const actual = (await get("/panel/plataforma", token)).body as Record<string, number>;
+    expect(pasado).toMatchObject({ comisionMes: 10, cobradoMes: 300, cobrosMes: 1 });
+    expect(actual).toMatchObject({ comisionMes: 0, cobradoMes: 0, cobrosMes: 0 });
+    expect(actual.pedidosActivos).toBe(pasado.pedidosActivos);
+  });
+
+  it("la serie tiene 12 meses con ceros", async () => {
+    const body = (await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token)).body as PanelPlataforma;
+    expect(body.serie).toHaveLength(12);
+    expect(body.serie[11].mes).toBe(claveMes(new Date()));
+    expect(body.serie.every((f) => f.pedidos + f.rutas + f.comision + f.cobrado === 0)).toBe(true);
+    expect(body.pedidosPorEstado).toEqual([]);
+  });
+
+  it("?mes inválido o futuro → 400", async () => {
+    const token = (await crearUsuario("ADMIN_PLATAFORMA")).token;
+    for (const mes of ["2026-13", "2999-01"]) expect((await get(`/panel/plataforma?mes=${mes}`, token)).status).toBe(400);
   });
 
   it("sin datos → ceros y nulos", async () => {
@@ -238,7 +283,8 @@ describe("GET /panel/plataforma", () => {
       pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, cobradoMes: 0, cobrosMes: 0,
-      erroresNavegador: 0, ultimoErrorNavegador: null,
+      erroresNavegador: 0, ultimoErrorNavegador: null, pedidosPorEstado: [],
+      serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, rutas: 0, comision: 0, cobrado: 0 })),
     });
   });
 
