@@ -102,7 +102,7 @@ function Acciones({ t, recargar }: { t: TransportistaDTO; recargar: () => void }
 function Vista({ t, recargar }: { t: TransportistaDTO; recargar: () => void }) {
   return (
     <div className={propios.pagina}>
-      <nav className={propios.nota}><Link to="/plataforma/aprobaciones" className={comun.enlace}>Aprobaciones</Link>{` › ${t.razonSocial}`}</nav>
+      <nav className={propios.nota}><Link to="/plataforma/aprobaciones" className={comun.enlace}>Transportistas</Link>{` › ${t.razonSocial}`}</nav>
       <header className={propios.cabecera}>
         <div><h1>{t.razonSocial}</h1><p className={propios.nota}>{`Solicitud del ${fechaLarga(t.creadoEn)}. Revisa los datos antes de aprobar.`}</p></div>
         <Acciones t={t} recargar={recargar} />
