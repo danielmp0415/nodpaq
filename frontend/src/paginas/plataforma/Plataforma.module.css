@@ -2,7 +2,9 @@
 .pagina { display: flex; flex-direction: column; gap: var(--space-24); }
 .columnas { display: flex; flex-wrap: wrap; gap: var(--space-24); align-items: flex-start; }
 .principal { flex: 2 1 420px; min-width: 0; }
-.lateral { flex: 3 1 360px; min-width: 0; }
+/* El detalle sigue a la vista al bajar por la lista. */
+.lateral { flex: 3 1 360px; min-width: 0; position: sticky; top: var(--space-24); max-height: calc(100vh - 2 * var(--space-24)); overflow-y: auto; }
+.fechas { display: flex; flex-wrap: wrap; gap: var(--space-16); }
 .tarjeta h2 { margin: 0; font: 600 20px/1.3 var(--font-sans); color: var(--color-neutral-900); }
 .atencion { display: flex; flex-direction: column; margin: var(--space-16) 0 0; padding: 0; list-style: none; }
 .atencion li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-16); padding: var(--space-16) 0; border-top: 1px solid var(--color-neutral-200); }
@@ -35,5 +37,6 @@
   .datos dt { flex: none; }
   .pestanas { overflow-x: auto; }
   .pestanas button { white-space: nowrap; }
+  .lateral { position: static; max-height: none; } /* apilado: el detalle va debajo de la lista */
 }
 .stack { margin: var(--space-8) 0 0; max-width: 60ch; overflow-x: auto; font: 400 12px/1.4 var(--font-mono); white-space: pre; }

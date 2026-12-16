@@ -6,6 +6,7 @@ import cabecera from "../../componentes/Encabezado.module.css";
 import { Insignia } from "../../componentes/Insignia";
 import { ESTADOS, hace, ListaIncidencias } from "../../componentes/ListaIncidencias";
 import { Modal } from "../../componentes/Modal";
+import { Paginacion } from "../../componentes/Paginacion";
 import { ModalReasignar } from "../../componentes/ModalReasignar";
 import { codigoIncidencia, codigoRuta, esteMes } from "../../lib/formato";
 import { useToast } from "../../componentes/Toast";
@@ -80,24 +81,35 @@ function Detalle({ i, cambiar }: { i: IncidenciaDTO; cambiar: Cambio }) {
   );
 }
 
+const POR_PAGINA = 10;
+
+type PropsLista = { todas: IncidenciaDTO[]; elegida: number | null; elegir: (id: number) => void };
+
+function Lista({ todas, elegida, elegir }: PropsLista) {
+  const [pagina, setPagina] = useState(1);
+  const abiertas = todas.filter((i) => i.estado !== "RESUELTA").length;
+  const resueltas = todas.filter((i) => i.estado === "RESUELTA" && esteMes(i.resueltaEn)).length;
+  return (
+    <section className={`${comun.tarjeta} ${propios.tarjeta} ${propios.principal}`}>
+      <h2>Abiertas y recientes</h2>
+      <p className={propios.nota}>{`${abiertas} abiertas · ${resueltas} resueltas este mes`}</p>
+      <ListaIncidencias incidencias={todas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)} seleccionada={elegida} alSeleccionar={elegir} />
+      <Paginacion pagina={pagina} total={todas.length} porPagina={POR_PAGINA} ir={setPagina} />
+    </section>
+  );
+}
 
 function Vista({ lista }: { lista: IncidenciaDTO[] }) {
   const [cambios, setCambios] = useState<Record<number, IncidenciaDTO>>({});
   const [elegida, setElegida] = useState<number | null>(lista[0]?.id ?? null);
   const todas = lista.map((i) => cambios[i.id] ?? i);
-  const abiertas = todas.filter((i) => i.estado !== "RESUELTA").length;
-  const resueltas = todas.filter((i) => i.estado === "RESUELTA" && esteMes(i.resueltaEn)).length;
   const actual = todas.find((i) => i.id === elegida);
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Incidencias</h1><p>Problemas que reportan los transportistas durante una ruta.</p></div></header>
       <div className={propios.columnas}>
         {lista.length === 0 ? <p>No hay incidencias.</p> : <>
-        <section className={`${comun.tarjeta} ${propios.tarjeta} ${propios.principal}`}>
-          <h2>Abiertas y recientes</h2>
-          <p className={propios.nota}>{`${abiertas} abiertas · ${resueltas} resueltas este mes`}</p>
-          <ListaIncidencias incidencias={todas} seleccionada={elegida} alSeleccionar={setElegida} />
-        </section>
+        <Lista todas={todas} elegida={elegida} elegir={setElegida} />
         <div className={propios.lateral}>
           {actual ? <Detalle key={actual.id} i={actual} cambiar={(n) => setCambios((c) => ({ ...c, [n.id]: n }))} /> : <p className={propios.nota}>Elige una incidencia para ver su detalle.</p>}
         </div>

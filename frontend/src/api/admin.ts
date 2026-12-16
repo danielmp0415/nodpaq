@@ -34,6 +34,9 @@ export type PanelPlataformaDTO = {
   porCobrar: number;
   cobrosRechazados: number;
   montoRechazado: number;
+  /** Pagos aprobados desde el día 1 del mes. */
+  cobradoMes: number;
+  cobrosMes: number;
   ahorroTotal: number;
   rutasDeHoy: RutaDTO[];
 };

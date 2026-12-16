@@ -27,7 +27,7 @@ const panel: PanelPlataformaDTO = {
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
   rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500, transferenciasFallidas: 3, montoFallido: 7300,
   erroresNavegador: 4, ultimoErrorNavegador: { ruta: "/empresa/pedidos/7" },
-  comisionMes: 31250, porPagarTransportistas: 87000, porCobrar: 64300, cobrosRechazados: 1, montoRechazado: 5900,
+  comisionMes: 31250, porPagarTransportistas: 87000, porCobrar: 64300, cobrosRechazados: 1, montoRechazado: 5900, cobradoMes: 42000, cobrosMes: 6,
   rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
 };
 
@@ -56,6 +56,8 @@ describe("Panel de plataforma", () => {
     expect(screen.getByText("RD$ 5,900.00 que los clientes aún no pagan.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Revisar cobros" }).getAttribute("href")).toBe("/plataforma/cobros");
     expect(screen.getByText("RD$ 31,250.00")).toBeTruthy();
+    expect(screen.getByText("RD$ 42,000.00")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "6 pago(s) procesado(s)" }).getAttribute("href")).toBe("/plataforma/cobros?vista=pagados");
     expect(screen.getByText("RD$ 64,300.00")).toBeTruthy();
     expect(screen.getByText("RD$ 87,000.00")).toBeTruthy();
     expect(screen.getByText("RD$ 148,800.00")).toBeTruthy();
@@ -156,6 +158,21 @@ describe("Cobros", () => {
     expect(screen.getByRole("button", { name: "Pagados (1)" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "PED-0150" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "PED-0151" })).toBeNull();
+  });
+
+  it("el filtro de fechas usa la emisión (o el pago, en Pagados); ?vista=pagados abre esa pestaña", async () => {
+    const dia = (d: string) => `${d}T15:00:00.000Z`;
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros?vista=pagados", api: { "GET /cobros": { cuerpo: [
+      factura({ emitidaEn: dia("2026-03-01") }),
+      factura({ id: 2, pedidoId: 150, estado: "PAGADA", emitidaEn: dia("2026-01-10"), ultimoIntento: dia("2026-03-05") }),
+      factura({ id: 3, pedidoId: 151, estado: "PAGADA", emitidaEn: dia("2026-03-02"), ultimoIntento: dia("2026-04-02") }),
+    ] } } });
+    expect(await screen.findByRole("columnheader", { name: "Pagada" })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Desde"), "2026-03-01");
+    await userEvent.type(screen.getByLabelText("Hasta"), "2026-03-31");
+    expect(screen.getByRole("button", { name: "Pagados (1)" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "PED-0150" })).toBeTruthy(); // pagada en marzo aunque emitida en enero
+    expect(screen.getByRole("button", { name: "Rechazados (1)" })).toBeTruthy();
   });
 
   it("sin facturas lo dice", async () => {
@@ -399,6 +416,17 @@ describe("Pedidos y rutas de plataforma", () => {
 });
 
 describe("Incidencias de plataforma", () => {
+  it("pagina la lista de 10 en 10", async () => {
+    const muchas = Array.from({ length: 12 }, (_, n) => incidencia({ id: n + 1 }));
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/incidencias", api: { "GET /incidencias": { cuerpo: muchas } } });
+    expect(await screen.findByText("Mostrando 1–10 de 12")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /INC-0011/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByRole("button", { name: /INC-0011/ })).toBeTruthy();
+    expect(screen.getByText("12 abiertas · 0 resueltas este mes")).toBeTruthy(); // la cuenta es de todas, no de la página
+  });
+
+
   const lista = [incidencia(), incidencia({ id: 11, tipo: { id: 2, nombre: "Cliente ausente" }, rutaId: 30, estado: "RESUELTA", resueltaEn: hace(60) })];
   const api = { "GET /incidencias": { cuerpo: lista } };
 

@@ -194,6 +194,13 @@ describe("GET /panel/plataforma", () => {
     await prisma.factura.update({ where: { id: facturas[0].id }, data: { estado: "PENDIENTE_PAGO" } });
     await prisma.factura.update({ where: { id: facturas[1].id }, data: { estado: "PAGADA" } });
     const porCobrar = round2(facturas.filter((_, i) => i !== 1).reduce((s, f) => s + f.total.toNumber(), 0));
+    // Cobrado del mes: solo pagos aprobados desde el día 1 (el rechazado y el del mes pasado no cuentan).
+    const pago = { monto: 500, metodo: "visa •••• 4242", referencia: "x" };
+    await prisma.pago.createMany({ data: [
+      { ...pago, facturaId: facturas[1].id, estado: "APROBADO", fecha: aHoraLocal(parsearFecha(fechaEnDias(2)), 5) }, // mismo día que el reloj falso
+      { ...pago, facturaId: facturas[0].id, estado: "RECHAZADO" },
+      { ...pago, facturaId: facturas[2].id, estado: "APROBADO", fecha: new Date(2020, 0, 15) },
+    ] });
 
     // Errores del navegador: cuentan los de las últimas 24 h (respecto del reloj falso de abajo).
     const reloj = aHoraLocal(parsearFecha(fechaEnDias(2)), 6);
@@ -216,6 +223,7 @@ describe("GET /panel/plataforma", () => {
       incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90, transferenciasFallidas: 1, montoFallido: 90,
       erroresNavegador: 1, ultimoErrorNavegador: { ruta: "/empresa" },
       comisionMes: 20, porPagarTransportistas: 90, porCobrar, cobrosRechazados: 1, montoRechazado: facturas[0].total.toNumber(),
+      cobradoMes: 500, cobrosMes: 1,
     });
     expect(body.rutasConIncidencia.sort()).toEqual([p1.rutaId, p2.rutaId].sort());
     expect(body.ultimaIncidencia).toMatchObject({ id: i2.id, estado: "ABIERTA", pedidoId: p2.id });
@@ -229,7 +237,7 @@ describe("GET /panel/plataforma", () => {
       pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0,
       pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
-      comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0,
+      comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, cobradoMes: 0, cobrosMes: 0,
       erroresNavegador: 0, ultimoErrorNavegador: null,
     });
   });

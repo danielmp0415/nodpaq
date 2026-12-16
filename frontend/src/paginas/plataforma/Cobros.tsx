@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { listarCobros, type EstadoCobro, type FacturaPorCobrarDTO } from "../../api/admin";
 import { Campo } from "../../componentes/Campo";
 import cabecera from "../../componentes/Encabezado.module.css";
-import { codigoPedido, fechaCorta, moneda } from "../../lib/formato";
+import { codigoPedido, diaLocal, fechaCorta, moneda } from "../../lib/formato";
 import { contiene } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { ErrorAlCargar } from "../Errores";
@@ -33,6 +33,10 @@ const Fila = ({ f }: { f: FacturaPorCobrarDTO }) => (
   </tr>
 );
 
+// En Pagados cuenta el día del pago; en las demás, el de emisión. Fechas YYYY-MM-DD: se comparan como texto.
+const fechaDe = (f: FacturaPorCobrarDTO) => diaLocal(f.estado === "PAGADA" && f.ultimoIntento ? f.ultimoIntento : f.emitidaEn);
+const enRango = (f: FacturaPorCobrarDTO, desde: string, hasta: string) => (!desde || fechaDe(f) >= desde) && (!hasta || fechaDe(f) <= hasta);
+
 const suma = (lista: FacturaPorCobrarDTO[]) => lista.reduce((s, f) => s + f.total, 0);
 
 function Tabla({ lista, estado }: { lista: FacturaPorCobrarDTO[]; estado: EstadoCobro }) {
@@ -51,16 +55,23 @@ function Tabla({ lista, estado }: { lista: FacturaPorCobrarDTO[]; estado: Estado
 
 // Lo que los clientes deben a la plataforma y lo que ya pagaron, las facturas más viejas primero.
 export function Cobros() {
-  const [estado, setEstado] = useState<EstadoCobro>("PENDIENTE_PAGO");
+  const [parametros] = useSearchParams();
+  const [estado, setEstado] = useState<EstadoCobro>(parametros.get("vista") === "pagados" ? "PAGADA" : "PENDIENTE_PAGO");
   const { datos, error, recargar } = useDatos(listarCobros, []);
   const [busqueda, setBusqueda] = useState("");
+  const [desde, setDesde] = useState("");
+  const [hasta, setHasta] = useState("");
   const pendientes = (datos ?? []).filter((f) => f.estado !== "PAGADA");
-  const deEstado = (e: EstadoCobro) => (datos ?? []).filter((f) => f.estado === e && contiene([f.empresa, codigoPedido(f.pedidoId)], busqueda));
+  const deEstado = (e: EstadoCobro) => (datos ?? []).filter((f) => f.estado === e && contiene([f.empresa, codigoPedido(f.pedidoId)], busqueda) && enRango(f, desde, hasta));
   return (
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Cobros</h1><p>Facturas de los clientes: pendientes y pagadas.</p></div></header>
       {datos && <p className={propios.aviso}>{`Total por cobrar a clientes: ${moneda(suma(pendientes))}, en ${pendientes.length} factura(s).`}</p>}
       <Campo etiqueta="Buscar empresa" placeholder="Empresa o PED-" type="search" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
+      <div className={propios.fechas}>
+        <Campo etiqueta="Desde" type="date" max={hasta || undefined} value={desde} onChange={(e) => setDesde(e.target.value)} />
+        <Campo etiqueta="Hasta" type="date" min={desde || undefined} value={hasta} onChange={(e) => setHasta(e.target.value)} />
+      </div>
       <FiltroEstado rotulo="Estado del cobro" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : <Tabla lista={deEstado(estado)} estado={estado} />}
     </div>

@@ -34,6 +34,7 @@ function MetricasDinero({ p }: { p: PanelPlataformaDTO }) {
   return (
     <div className={estilos.metricas}>
       <Metrica rotulo="COMISIÓN DEL MES"><p className={estilos.dato}>{moneda(p.comisionMes)}</p><p className={estilos.nota}>rutas que salieron este mes</p></Metrica>
+      <Metrica rotulo="COBRADO ESTE MES"><p className={estilos.dato}>{moneda(p.cobradoMes)}</p><Link to="/plataforma/cobros?vista=pagados" className={comun.enlace}>{`${p.cobrosMes} pago(s) procesado(s)`}</Link></Metrica>
       <Metrica rotulo="POR COBRAR A CLIENTES"><p className={estilos.dato}>{moneda(p.porCobrar)}</p><Link to="/plataforma/cobros" className={comun.enlace}>Ir a cobros</Link></Metrica>
       <Metrica rotulo="POR PAGAR A TRANSPORTISTAS"><p className={estilos.dato}>{moneda(p.porPagarTransportistas)}</p><Link to="/plataforma/liquidaciones" className={comun.enlace}>Ir a liquidaciones</Link></Metrica>
     </div>

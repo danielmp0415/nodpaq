@@ -119,18 +119,20 @@ async function pendientesDePlataforma() {
   };
 }
 
-/** Dinero: comisión de las rutas que salieron este mes, lo que falta cobrar a los clientes y lo que falta pagar a los transportistas. */
+/** Dinero: comisión de las rutas que salieron este mes, lo cobrado este mes, lo que falta cobrar a los clientes y lo que falta pagar a los transportistas. */
 async function finanzasDePlataforma(ahora: Date) {
-  const [comision, porPagar, facturas] = await Promise.all([
+  const [comision, porPagar, facturas, cobrado] = await Promise.all([
     prisma.liquidacion.aggregate({ where: { ruta: { fechaSalida: { gte: inicioDeMes(ahora) } } }, _sum: { comision: true } }),
     prisma.liquidacion.aggregate({ where: { estado: EstadoLiquidacion.PENDIENTE }, _sum: { montoNeto: true } }),
     prisma.factura.groupBy({ by: ["estado"], where: { estado: { in: COBRABLES } }, _count: true, _sum: { total: true } }),
+    prisma.pago.aggregate({ where: { estado: "APROBADO", fecha: { gte: inicioDeMes(ahora) } }, _count: true, _sum: { monto: true } }),
   ]);
   const rechazadas = facturas.find((f) => f.estado === EstadoFactura.PENDIENTE_PAGO);
   return {
     comisionMes: aNumero(comision._sum.comision), porPagarTransportistas: aNumero(porPagar._sum.montoNeto),
     porCobrar: round2(facturas.reduce((s, f) => s + aNumero(f._sum.total), 0)),
     cobrosRechazados: rechazadas?._count ?? 0, montoRechazado: aNumero(rechazadas?._sum.total ?? null),
+    cobradoMes: aNumero(cobrado._sum.monto), cobrosMes: cobrado._count,
   };
 }
 
