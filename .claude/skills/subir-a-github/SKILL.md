@@ -23,10 +23,19 @@ Esta skill complementa la estrategia de commits de `CLAUDE.md`: no la reemplaza.
 
 ## Reglas
 
-1. **Un PR a la vez.** Antes de abrir uno, `gh pr list --author @me --state open`. Si hay otro
-   abierto, espera a que se fusione (`gh pr checks <n> --watch`) y recién entonces
-   `git fetch && git rebase origin/main` en la rama nueva y abre su PR. Mientras tanto sigue
-   trabajando y haz push de la rama: sin PR no gasta.
+1. **No abras un PR que comparta archivos con otro PR abierto** (tuyo o de tu compañero). Antes
+   de abrirlo, desde la rama:
+   ```bash
+   git fetch && mios="$(git diff --name-only origin/main...HEAD)"
+   for n in $(gh pr list --state open --json number --jq '.[].number'); do
+     comunes="$(gh pr diff "$n" --name-only | grep -Fx -f <(echo "$mios"))" && echo "PR #$n comparte: $comunes"
+   done
+   ```
+   - **Sin salida**: abre el PR. Los PRs que tocan archivos distintos entran sin repetir pruebas.
+   - **Algún PR comparte archivos**: espera a que se fusione (`gh pr checks <n> --watch`), luego
+     `git fetch && git rebase origin/main` y abre el tuyo. Si lo abres antes, al fusionarse el otro
+     `revisar-prs` rebasa el tuyo y `verificar` corre dos veces. Mientras esperas sigue trabajando
+     y haz push de la rama: sin PR no gasta.
 2. **Abre el PR solo cuando el trabajo esté terminado**, con `./scripts/verificar.sh` en verde en
    local. La CI confirma; no se usa para descubrir errores.
 3. **Junta los cambios chicos** relacionados (ajustes de estilos, tests, docs) en un mismo PR en
@@ -46,7 +55,8 @@ Esta skill complementa la estrategia de commits de `CLAUDE.md`: no la reemplaza.
 
 ## Errores comunes
 
-- Abrir varios PRs que tocan los mismos archivos: cada fusión rebasa y relanza los otros. Si se
-  pisan, uno a la vez.
+- Abrir un PR sin revisar si otro PR abierto toca los mismos archivos: cuando el otro se fusiona,
+  el tuyo se rebasa y `verificar` corre de nuevo (~15 min más).
+- Revisar solo tus PRs (`--author @me`): los de tu compañero también chocan.
 - Abrir el PR al principio "para ir viendo la CI": cada push posterior es una ejecución completa.
 - Reintentar un job que no arrancó por facturación: falla igual y no arregla nada.
