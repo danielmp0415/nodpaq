@@ -2,7 +2,8 @@ import { prisma } from "../../db.js";
 import { config } from "../../config.js";
 import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
-import { EstadoRuta, EstadoTransportista } from "../estados.js";
+import { EstadoRuta, EstadoTransportista, EstadoUsuario } from "../estados.js";
+import { rolDeTipo } from "../auth/roles.js";
 import { serializar } from "../../lib/serializar.js";
 import { registrarError } from "../../lib/registro.js";
 
@@ -81,6 +82,16 @@ async function cambiarSuspension(id: number, suspender: boolean): Promise<void> 
 }
 
 /** AP: suspende (sin rutas nuevas y sin acceso de sus usuarios) o reactiva a un transportista, y le avisa por correo. */
+/** Plataforma: los usuarios del transportista (su administrador y sus conductores), solo para verlos. */
+export async function usuariosDeTransportista(transportistaId: number) {
+  if (!(await prisma.transportista.findUnique({ where: { id: transportistaId }, select: { id: true } }))) throw new AppError(404, "Transportista no encontrado");
+  const filas = await prisma.usuarioTransportista.findMany({
+    where: { transportistaId }, orderBy: { id: "asc" },
+    select: { id: true, nombre: true, correo: true, telefono: true, estado: true, tipoUsuario: { select: { nombre: true } } },
+  });
+  return filas.map((u) => ({ id: u.id, nombre: u.nombre, email: u.correo, telefono: u.telefono, rol: rolDeTipo(u.tipoUsuario.nombre), activo: u.estado === EstadoUsuario.ACTIVO }));
+}
+
 export async function suspenderTransportista(id: number, suspender: boolean): Promise<void> {
   await serializar(() => cambiarSuspension(id, suspender));
   await avisar(id, correoSuspension(suspender));

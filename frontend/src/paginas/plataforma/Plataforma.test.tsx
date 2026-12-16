@@ -171,7 +171,11 @@ describe("Errores del navegador", () => {
 });
 
 describe("Aprobaciones", () => {
-  const api = { "GET /admin/transportistas": { cuerpo: [transportista()] } };
+  const usuarios = { "GET /admin/transportistas/7/usuarios": { cuerpo: [
+    { id: 1, nombre: "Ana Duarte", email: "ana@cibao.do", telefono: null, rol: "ADMIN_TRANSPORTISTA", activo: true },
+    { id: 2, nombre: "Rafael Peña", email: "rafael@cibao.do", telefono: null, rol: "CONDUCTOR", activo: false },
+  ] } };
+  const api = { "GET /admin/transportistas": { cuerpo: [transportista()] }, ...usuarios };
 
   it("Aprobaciones lista pendientes y abre el detalle A3", async () => {
     const { router } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones", api });
@@ -182,6 +186,8 @@ describe("Aprobaciones", () => {
     expect(router.state.location.pathname).toBe("/plataforma/aprobaciones/7");
     expect(await screen.findByRole("heading", { name: "Transportes del Cibao" })).toBeTruthy();
     expect(screen.getByText("Persona de contacto")).toBeTruthy();
+    expect(screen.getByText(/Revisa los datos antes de aprobar/)).toBeTruthy();
+    expect(screen.getByText(/Al aprobar, enviamos/)).toBeTruthy();
   });
 
   it("Aprobaciones muestra la calificación promedio del transportista", async () => {
@@ -204,17 +210,18 @@ describe("Aprobaciones", () => {
     expect(screen.queryByText("Fletes Ozama")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Aprobados (1)" }));
     expect(await screen.findByText("Fletes Ozama")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver" })).toBeTruthy(); // ya revisado: no hay nada que revisar
     await userEvent.click(screen.getByRole("button", { name: "Rechazados (0)" }));
     expect(await screen.findByText("No hay transportistas en este estado.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Rechazados (0)" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("un aprobado se suspende tras confirmar; si tiene rutas sin completar se muestra el motivo", async () => {
-    const aprobado = { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] } };
+    const aprobado = { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] }, ...usuarios };
     const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: {
       ...aprobado, "PATCH /admin/transportistas/7/suspension": { status: 409, cuerpo: { error: "Tiene rutas sin completar; espera a que terminen o reasígnalas antes de suspenderlo" } },
     } });
-    expect(await screen.findByText("Cuenta aprobada")).toBeTruthy();
+    expect(await screen.findByText("APROBADO")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Suspender" }));
     const modal = within(screen.getByRole("dialog", { name: "Suspender transportista" }));
     expect(modal.getByText(/liquidaciones pendientes se le siguen pagando/)).toBeTruthy();
@@ -224,9 +231,9 @@ describe("Aprobaciones", () => {
   });
 
   it("un suspendido se reactiva sin confirmación y aparece en la pestaña Suspendidos", async () => {
-    const lista = { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "SUSPENDIDO" })] } };
+    const lista = { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "SUSPENDIDO" })] }, ...usuarios };
     const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { ...lista, "PATCH /admin/transportistas/7/suspension": { status: 204 } } });
-    expect(await screen.findByText("Cuenta suspendida")).toBeTruthy();
+    expect(await screen.findByText("SUSPENDIDO")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Reactivar" }));
     await waitFor(() => expect(cuerpos(fetchMock, "/admin/transportistas/7/suspension")).toEqual([{ suspendido: false }]));
     expect(await screen.findByText("Transportes del Cibao fue reactivado")).toBeTruthy();
@@ -259,10 +266,15 @@ describe("Aprobaciones", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("El transportista ya fue revisado");
   });
 
-  it("A3: cuenta ya aprobada sin botones y id desconocido avisa", async () => {
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] } } });
-    expect(await screen.findByText("Cuenta aprobada")).toBeTruthy();
+  it("A3: una cuenta aprobada no tiene botones ni textos de solicitud y muestra sus usuarios", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: { "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] }, ...usuarios } });
+    expect(await screen.findByText("APROBADO")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Aprobar cuenta" })).toBeNull();
+    expect(screen.getByText(/^Registrado el /)).toBeTruthy();
+    expect(screen.queryByText(/Revisa los datos antes de aprobar/)).toBeNull();
+    expect(screen.queryByText(/Al aprobar, enviamos/)).toBeNull();
+    const tabla = within(screen.getByRole("table", { name: "Usuarios del transportista" }));
+    expect(tabla.getAllByRole("row").slice(1).map((f) => f.textContent)).toEqual(["Ana Duarteana@cibao.doAdministradorACTIVO", "Rafael Peñarafael@cibao.doConductorINACTIVO"]);
   });
 
   it("A3: mientras se envía, Aprobar y Rechazar quedan deshabilitados", async () => {
@@ -277,7 +289,7 @@ describe("Aprobaciones", () => {
   });
 
   it("A3: id inexistente", async () => {
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/99", api });
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/99", api: { ...api, "GET /admin/transportistas/99/usuarios": { status: 404, cuerpo: { error: "Transportista no encontrado" } } } });
     expect(await screen.findByText("Transportista no encontrado")).toBeTruthy();
   });
 });

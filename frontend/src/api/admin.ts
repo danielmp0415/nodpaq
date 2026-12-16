@@ -80,6 +80,8 @@ export type UsuarioEmpresaDTO = {
 };
 
 export const listarEmpresas = () => api<EmpresaDTO[]>("/admin/empresas");
+export type UsuarioTransportistaDTO = { id: number; nombre: string; email: string; telefono: string | null; rol: "ADMIN_TRANSPORTISTA" | "CONDUCTOR"; activo: boolean };
+export const usuariosDeTransportista = (id: number) => api<UsuarioTransportistaDTO[]>(`/admin/transportistas/${id}/usuarios`);
 export const usuariosDeEmpresa = (id: number) => api<UsuarioEmpresaDTO[]>(`/admin/empresas/${id}/usuarios`);
 export const cambiarEstadoEmpresa = (id: number, estado: EstadoEmpresa) =>
   api<void>(`/admin/empresas/${id}`, { metodo: "PATCH", cuerpo: { estado } });

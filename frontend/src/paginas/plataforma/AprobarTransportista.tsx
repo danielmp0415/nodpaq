@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Mail } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
-import { listarTransportistas, revisarTransportista, suspenderTransportista, type TransportistaDTO } from "../../api/admin";
+import { listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista, type TransportistaDTO, type UsuarioTransportistaDTO } from "../../api/admin";
 import { Boton } from "../../componentes/Boton";
+import { estadoUsuario, Insignia, type Tono } from "../../componentes/Insignia";
 import { Modal } from "../../componentes/Modal";
 import { useToast } from "../../componentes/Toast";
 import { fechaLarga } from "../../lib/formato";
@@ -91,24 +92,51 @@ function Suspension({ t, recargar }: { t: TransportistaDTO; recargar: () => void
   );
 }
 
-const ESTADO: Record<TransportistaDTO["estado"], string> = { PENDIENTE: "", APROBADO: "Cuenta aprobada", RECHAZADO: "Cuenta rechazada", SUSPENDIDO: "Cuenta suspendida" };
+const ESTADO: Record<Exclude<TransportistaDTO["estado"], "PENDIENTE">, { tono: Tono; texto: string }> = {
+  APROBADO: { tono: "exito", texto: "APROBADO" }, RECHAZADO: { tono: "neutro", texto: "RECHAZADO" }, SUSPENDIDO: { tono: "peligro", texto: "SUSPENDIDO" },
+};
 
 function Acciones({ t, recargar }: { t: TransportistaDTO; recargar: () => void }) {
   if (t.estado === "PENDIENTE") return <Decision t={t} />;
-  if (t.estado === "RECHAZADO") return <p className={propios.nota}>{ESTADO.RECHAZADO}</p>;
-  return <div className={propios.acciones}><p className={propios.nota}>{ESTADO[t.estado]}</p><Suspension t={t} recargar={recargar} /></div>;
+  return t.estado === "RECHAZADO" ? null : <Suspension t={t} recargar={recargar} />;
 }
 
-function Vista({ t, recargar }: { t: TransportistaDTO; recargar: () => void }) {
+const ROL: Record<UsuarioTransportistaDTO["rol"], string> = { ADMIN_TRANSPORTISTA: "Administrador", CONDUCTOR: "Conductor" };
+
+// Solo lectura: los conductores los activa o desactiva el propio transportista.
+function Usuarios({ usuarios }: { usuarios: UsuarioTransportistaDTO[] }) {
+  return (
+    <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
+      <h2>Usuarios</h2>
+      <table className={comun.tabla} aria-label="Usuarios del transportista">
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th></tr></thead>
+        <tbody>{usuarios.map((u) => {
+          const e = estadoUsuario(u.activo);
+          return <tr key={u.id}><td><strong>{u.nombre}</strong></td><td>{u.email}</td><td>{ROL[u.rol]}</td><td><Insignia tono={e.tono} texto={e.texto} /></td></tr>;
+        })}</tbody>
+      </table>
+    </section>
+  );
+}
+
+type Vistas = { t: TransportistaDTO; usuarios: UsuarioTransportistaDTO[]; recargar: () => void };
+
+function Vista({ t, usuarios, recargar }: Vistas) {
+  const pendiente = t.estado === "PENDIENTE";
   return (
     <div className={propios.pagina}>
       <nav className={propios.nota}><Link to="/plataforma/aprobaciones" className={comun.enlace}>Transportistas</Link>{` › ${t.razonSocial}`}</nav>
       <header className={propios.cabecera}>
-        <div><h1>{t.razonSocial}</h1><p className={propios.nota}>{`Solicitud del ${fechaLarga(t.creadoEn)}. Revisa los datos antes de aprobar.`}</p></div>
+        <div>
+          <h1>{t.razonSocial}</h1>
+          {t.estado !== "PENDIENTE" && <Insignia {...ESTADO[t.estado]} />}
+          <p className={propios.nota}>{pendiente ? `Solicitud del ${fechaLarga(t.creadoEn)}. Revisa los datos antes de aprobar.` : `Registrado el ${fechaLarga(t.creadoEn)}.`}</p>
+        </div>
         <Acciones t={t} recargar={recargar} />
       </header>
       <Datos t={t} />
-      <p className={propios.aviso}><Mail size={16} strokeWidth={1.5} aria-hidden="true" />{`Al aprobar, enviamos un correo de bienvenida a ${t.correo}. Si rechazas, le pedimos por correo que corrija los datos.`}</p>
+      <Usuarios usuarios={usuarios} />
+      {pendiente && <p className={propios.aviso}><Mail size={16} strokeWidth={1.5} aria-hidden="true" />{`Al aprobar, enviamos un correo de bienvenida a ${t.correo}. Si rechazas, le pedimos por correo que corrija los datos.`}</p>}
     </div>
   );
 }
@@ -116,9 +144,10 @@ function Vista({ t, recargar }: { t: TransportistaDTO; recargar: () => void }) {
 // A3: sin endpoint de detalle se toma la fila de la lista; sin tabla de camiones (el backend no la da al admin).
 export function AprobarTransportista() {
   const id = Number(useParams().id);
-  const { datos, error, recargar } = useDatos(() => listarTransportistas(), []);
+  const { datos, error, recargar } = useDatos(() => Promise.all([listarTransportistas(), usuariosDeTransportista(id)]), [id]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const t = datos.find((x) => x.id === id);
-  return t ? <Vista t={t} recargar={recargar} /> : <p>Transportista no encontrado</p>;
+  const [lista, usuarios] = datos;
+  const t = lista.find((x) => x.id === id);
+  return t ? <Vista t={t} usuarios={usuarios} recargar={recargar} /> : <p>Transportista no encontrado</p>;
 }

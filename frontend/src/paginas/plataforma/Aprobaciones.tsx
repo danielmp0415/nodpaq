@@ -27,7 +27,7 @@ const Fila = ({ t }: { t: TransportistaDTO }) => (
     <td className={comun.mono}>{t.camiones}</td>
     <td className={comun.mono}>{t.calificacion === null ? "—" : `★ ${t.calificacion.toFixed(1)}`}</td>
     <td className={comun.mono}>{fechaCorta(t.creadoEn)}</td>
-    <td className={comun.derecha}><Link to={`/plataforma/aprobaciones/${t.id}`} className={comun.enlace}>Revisar</Link></td>
+    <td className={comun.derecha}><Link to={`/plataforma/aprobaciones/${t.id}`} className={comun.enlace}>{t.estado === "PENDIENTE" ? "Revisar" : "Ver"}</Link></td>
   </tr>
 );
 

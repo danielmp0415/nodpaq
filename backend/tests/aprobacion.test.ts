@@ -154,3 +154,17 @@ describe("suspensión de transportistas", () => {
     expect((await suspender(at, transportistaId, true)).status).toBe(403);
   });
 });
+
+describe("usuarios de un transportista", () => {
+  it("la plataforma ve su administrador y sus conductores; 404 si no existe, 403 a otro rol", async () => {
+    const t = await crearTransportista(app);
+    await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId });
+    const { token: ap } = await crearUsuario("ADMIN_PLATAFORMA", {});
+    const ver = (token: string, id: number) => request(app).get(`/admin/transportistas/${id}/usuarios`).set(auth(token));
+    const r = await ver(ap, t.transportistaId);
+    expect(r.status).toBe(200);
+    expect((r.body as { rol: string; activo: boolean }[]).map((u) => [u.rol, u.activo])).toEqual([["ADMIN_TRANSPORTISTA", true], ["CONDUCTOR", true]]);
+    expect((await ver(ap, 999_999)).status).toBe(404);
+    expect((await ver(t.token, t.transportistaId)).status).toBe(403);
+  });
+});
