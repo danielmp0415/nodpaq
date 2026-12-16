@@ -5,6 +5,7 @@ import type { LiquidacionDTO } from "../../api/liquidaciones";
 import type { PerfilDTO } from "../../api/tipos";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
+import { serieGanancias } from "../transportista/Ganancias";
 
 const liq = ({ id, nombre, neto }: { id: number; nombre: string; neto: number }, extra: Partial<LiquidacionDTO> = {}): LiquidacionDTO => ({
   id, rutaId: id, fechaRuta: "2026-11-20T13:00:00.000Z", placa: `L-${id}`, transportista: { id, nombre, tieneCuenta: true },
@@ -113,7 +114,7 @@ describe("Ganancias (transportista)", () => {
     const pagada = { ...sur, estado: "PAGADA" as const, fecha: new Date().toISOString() };
     const vieja = { ...sinCuenta, estado: "PAGADA" as const, fecha: "2025-01-15T14:00:00.000Z" };
     montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte, pagada, vieja] } } });
-    const porCobrar = (await screen.findByText("POR COBRAR")).parentElement as HTMLElement;
+    const porCobrar = (await screen.findByText("POR COBRAR (AHORA)")).parentElement as HTMLElement;
     expect(within(porCobrar).getByText("RD$ 9,000.00")).toBeTruthy();
     expect(within(screen.getByText(/^PAGADO EN/).parentElement as HTMLElement).getByText("RD$ 4,500.00")).toBeTruthy();
     expect(screen.queryByText(/Sin cuenta bancaria no te podemos pagar/)).toBeNull();
@@ -124,5 +125,26 @@ describe("Ganancias (transportista)", () => {
     montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(false) }, api: { "GET /liquidaciones": { cuerpo: [] } } });
     expect(await screen.findByText(/Sin cuenta bancaria no te podemos pagar/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Regístrala en tu perfil" }).getAttribute("href")).toBe("/transportista/perfil");
+  });
+
+  it("con ?mes suma y lista solo lo pagado ese mes, más las pendientes", async () => {
+    const oct = { ...sur, id: 4, rutaId: 4, estado: "PAGADA" as const, fecha: "2026-10-15T14:00:00.000Z" };
+    const nov = { ...sinCuenta, id: 5, rutaId: 5, estado: "PAGADA" as const, fecha: "2026-11-15T14:00:00.000Z" };
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias?mes=2026-10", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte, oct, nov] } } });
+    const pagado = (await screen.findByText("PAGADO EN OCTUBRE")).parentElement as HTMLElement;
+    expect(within(pagado).getByText("RD$ 4,500.00")).toBeTruthy();
+    expect(screen.getByText(/R-0004/)).toBeTruthy();
+    expect(screen.getByText(/R-0001/)).toBeTruthy();
+    expect(screen.queryByText(/R-0005/)).toBeNull();
+  });
+});
+
+describe("serieGanancias", () => {
+  it("12 meses con ceros; Ingresos excluye las pendientes", () => {
+    const hoy = new Date().toISOString();
+    const serie = serieGanancias([duarte, { ...sur, estado: "PAGADA" as const, fecha: hoy, fechaRuta: hoy }]);
+    expect(serie).toHaveLength(12);
+    expect(serie[11]).toMatchObject({ rutas: 1, ingresos: 4500 });
+    expect(serie[0]).toMatchObject({ rutas: 0, ingresos: 0 });
   });
 });

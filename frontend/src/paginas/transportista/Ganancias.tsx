@@ -3,38 +3,59 @@ import { listarLiquidaciones, sumaNeto, type LiquidacionDTO } from "../../api/li
 import { obtenerPerfil } from "../../api/perfil";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { TablaLiquidaciones } from "../../componentes/TablaLiquidaciones";
-import { esteMes, moneda, nombreMes } from "../../lib/formato";
+import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
+import { AMARILLO } from "../../componentes/pestanasGrafico";
+import { diaLocal, moneda, nombreMes, ultimosMeses } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
+import { useMes } from "../../lib/useMes";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import panel from "../empresa/PanelEmpresa.module.css";
 import propios from "../plataforma/Plataforma.module.css";
 
-function Metricas({ lista }: { lista: LiquidacionDTO[] }) {
+const delMes = (iso: string | null, mes: string) => iso !== null && diaLocal(iso).slice(0, 7) === mes;
+
+/** 12 meses que terminan en el actual: rutas por `fechaRuta` e ingresos (neto de PAGADA) por `fecha` de pago. */
+export function serieGanancias(lista: LiquidacionDTO[]) {
+  return ultimosMeses(12).map((mes) => ({
+    mes,
+    rutas: lista.filter((l) => delMes(l.fechaRuta, mes)).length,
+    ingresos: sumaNeto(lista.filter((l) => l.estado === "PAGADA" && delMes(l.fecha, mes))),
+  }));
+}
+
+const pestanas: Pestana[] = [
+  { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
+  { id: "ingresos", texto: "Ingresos", series: [{ clave: "ingresos", nombre: "Ingresos", color: AMARILLO }], formato: moneda },
+];
+
+function Metricas({ lista, mes }: { lista: LiquidacionDTO[]; mes: string }) {
   const pendiente = sumaNeto(lista.filter((l) => l.estado === "PENDIENTE"));
-  const pagado = sumaNeto(lista.filter((l) => l.estado === "PAGADA" && esteMes(l.fecha)));
+  const pagado = sumaNeto(lista.filter((l) => l.estado === "PAGADA" && delMes(l.fecha, mes)));
   return (
     <div className={`${comun.tarjeta} ${panel.metricas}`}>
-      <div className={panel.metrica}><p className={panel.rotulo}>POR COBRAR</p><p className={panel.dato}>{moneda(pendiente)}</p></div>
-      <div className={panel.metrica}><p className={panel.rotulo}>{`PAGADO EN ${nombreMes().toUpperCase()}`}</p><p className={panel.dato}>{moneda(pagado)}</p></div>
+      <div className={panel.metrica}><p className={panel.rotulo}>POR COBRAR (AHORA)</p><p className={panel.dato}>{moneda(pendiente)}</p></div>
+      <div className={panel.metrica}><p className={panel.rotulo}>{`PAGADO EN ${nombreMes(mes).toUpperCase()}`}</p><p className={panel.dato}>{moneda(pagado)}</p></div>
     </div>
   );
 }
 
 // 16: lo que la plataforma le debe y le pagó al transportista por sus rutas completadas (neto de comisión).
 export function Ganancias() {
+  const { mes, esActual, elegir, volver } = useMes();
   const { datos, error, recargar } = useDatos(() => Promise.all([listarLiquidaciones(), obtenerPerfil()]), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const [lista, perfil] = datos;
   return (
     <div className={propios.pagina}>
-      <header className={cabecera.encabezado}><div><h1>Ganancias</h1><p>Por cada ruta completada: lo cobrado, la comisión de la plataforma y lo que te transferimos. Pagamos los lunes a las 8:00.</p></div></header>
+      <header className={cabecera.encabezado}><div><h1>Ganancias</h1><p>Por cada ruta completada: lo cobrado, la comisión de la plataforma y lo que te transferimos. Pagamos los lunes a las 8:00.</p></div>{!esActual && <button type="button" className={comun.enlace} onClick={volver}>Volver a este mes</button>}</header>
       {!perfil.organizacion?.cuentaBancaria && (
         <p role="alert" className={propios.aviso}>Sin cuenta bancaria no te podemos pagar. <Link to="/transportista/perfil">Regístrala en tu perfil</Link></p>
       )}
-      <Metricas lista={lista} />
-      <div className={comun.tarjeta}><TablaLiquidaciones lista={lista} /></div>
+      <Metricas lista={lista} mes={mes} />
+      <div className={comun.tarjeta}><h2>Actividad por mes</h2><GraficoMensual datos={serieGanancias(lista)} pestanas={pestanas} mes={mes} elegir={elegir} /></div>
+      <div className={comun.tarjeta}><TablaLiquidaciones lista={lista.filter((l) => l.estado === "PENDIENTE" || delMes(l.fecha, mes))} /></div>
     </div>
   );
 }
