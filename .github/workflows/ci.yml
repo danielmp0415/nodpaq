@@ -39,7 +39,7 @@ jobs:
 
   verificar:
     needs: cambios
-    # Solo en PRs (y a mano): en main ya entra el mismo código que pasó aquí (strict + rebase).
+    # Solo en PRs (y a mano, o relanzado por revisar-prs): en main no se repite.
     # !cancelled() en vez de always(): si cambios falla o no corre (workflow_dispatch), verificar corre
     # completo; pero si la ejecución se cancela (push nuevo), no arranca igual.
     if: ${{ !cancelled() && github.event_name != 'push' && needs.cambios.outputs.solo_textos != 'true' }}
@@ -80,7 +80,7 @@ jobs:
         if: always()
         run: docker compose down -v
 
-  # Solo al fusionar en main: el PR ya pasó verificar con este mismo código (strict + rebase),
+  # Solo al fusionar en main: el PR ya pasó verificar (y revisar-prs re-verifica los que se cruzan),
   # así que aquí solo se genera la cobertura que pide Sonar (sin lint, build ni e2e).
   # Sonar corre solo en main: el plan gratuito en repo privado no analiza otras ramas.
   sonar:
@@ -131,3 +131,31 @@ jobs:
       - name: Apagar contenedores
         if: always()
         run: docker compose down -v
+
+  # main no exige ramas al día (strict apagado): un PR verde entra aunque main haya cambiado.
+  # Excepción: si lo que acaba de entrar a main toca un archivo que un PR abierto también toca,
+  # se rebasa ese PR y se relanza verificar (el rebase con GITHUB_TOKEN no dispara la CI solo).
+  revisar-prs:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ANTES: ${{ github.event.before }}
+          DESPUES: ${{ github.sha }}
+        run: |
+          en_main="$(gh api "repos/$GH_REPO/compare/$ANTES...$DESPUES" --jq '.files[]?.filename' | sort -u)"
+          gh pr list --state open --base main --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"' |
+          while read -r pr rama; do
+            comunes="$(gh pr diff "$pr" --name-only | sort -u | comm -12 - <(echo "$en_main"))"
+            [[ -z "$comunes" ]] && { echo "PR #$pr: no comparte archivos con main"; continue; }
+            echo "PR #$pr comparte con main:"; echo "$comunes"
+            # Si hay conflicto, el rebase falla y GitHub ya bloquea el PR hasta resolverlo a mano.
+            gh pr update-branch "$pr" --rebase && gh workflow run ci.yml --ref "$rama" || echo "PR #$pr: no se pudo rebasar"
+          done

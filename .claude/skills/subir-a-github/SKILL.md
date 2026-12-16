@@ -19,7 +19,7 @@ Esta skill complementa la estrategia de commits de `CLAUDE.md`: no la reemplaza.
 | `git push` a una rama **con PR abierto** | Sí, una ejecución por push (la cancelada también cobra lo que alcanzó a correr) |
 | Fusionar un PR en `main` | Poco: solo el job `sonar` (tests + Sonar), no `verificar` completo |
 | PR que solo toca `*.md`, `.claude/skills/` o `imagenes/` | Casi nada: el job `cambios` lo detecta y `verificar` se salta (cuenta como aprobado) |
-| Fusionar un PR mientras hay **otros PRs abiertos** | Sí: `main` exige ramas al día (`strict`), así que cada PR abierto se rebasa y vuelve a correr completo |
+| Fusionar un PR mientras hay **otros PRs abiertos** | Solo los PRs que tocan alguno de los mismos archivos: el job `revisar-prs` los rebasa y relanza `verificar`. Los demás entran sin repetir (`main` no exige ramas al día) |
 
 ## Reglas
 
@@ -46,7 +46,7 @@ Esta skill complementa la estrategia de commits de `CLAUDE.md`: no la reemplaza.
 
 ## Errores comunes
 
-- Abrir 3 PRs seguidos con auto-merge: cada fusión rebasa y relanza los otros, y si uno falla los
-  que siguen corren varias veces. Uno a la vez.
+- Abrir varios PRs que tocan los mismos archivos: cada fusión rebasa y relanza los otros. Si se
+  pisan, uno a la vez.
 - Abrir el PR al principio "para ir viendo la CI": cada push posterior es una ejecución completa.
 - Reintentar un job que no arrancó por facturación: falla igual y no arregla nada.
