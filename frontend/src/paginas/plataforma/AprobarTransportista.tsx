@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Mail } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
-import { listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista, type TransportistaDTO, type UsuarioTransportistaDTO } from "../../api/admin";
+import { activarUsuarioDeTransportista, listarTransportistas, revisarTransportista, suspenderTransportista, usuariosDeTransportista, type TransportistaDTO, type UsuarioTransportistaDTO } from "../../api/admin";
 import { Boton } from "../../componentes/Boton";
-import { estadoUsuario, Insignia, type Tono } from "../../componentes/Insignia";
+import { Insignia, type Tono } from "../../componentes/Insignia";
 import { Modal } from "../../componentes/Modal";
 import { useToast } from "../../componentes/Toast";
 import { fechaLarga } from "../../lib/formato";
@@ -11,6 +11,7 @@ import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
+import { FilaUsuario } from "./FilaUsuario";
 import propios from "./Plataforma.module.css";
 
 function Datos({ t }: { t: TransportistaDTO }) {
@@ -103,17 +104,15 @@ function Acciones({ t, recargar }: { t: TransportistaDTO; recargar: () => void }
 
 const ROL: Record<UsuarioTransportistaDTO["rol"], string> = { ADMIN_TRANSPORTISTA: "Administrador", CONDUCTOR: "Conductor" };
 
-// Solo lectura: los conductores los activa o desactiva el propio transportista.
-function Usuarios({ usuarios }: { usuarios: UsuarioTransportistaDTO[] }) {
+function Usuarios({ t, usuarios, recargar }: Vistas) {
   return (
     <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
       <h2>Usuarios</h2>
       <table className={comun.tabla} aria-label="Usuarios del transportista">
-        <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th></tr></thead>
-        <tbody>{usuarios.map((u) => {
-          const e = estadoUsuario(u.activo);
-          return <tr key={u.id}><td><strong>{u.nombre}</strong></td><td>{u.email}</td><td>{ROL[u.rol]}</td><td><Insignia tono={e.tono} texto={e.texto} /></td></tr>;
-        })}</tbody>
+        <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
+        <tbody>{usuarios.map((u) => (
+          <FilaUsuario key={u.id} u={u} rol={ROL[u.rol]} accion={{ dueno: "transportista", cambiar: (activo) => activarUsuarioDeTransportista(t.id, u.id, activo), recargar }} />
+        ))}</tbody>
       </table>
     </section>
   );
@@ -135,7 +134,7 @@ function Vista({ t, usuarios, recargar }: Vistas) {
         <Acciones t={t} recargar={recargar} />
       </header>
       <Datos t={t} />
-      <Usuarios usuarios={usuarios} />
+      <Usuarios t={t} usuarios={usuarios} recargar={recargar} />
       {pendiente && <p className={propios.aviso}><Mail size={16} strokeWidth={1.5} aria-hidden="true" />{`Al aprobar, enviamos un correo de bienvenida a ${t.correo}. Si rechazas, le pedimos por correo que corrija los datos.`}</p>}
     </div>
   );

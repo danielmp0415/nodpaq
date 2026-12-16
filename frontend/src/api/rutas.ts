@@ -6,6 +6,7 @@ export type ParadaRutaDTO = {
   horaEstimada: string | null; completadaEn: string | null; pesoKg: number; volumenM3: number; estadoPedido: string;
   bultos?: number; // falta en las copias sin conexión guardadas antes de que existiera
   contacto: { empresa: string; sucursal: string; telefono: string | null };
+  empresaId?: number; // falta en las copias sin conexión viejas
   recibidoPor: string | null; // solo en entregas hechas
   porEnviar?: boolean; // solo en la copia local: confirmada sin señal, falta enviarla
 };
@@ -19,6 +20,7 @@ export type RutaDTO = {
   fechaRecogida: string;
   placa: string;
   conductor: { nombre: string; telefono: string | null } | null;
+  transportista?: { id: number; nombre: string }; // falta en las copias sin conexión viejas
   distanciaTotalKm: number;
   costoPorKm?: number;
   costoTotal?: number;

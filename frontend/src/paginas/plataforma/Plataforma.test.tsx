@@ -6,7 +6,7 @@ import type { IncidenciaDTO } from "../../api/incidencias";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 import { pedidoFalso } from "../../test/pedido";
-import { rutaFalsa } from "../../test/ruta";
+import { paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 const hace = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
@@ -164,6 +164,16 @@ describe("Errores del navegador", () => {
     expect(tabla.getByText("TypeError at Mapa (index-a1.js:1:2)")).toBeTruthy();
   });
 
+  it("muestra 15 por página y pasa a la siguiente", async () => {
+    const errores = Array.from({ length: 16 }, (_, i) => ({ id: i + 1, fecha: hace(i), tipo: "error", mensaje: `Fallo ${i + 1}`, ruta: "/", stack: null, cuenta: null }));
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/errores", api: { "GET /errores-cliente": { cuerpo: errores } } });
+    const tabla = within(await screen.findByRole("table", { name: "Errores del navegador" }));
+    expect(tabla.getAllByRole("row")).toHaveLength(16); // cabecera + 15
+    expect(screen.getByText("Mostrando 1–15 de 16")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(within(screen.getByRole("table", { name: "Errores del navegador" })).getByText("Fallo 16")).toBeTruthy();
+  });
+
   it("sin errores lo dice", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/errores", api: { "GET /errores-cliente": { cuerpo: [] } } });
     expect(await screen.findByText("No hay errores reportados.")).toBeTruthy();
@@ -172,8 +182,8 @@ describe("Errores del navegador", () => {
 
 describe("Aprobaciones", () => {
   const usuarios = { "GET /admin/transportistas/7/usuarios": { cuerpo: [
-    { id: 1, nombre: "Ana Duarte", email: "ana@cibao.do", telefono: null, rol: "ADMIN_TRANSPORTISTA", activo: true },
-    { id: 2, nombre: "Rafael Peña", email: "rafael@cibao.do", telefono: null, rol: "CONDUCTOR", activo: false },
+    { id: 1, nombre: "Ana Duarte", email: "ana@cibao.do", telefono: null, rol: "ADMIN_TRANSPORTISTA", activo: true, bloqueado: false },
+    { id: 2, nombre: "Rafael Peña", email: "rafael@cibao.do", telefono: null, rol: "CONDUCTOR", activo: false, bloqueado: true },
   ] } };
   const api = { "GET /admin/transportistas": { cuerpo: [transportista()] }, ...usuarios };
 
@@ -274,7 +284,19 @@ describe("Aprobaciones", () => {
     expect(screen.queryByText(/Revisa los datos antes de aprobar/)).toBeNull();
     expect(screen.queryByText(/Al aprobar, enviamos/)).toBeNull();
     const tabla = within(screen.getByRole("table", { name: "Usuarios del transportista" }));
-    expect(tabla.getAllByRole("row").slice(1).map((f) => f.textContent)).toEqual(["Ana Duarteana@cibao.doAdministradorACTIVO", "Rafael Peñarafael@cibao.doConductorINACTIVO"]);
+    expect(tabla.getAllByRole("row").slice(1).map((f) => f.textContent)).toEqual(["Ana Duarteana@cibao.doAdministradorACTIVOBloquear", "Rafael Peñarafael@cibao.doConductorBLOQUEADOActivar"]);
+  });
+
+  it("A3: la plataforma bloquea a un usuario del transportista tras confirmar", async () => {
+    const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/aprobaciones/7", api: {
+      "GET /admin/transportistas": { cuerpo: [transportista({ estado: "APROBADO" })] }, ...usuarios, "PATCH /admin/transportistas/7/usuarios/1": { status: 204 },
+    } });
+    const tabla = within(await screen.findByRole("table", { name: "Usuarios del transportista" }));
+    await userEvent.click(tabla.getByRole("button", { name: "Bloquear" }));
+    const modal = within(await screen.findByRole("dialog", { name: "Bloquear usuario" }));
+    expect(modal.getByText(/su transportista no podrá reactivarlo/)).toBeTruthy();
+    await userEvent.click(modal.getByRole("button", { name: "Bloquear" }));
+    await waitFor(() => expect(cuerpos(fetchMock, "/admin/transportistas/7/usuarios/1")).toEqual([{ activo: false }]));
   });
 
   it("A3: mientras se envía, Aprobar y Rechazar quedan deshabilitados", async () => {
@@ -330,6 +352,15 @@ describe("Pedidos y rutas de plataforma", () => {
     cleanup();
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas/26", api });
     expect(await screen.findByText("INCIDENCIA")).toBeTruthy();
+  });
+
+  it("el detalle de una ruta enlaza al transportista, al pedido y a la empresa de cada parada", async () => {
+    const r = rutaFalsa(26, { transportista: { id: 7, nombre: "Transportes Cibao" }, paradas: [paradaFalsa(0, ["RECOGIDA", 140], { empresaId: 4 })] });
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas/26", api: { "GET /rutas": { cuerpo: [r] }, "GET /incidencias": { cuerpo: [] } } });
+    expect((await screen.findByRole("link", { name: "Transportes Cibao" })).getAttribute("href")).toBe("/plataforma/aprobaciones/7");
+    const paradas = within(screen.getByRole("table", { name: "Paradas" }));
+    expect(paradas.getByRole("link", { name: "PED-0140" }).getAttribute("href")).toBe("/plataforma/pedidos/140");
+    expect(paradas.getByRole("link", { name: "Empresa 140" }).getAttribute("href")).toBe("/plataforma/empresas/4");
   });
 
   it("Rutas de plataforma también lista las COMPLETADA", async () => {

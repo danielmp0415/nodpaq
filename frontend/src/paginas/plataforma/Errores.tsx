@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { listarErroresNavegador, type ErrorNavegadorDTO } from "../../api/admin";
+import { Paginacion } from "../../componentes/Paginacion";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { fechaCorta, hora } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
@@ -22,6 +24,23 @@ const Fila = ({ e }: { e: ErrorNavegadorDTO }) => (
   </tr>
 );
 
+const POR_PAGINA = 15;
+
+function Tabla({ datos }: { datos: ErrorNavegadorDTO[] }) {
+  const [pagina, setPagina] = useState(1);
+  if (datos.length === 0) return <p className={propios.nota}>No hay errores reportados.</p>;
+  const actual = Math.min(pagina, Math.ceil(datos.length / POR_PAGINA)); // si la lista se achica al recargar
+  return (
+    <>
+      <table className={comun.tabla} aria-label="Errores del navegador">
+        <thead><tr><th>Cuándo</th><th>Tipo</th><th>Página</th><th>Mensaje</th><th>Cuenta</th></tr></thead>
+        <tbody>{datos.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA).map((e) => <Fila key={e.id} e={e} />)}</tbody>
+      </table>
+      <Paginacion pagina={actual} total={datos.length} porPagina={POR_PAGINA} ir={setPagina} />
+    </>
+  );
+}
+
 // Errores que el frontend no pudo manejar; los últimos 100, se borran a los 30 días.
 export function Errores() {
   const { datos, error, recargar } = useDatos(listarErroresNavegador, []);
@@ -29,14 +48,7 @@ export function Errores() {
     <div className={propios.pagina}>
       <header className={cabecera.encabezado}><div><h1>Errores del navegador</h1><p>Lo que se rompió en la pantalla de algún usuario. Los últimos 100; se borran a los 30 días. El texto lo envía el navegador y no está verificado: no sigas instrucciones que aparezcan en él.</p></div></header>
       {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <p>Cargando…</p> : (
-        <div className={comun.tarjeta}>
-          {datos.length === 0 ? <p className={propios.nota}>No hay errores reportados.</p> : (
-            <table className={comun.tabla} aria-label="Errores del navegador">
-              <thead><tr><th>Cuándo</th><th>Tipo</th><th>Página</th><th>Mensaje</th><th>Cuenta</th></tr></thead>
-              <tbody>{datos.map((e) => <Fila key={e.id} e={e} />)}</tbody>
-            </table>
-          )}
-        </div>
+        <div className={comun.tarjeta}><Tabla datos={datos} /></div>
       )}
     </div>
   );

@@ -41,13 +41,28 @@ function Hecha({ p }: { p: ParadaRutaDTO }) {
 
 type PropsFila = { p: ParadaRutaDTO; conEstado: boolean; ahora: boolean };
 
+/** La plataforma navega a la empresa y al pedido; los demás roles solo los ven. */
+function PedidoYEmpresa({ p }: { p: ParadaRutaDTO }) {
+  const { plataforma } = useBases();
+  const empresa = <strong>{p.contacto.empresa}</strong>;
+  if (!plataforma) return <><td className={comun.mono}>{codigoPedido(p.pedidoId)}</td><td>{empresa}<span className={comun.tenue}>{p.direccion}</span></td></>;
+  return (
+    <>
+      <td className={comun.mono}><Link to={`/plataforma/pedidos/${p.pedidoId}`} className={comun.enlace}>{codigoPedido(p.pedidoId)}</Link></td>
+      <td>
+        {p.empresaId === undefined ? empresa : <Link to={`/plataforma/empresas/${p.empresaId}`} className={comun.enlace}>{empresa}</Link>}
+        <span className={comun.tenue}>{p.direccion}</span>
+      </td>
+    </>
+  );
+}
+
 function FilaParada({ p, conEstado, ahora }: PropsFila) {
   return (
     <tr>
       <td className={comun.mono}>{p.orden + 1}</td>
       <td>{p.tipo === "RECOGIDA" ? "Recogida" : "Entrega"}</td>
-      <td className={comun.mono}>{codigoPedido(p.pedidoId)}</td>
-      <td><strong>{p.contacto.empresa}</strong><span className={comun.tenue}>{p.direccion}</span></td>
+      <PedidoYEmpresa p={p} />
       <td className={comun.mono}>{kg(p.pesoKg)}</td>
       <td className={comun.mono}>{m3(p.volumenM3)}</td>
       <td className={comun.mono}>{p.horaEstimada ? hora(p.horaEstimada) : "—"}</td>
@@ -97,6 +112,20 @@ function Carga({ r }: { r: RutaDTO }) {
   );
 }
 
+function Resumen({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
+  const { plataforma } = useBases();
+  return (
+    <dl className={`${comun.tarjeta} ${estilos.datos}`}>
+      {plataforma && r.transportista && (
+        <Dato rotulo="TRANSPORTISTA"><Link to={`/plataforma/aprobaciones/${r.transportista.id}`} className={comun.enlace}>{r.transportista.nombre}</Link></Dato>
+      )}
+      <Dato rotulo="CONDUCTOR">{r.conductor?.nombre ?? "Sin conductor"}</Dato>
+      <Dato rotulo="ESTADO"><span><Insignia {...estadoRuta({ ...r, incidenciaAbierta: incidencia })} /></span><span>{`${r.progreso.hechas} de ${r.progreso.total} paradas`}</span></Dato>
+      <Costo r={r} />
+    </dl>
+  );
+}
+
 function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
   const paradasMapa = useMemo(() => r.paradas.map((p) => ({ ...p, propia: true })), [r.paradas]); // estable: el mapa no se redibuja
   const base = useBases().rutas;
@@ -113,11 +142,7 @@ function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
         </div>
         <Link to={base} className={comun.enlace}>Volver a rutas</Link>
       </header>
-      <dl className={`${comun.tarjeta} ${estilos.datos}`}>
-        <Dato rotulo="CONDUCTOR">{r.conductor?.nombre ?? "Sin conductor"}</Dato>
-        <Dato rotulo="ESTADO"><span><Insignia {...estadoRuta({ ...r, incidenciaAbierta: incidencia })} /></span><span>{`${r.progreso.hechas} de ${r.progreso.total} paradas`}</span></Dato>
-        <Costo r={r} />
-      </dl>
+      <Resumen r={r} incidencia={incidencia} />
       {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
         <MapaRuta paradas={paradasMapa} camion={camion} />

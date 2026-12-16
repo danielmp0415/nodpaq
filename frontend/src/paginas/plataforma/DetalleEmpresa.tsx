@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { activarUsuarioDeEmpresa, cambiarEstadoEmpresa, listarEmpresas, usuariosDeEmpresa, type EmpresaDTO, type UsuarioEmpresaDTO } from "../../api/admin";
+import { activarUsuarioDeEmpresa, cambiarEstadoEmpresa, listarEmpresas, sucursalesDeEmpresa, usuariosDeEmpresa, type EmpresaDTO, type UsuarioEmpresaDTO } from "../../api/admin";
+import type { Sucursal } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
-import { Confirmar } from "../../componentes/Confirmar";
-import { estadoUsuario, Insignia } from "../../componentes/Insignia";
+import { Insignia } from "../../componentes/Insignia";
 import { Modal } from "../../componentes/Modal";
 import { useToast } from "../../componentes/Toast";
 import { fechaLarga } from "../../lib/formato";
-import { useCambioConAviso } from "../../lib/useCambioConAviso";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
+import { FilaUsuario } from "./FilaUsuario";
 import propios from "./Plataforma.module.css";
 
 type Props = { e: EmpresaDTO; recargar: () => void };
@@ -63,37 +63,36 @@ function CambiarEstado({ e, recargar }: Props) {
   );
 }
 
-// Bloquear y desbloquear piden confirmación; activar a uno que solo desactivó su empresa, no.
-const textosConfirmar = (u: UsuarioEmpresaDTO) => (u.activo
-  ? { titulo: "Bloquear usuario", texto: `${u.nombre} no podrá entrar y su empresa no podrá reactivarlo; solo tú puedes desbloquearlo.`, boton: "Bloquear" }
-  : { titulo: "Desbloquear usuario", texto: `${u.nombre} está bloqueado. Si lo activas podrá volver a entrar y su empresa podrá gestionarlo de nuevo.`, boton: "Activar" });
-
-function FilaUsuario({ u, empresaId, recargar }: { u: UsuarioEmpresaDTO; empresaId: number; recargar: () => void }) {
-  const [confirmar, setConfirmar] = useState(false);
-  const aplicar = useCambioConAviso(recargar);
-  const estado = u.bloqueado ? { tono: "peligro" as const, texto: "BLOQUEADO" } : estadoUsuario(u.activo);
-  const cambiar = () => aplicar(activarUsuarioDeEmpresa(empresaId, u.id, !u.activo), u.activo ? `${u.nombre} quedó bloqueado; su empresa no puede reactivarlo` : `${u.nombre} puede volver a entrar`);
-  return (
-    <tr>
-      <td><strong>{u.nombre}</strong></td>
-      <td>{u.email}</td>
-      <td>{u.rol === "ADMIN_CLIENTE" ? "Administrador" : `Sucursal ${u.sucursal ?? ""}`.trim()}</td>
-      <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
-      <td className={comun.derecha}>
-        <Boton type="button" variante="secundario" onClick={u.activo || u.bloqueado ? () => setConfirmar(true) : cambiar}>{u.activo ? "Bloquear" : "Activar"}</Boton>
-        {confirmar && <Confirmar textos={textosConfirmar(u)} alConfirmar={cambiar} alCerrar={() => setConfirmar(false)} />}
-      </td>
-    </tr>
-  );
-}
-
 function Usuarios({ e, usuarios, recargar }: Props & { usuarios: UsuarioEmpresaDTO[] }) {
   return (
     <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
       <h2>Usuarios</h2>
       <table className={comun.tabla} aria-label="Usuarios de la empresa">
         <thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
-        <tbody>{usuarios.map((u) => <FilaUsuario key={u.id} u={u} empresaId={e.id} recargar={recargar} />)}</tbody>
+        <tbody>{usuarios.map((u) => (
+          <FilaUsuario key={u.id} u={u} rol={u.rol === "ADMIN_CLIENTE" ? "Administrador" : `Sucursal ${u.sucursal ?? ""}`.trim()}
+            accion={{ dueno: "empresa", cambiar: (activo) => activarUsuarioDeEmpresa(e.id, u.id, activo), recargar }} />
+        ))}</tbody>
+      </table>
+    </section>
+  );
+}
+
+// Solo lectura: las sucursales las gestiona la propia empresa.
+function Sucursales({ sucursales }: { sucursales: Sucursal[] }) {
+  return (
+    <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
+      <h2>Sucursales</h2>
+      <table className={comun.tabla} aria-label="Sucursales de la empresa">
+        <thead><tr><th>Sucursal</th><th>Dirección</th><th>Usuarios</th><th>Pedidos del mes</th></tr></thead>
+        <tbody>{sucursales.map((s) => (
+          <tr key={s.id}>
+            <td><strong>{s.nombre}</strong>{s.esPrincipal && <span className={comun.tenue}>Principal</span>}</td>
+            <td>{s.direccion}<span className={comun.tenue}>{s.provincia}</span></td>
+            <td className={comun.mono}>{s.usuarios}</td>
+            <td className={comun.mono}>{s.pedidosMes}</td>
+          </tr>
+        ))}</tbody>
       </table>
     </section>
   );
@@ -102,10 +101,10 @@ function Usuarios({ e, usuarios, recargar }: Props & { usuarios: UsuarioEmpresaD
 // Sin endpoint de detalle se toma la fila de la lista (como Aprobaciones).
 export function DetalleEmpresa() {
   const id = Number(useParams().id);
-  const { datos, error, recargar } = useDatos(() => Promise.all([listarEmpresas(), usuariosDeEmpresa(id)]), [id]);
+  const { datos, error, recargar } = useDatos(() => Promise.all([listarEmpresas(), usuariosDeEmpresa(id), sucursalesDeEmpresa(id)]), [id]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
-  const [empresas, usuarios] = datos;
+  const [empresas, usuarios, sucursales] = datos;
   const e = empresas.find((x) => x.id === id);
   if (!e) return <p>Empresa no encontrada</p>;
   return (
@@ -116,6 +115,7 @@ export function DetalleEmpresa() {
         <CambiarEstado e={e} recargar={recargar} />
       </header>
       <Datos e={e} />
+      <Sucursales sucursales={sucursales} />
       <Usuarios e={e} usuarios={usuarios} recargar={recargar} />
     </div>
   );

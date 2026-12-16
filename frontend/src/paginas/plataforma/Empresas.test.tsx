@@ -13,6 +13,10 @@ const usuario = (extra: Partial<UsuarioEmpresaDTO> = {}): UsuarioEmpresaDTO => (
   id: 10, nombre: "Ana Pérez", email: "ana@fsur.do", telefono: null, activo: true, bloqueado: false, rol: "ADMIN_CLIENTE", sucursal: "Principal", ...extra,
 });
 
+const sucursales = (id = 4) => ({ [`GET /admin/empresas/${id}/sucursales`]: { cuerpo: [
+  { id: 1, nombre: "Principal", provincia: "Santo Domingo", municipio: null, direccion: "Av. Luperón 10", lat: null, lng: null, esPrincipal: true, estado: "ACTIVA", usuarios: 2, pedidosMes: 7 },
+] } });
+
 describe("Empresas (plataforma)", () => {
   it("lista activas y suspendidas con contador, busca y enlaza al detalle", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/empresas", api: {
@@ -30,9 +34,11 @@ describe("Empresas (plataforma)", () => {
   it("detalle: suspender pide confirmación y manda SUSPENDIDA", async () => {
     const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/empresas/4", api: {
       "GET /admin/empresas": { cuerpo: [empresa()] }, "GET /admin/empresas/4/usuarios": { cuerpo: [usuario()] },
-      "PATCH /admin/empresas/4": { status: 204 },
+      "PATCH /admin/empresas/4": { status: 204 }, ...sucursales(),
     } });
     await userEvent.click(await screen.findByRole("button", { name: "Suspender empresa" }));
+    const filas = within(screen.getByRole("table", { name: "Sucursales de la empresa" })).getAllByRole("row").slice(1);
+    expect(filas.map((f) => f.textContent)).toEqual(["PrincipalPrincipalAv. Luperón 10Santo Domingo27"]);
     const modal = within(screen.getByRole("dialog", { name: "Suspender empresa" }));
     expect(modal.getByText(/quienes estén dentro salen al instante/)).toBeTruthy();
     await userEvent.click(modal.getByRole("button", { name: "Suspender" }));
@@ -44,7 +50,7 @@ describe("Empresas (plataforma)", () => {
     const { fetchMock } = montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/empresas/4", api: {
       "GET /admin/empresas": { cuerpo: [empresa({ estado: "SUSPENDIDA" })] },
       "GET /admin/empresas/4/usuarios": { cuerpo: [usuario(), usuario({ id: 11, nombre: "Rosa", activo: false, bloqueado: true, rol: "CLIENTE", sucursal: "Norte" })] },
-      "PATCH /admin/empresas/4": { status: 204 }, "PATCH /admin/empresas/4/usuarios/10": { status: 204 }, "PATCH /admin/empresas/4/usuarios/11": { status: 204 },
+      "PATCH /admin/empresas/4": { status: 204 }, "PATCH /admin/empresas/4/usuarios/10": { status: 204 }, "PATCH /admin/empresas/4/usuarios/11": { status: 204 }, ...sucursales(),
     } });
     expect(await screen.findByText("SUSPENDIDA")).toBeTruthy();
     const tabla = within(screen.getByRole("table", { name: "Usuarios de la empresa" }));
@@ -69,7 +75,7 @@ describe("Empresas (plataforma)", () => {
 
   it("detalle de una empresa que no existe", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/empresas/99", api: {
-      "GET /admin/empresas": { cuerpo: [empresa()] }, "GET /admin/empresas/99/usuarios": { cuerpo: [] },
+      "GET /admin/empresas": { cuerpo: [empresa()] }, "GET /admin/empresas/99/usuarios": { cuerpo: [] }, ...sucursales(99),
     } });
     expect(await screen.findByText("Empresa no encontrada")).toBeTruthy();
   });
