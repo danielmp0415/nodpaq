@@ -164,4 +164,5 @@ export type PanelEmpresaDTO = {
   pedidosActivos: number; asignados: number; enTransito: number; proximaRecogida: PedidoDTO | null;
   gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number;
   usuarios?: number; porSucursal?: SucursalPanel[]; recientes: PedidoDTO[];
+  serie: { mes: string; pedidos: number; gasto: number; ahorro: number }[]; pedidosPorEstado: { estado: string; n: number }[];
 };

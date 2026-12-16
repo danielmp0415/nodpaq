@@ -5,7 +5,7 @@ import cabecera from "../../componentes/Encabezado.module.css";
 import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
-import { GraficoPedidos } from "../../componentes/GraficoPedidos";
+import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { codigoRuta, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { useMes } from "../../lib/useMes";
@@ -83,13 +83,9 @@ function RequiereAtencion({ p }: { p: PanelPlataformaDTO }) {
   );
 }
 
-const AMARILLO = "var(--color-secondary-500)";
-const NEUTRO = "var(--color-neutral-600)";
-
 function Grafico({ p, mes, elegir }: { p: PanelPlataformaDTO; mes: string; elegir: (m: string) => void }) {
   const pestanas: Pestana[] = [
-    { id: "pedidos", texto: "Pedidos", series: [{ clave: "pedidos", nombre: "Pedidos", color: AMARILLO }], formato: String,
-      lateral: <GraficoPedidos porEstado={p.pedidosPorEstado} activos={p.pedidosActivos} mes={mes} /> },
+    pestanaPedidos(p, mes),
     { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
     { id: "ingresos", texto: "Ingresos", series: [{ clave: "comision", nombre: "Comisión", color: AMARILLO }, { clave: "cobrado", nombre: "Cobrado", color: NEUTRO }], formato: moneda },
   ];

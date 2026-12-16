@@ -4,11 +4,14 @@ import { obtenerPanelEmpresa } from "../../api/panel";
 import { listarPedidos } from "../../api/pedidos";
 import type { PanelEmpresaDTO, PedidoDTO, SucursalPanel } from "../../api/tipos";
 import { Encabezado } from "../../componentes/Encabezado";
+import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
+import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { Precio } from "../../componentes/Precio";
 import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { nombreCorto, trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
+import { useMes } from "../../lib/useMes";
 import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
 import comun from "./Pedidos.module.css";
@@ -33,7 +36,7 @@ function ProximaRecogida({ p }: { p: PedidoDTO | null }) {
   );
 }
 
-function MetricasSucursal({ panel, total }: { panel: PanelEmpresaDTO; total: number | null }) {
+function MetricasSucursal({ panel, total, mes }: { panel: PanelEmpresaDTO; total: number | null; mes: string }) {
   return (
     <div className={estilos.metricas}>
       <Metrica rotulo="PEDIDOS ACTIVOS">
@@ -41,7 +44,11 @@ function MetricasSucursal({ panel, total }: { panel: PanelEmpresaDTO; total: num
         <p className={estilos.nota}>{`${panel.asignados} asignados a ruta · ${panel.enTransito} en tránsito`}</p>
       </Metrica>
       <ProximaRecogida p={panel.proximaRecogida} />
-      <Metrica rotulo="AHORRO ACUMULADO">
+      <Metrica rotulo={`GASTO DE ${nombreMes(mes).toUpperCase()}`}>
+        <p className={estilos.dato}>{moneda(panel.gastoMes)}</p>
+        <p className={estilos.nota}>{`Ahorro: ${moneda(panel.ahorroMes)}`}</p>
+      </Metrica>
+      <Metrica rotulo="AHORRO ACUMULADO (HISTÓRICO)">
         <p className={estilos.ahorro}>{moneda(panel.ahorroTotal)}</p>
         <p className={estilos.nota}>{["vs. envío individual", ...(total === null ? [] : [plural(total, "pedido")])].join(" · ")}</p>
       </Metrica>
@@ -49,7 +56,7 @@ function MetricasSucursal({ panel, total }: { panel: PanelEmpresaDTO; total: num
   );
 }
 
-function MetricasEmpresa({ panel }: { panel: PanelEmpresaDTO }) {
+function MetricasEmpresa({ panel, mes }: { panel: PanelEmpresaDTO; mes: string }) {
   const conActivos = (panel.porSucursal ?? []).filter((s) => s.pedidosActivos > 0).length;
   return (
     <div className={estilos.metricas}>
@@ -57,7 +64,7 @@ function MetricasEmpresa({ panel }: { panel: PanelEmpresaDTO }) {
         <p className={estilos.grande}>{panel.pedidosActivos}</p>
         <p className={estilos.nota}>{`En ${plural(conActivos, "sucursal")}`}</p>
       </Metrica>
-      <Metrica rotulo={`GASTO DE ${nombreMes().toUpperCase()}`}>
+      <Metrica rotulo={`GASTO DE ${nombreMes(mes).toUpperCase()}`}>
         <p className={estilos.dato}>{moneda(panel.gastoMes)}</p>
         <p className={estilos.nota}>{`Ahorro: ${moneda(panel.ahorroMes)}`}</p>
       </Metrica>
@@ -89,10 +96,10 @@ const FilaSucursal = ({ s }: { s: SucursalPanel }) => (
   </tr>
 );
 
-const PorSucursal = ({ filas }: { filas: SucursalPanel[] }) => (
-  <Seccion titulo="Por sucursal" texto="Gasto y pedidos de este mes." accion={<Link to="/empresa/sucursales" className={comun.enlace}>Administrar sucursales</Link>}>
+const PorSucursal = ({ filas, mes }: { filas: SucursalPanel[]; mes: string }) => (
+  <Seccion titulo="Por sucursal" texto={`Gasto y pedidos de ${nombreMes(mes)}.`} accion={<Link to="/empresa/sucursales" className={comun.enlace}>Administrar sucursales</Link>}>
     <table className={comun.tabla} aria-label="Por sucursal">
-      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={comun.derecha}>Gasto del mes</th><th className={comun.derecha}>Ahorro</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
+      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={comun.derecha}>{`Gasto de ${nombreMes(mes)}`}</th><th className={comun.derecha}>{`Ahorro de ${nombreMes(mes)}`}</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
       <tbody>{filas.map((s) => <FilaSucursal key={s.id} s={s} />)}</tbody>
     </table>
   </Seccion>
@@ -123,41 +130,58 @@ const Recientes = ({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal
 
 // El panel no trae cuántos pedidos suma el ahorro acumulado: CLIENTE lo cuenta con GET /pedidos.
 // Ese conteo es opcional: si falla, el panel se muestra igual, sin "· n pedidos".
-async function cargar(esAdmin: boolean): Promise<{ panel: PanelEmpresaDTO; total: number | null }> {
+async function cargar({ esAdmin, mes }: { esAdmin: boolean; mes: string }): Promise<{ panel: PanelEmpresaDTO; total: number | null }> {
   const total = esAdmin ? Promise.resolve(null) : listarPedidos().then((p) => p.length, () => null);
-  const [panel, n] = await Promise.all([obtenerPanelEmpresa(), total]);
+  const [panel, n] = await Promise.all([obtenerPanelEmpresa(mes), total]);
   return { panel, total: n };
 }
 
-type Vista = { panel: PanelEmpresaDTO; total: number | null; nombre: string };
+type Vista = { panel: PanelEmpresaDTO; total: number | null; nombre: string; mes: string; elegir: (m: string) => void };
 
-const VistaEmpresa = ({ panel, nombre }: Vista) => (
+function Grafico({ panel, mes, elegir }: Pick<Vista, "panel" | "mes" | "elegir">) {
+  const pestanas: Pestana[] = [
+    pestanaPedidos(panel, mes),
+    { id: "ingresos", texto: "Ingresos", series: [{ clave: "gasto", nombre: "Gasto", color: AMARILLO }, { clave: "ahorro", nombre: "Ahorro", color: NEUTRO }], formato: moneda },
+  ];
+  return (
+    <Seccion titulo="Actividad por mes" accion={null}>
+      <GraficoMensual datos={panel.serie} pestanas={pestanas} mes={mes} elegir={elegir} />
+    </Seccion>
+  );
+}
+
+const VistaEmpresa = (v: Vista) => (
   <>
-    <Encabezado titulo="Panel de la empresa" texto={`Todas las sucursales de ${nombre} en un vistazo.`} />
-    <MetricasEmpresa panel={panel} />
-    <PorSucursal filas={panel.porSucursal ?? []} />
-    <Recientes pedidos={panel.recientes} conSucursal />
+    <Encabezado titulo="Panel de la empresa" texto={`Todas las sucursales de ${v.nombre} en un vistazo.`} />
+    <MetricasEmpresa panel={v.panel} mes={v.mes} />
+    <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
+    <PorSucursal filas={v.panel.porSucursal ?? []} mes={v.mes} />
+    <Recientes pedidos={v.panel.recientes} conSucursal />
   </>
 );
 
-const VistaSucursal = ({ panel, total, nombre }: Vista) => (
+const VistaSucursal = (v: Vista) => (
   <>
-    <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${nombre}: activos, próxima recogida y ahorro.`} />
-    <MetricasSucursal panel={panel} total={total} />
-    <Recientes pedidos={panel.recientes} conSucursal={false} />
+    <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${v.nombre}: activos, próxima recogida y ahorro.`} />
+    <MetricasSucursal panel={v.panel} total={v.total} mes={v.mes} />
+    <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
+    <Recientes pedidos={v.panel.recientes} conSucursal={false} />
   </>
 );
 
 export function PanelEmpresa() {
   const { usuario } = useSesion();
   const esAdmin = usuario?.rol === "ADMIN_CLIENTE";
-  const { datos, error, recargar } = useDatos(() => cargar(esAdmin), [esAdmin]);
+  const { mes, esActual, elegir, volver } = useMes();
+  const { datos, error, recargar } = useDatos(() => cargar({ esAdmin, mes }), [esAdmin, mes]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const nombre = (esAdmin ? usuario?.organizacion : usuario?.sucursal) ?? "";
+  const vista = { nombre, mes, elegir };
   return (
     <div className={comun.pagina}>
-      {esAdmin ? <VistaEmpresa {...datos} nombre={nombre} /> : <VistaSucursal {...datos} nombre={nombre} />}
+      {!esActual && <button type="button" className={comun.enlace} onClick={volver}>Volver a este mes</button>}
+      {esAdmin ? <VistaEmpresa {...datos} {...vista} /> : <VistaSucursal {...datos} {...vista} />}
     </div>
   );
 }

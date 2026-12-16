@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PanelEmpresaDTO } from "../../api/tipos";
+import { ultimosMeses } from "../../lib/formato";
 import { montarConApi } from "../../test/montar";
 import { pedidoFalso } from "../../test/pedido";
 
@@ -10,6 +11,8 @@ const proxima = pedidoFalso({ id: 139, origen: { direccion: "Zona Industrial de 
 const panel = (extra: Partial<PanelEmpresaDTO> = {}): PanelEmpresaDTO => ({
   pedidosActivos: 4, asignados: 3, enTransito: 1, proximaRecogida: proxima, gastoMes: 184320, ahorroMes: 41900,
   ahorroTotal: 2052.87, individualTotal: 9000, ocupacionMedia: 0.77, recientes: [pedidoFalso(), proxima], ...extra,
+  serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, gasto: 1000 * i, ahorro: 200 * i })),
+  pedidosPorEstado: [{ estado: "ENTREGADO", n: 3 }, { estado: "EN_TRANSITO", n: 1 }],
 });
 
 const panelAdmin = panel({
@@ -21,15 +24,15 @@ const panelAdmin = panel({
   ],
 });
 
-const montarCliente = () =>
+const montarCliente = (ruta = "/empresa") =>
   montarConApi({
-    rol: "CLIENTE", ruta: "/empresa", perfil: { sucursal: { id: 2, nombre: "Santiago" } },
+    rol: "CLIENTE", ruta, perfil: { sucursal: { id: 2, nombre: "Santiago" } },
     api: { "GET /panel/empresa": { cuerpo: panel() }, "GET /pedidos": { cuerpo: [pedidoFalso(), proxima, pedidoFalso({ id: 150 })] } },
   });
 
-const montarAdmin = () =>
+const montarAdmin = (ruta = "/empresa") =>
   montarConApi({
-    rol: "ADMIN_CLIENTE", ruta: "/empresa",
+    rol: "ADMIN_CLIENTE", ruta,
     perfil: { organizacion: { tipo: "EMPRESA", id: 1, nombre: "Distribuidora Ozama", rnc: "1", contacto: null, correo: null, estado: "ACTIVA" } },
     api: { "GET /panel/empresa": { cuerpo: panelAdmin }, "GET /pedidos": { cuerpo: [] }, "GET /sucursales": { cuerpo: [] } },
   });
@@ -75,7 +78,7 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(screen.getByText("RD$ 184,320.00")).toBeTruthy();
     expect(screen.getByText("Ahorro: RD$ 41,900.00")).toBeTruthy();
     expect(screen.getByText("77 %")).toBeTruthy();
-    expect(screen.getByText("12")).toBeTruthy();
+    expect(within(screen.getByText("USUARIOS").parentElement!).getByText("12")).toBeTruthy();
     const tabla = screen.getByRole("table", { name: "Por sucursal" });
     expect(within(tabla).getAllByRole("row")).toHaveLength(4);
     expect(within(tabla).getByText("Av. Máximo Gómez 112")).toBeTruthy();
@@ -93,6 +96,34 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(router.state.location.pathname).toBe("/empresa/pedidos");
     expect(router.state.location.search).toBe("?sucursal=2");
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/pedidos?sucursalId=2"))).toBe(true));
+  });
+
+  it("ADMIN_CLIENTE con ?mes pide ese mes y rotula gasto y tabla con su nombre", async () => {
+    const elegido = ultimosMeses(12)[8] ?? "";
+    const nombre = new Intl.DateTimeFormat("es", { month: "long", timeZone: "America/Santo_Domingo" }).format(new Date(`${elegido}-15T12:00:00`));
+    const { fetchMock } = montarAdmin(`/empresa?mes=${elegido}`);
+    expect(await screen.findByText(`GASTO DE ${nombre.toUpperCase()}`)).toBeTruthy();
+    expect(screen.getByText(`Gasto de ${nombre}`)).toBeTruthy();
+    expect(screen.getByText(`Ahorro de ${nombre}`)).toBeTruthy();
+    const pedidas = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/panel/empresa"));
+    expect(pedidas.at(-1)).toContain(`?mes=${elegido}`);
+    await userEvent.click(screen.getByRole("button", { name: "Volver a este mes" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Volver a este mes" })).toBeNull());
+  });
+
+  it("CLIENTE ve el gasto del mes y el ahorro acumulado histórico", async () => {
+    montarCliente();
+    expect(await screen.findByText(/^GASTO DE [A-ZÁÉÍÓÚ]+$/)).toBeTruthy();
+    expect(screen.getByText("Ahorro: RD$ 41,900.00")).toBeTruthy();
+    expect(screen.getByText("AHORRO ACUMULADO (HISTÓRICO)")).toBeTruthy();
+  });
+
+  it("la dona está en la pestaña Pedidos y no en Ingresos", async () => {
+    montarCliente();
+    expect(await screen.findByText("4 activos")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Ingresos" }));
+    expect(screen.queryByText("4 activos")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rutas" })).toBeNull();
   });
 
   it("error al cargar muestra ErrorAlCargar con 'Reintentar'", async () => {
