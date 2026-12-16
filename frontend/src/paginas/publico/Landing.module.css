@@ -131,6 +131,7 @@
   .ingresar { white-space: nowrap; }
   .cuenta { gap: var(--space-16); }
   .cuenta .pastilla { min-height: 44px; padding: 0 var(--space-16); font-size: 15px; } /* que quepa junto a «Iniciar sesión» */
+  .cuenta .flecha { display: none; } /* en el teléfono el botón del menú va sin flecha: no cabe */
   .hero { padding-top: 110px; padding-bottom: var(--space-32); }
   .titular h1 { font-size: min(9.6vw, 64px); } /* «Comparte el camión.» en una línea desde 360 px */
   .hero .fondo { object-position: 40% 100%; }
