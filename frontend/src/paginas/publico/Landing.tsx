@@ -4,22 +4,17 @@ import acuerdo from "../../assets/landing/acuerdo.webp";
 import paquete from "../../assets/landing/paquete.webp";
 import pedido from "../../assets/landing/pedido.webp";
 import camionFrente from "../../assets/landing/camion-frente.webp";
-import carreteraVacia from "../../assets/landing/carretera-vacia.webp";
 import edificio from "../../assets/landing/edificio.webp";
 import hero from "../../assets/landing/hero.webp";
 import tormenta from "../../assets/landing/tormenta.webp";
 import { Logo } from "../../componentes/Logo";
+import { useSeccionActiva } from "../../lib/useSeccionActiva";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { CallePasos } from "./CallePasos";
+import { Pastilla } from "./Pastilla";
+import { Problema } from "./Problema";
 import { Resenas } from "./Resenas";
 import estilos from "./Landing.module.css";
-
-const DATOS_PROBLEMA = [
-  { cifra: "100 %", texto: "de la carga interna se mueve por carretera.", fuente: "PNLog / MEPyD" },
-  { cifra: "73 %", texto: "de la flota opera en la informalidad.", fuente: "ANJE, 2021" },
-  { cifra: "21 años", texto: "de antigüedad promedio de la flota.", fuente: "ANJE, 2021" },
-  { cifra: "3.14 %", texto: "aportó la logística al PIB en 2023.", fuente: "MICM, 2024" },
-];
 
 const PERFILES = [
   { titulo: "Para clientes", texto: "Paga por la carga que envías, no por el camión completo. Sigue cada pedido y recibe la hora de recogida un día antes.", accion: "Crear cuenta de cliente", foto: edificio },
@@ -54,19 +49,48 @@ function useBajado() {
   return bajado;
 }
 
+const ENLACES = [
+  { id: "como-funciona", texto: "Cómo funciona" },
+  { id: "para-quien", texto: "Para quién" },
+  { id: "preguntas", texto: "Preguntas" },
+] as const;
+
+// La línea amarilla se desliza bajo el enlace de la sección que se está viendo.
+function useIndicador(activa: string | null) {
+  const enlaces = useRef<HTMLDivElement>(null);
+  const [caja, setCaja] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    const medir = () => {
+      const a = activa ? enlaces.current?.querySelector<HTMLElement>(`a[href="#${activa}"]`) : null;
+      setCaja(a ? { left: a.offsetLeft, width: a.offsetWidth } : null);
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [activa]);
+  return { enlaces, caja };
+}
+
+function Enlaces() {
+  const activa = useSeccionActiva(ENLACES.map((e) => e.id));
+  const { enlaces, caja } = useIndicador(activa);
+  return (
+    <div ref={enlaces} className={estilos.enlaces}>
+      {ENLACES.map((e) => <a key={e.id} href={`#${e.id}`} aria-current={activa === e.id ? "location" : undefined}>{e.texto}</a>)}
+      <span className={estilos.indicador} aria-hidden="true" style={caja ?? { opacity: 0 }} />
+    </div>
+  );
+}
+
 function Navegacion() {
   const bajado = useBajado();
   return (
     <nav className={`${estilos.nav} ${bajado ? estilos.solido : ""}`}>
       <Marca animado />
-      <div className={estilos.enlaces}>
-        <a href="#como-funciona">Cómo funciona</a>
-        <a href="#para-quien">Para quién</a>
-        <a href="#preguntas">Preguntas</a>
-      </div>
+      <Enlaces />
       <div className={estilos.cuenta}>
         <Link to="/login" className={estilos.ingresar}>Iniciar sesión</Link>
-        <Link to="/registro" className={estilos.pastilla}>Crear cuenta</Link>
+        <Pastilla to="/registro">Crear cuenta</Pastilla>
       </div>
     </nav>
   );
@@ -90,22 +114,6 @@ function Hero() {
         <p className={estilos.datoHero}><b>100 %</b>de la carga interna del país se mueve por carretera</p>
       </div>
     </header>
-  );
-}
-
-function Problema() {
-  return (
-    <section className={`${estilos.seccion} ${estilos.dividida}`}>
-      <img className={estilos.foto} src={carreteraVacia} alt="Un camión solo en una carretera larga y vacía" loading="lazy" />
-      <div className={estilos.texto}>
-        <h2>Pagas el flete completo aunque el camión viaje medio vacío.</h2>
-        <dl className={estilos.cifras}>
-          {DATOS_PROBLEMA.map((d) => (
-            <div key={d.cifra}><dt>{d.cifra}</dt><dd>{d.texto}</dd><dd className={estilos.fuente}>Fuente: {d.fuente}</dd></div>
-          ))}
-        </dl>
-      </div>
-    </section>
   );
 }
 
@@ -152,7 +160,7 @@ function Perfiles() {
             <img src={p.foto} alt="" loading="lazy" />
             <h3>{p.titulo}</h3>
             <p>{p.texto}</p>
-            <Link to="/registro" className={estilos.pastilla}>{p.accion}</Link>
+            <Pastilla to="/registro">{p.accion}</Pastilla>
           </article>
         ))}
       </div>
@@ -193,7 +201,7 @@ function Cierre() {
       <section className={estilos.cta}>
         <img className={estilos.fondo} src={tormenta} alt="" loading="lazy" />
         <h2>Tu próxima carga ya tiene con quién viajar.</h2>
-        <Link to="/registro" className={`${estilos.pastilla} ${estilos.grande}`}>Crear cuenta</Link>
+        <Pastilla to="/registro" grande>Crear cuenta</Pastilla>
       </section>
       <footer className={estilos.pie}>
         <Marca />

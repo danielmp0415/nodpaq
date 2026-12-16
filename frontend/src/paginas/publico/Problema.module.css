@@ -1,0 +1,25 @@
+/* La foto se descubre de izquierda a derecha y se aleja despacio. */
+.marco { display: flex; overflow: hidden; border-radius: var(--radio-foto); }
+.marco img { flex: 1; border-radius: 0; }
+.problema:not(.visto) .marco { clip-path: inset(0 100% 0 0 round var(--radio-foto)); }
+.problema:not(.visto) .marco img { transform: scale(1.14); }
+.visto .marco { clip-path: inset(0 0 0 0 round var(--radio-foto)); transition: clip-path 1100ms cubic-bezier(0.65, 0, 0.35, 1); }
+.visto .marco img { transform: none; transition: transform 2200ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+/* El título sube palabra por palabra. El relleno de abajo deja ver los descendentes (p, q, j). */
+.palabra { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: 0.12em; margin-bottom: -0.12em; }
+.palabra > span { display: inline-block; }
+.problema:not(.visto) .palabra > span { transform: translateY(110%); }
+.visto .palabra > span { transform: none; transition: transform 800ms cubic-bezier(0.2, 0.7, 0.2, 1) calc(250ms + var(--i) * 45ms); }
+
+/* Las líneas rojas se trazan una tras otra y el texto aparece debajo. */
+.problema dl > div { position: relative; border-top-color: transparent; }
+.problema dl > div::before { content: ""; position: absolute; inset: -2px 0 auto; height: 2px; background: var(--color-marca-rojo-700); transform-origin: left; }
+.problema:not(.visto) dl > div::before { transform: scaleX(0); }
+.problema:not(.visto) dd { opacity: 0; }
+.visto dl > div::before { transition: transform 700ms cubic-bezier(0.65, 0, 0.35, 1) calc(650ms + var(--i) * 140ms); }
+.visto dd { transition: opacity 500ms ease calc(950ms + var(--i) * 140ms); }
+
+@media (prefers-reduced-motion: reduce) {
+  .marco, .marco img, .palabra > span, .problema dl > div::before, .problema dd { clip-path: none !important; transform: none !important; opacity: 1 !important; transition: none !important; }
+}

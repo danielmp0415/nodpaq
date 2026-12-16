@@ -4,9 +4,31 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { rutas } from "../../rutas";
 import { SesionProvider } from "../../sesion/sesion";
 import userEvent from "@testing-library/user-event";
+import { act } from "@testing-library/react";
 import { montarConSesion, montarSinSesion } from "../../test/montar";
+import { simularObservador } from "../../test/observador";
 
 describe("Landing", () => {
+  it("el menú marca la sección que se está viendo y desliza la línea hasta su enlace", () => {
+    const { mostrar } = simularObservador();
+    montarSinSesion("/");
+    const indicador = () => document.querySelector<HTMLElement>("[class*=indicador]")!;
+    expect(indicador().style.opacity).toBe("0");
+    act(() => mostrar(document.getElementById("para-quien")!));
+    expect(screen.getByRole("link", { name: "Para quién" }).getAttribute("aria-current")).toBe("location");
+    expect(screen.getByRole("link", { name: "Cómo funciona" }).getAttribute("aria-current")).toBeNull();
+    expect(indicador().style.width).toBe("0px");
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(indicador().style.opacity).toBe("");
+  });
+
+  it("los botones amarillos llevan la flecha sin cambiar su nombre", () => {
+    montarSinSesion("/");
+    const botones = screen.getAllByRole("link", { name: /^Crear cuenta/ });
+    expect(botones.length).toBeGreaterThanOrEqual(2);
+    botones.forEach((b) => expect(b.querySelector("svg")).not.toBeNull());
+  });
+
   it("sin sesión muestra el contenido y no redirige", () => {
     const router = montarSinSesion("/");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Comparte el camión");
