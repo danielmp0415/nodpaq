@@ -20,7 +20,7 @@ describe("meses", () => {
 
   it("porMes suma por mes alineado, 0 si no hay", () => {
     const filas = [{ f: new Date(2026, 9, 3), v: 5 }, { f: new Date(2026, 9, 20), v: 2 }, { f: new Date(2020, 0, 1), v: 9 }];
-    expect(porMes(filas, (x) => x.f, (x) => x.v, ["2026-09", "2026-10"])).toEqual([0, 7]);
+    expect(porMes(filas, { fecha: (x) => x.f, valor: (x) => x.v }, ["2026-09", "2026-10"])).toEqual([0, 7]);
   });
 
   it("esquemaMes valida formato, rango y que no sea futuro", () => {
