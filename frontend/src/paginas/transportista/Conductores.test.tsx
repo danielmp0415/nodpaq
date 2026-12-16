@@ -157,12 +157,14 @@ describe("Conductores (RF-01.2)", () => {
     expect(await screen.findByText("Ana Inactiva puede volver a recibir rutas")).toBeTruthy();
     expect(cuerpos(fetchMock, "/conductores/4")[0]).toEqual({ activo: true });
     await userEvent.click(within(await fila("Luis")).getByRole("button", { name: "Desactivar" }));
-    expect(cuerpos(fetchMock, "/conductores/3")[0]).toEqual({ activo: false });
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Desactivar" }));
+    await waitFor(() => expect(cuerpos(fetchMock, "/conductores/3")[0]).toEqual({ activo: false }));
   });
 
   it("si no se puede desactivar muestra el motivo", async () => {
     montar({ "PATCH /conductores/3": { status: 409, cuerpo: { error: "Tiene rutas sin completar; reasígnalas antes de desactivarlo" } } });
     await userEvent.click(within(await fila("Luis")).getByRole("button", { name: "Desactivar" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Desactivar" }));
     expect(await screen.findByText(/Tiene rutas sin completar/)).toBeTruthy();
   });
 });

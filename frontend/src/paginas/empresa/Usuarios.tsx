@@ -4,6 +4,7 @@ import { cambiarOperador, crearOperador, listarOperadores, type Operador } from 
 import { listarSucursales } from "../../api/sucursales";
 import type { Sucursal } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
+import { Confirmar } from "../../componentes/Confirmar";
 import campo from "../../componentes/Campo.module.css";
 import { AVISO_INVITACION, CamposPersona } from "../../componentes/CamposPersona";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -92,18 +93,27 @@ function Tabla({ lista, editar, alternar }: PropsTabla) {
   );
 }
 
+// Desactivar pide confirmación; activar no.
+function useAlternar(recargar: () => void) {
+  const aplicar = useCambioConAviso(recargar);
+  const [desactivando, setDesactivando] = useState<Operador | null>(null);
+  const cambiar = (o: Operador) => aplicar(cambiarOperador(o.id, { activo: !o.activo }), o.activo ? `${o.nombre} ya no puede entrar` : `${o.nombre} puede volver a entrar`);
+  const alternar = (o: Operador) => (o.activo ? setDesactivando(o) : cambiar(o));
+  const confirmacion = desactivando && <Confirmar textos={{ titulo: "Desactivar usuario", texto: `${desactivando.nombre} no podrá entrar hasta que lo actives de nuevo. Sus pedidos se conservan.`, boton: "Desactivar" }} alConfirmar={() => cambiar(desactivando)} alCerrar={() => setDesactivando(null)} />;
+  return { alternar, confirmacion };
+}
+
 const cargar = () => Promise.all([listarOperadores(), listarSucursales()]);
 
 // Solo ADMIN_CLIENTE: los usuarios operadores de su empresa, cada uno en una sucursal.
 export function Usuarios() {
   const { datos, error, recargar } = useDatos(cargar, []);
   const [editando, setEditando] = useState<Operador | null | undefined>(undefined); // null = nuevo
-  const aplicar = useCambioConAviso(recargar);
+  const { alternar, confirmacion } = useAlternar(recargar);
   const toast = useToast();
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const [lista, sucursales] = datos;
-  const alternar = (o: Operador) => aplicar(cambiarOperador(o.id, { activo: !o.activo }), o.activo ? `${o.nombre} ya no puede entrar` : `${o.nombre} puede volver a entrar`);
   const guardado = () => {
     toast(editando ? "Sucursal cambiada" : "Invitación enviada");
     setEditando(undefined);
@@ -120,6 +130,7 @@ export function Usuarios() {
         <Info size={16} aria-hidden="true" />
         Cada usuario solo ve los pedidos de su sucursal. Uno desactivado no puede entrar, pero sus pedidos se conservan.
       </p>
+      {confirmacion}
       {editando !== undefined && <ModalOperador operador={editando} sucursales={sucursales} alGuardar={guardado} alCerrar={() => setEditando(undefined)} />}
     </div>
   );

@@ -4,6 +4,7 @@ import { Info } from "lucide-react";
 import { activarConductor, asignarConductor, listarConductores, type Conductor } from "../../api/conductores";
 import { listarRutas, type RutaDTO } from "../../api/rutas";
 import { Boton } from "../../componentes/Boton";
+import { Confirmar } from "../../componentes/Confirmar";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Estrellas } from "../../componentes/Estrellas";
 import { Insignia, estadoUsuario, type Tono } from "../../componentes/Insignia";
@@ -133,15 +134,23 @@ const NOTA = (
   </p>
 );
 
+// Desactivar pide confirmación; activar no. Uno con rutas pendientes no se desactiva: el backend responde el motivo y se avisa.
+function useAlternar(recargar: () => void) {
+  const aplicar = useCambioConAviso(recargar);
+  const [desactivando, setDesactivando] = useState<Conductor | null>(null);
+  const cambiar = (c: Conductor) => aplicar(activarConductor(c.id, inactivo(c)), inactivo(c) ? `${c.nombre} puede volver a recibir rutas` : `${c.nombre} ya no puede entrar ni recibir rutas`);
+  const alternar = (c: Conductor) => (inactivo(c) ? cambiar(c) : setDesactivando(c));
+  const confirmacion = desactivando && <Confirmar textos={{ titulo: "Desactivar conductor", texto: `${desactivando.nombre} no podrá entrar ni recibir rutas hasta que lo actives de nuevo.`, boton: "Desactivar" }} alConfirmar={() => cambiar(desactivando)} alCerrar={() => setDesactivando(null)} />;
+  return { alternar, confirmacion };
+}
+
 // RF-01.2: el conductor se asigna por ruta (PATCH /rutas/:id).
 export function Conductores() {
   const { datos, error, recargar } = useDatos(listarConductores, []);
   const [elegido, setElegido] = useState<Conductor | null>(null);
   const [agregando, setAgregando] = useState(false);
   const toast = useToast();
-  const aplicar = useCambioConAviso(recargar);
-  // Uno con rutas pendientes no se desactiva: el backend responde el motivo y se avisa.
-  const alternar = (c: Conductor) => aplicar(activarConductor(c.id, inactivo(c)), inactivo(c) ? `${c.nombre} puede volver a recibir rutas` : `${c.nombre} ya no puede entrar ni recibir rutas`);
+  const { alternar, confirmacion } = useAlternar(recargar);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <p>Cargando…</p>;
   const listo = (mensaje: string) => () => {
@@ -159,6 +168,7 @@ export function Conductores() {
       <Tabla conductores={datos} asignar={setElegido} alternar={alternar} />
       {NOTA}
       <ListaCalificaciones />
+      {confirmacion}
       {elegido && <ModalAsignar conductor={elegido} alAsignar={listo("Conductor asignado")} alCerrar={() => setElegido(null)} />}
       {agregando && <ModalConductor alCrear={listo("Invitación enviada")} alCerrar={() => setAgregando(false)} />}
     </div>

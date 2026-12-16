@@ -51,6 +51,8 @@ describe("Empresas (plataforma)", () => {
     expect(tabla.getByText("BLOQUEADO")).toBeTruthy();
     expect(tabla.getByText("Sucursal Norte")).toBeTruthy();
     await userEvent.click(tabla.getByRole("button", { name: "Bloquear" }));
+    expect(cuerpos(fetchMock, "/admin/empresas/4/usuarios/10")).toEqual([]); // espera la confirmación
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Bloquear" }));
     await waitFor(() => expect(cuerpos(fetchMock, "/admin/empresas/4/usuarios/10")).toEqual([{ activo: false }]));
     await userEvent.click(tabla.getByRole("button", { name: "Activar" }));
     await waitFor(() => expect(cuerpos(fetchMock, "/admin/empresas/4/usuarios/11")).toEqual([{ activo: true }]));

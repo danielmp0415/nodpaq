@@ -74,6 +74,10 @@ describe("Usuarios de la empresa", () => {
     const { fetchMock } = montar({ "GET /operadores": { cuerpo: [ana, inactivo] }, "PATCH /operadores/7": { cuerpo: ana }, "PATCH /operadores/9": { cuerpo: ana } });
     expect(within(await fila("Pedro")).getByText("INACTIVO")).toBeTruthy();
     await userEvent.click(within(await fila("Ana")).getByRole("button", { name: "Desactivar" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    expect(cuerpos(fetchMock, "/operadores/7")).toEqual([]); // cancelar no desactiva
+    await userEvent.click(within(await fila("Ana")).getByRole("button", { name: "Desactivar" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Desactivar" }));
     expect(await screen.findByText("Ana Operadora ya no puede entrar")).toBeTruthy();
     expect(cuerpos(fetchMock, "/operadores/7")[0]).toEqual({ activo: false });
     await userEvent.click(within(await fila("Pedro")).getByRole("button", { name: "Activar" }));
@@ -85,6 +89,7 @@ describe("Usuarios de la empresa", () => {
   it("si falla al desactivar muestra el mensaje", async () => {
     montar({ "PATCH /operadores/7": { status: 500, cuerpo: { error: "Falla del servidor" } } });
     await userEvent.click(within(await fila("Ana")).getByRole("button", { name: "Desactivar" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Desactivar" }));
     expect(await screen.findByText("Falla del servidor")).toBeTruthy();
   });
 

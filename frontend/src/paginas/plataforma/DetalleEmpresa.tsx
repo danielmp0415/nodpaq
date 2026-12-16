@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { activarUsuarioDeEmpresa, cambiarEstadoEmpresa, listarEmpresas, usuariosDeEmpresa, type EmpresaDTO, type UsuarioEmpresaDTO } from "../../api/admin";
 import { Boton } from "../../componentes/Boton";
+import { Confirmar } from "../../componentes/Confirmar";
 import { estadoUsuario, Insignia } from "../../componentes/Insignia";
 import { Modal } from "../../componentes/Modal";
 import { useToast } from "../../componentes/Toast";
 import { fechaLarga } from "../../lib/formato";
+import { useCambioConAviso } from "../../lib/useCambioConAviso";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
@@ -57,20 +59,20 @@ function CambiarEstado({ e, recargar }: Props) {
 }
 
 function FilaUsuario({ u, empresaId, recargar }: { u: UsuarioEmpresaDTO; empresaId: number; recargar: () => void }) {
-  const toast = useToast();
+  const [confirmar, setConfirmar] = useState(false);
+  const aplicar = useCambioConAviso(recargar);
   const estado = u.bloqueado ? { tono: "peligro" as const, texto: "BLOQUEADO" } : estadoUsuario(u.activo);
-  const { cargando, enviar } = useEnvio(async () => {
-    await activarUsuarioDeEmpresa(empresaId, u.id, !u.activo);
-    toast(u.activo ? `${u.nombre} quedó bloqueado; su empresa no puede reactivarlo` : `${u.nombre} puede volver a entrar`);
-    recargar();
-  });
+  const cambiar = () => aplicar(activarUsuarioDeEmpresa(empresaId, u.id, !u.activo), u.activo ? `${u.nombre} quedó bloqueado; su empresa no puede reactivarlo` : `${u.nombre} puede volver a entrar`);
   return (
     <tr>
       <td><strong>{u.nombre}</strong></td>
       <td>{u.email}</td>
       <td>{u.rol === "ADMIN_CLIENTE" ? "Administrador" : `Sucursal ${u.sucursal ?? ""}`.trim()}</td>
       <td><Insignia tono={estado.tono} texto={estado.texto} /></td>
-      <td className={comun.derecha}><form onSubmit={enviar}><Boton type="submit" variante="secundario" cargando={cargando}>{u.activo ? "Bloquear" : "Activar"}</Boton></form></td>
+      <td className={comun.derecha}>
+        <Boton type="button" variante="secundario" onClick={u.activo ? () => setConfirmar(true) : cambiar}>{u.activo ? "Bloquear" : "Activar"}</Boton>
+        {confirmar && <Confirmar textos={{ titulo: "Bloquear usuario", texto: `${u.nombre} no podrá entrar y su empresa no podrá reactivarlo; solo tú puedes desbloquearlo.`, boton: "Bloquear" }} alConfirmar={cambiar} alCerrar={() => setConfirmar(false)} />}
+      </td>
     </tr>
   );
 }
