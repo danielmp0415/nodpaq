@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  conRespaldo,
   crearProveedorGoogle,
   obtenerProveedor,
   proveedorHaversine,
@@ -133,5 +134,65 @@ describe("obtenerProveedor", () => {
     const falso = { matriz: vi.fn() };
     usarProveedor(falso);
     expect(obtenerProveedor()).toBe(falso);
+  });
+});
+
+/** Google falso: responde la grilla completa orígenes × destinos que le piden, 1 km y 1 min por tramo. */
+function googleFalso() {
+  return vi.fn((_url: string | URL | Request, init?: RequestInit) => {
+    const { origins, destinations } = JSON.parse(init?.body as string) as { origins: unknown[]; destinations: unknown[] };
+    const grilla = origins.flatMap((_, o) => destinations.map((_d, d) => elem(o, d, { distanceMeters: 1000, duration: "60s" })));
+    return Promise.resolve(respuesta(grilla));
+  });
+}
+const tamano = (f: ReturnType<typeof googleFalso>, i: number) => {
+  const b = JSON.parse(f.mock.calls[i][1]?.body as string) as { origins: unknown[]; destinations: unknown[] };
+  return [b.origins.length, b.destinations.length];
+};
+
+describe("caché de Google", () => {
+  const puertoPlata = { lat: 19.7934, lng: -70.6884 };
+
+  it("los pares ya consultados no se vuelven a pedir", async () => {
+    const fetchFn = googleFalso();
+    const google = crearProveedorGoogle("K", fetchFn);
+    await google.matriz(par);
+    const m = await google.matriz([santiago, santoDomingo]);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(m.km[0][1]).toBe(1);
+  });
+
+  it("un punto nuevo pide solo su fila y su columna", async () => {
+    const fetchFn = googleFalso();
+    const google = crearProveedorGoogle("K", fetchFn);
+    await google.matriz(par);
+    const m = await google.matriz([santoDomingo, santiago, puertoPlata]);
+    expect(tamano(fetchFn, 1)).toEqual([3, 1]); // todos → nuevo
+    expect(tamano(fetchFn, 2)).toEqual([1, 2]); // nuevo → los de antes
+    expect(m.km[2][0]).toBe(1);
+    expect(m.km[0][2]).toBe(1);
+    expect(m.minutos[1][2]).toBe(1);
+  });
+
+  it("puntos repetidos: se piden una vez y entre ellos la distancia es 0", async () => {
+    const fetchFn = googleFalso();
+    const m = await crearProveedorGoogle("K", fetchFn).matriz([santoDomingo, santiago, santoDomingo]);
+    expect(tamano(fetchFn, 0)).toEqual([2, 2]);
+    expect(m.km[0][2]).toBe(0);
+    expect(m.km[2][1]).toBe(1);
+  });
+});
+
+describe("conRespaldo", () => {
+  it("si Google falla (502), calcula en línea recta y lo registra", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const caido = { matriz: () => Promise.reject(new AppError(502, "No se pudo consultar el servicio de distancias")) };
+    expect(await conRespaldo(caido).matriz(par)).toEqual(await proveedorHaversine.matriz(par));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("línea recta"));
+  });
+
+  it("los errores del pedido (422) no se tapan", async () => {
+    const sinRuta = { matriz: () => Promise.reject(new AppError(422, "No hay ruta por carretera entre los puntos")) };
+    expect((await falla(conRespaldo(sinRuta).matriz(par))).status).toBe(422);
   });
 });
