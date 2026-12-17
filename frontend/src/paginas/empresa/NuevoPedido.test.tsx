@@ -186,6 +186,19 @@ describe("Nuevo pedido", () => {
     expect(screen.getByText("3 m³")).toBeTruthy();
   });
 
+  it("se cotiza sin quién recibe, y llenarlo después no borra la cotización", async () => {
+    const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion() } } });
+    await llenar();
+    await userEvent.clear(screen.getByLabelText("Nombre de quien recibe"));
+    await userEvent.clear(screen.getByLabelText("Teléfono de quien recibe"));
+    await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
+    expect(await screen.findByText("Precio estimado")).toBeTruthy();
+    expect(screen.queryByText("Escribe el nombre de quien recibe")).toBeNull();
+    expect(cuerpos(fetchMock, "/pedidos/cotizacion")[0]).not.toHaveProperty("destinatario");
+    await userEvent.type(screen.getByLabelText("Nombre de quien recibe"), "Luis");
+    expect(screen.getByText("Precio estimado")).toBeTruthy();
+  });
+
   it("Ver precio y horario muestra la cotización y al crear se envía la hora sugerida", async () => {
     const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion() } } });
     await llenar();

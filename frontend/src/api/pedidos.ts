@@ -1,7 +1,7 @@
 import { api } from "./cliente";
 import type { Cotizacion, Evaluacion, FacturaDTO, NuevoPedido, PedidoDTO, PlanRuta } from "./tipos";
 
-export const cotizarPedido = (p: NuevoPedido) => api<Cotizacion>("/pedidos/cotizacion", { metodo: "POST", cuerpo: p });
+export const cotizarPedido = (p: Omit<NuevoPedido, "destinatario">) => api<Cotizacion>("/pedidos/cotizacion", { metodo: "POST", cuerpo: p });
 
 export const crearPedido = (p: NuevoPedido) =>
   api<{ pedido: PedidoDTO; evaluacion: Evaluacion }>("/pedidos", { metodo: "POST", cuerpo: p });

@@ -26,7 +26,8 @@ export function fechaMinima(ahora = new Date()): string {
   return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 }
 
-function validar({ origen, destino, valores: v }: Formulario, minima: string): Errores {
+// Lo que hace falta para cotizar; quién recibe solo se exige al crear.
+function validarCarga({ origen, destino, valores: v }: Formulario, minima: string): Errores {
   const e: Errores = {};
   if (!origen) e.origen = "Elige el origen";
   if (!destino) e.destino = "Elige el destino";
@@ -34,21 +35,31 @@ function validar({ origen, destino, valores: v }: Formulario, minima: string): E
   if (!(Number(v.volumen) > 0)) e.volumen = "Escribe un volumen mayor que 0";
   if (!(Number.isInteger(Number(v.bultos)) && Number(v.bultos) >= 1)) e.bultos = "Escribe al menos 1 bulto";
   if (v.fecha < minima) e.fecha = `La fecha mínima es ${fechaLarga(minima)}`;
+  return e;
+}
+
+function validar(f: Formulario, minima: string): Errores {
+  const e = validarCarga(f, minima), v = f.valores;
   if (!v.nombre.trim()) e.nombre = "Escribe el nombre de quien recibe";
   if (!TELEFONO.test(v.telefono.trim())) e.telefono = "Escribe un teléfono válido";
   return e;
 }
 
-const aPedido = ({ origen, destino, valores: v }: Formulario): Pedido => ({
+const aCarga = ({ origen, destino, valores: v }: Formulario): Omit<Pedido, "destinatario"> => ({
   origen: origen as Punto, destino: destino as Punto, pesoKg: Number(v.peso), volumenM3: Number(v.volumen),
   bultos: Number(v.bultos), fechaRecogida: v.fecha, ...(v.descripcion.trim() && { descripcion: v.descripcion.trim() }),
   ...(v.hora && { horaRecogida: v.hora }),
-  destinatario: { nombre: v.nombre.trim(), telefono: v.telefono.trim(), ...(v.correo.trim() && { correo: v.correo.trim() }) },
+});
+const aPedido = (f: Formulario): Pedido => ({
+  ...aCarga(f), destinatario: destinatarioDe(f.valores),
+});
+const destinatarioDe = (v: Valores) => ({
+  nombre: v.nombre.trim(), telefono: v.telefono.trim(), ...(v.correo.trim() && { correo: v.correo.trim() }),
 });
 
 /** Una cotización vale mientras el formulario no cambie. */
 type Cotizada = { clave: string; datos: Cotizacion };
-const claveDe = (f: Formulario) => JSON.stringify(aPedido(f));
+const claveDe = (f: Formulario) => JSON.stringify(aCarga(f));
 
 // La sucursal del usuario (fija); su dirección precarga el origen hasta que el usuario lo cambie.
 function useFormulario() {
@@ -72,12 +83,12 @@ function useCotizar(f: Formulario, setErrores: (e: Errores) => void) {
   const [cotizada, setCotizada] = useState<Cotizada | null>(null);
   const [estado, setEstado] = useState({ cotizando: false, errorCotizar: "" });
   const cotizar = () => {
-    const nuevos = validar(f, fechaMinima());
+    const nuevos = validarCarga(f, fechaMinima());
     setErrores(nuevos);
     if (Object.keys(nuevos).length > 0) return;
     const clave = claveDe(f);
     setEstado({ cotizando: true, errorCotizar: "" });
-    cotizarPedido(aPedido(f)).then(
+    cotizarPedido(aCarga(f)).then(
       (datos) => { setCotizada({ clave, datos }); setEstado({ cotizando: false, errorCotizar: "" }); },
       (err: unknown) => setEstado({ cotizando: false, errorCotizar: mensajeDeError(err) }),
     );
