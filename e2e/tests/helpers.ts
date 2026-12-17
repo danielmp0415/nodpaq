@@ -108,6 +108,7 @@ export async function crearPedidoApi(
 ): Promise<{ pedido: PedidoApi; evaluacion: Evaluacion }> {
   const { status, body } = await apiPost<{ pedido: PedidoApi; evaluacion: Evaluacion }>(correo, "/pedidos", {
     origen: ZONAS.herrera, destino: ZONAS[c.destino], pesoKg: c.pesoKg, volumenM3: c.volumenM3, bultos: 2, fechaRecogida: c.fecha,
+    destinatario: { nombre: "Recepción", telefono: "8095550101" },
   });
   expect(status, JSON.stringify(body)).toBe(201);
   return body;
@@ -133,6 +134,8 @@ export async function crearPedido(page: Page, c: Carga): Promise<number> {
   await page.getByLabel("Volumen (m³)").fill(String(c.volumenM3));
   await page.getByLabel("Bultos").fill(String(c.bultos));
   await page.getByLabel("Fecha de recogida").fill(c.fecha);
+  await page.getByLabel("Nombre de quien recibe").fill("Recepción");
+  await page.getByLabel("Teléfono de quien recibe").fill("8095550101");
   await page.getByRole("button", { name: "Crear pedido" }).click();
   // El botón se vuelve camión, sale y deja la confirmación ~4.5 s antes de pasar a la evaluación.
   await expect(page).toHaveURL(/\/empresa\/pedidos\/\d+\/evaluacion/, { timeout: 15_000 });

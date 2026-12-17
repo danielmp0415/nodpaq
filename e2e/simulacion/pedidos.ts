@@ -58,5 +58,6 @@ export const PEDIDOS = Array.from({ length: Math.max(...CONJUNTOS) }, (_, i) => 
     dia: Math.floor(azar() * DIAS),
     origen: punto(ORIGENES), destino: punto(DESTINOS),
     pesoKg, volumenM3: Number((pesoKg / entre(150, 350, 0)).toFixed(2)), bultos: entre(1, 20, 0),
+    destinatario: { nombre: "Recepción", telefono: "8095550101" },
   };
 });

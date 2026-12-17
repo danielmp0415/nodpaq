@@ -224,7 +224,7 @@ describe("POST /pedidos", () => {
     expect(await prisma.pedido.count()).toBe(0);
   });
 
-  it("RF-03.8: quién recibe es obligatorio; el pedido lo devuelve", async () => {
+  it("RF-02.8: quién recibe es obligatorio; el pedido lo devuelve", async () => {
     await flota();
     expect((await post(nuevoPedido({ destinatario: undefined }))).status).toBe(400);
     expect((await post(nuevoPedido({ destinatario: { nombre: "Ana", telefono: "abc" } }))).status).toBe(400);

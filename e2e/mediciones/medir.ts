@@ -85,7 +85,7 @@ async function medirPedidos(token: string): Promise<{ creacion: Stats; insercion
     const pedido = {
       origen: { direccion: "Zona Industrial de Herrera, Santo Domingo Oeste", provincia: "Santo Domingo", lat: 18.479 + i * 0.002, lng: -69.964 },
       destino: { direccion: `Villa Mella, Santo Domingo Norte ${i + 1}`, provincia: "Santo Domingo", lat: 18.553 - i * 0.003, lng: -69.905 + i * 0.002 },
-      pesoKg: 300, volumenM3: 1, bultos: 2, fechaRecogida: fecha,
+      pesoKg: 300, volumenM3: 1, bultos: 2, fechaRecogida: fecha, destinatario: { nombre: "Recepción", telefono: "8095550101" },
     };
     const { ms, valor } = await cronometrar(() => llamar<{ pedido: { id: number } }>("POST", "/pedidos", token, pedido));
     if (valor.status !== 201) throw new Error(`pedido ${valor.status}: ${JSON.stringify(valor.body)}`);

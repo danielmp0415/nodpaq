@@ -580,7 +580,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\"\n}",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"destinatario\": { \"nombre\": \"Recepción\", \"telefono\": \"8095550101\" }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -631,7 +631,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\"\n}",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"destinatario\": { \"nombre\": \"Recepción\", \"telefono\": \"8095550101\" }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1455,7 +1455,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": -1,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\"\n}",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": -1,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"destinatario\": { \"nombre\": \"Recepción\", \"telefono\": \"8095550101\" }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1504,7 +1504,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"precioCotizado\": 1,\n  \"precio\": 1\n}",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"destinatario\": { \"nombre\": \"Recepción\", \"telefono\": \"8095550101\" },\n  \"precioCotizado\": 1,\n  \"precio\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
