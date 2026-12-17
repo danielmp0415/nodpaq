@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Cerrar siete huecos de la operación: ganancia estimada, entrega fallida con devolución, ruta que no salió, evidencia al recoger, días no disponibles, «no puedo hacer esta ruta» y reclamos visibles para el transportista.
+**Goal:** Cerrar ocho huecos de la operación: ganancia estimada, entrega fallida con devolución, ruta que no salió, campana de notificaciones, evidencia al recoger, días no disponibles, «no puedo hacer esta ruta» y reclamos visibles para el transportista.
 
 **Architecture:** Cada tarea es una rama y un PR, en el orden de abajo, porque casi todas tocan `rutas.consultas.ts` y las pantallas del conductor. Se reutiliza lo que existe: la parada (`ParadaRuta`) para la devolución, `nuevoHorario`/`guardarHoras` para recalcular horas, el flujo de incidencia y reasignación para el rechazo, y la cola sin conexión para las confirmaciones nuevas.
 
@@ -24,6 +24,7 @@ Las marcadas con **(confirmar)** son propuestas que el usuario aún no ha aproba
 | D6 | Un camión o conductor con una ruta sin completar en esas fechas no se puede marcar no disponible: primero se reasigna la ruta. |
 | D7 | Solo se rechaza una ruta `PROGRAMADA`. La `ABIERTA` todavía puede cambiar sola de camión al cerrar. Rechazar no la quita: avisa a la plataforma, que la reasigna. |
 | D8 | El transportista responde un reclamo una sola vez y mientras esté abierto. La respuesta la ve la plataforma, no el cliente. |
+| D9 | La campana del transportista y del conductor es la misma de los clientes. Sus avisos van en una tabla aparte, una fila por usuario: `notificacion` exige un pedido y se filtra por empresa cliente, y así quien pierde una ruta conserva el aviso. |
 
 ## Global Constraints
 
@@ -147,7 +148,7 @@ it("una no entrega sin señal deja la entrega hecha y agrega la devolución al f
 - Test: `backend/tests/atrasos.test.ts` (nuevo), `seguimiento.test.ts`, `rutaDelConductor.test.ts`, `MisRutas.test.tsx`
 
 **Interfaces:**
-- Produces: `avisarTransportista(transportistaId: number, correo: Omit<Correo, "para">): Promise<void>` y `avisarConductor(conductorId: number, correo: Omit<Correo, "para">): Promise<void>`. Nunca lanzan. Las usan las Tareas 6 y 7.
+- Produces: `Aviso = { tipo: TipoAviso; asunto: string; texto: string; rutaId?: number }`, `avisarTransportista(transportistaId: number, aviso: Aviso): Promise<void>` y `avisarConductor(conductorId: number, aviso: Aviso): Promise<void>`. Nunca lanzan. Aquí solo mandan el correo; la Tarea 3b hace que también lleguen a la campana. Las usan las Tareas 6 y 7. `TipoAviso` empieza con `"RUTA_ATRASADA"`.
 - `avisarRutasAtrasadas(ahora: Date): Promise<number>`, llamada por `ejecutarJobs`. Avisa **una vez** por ruta al transportista, al conductor, a la plataforma y a los clientes (tipo `RETRASO`).
 - `RutaDTO.atrasada?: boolean`.
 - Al iniciar una ruta atrasada se recalculan las horas con `nuevoHorario(pedidos, ahora)` y `guardarHoras`, y los clientes reciben la hora nueva.
@@ -176,6 +177,46 @@ it("sin EN_CURSO, la PROGRAMADA más vieja de un día anterior va antes que la d
 - [ ] **Step 4:** Implementar → PASS. RF-05.6, `funcionalidades.md`, commit `feat: aviso y recuperación de rutas atrasadas`.
 
 **Límite aceptado:** si la primera recogida inicia la ruta sin tocar «Iniciar ruta», las horas no se recalculan. La ruta atrasada tampoco reserva el camión en el día nuevo.
+
+## Task 3b: Campana del transportista y del conductor (RF-06.7)
+
+**Qué avisa**
+
+| Tipo | Transportista | Conductor | Correo |
+|---|---|---|---|
+| `RUTA_ASIGNADA`: la ruta cerró y es suya, o le cambiaron el conductor | Sí, al cerrar | Sí | No |
+| `RUTA_QUITADA`: pasó a otro conductor o a otro camión | Solo si cambia de transportista | Sí | Tarea 6, al reasignar |
+| `RUTA_ATRASADA` | Sí | Sí | Sí (Tarea 3) |
+| `PEDIDO_CANCELADO`: salió un pedido de su ruta ya cerrada | Sí | Sí | No |
+| `INCIDENCIA`: el conductor la reportó o la plataforma la resolvió | Sí | Solo al resolverse | No |
+| `LIQUIDACION`: pagada o con la transferencia fallida | Sí | No | El de pago ya existe |
+| `RECHAZO` y `RECLAMO` | Sí | No | Los agregan las Tareas 6 y 7 |
+
+**Files:**
+- BD: tabla `aviso_transportista`: `id_aviso`, `id_usuario_transportista_aviso` FK, `tipo_aviso VARCHAR(30)`, `mensaje_aviso VARCHAR(255)`, `id_ruta_aviso INT NULL` FK, `fecha_aviso TIMESTAMP`, con índice en `(id_usuario_transportista_aviso, fecha_aviso)`; y `usuario_conductor.notificaciones_leidas_hasta TIMESTAMP NULL`
+- Modify (backend): `notificaciones/transportista.service.ts`, `notificaciones/bandeja.service.ts`, `bandeja.routes.ts`, `ruteo/cierre.service.ts`, `ruteo/rutas.routes.ts` (`reasignarConductor`), `ruteo/reasignacion.service.ts`, `ruteo/incidencias.service.ts`, `core/pedidos/cancelacion.service.ts`, `pagos/liquidaciones.service.ts`
+- Modify (frontend): `api/notificaciones.ts`, `componentes/Campana.tsx`, `componentes/Layout.tsx`
+- Test: `backend/tests/bandeja.test.ts`, `frontend/src/componentes/Campana.test.tsx` (el caso «los roles de transporte no la tienen» pasa a ser solo la plataforma)
+
+**Interfaces:**
+- `dejarAviso(para: { transportistaId: number } | { conductorId: number }, a: Pick<Aviso, "tipo" | "asunto" | "rutaId">): Promise<void>`: solo campana, nunca lanza. Con `transportistaId` crea una fila por cada `Transportista Admin`. `avisarTransportista` y `avisarConductor` la llaman además de mandar el correo.
+- `GET /notificaciones` y `POST /notificaciones/leidas` aceptan también `ADMIN_TRANSPORTISTA` y `CONDUCTOR`; la plataforma sigue en 403. `Notificacion` pasa a `{ id, tipo, mensaje, pedidoId: number | null, rutaId: number | null, enviadaEn }`.
+- `enlaceDe(n: Notificacion, rol: Rol): string` en `Campana.tsx`: cliente → su pedido, como hoy; `LIQUIDACION` → `/transportista/ganancias`; `RECLAMO` → `/transportista/reclamos`; `RUTA_QUITADA` → la lista de rutas del rol, porque el detalle ya no es suyo; los demás → el detalle de la ruta.
+
+- [ ] **Step 1: Pruebas del backend**
+
+```ts
+it("al cerrar la ruta avisa una vez al admin del transportista y al conductor, no a otro transportista", …);
+it("al cambiar el conductor, el nuevo recibe RUTA_ASIGNADA y el anterior RUTA_QUITADA", …);
+it("cada usuario marca las suyas: leer una no marca las del otro", () => expect(delConductor.noLeidas).toBe(1));
+it("el aviso al conductor no lleva montos", () => expect(aviso.mensaje).not.toMatch(/RD\$/));
+it("si guardar el aviso falla, el cierre de la ruta queda hecho", …);
+it("los clientes siguen viendo solo las de sus pedidos; la plataforma → 403", …);
+```
+
+- [ ] **Step 2:** `npx vitest run tests/bandeja.test.ts` → FAIL. Implementar → PASS. Todos los avisos se dejan **después** del commit de su operación.
+- [ ] **Step 3: Pruebas del frontend.** El transportista y el conductor ven la campana con su contador; cada tipo enlaza a donde dice `enlaceDe`; la plataforma no la ve; sin señal, la pantalla del conductor funciona igual y no muestra error. En 360 px no tapa el menú del conductor ni `EstadoCola`.
+- [ ] **Step 4:** Implementar, RF-06.7, `funcionalidades.md`, commit `feat: campana de notificaciones para el transportista y el conductor`.
 
 ## Task 4: Evidencia al recoger (RF-07.7)
 
@@ -241,7 +282,7 @@ it("camión de otro transportista → 404; hasta anterior a desde → 400; placa
 - Test: `backend/tests/rechazo.test.ts` (nuevo), `reasignacion.test.ts`, `incidencias.test.ts`, `Rutas.test.tsx`
 
 **Interfaces:**
-- Consumes: `avisarTransportista`, `avisarConductor` (Tarea 3).
+- Consumes: `avisarTransportista`, `avisarConductor` (Tareas 3 y 3b: correo y campana). Agrega el tipo `RECHAZO`; al reasignar usa `RUTA_ASIGNADA` y `RUTA_QUITADA`, sin repetir el aviso que deja la 3b.
 - `rechazarRuta(u: UsuarioSesion, d: { rutaId: number; motivo: string }, ahora?: Date): Promise<void>` → `POST /rutas/:id/rechazo { motivo }` (1–500), solo `ADMIN_TRANSPORTISTA`. Crea una incidencia `TIPO_RECHAZO` con `requiereReasignacion: true` sobre el primer pedido de la ruta; la plataforma la atiende en la pantalla que ya existe.
 - `RutaDTO.rechazoPendiente?: boolean`.
 
@@ -269,7 +310,7 @@ it("si la plataforma la resuelve sin reasignar, el transportista recibe la nota 
 - Test: `backend/tests/reclamos.test.ts`, `ReclamosTransportista.test.tsx`, `Reclamos.test.tsx`
 
 **Interfaces:**
-- Consumes: `PedidoDTO.recogida` (Tarea 4), `avisarTransportista` (Tarea 3).
+- Consumes: `PedidoDTO.recogida` (Tarea 4), `avisarTransportista` (Tareas 3 y 3b). Agrega el tipo `RECLAMO`.
 - `GET /reclamos`: plataforma, todos; transportista, los de pedidos cuya ruta va en un camión suyo. Agrega `respuesta: { texto, en } | null`, `recogida` y `entrega` (bultos, nota, `tieneFoto`).
 - `PATCH /reclamos/:id/respuesta { texto }`: solo `ADMIN_TRANSPORTISTA`.
 - `GET /reclamos/:id/foto/:momento`, con `momento` `recogida` o `entrega`: plataforma y transportista dueño.
@@ -297,13 +338,14 @@ it("la foto de un reclamo ajeno → 404", …);
 | `feat/ganancia-estimada` | 1 | — |
 | `feat/entrega-fallida` | 2 | D1 y D2 confirmadas |
 | `feat/rutas-atrasadas` | 3 | — |
+| `feat/campana-transportista` | 3b | 3 |
 | `feat/evidencia-recogida` | 4 | 2 (`CampoFoto`) |
 | `feat/dias-no-disponibles` | 5 | — |
-| `feat/rechazar-ruta` | 6 | 3 |
-| `feat/reclamos-transportista` | 7 | 3, 4 |
+| `feat/rechazar-ruta` | 6 | 3, 3b |
+| `feat/reclamos-transportista` | 7 | 3, 3b, 4 |
 
 Un PR a la vez (skill `subir-a-github`). Si falta tiempo antes del 29 de enero, se corta desde el final: 7, luego 6.
 
 ## Fuera de este plan
 
-Base o zona del camión, botón «Llegué», foto en la incidencia, varios administradores por transportista, campana para transportista y conductor, seguro y licencias, y PDF de la liquidación.
+Base o zona del camión, botón «Llegué», foto en la incidencia, varios administradores por transportista, seguro y licencias, y PDF de la liquidación.
