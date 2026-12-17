@@ -5,13 +5,14 @@ import paquete from "../../assets/landing/paquete.webp";
 import pedido from "../../assets/landing/pedido.webp";
 import camionFrente from "../../assets/landing/camion-frente.webp";
 import edificio from "../../assets/landing/edificio.webp";
-import hero from "../../assets/landing/hero.webp";
 import tormenta from "../../assets/landing/tormenta.webp";
 import { Logo } from "../../componentes/Logo";
 import { useParallax } from "../../lib/useParallax";
 import { useSeccionActiva } from "../../lib/useSeccionActiva";
 import { panelDeRol, useSesion } from "../../sesion/sesion";
 import { CallePasos } from "./CallePasos";
+import { Entrada, useEntrada, type Fase } from "./Entrada";
+import { HeroTomas } from "./HeroTomas";
 import { Pastilla } from "./Pastilla";
 import { Problema } from "./Problema";
 import { Pruebalo } from "./Pruebalo";
@@ -85,10 +86,10 @@ function Enlaces() {
   );
 }
 
-function Navegacion() {
+function Navegacion({ inerte }: { inerte: boolean }) {
   const bajado = useBajado();
   return (
-    <nav className={`${estilos.nav} ${bajado ? estilos.solido : ""}`}>
+    <nav className={`${estilos.nav} ${bajado ? estilos.solido : ""}`} inert={inerte}>
       <Marca animado />
       <Enlaces />
       <div className={estilos.cuenta}>
@@ -99,10 +100,10 @@ function Navegacion() {
   );
 }
 
-function Hero() {
+function Hero({ fase }: { fase: Fase }) {
   return (
     <header className={estilos.hero}>
-      <img className={estilos.fondo} src={hero} fetchPriority="high" alt="Camión rojo de carga en una carretera bajo un cielo despejado" />
+      <HeroTomas fase={fase} />
       <div className={estilos.mensajeHero}>
         <p className={estilos.lateral}>Carga compartida<br />en República Dominicana</p>
         <div className={estilos.titular}>
@@ -222,10 +223,16 @@ export function Landing() {
   const { usuario, cargando } = useSesion();
   if (cargando) return <p>Cargando…</p>;
   if (usuario) return <Navigate to={panelDeRol(usuario.rol)} replace />;
+  return <Pagina />;
+}
+
+function Pagina() {
+  const { fase, entrar, terminar } = useEntrada();
   return (
-    <div className={estilos.landing}>
-      <Navegacion />
-      <main><Hero /><Problema /><Pasos /><Pruebalo /><Perfiles /><Resenas /><Preguntas /><Cierre /></main>
+    <div className={estilos.landing} data-fase={fase}>
+      {fase !== "lista" && <Entrada alEntrar={entrar} alTerminar={terminar} />}
+      <Navegacion inerte={fase === "carga"} />
+      <main inert={fase === "carga"}><Hero fase={fase} /><Problema /><Pasos /><Pruebalo /><Perfiles /><Resenas /><Preguntas /><Cierre /></main>
     </div>
   );
 }

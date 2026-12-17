@@ -1,0 +1,60 @@
+/* Fondo del hero: tres tomas apiladas. La activa sube como cortina sobre la que sale. */
+.tomas { position: absolute; inset: 0; z-index: -2; overflow: hidden; }
+.toma { position: absolute; inset: 0; margin: 0; overflow: hidden; visibility: hidden; }
+.toma img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.activa, .saliente { visibility: visible; }
+.activa { z-index: 2; }
+.saliente { z-index: 1; }
+.cortina { animation: subir 1100ms cubic-bezier(0.7, 0, 0.2, 1) both; }
+@keyframes subir { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+
+/* Movimiento de cámara de cada toma: dura más que la toma para que nunca se vea quieto. */
+.activa img, .saliente img { animation: 6700ms linear both; }
+.acercar img { object-position: 30% 70%; transform-origin: 30% 70%; }
+.acercar.activa img, .acercar.saliente img { animation-name: acercar; }
+.avanzar img { transform-origin: 46% 52%; }
+.avanzar.activa img, .avanzar.saliente img { animation-name: avanzar; }
+.elevar img { object-position: 40% 60%; transform-origin: 50% 60%; }
+.elevar.activa img, .elevar.saliente img { animation-name: elevar; }
+@keyframes acercar { from { transform: scale(1.16); } to { transform: scale(1.02) translate3d(0, -1%, 0); } }
+@keyframes avanzar { from { transform: scale(1); } to { transform: scale(1.22); } }
+@keyframes elevar { from { transform: scale(1.2) translate3d(0, 4%, 0); } to { transform: scale(1.06) translate3d(0, -2%, 0); } }
+.pausado img, .pausado .avance { animation-play-state: paused; }
+
+/* Miniaturas abajo a la izquierda: la actual se ensancha y su barra amarilla marca el tiempo. */
+.controles { position: absolute; left: var(--gutter); bottom: var(--space-48); z-index: 1; }
+.miniaturas { display: flex; align-items: center; gap: var(--space-8); color: var(--color-base-blanco); }
+.pausa, .miniatura { flex: none; padding: 0; border: 0; cursor: pointer; }
+.pausa { display: grid; place-items: center; width: 40px; height: 40px; margin-right: 2px; border: 1px solid rgb(255 255 255 / 0.5); border-radius: 50%; background: rgb(21 24 30 / 0.35); color: inherit; backdrop-filter: blur(6px); }
+.miniatura { position: relative; width: 58px; height: 40px; border-radius: 8px; overflow: hidden; background: var(--color-neutral-900); opacity: 0.55; transition: opacity 300ms ease, width 400ms cubic-bezier(0.7, 0, 0.2, 1); }
+.miniatura img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.miniatura[aria-current] { width: 84px; opacity: 1; }
+.miniatura:hover { opacity: 0.85; }
+.avance { position: absolute; left: 0; bottom: 0; width: 0; height: 3px; background: var(--color-secondary-400); animation: avance linear both; }
+@keyframes avance { to { width: 100%; } }
+.rotulo { margin-left: var(--space-8); font: 400 14px/1.4 var(--font-sans); opacity: 0.9; animation: rotulo 600ms cubic-bezier(0.7, 0, 0.2, 1) both; }
+@keyframes rotulo { from { opacity: 0; transform: translateY(70%); } to { opacity: 0.9; transform: none; } }
+
+/* Pantalla de entrada: mientras carga la foto espera un poco cerca; al cruzar la goma se asienta. */
+.carga.tomas { transform: scale(1.1); }
+.entrando.tomas { animation: asentar 1800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes asentar { from { transform: scale(1.1); } to { transform: none; } }
+.carga.controles { opacity: 0; }
+.entrando.controles { animation: aparecer 800ms ease 700ms both; }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+
+/* Con menos ancho las miniaturas chocarían con la banda de abajo: pasan al flujo, debajo de ella. */
+@media (max-width: 1279px) {
+  .controles { position: static; order: 3; margin-top: var(--space-24); }
+}
+@media (max-width: 767px) {
+  .pausa { width: 36px; height: 36px; }
+  .miniatura { width: 44px; height: 30px; }
+  .miniatura[aria-current] { width: 60px; }
+  .rotulo { display: none; }
+  .acercar img { object-position: 40% 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cortina, .activa img, .saliente img, .rotulo, .entrando.tomas, .entrando.controles { animation: none; }
+  .carga.tomas { transform: none; }
+}
