@@ -1,5 +1,5 @@
 import { prisma } from "../db.js";
-import { correosDeCreadores, pendientesDeNotificar, type PedidoPorNotificar } from "../core/pedidos/pedidos.consultas.js";
+import { correosDeCreadores, pendientesDeNotificar, yaNotificado, type PedidoPorNotificar } from "../core/pedidos/pedidos.consultas.js";
 import { enviarCorreo, type Correo } from "../lib/correo.js";
 import { fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { config } from "../config.js";
@@ -77,6 +77,14 @@ async function avisarDestinatario(pedido: PedidoPorNotificar, entrega: Date | nu
   } catch (e) {
     registrarError(`No se pudo avisar al destinatario del pedido ${pedido.id}:`, mensajeDe(e));
   }
+}
+
+/** Tras cambiar quién recibe: si el aviso ya había salido, el nuevo destinatario recibe el suyo (con enlace nuevo). */
+export async function reavisarDestinatario(pedidoId: number): Promise<void> {
+  const pedido = await yaNotificado(pedidoId);
+  if (!pedido) return;
+  const entrega = (await horasDeParadas([pedidoId], "ENTREGA")).get(pedidoId)?.estimada ?? null;
+  await avisarDestinatario(pedido, entrega);
 }
 
 /** Fecha (@db.Date) del día siguiente al local de `ahora`. */

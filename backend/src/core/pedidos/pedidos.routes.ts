@@ -68,7 +68,7 @@ pedidosRouter.post("/:id/cancelar", clientes, async (req, res) => {
 pedidosRouter.post("/:id/cotizacion-edicion", clientes, cotizaciones, async (req, res) => {
   res.json(await cotizarEdicion(req.usuario, { id: parametros.parse(req.params).id, cambios: esquemaEdicion.parse(req.body) }));
 });
-pedidosRouter.patch("/:id", clientes, async (req, res) => {
+pedidosRouter.patch("/:id", clientes, cotizaciones, async (req, res) => {
   const pedido = await editarPedido(req.usuario, { id: parametros.parse(req.params).id, cambios: esquemaEdicion.parse(req.body) });
   res.json({ pedido });
 });

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
+import { enviarCorreo } from "../src/lib/correo.js";
+import { nuevoTokenSeguimiento } from "../src/core/seguimiento/seguimiento-publico.js";
 import { auth, crearCamion, crearEmpresa, crearTransportista, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
@@ -57,11 +59,11 @@ describe("PATCH /pedidos/:id con la ruta abierta", () => {
   });
 
   it("otra fecha: la ruta que queda vacía se cancela y el camión sirve para la nueva", async () => {
-    const a = await crear();
-    const r = await editar(a.id, { fechaRecogida: fechaEnDias(3) });
+    const a = await crear({ fechaRecogida: fechaEnDias(5) });
+    const r = await editar(a.id, { fechaRecogida: fechaEnDias(6) });
     expect(r.status).toBe(200);
     const editado = (r.body as { pedido: Pedido }).pedido;
-    expect(editado.fechaRecogida).toBe(fechaEnDias(3));
+    expect(editado.fechaRecogida).toBe(fechaEnDias(6));
     expect(editado.rutaId).not.toBe(a.rutaId);
     expect((await ruta(a.rutaId)).estado).toBe("CANCELADA");
   });
@@ -109,6 +111,43 @@ describe("PATCH /pedidos/:id con la ruta cerrada", () => {
     expect(r.status).toBe(200);
     expect(await fila(a.id)).toMatchObject({ estado: "PROGRAMADO", destinatarioNombre: "Luis Gómez", descripcionCarga: "Frágil" });
     expect((await fila(a.id)).pesoKg.toNumber()).toBe(1000);
+  });
+});
+
+describe("PATCH /pedidos/:id sin saltarse el cargo ni dejar accesos viejos", () => {
+  it("con cargo por cancelar no se puede mover la fecha (sí lo demás)", async () => {
+    const a = await crear({ fechaRecogida: fechaEnDias(2) }); // < 72 h: cancelar ya cobra
+    const r = await editar(a.id, { fechaRecogida: fechaEnDias(6) });
+    expect(r.status).toBe(409);
+    expect((r.body as { error: string }).error).toBe("A menos de 72 h de la recogida la fecha ya no se cambia: cancelar tendría cargo");
+    expect((await editar(a.id, { bultos: 3 })).status).toBe(200);
+    const lejos = await crear({ fechaRecogida: fechaEnDias(5) });
+    expect((await editar(lejos.id, { fechaRecogida: fechaEnDias(6) })).status).toBe(200);
+  });
+
+  it("comparte el tope de cotizaciones de la empresa (cada edición pide distancias a Google)", async () => {
+    const a = await crear();
+    for (let i = 0; i < 30; i++) expect((await editar(a.id, { pesoKg: -1 })).status).toBe(400);
+    expect((await editar(a.id, { pesoKg: -1 })).status).toBe(429);
+  });
+
+  it("cambiar quién recibe revoca el enlace de seguimiento anterior", async () => {
+    const a = await crear();
+    const token = await nuevoTokenSeguimiento(a.id);
+    expect((await request(app).get(`/publico/seguimiento/${token}`)).status).toBe(200);
+    expect((await editar(a.id, { destinatario: { nombre: "Otra Persona", telefono: "809-555-0111" } })).status).toBe(200);
+    expect((await request(app).get(`/publico/seguimiento/${token}`)).status).toBe(404);
+    expect((await editar(a.id, { descripcion: "Sin cambio de quién recibe" })).status).toBe(200);
+  });
+
+  it("si el aviso ya salió, el nuevo destinatario recibe su propio enlace", async () => {
+    const a = await crear();
+    await prisma.notificacion.create({ data: { pedidoId: a.id, tipo: "RECORDATORIO_RECOGIDA", mensaje: "x", enviadaEn: new Date() } });
+    vi.mocked(enviarCorreo).mockClear();
+    const nuevo = { nombre: "Otra Persona", telefono: "809-555-0111", correo: "otra@example.com" };
+    expect((await editar(a.id, { destinatario: nuevo })).status).toBe(200);
+    const correo = vi.mocked(enviarCorreo).mock.calls.map((c) => c[0]).find((c) => c.para === "otra@example.com");
+    expect(correo?.texto).toContain("/seguimiento/");
   });
 });
 

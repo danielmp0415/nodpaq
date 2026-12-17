@@ -160,6 +160,20 @@ export type PedidoPorNotificar = {
   destinatario: { nombre: string; correo: string } | null;
 };
 
+const incluirCreador = { creadoPor: { select: { correo: true, empresa: { select: { nombre: true } } } } } as const;
+type FilaNotificar = Prisma.PedidoGetPayload<{ include: typeof incluirCreador }>;
+
+const aNotificar = (p: FilaNotificar): PedidoPorNotificar => ({
+  id: p.id,
+  rutaId: p.rutaId!,
+  emailCreador: p.creadoPor.correo,
+  nombreEmpresa: p.creadoPor.empresa.nombre,
+  origenDireccion: p.origenDireccion,
+  codigoEntrega: codigoEntrega(p.id),
+  fechaRecogida: p.fechaRecogida,
+  destinatario: p.destinatarioNombre && p.destinatarioCorreo ? { nombre: p.destinatarioNombre, correo: p.destinatarioCorreo } : null,
+});
+
 /** Pedidos PROGRAMADOS con recogida ≤ `hasta` que aún no tienen su recordatorio (una sola consulta). */
 export async function pendientesDeNotificar(hasta: Date): Promise<PedidoPorNotificar[]> {
   const filas = await prisma.pedido.findMany({
@@ -170,17 +184,16 @@ export async function pendientesDeNotificar(hasta: Date): Promise<PedidoPorNotif
       notificaciones: { none: { tipo: "RECORDATORIO_RECOGIDA" } },
       ...creadorActivo,
     },
-    include: { creadoPor: { select: { correo: true, empresa: { select: { nombre: true } } } } },
+    include: incluirCreador,
     orderBy: { id: "asc" },
   });
-  return filas.map((p) => ({
-    id: p.id,
-    rutaId: p.rutaId!,
-    emailCreador: p.creadoPor.correo,
-    nombreEmpresa: p.creadoPor.empresa.nombre,
-    origenDireccion: p.origenDireccion,
-    codigoEntrega: codigoEntrega(p.id),
-    fechaRecogida: p.fechaRecogida,
-    destinatario: p.destinatarioNombre && p.destinatarioCorreo ? { nombre: p.destinatarioNombre, correo: p.destinatarioCorreo } : null,
-  }));
+  return filas.map(aNotificar);
+}
+
+/** El pedido si ya recibió su recordatorio (y con él su destinatario, el aviso); si no, null. */
+export async function yaNotificado(id: number): Promise<PedidoPorNotificar | null> {
+  const p = await prisma.pedido.findFirst({
+    where: { id, rutaId: { not: null }, notificaciones: { some: { tipo: "RECORDATORIO_RECOGIDA" } } }, include: incluirCreador,
+  });
+  return p && aNotificar(p);
 }

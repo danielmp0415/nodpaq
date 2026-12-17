@@ -8,6 +8,10 @@ import type { HorarioPedido } from "../../ruteo/horario.js";
 import { round2 } from "../../ruteo/pricing.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { EstadoPedido, EstadoRuta } from "../estados.js";
+import { reavisarDestinatario } from "../../notificaciones/notificaciones.service.js";
+import { horasDeRecogida } from "../../ruteo/rutas.consultas.js";
+import { registrarError } from "../../lib/registro.js";
+import { cargoCancelacion } from "./cancelacion.js";
 import { ajustarRuta, prepararRuta } from "./cancelacion.service.js";
 import {
   datosPedido, esquemaNuevoPedido, obtenerPedidoVisible, resumenCotizacion, validarPedido, type NuevoPedido, type PedidoDTO,
@@ -64,6 +68,23 @@ function revisarEstado(p: Actual, ruteo: boolean): void {
 
 type PlanEdicion = { input: NuevoPedido; fechaRecogida: Date; plan: PlanInsercion };
 
+/** Mover la fecha bajaría (o quitaría) el cargo por cancelar: solo se permite mientras cancelar no cobra. */
+async function revisarFecha(p: Actual, cambios: CambiosPedido, ahora: Date): Promise<void> {
+  if (cambios.fechaRecogida === undefined || cambios.fechaRecogida === formatearFecha(p.fechaRecogida)) return;
+  const recogida = (await horasDeRecogida([p.id])).get(p.id);
+  const situacion = { estado: p.estado, precio: p.precioCotizado?.toNumber() ?? 0, fechaRecogida: p.fechaRecogida, rutaIniciada: false, recogida };
+  if ((cargoCancelacion(situacion, ahora)?.porcentaje ?? 0) > 0) {
+    throw new AppError(409, "A menos de 72 h de la recogida la fecha ya no se cambia: cancelar tendría cargo");
+  }
+}
+
+/** Si cambia quién recibe, el enlace de seguimiento del anterior deja de servir. */
+function otroDestinatario(p: Pedido, cambios: CambiosPedido): boolean {
+  const d = cambios.destinatario;
+  return !!d && (d.nombre !== p.destinatarioNombre || d.telefono !== p.destinatarioTelefono || (d.correo ?? null) !== p.destinatarioCorreo);
+}
+const revocar = (p: Pedido, cambios: CambiosPedido) => (otroDestinatario(p, cambios) ? { seguimientoHash: null } : {});
+
 async function planDeEdicion(p: Actual, cambios: CambiosPedido, ahora: Date): Promise<PlanEdicion> {
   const input = entrada(p, cambios);
   const { fechaRecogida, ventanas } = validarPedido(input, ahora);
@@ -78,14 +99,16 @@ export async function cotizarEdicion(u: UsuarioSesion, { id, cambios }: Edicion,
   await obtenerPedidoVisible(u, id);
   const p = await leer(id);
   revisarEstado(p, true);
+  await revisarFecha(p, cambios, ahora);
   return resumenCotizacion((await planDeEdicion(p, cambios, ahora)).plan);
 }
 
 /** Pedido, ruta vieja y ruta nueva en una transacción; 409 si la ruta cerró o el pedido cambió mientras tanto. */
 async function replanificar(p: Actual, cambios: CambiosPedido, ahora: Date): Promise<void> {
+  await revisarFecha(p, cambios, ahora);
   const { input, fechaRecogida, plan } = await planDeEdicion(p, cambios, ahora);
   const vieja = p.ruta && plan.rutaId !== p.ruta.id ? await prepararRuta(p.ruta, p.id) : null;
-  const datos = datosPedido(p.creadoPorId, input, fechaRecogida);
+  const datos = { ...datosPedido(p.creadoPorId, input, fechaRecogida), ...revocar(p, cambios) };
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.pedido.updateMany({ where: { id: p.id, estado: EstadoPedido.ASIGNADO, rutaId: p.rutaId }, data: datos });
     if (count !== 1) throw new AppError(409, "La ruta ya cerró: solo se pueden cambiar quién recibe y la descripción");
@@ -109,6 +132,7 @@ async function guardarDatos(p: Actual, cambios: CambiosPedido): Promise<void> {
   const data = {
     ...(cambios.descripcion !== undefined && { descripcionCarga: cambios.descripcion || null }),
     ...(d && { destinatarioNombre: d.nombre, destinatarioTelefono: d.telefono, destinatarioCorreo: d.correo ?? null }),
+    ...revocar(p, cambios),
   };
   const { count } = await prisma.pedido.updateMany({ where: { id: p.id, estado: { in: [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO] } }, data });
   if (count !== 1) throw new AppError(409, "El pedido ya no se puede editar");
@@ -119,10 +143,12 @@ async function guardarDatos(p: Actual, cambios: CambiosPedido): Promise<void> {
 export async function editarPedido(u: UsuarioSesion, { id, cambios }: Edicion, ahora = new Date()): Promise<PedidoDTO> {
   await obtenerPedidoVisible(u, id);
   const ruteo = cambiaRuteo(cambios);
-  await serializar(async () => {
+  const reavisar = await serializar(async () => {
     const p = await leer(id);
     revisarEstado(p, ruteo);
     await (ruteo ? replanificar(p, cambios, ahora) : guardarDatos(p, cambios));
+    return otroDestinatario(p, cambios);
   });
+  if (reavisar) await reavisarDestinatario(id).catch((e: unknown) => registrarError(`No se pudo avisar al nuevo destinatario del pedido ${id}:`, e));
   return obtenerPedidoVisible(u, id);
 }
