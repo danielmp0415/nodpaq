@@ -11,6 +11,7 @@ async function revisar(page: Page, rutas: string[]): Promise<void> {
   for (const ruta of rutas) {
     await page.goto(ruta);
     await page.waitForLoadState("networkidle"); // los datos de la API llegan después del primer render
+    await page.locator("[data-entrada]").waitFor({ state: "detached", timeout: 10_000 }); // la intro del landing se revisa ya terminada
     expect(new URL(page.url()).pathname, "sin redirección: se revisa la pantalla pedida").toBe(ruta);
     const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
     const resumen = violations.map((v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
