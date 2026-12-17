@@ -114,6 +114,7 @@ describe("Nuevo pedido", () => {
     await llenar();
     await crear();
     await router.navigate("/empresa");
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Nuevo pedido" })).toBeNull()); // la página ya se desmontó
     d.resolver();
     await new Promise((r) => setTimeout(r, 20));
     expect(router.state.location.pathname).toBe("/empresa");
