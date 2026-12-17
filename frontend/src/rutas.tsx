@@ -15,6 +15,7 @@ import { Login } from "./paginas/publico/Login";
 import { Recuperar } from "./paginas/publico/Recuperar";
 import { Registro } from "./paginas/publico/Registro";
 import { Restablecer } from "./paginas/publico/Restablecer";
+import { Seguimiento } from "./paginas/publico/Seguimiento";
 import { Privacidad } from "./paginas/publico/Privacidad";
 import { Terminos } from "./paginas/publico/Terminos";
 
@@ -35,6 +36,7 @@ export const rutas: RouteObject[] = [
       { path: "/restablecer", element: <Restablecer /> },
       { path: "/terminos", element: <Terminos /> },
       { path: "/privacidad", element: <Privacidad /> },
+      { path: "/seguimiento/:token", element: <Seguimiento /> },
       { path: "/", element: <Landing /> }, // sin sesión → landing; con sesión → su panel
       {
         element: <RutaProtegida roles={["CLIENTE", "ADMIN_CLIENTE"]} />,

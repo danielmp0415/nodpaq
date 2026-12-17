@@ -14,3 +14,11 @@ export const cotizarPublico = (cuerpo: { origen: Punto; destino: Punto; pesoKg: 
 
 export const rastrearPedido = (cuerpo: { codigo: string; correo: string }) =>
   api<Rastreo>("/publico/rastreo", { metodo: "POST", cuerpo, ignorar401: true });
+
+/** Página de quien recibe (enlace del correo): sin precios, direcciones ni código de entrega. */
+export type SeguimientoPublico = {
+  codigo: string; estado: EstadoPedido; empresa: string; horaEstimadaEntrega: string | null; entregadoEn: string | null;
+  posicion: (Punto & { actualizada: string }) | null;
+};
+export const seguimientoPublico = (token: string) =>
+  api<SeguimientoPublico>(`/publico/seguimiento/${encodeURIComponent(token)}`, { ignorar401: true });

@@ -43,6 +43,7 @@ administrador de la plataforma.
 |---|---|---|
 | **Panel**: pedidos activos, próxima recogida, gasto y ahorro del mes, ahorro acumulado, ocupación media y pedidos recientes. El AC ve también los usuarios y una fila por sucursal | `/empresa` | RF-02.5 |
 | **Nuevo pedido**: origen, destino, volumen, peso, bultos, fecha y quién recibe (nombre, teléfono y correo opcional). La hora de recogida se sugiere (9:00–17:00) o la elige el cliente, con una ventana de ± 1.5 h garantizada | `/empresa/pedidos/nuevo` | RF-02.1, RF-02.8, RF-03.7 |
+| **Seguimiento para quien recibe**: enlace del correo con el estado, la hora estimada de entrega y el camión en el mapa mientras va en camino; vence 24 h después de la entrega | `/seguimiento/:token` | RF-02.8 |
 | Evaluación de rutas: antes de confirmar se ve en qué ruta entraría y a qué precio, y se avisa si irá solo en una ruta nueva al precio individual | `/empresa/pedidos/:id/evaluacion` | RF-03.1–03.7 |
 | Confirmación del pedido asignado | `/empresa/pedidos/:id/asignado` | RF-03.4 |
 | **Pedidos**: el CL ve los de su sucursal y el AC los de todas, con su estado | `/empresa/pedidos` | RF-02.2, RF-02.3 |
