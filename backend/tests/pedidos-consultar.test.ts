@@ -179,7 +179,7 @@ describe("enmascararPlan", () => {
 });
 
 describe("incidencias en el detalle del pedido", () => {
-  it("trae las de su ruta (también de otro pedido) sin el detalle del conductor; las de otra ruta no", async () => {
+  it("trae las de su ruta sin el detalle del conductor; la nota solo de las propias; las de otra ruta no", async () => {
     const propio = await crear(a.token, cercano);
     const ajeno = await crear(b.token, cercano);
     const otraRuta = await crear(b.token, { ...cercano, fechaRecogida: "2099-02-01" });
@@ -188,15 +188,20 @@ describe("incidencias en el detalle del pedido", () => {
     const tipo = await prisma.tipoIncidencia.findFirstOrThrow();
     const resueltaEn = new Date("2099-01-01T15:00:00Z");
     await prisma.incidencia.create({
-      data: { tipoId: tipo.id, pedidoId: ajeno.id, detalle: "Cliente Empresa B no estaba", estado: "RESUELTA", resueltaEn, notaResolucion: "Se reprogramó" },
+      data: { tipoId: tipo.id, pedidoId: ajeno.id, detalle: "Cliente Empresa B no estaba", estado: "RESUELTA", resueltaEn, notaResolucion: "Empresa B reprogramó" },
     });
+    await prisma.incidencia.create({ data: { tipoId: tipo.id, pedidoId: propio.id, detalle: "x", estado: "RESUELTA", resueltaEn, notaResolucion: "Se reprogramó" } });
     await prisma.incidencia.create({ data: { tipoId: tipo.id, pedidoId: otraRuta.id, detalle: "Otra ruta", estado: "ABIERTA" } });
 
     const r = await get(`/pedidos/${propio.id}`, a.token);
     expect(r.body).toMatchObject({
-      incidencias: [{ tipo: tipo.nombre, estado: "RESUELTA", creadaEn: expect.any(String) as string, resueltaEn: resueltaEn.toISOString(), notaResolucion: "Se reprogramó" }],
+      incidencias: [
+        { tipo: tipo.nombre, estado: "RESUELTA", creadaEn: expect.any(String) as string, resueltaEn: resueltaEn.toISOString(), notaResolucion: null },
+        { tipo: tipo.nombre, estado: "RESUELTA", creadaEn: expect.any(String) as string, resueltaEn: resueltaEn.toISOString(), notaResolucion: "Se reprogramó" },
+      ],
     });
     expect(JSON.stringify(r.body)).not.toContain("no estaba");
+    expect(JSON.stringify(r.body)).not.toContain("Empresa B");
     expect(((await get(`/pedidos/${otraRuta.id}`, b.token)).body as { incidencias: object[] }).incidencias).toHaveLength(1);
   });
 });

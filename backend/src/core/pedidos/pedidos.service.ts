@@ -167,7 +167,8 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
   });
 }
 
-/** Incidencias del pedido y de su ruta (pueden ser de otro pedido): sin el detalle del conductor, que puede nombrar a otros clientes. */
+/** Incidencias del pedido y de su ruta: sin el detalle del conductor, y la nota de resolución solo de las del propio pedido
+ * (las de otro pedido de la ruta pueden nombrar a otro cliente). */
 async function incidenciasDe(filas: Fila[]): Promise<(f: Fila) => IncidenciaCliente[]> {
   const rutaIds = filas.flatMap((f) => (f.rutaId === null ? [] : [f.rutaId]));
   const lista = await prisma.incidencia.findMany({
@@ -175,10 +176,11 @@ async function incidenciasDe(filas: Fila[]): Promise<(f: Fila) => IncidenciaClie
     select: { pedidoId: true, estado: true, reportadaEn: true, resueltaEn: true, notaResolucion: true, tipo: { select: { nombre: true } }, pedido: { select: { rutaId: true } } },
     orderBy: [{ reportadaEn: "asc" }, { id: "asc" }],
   });
-  const dto = (i: (typeof lista)[number]): IncidenciaCliente => ({
-    tipo: i.tipo.nombre, estado: i.estado, creadaEn: i.reportadaEn.toISOString(), resueltaEn: i.resueltaEn?.toISOString() ?? null, notaResolucion: i.notaResolucion,
+  const dto = (i: (typeof lista)[number], propia: boolean): IncidenciaCliente => ({
+    tipo: i.tipo.nombre, estado: i.estado, creadaEn: i.reportadaEn.toISOString(), resueltaEn: i.resueltaEn?.toISOString() ?? null,
+    notaResolucion: propia ? i.notaResolucion : null,
   });
-  return (f) => lista.filter((i) => i.pedidoId === f.id || (f.rutaId !== null && i.pedido?.rutaId === f.rutaId)).map(dto);
+  return (f) => lista.filter((i) => i.pedidoId === f.id || (f.rutaId !== null && i.pedido?.rutaId === f.rutaId)).map((i) => dto(i, i.pedidoId === f.id));
 }
 
 async function aDTOs(filas: Fila[]): Promise<PedidoDTO[]> {
