@@ -9,6 +9,7 @@ import { corteDe, esquemaFecha, formatearFecha, parsearFecha } from "../../lib/f
 import { serializar } from "../../lib/serializar.js";
 import { cerrarRuta } from "../../ruteo/cierre.service.js";
 import { aplicarPlan, planificar, type Evaluacion, type PlanInsercion } from "../../ruteo/consolidacion.service.js";
+import { validarVentanas, ventanasPedidas, type Ventana, type Ventanas } from "../../ruteo/horario.js";
 import { round2 } from "../../ruteo/pricing.js";
 import { horasDeRecogida } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
@@ -30,12 +31,14 @@ export const esquemaDestinatario = z.object({
   correo: z.string().trim().pipe(z.email().max(120)).transform((e) => e.toLowerCase()).optional(),
 });
 
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (HH:MM)").optional();
+
 // Sin .strict(): un `sucursalId` enviado se descarta; la sucursal es siempre la del usuario.
 export const esquemaNuevoPedido = z.object({
   origen: punto, destino: punto, volumenM3: medida, pesoKg: medida,
   bultos: z.number().int().min(1).max(32767), fechaRecogida: esquemaFecha, descripcion: z.string().trim().max(255).optional(),
-  // Sin hora: el sistema sugiere la mejor dentro de JORNADA_INICIO–JORNADA_FIN.
-  horaRecogida: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (HH:MM)").optional(),
+  // RF-03.7: cuatro horas opcionales; lo vacío toma el límite de la jornada (`ventanasPedidas`).
+  horario: z.object({ recogidaDesde: hhmm, recogidaHasta: hhmm, entregaDesde: hhmm, entregaHasta: hhmm }).optional(),
   destinatario: esquemaDestinatario,
 });
 export type NuevoPedido = z.infer<typeof esquemaNuevoPedido>;
@@ -82,7 +85,7 @@ const reclamoDTO = ({ tipo, detalle, estado, creadoEn, resueltoEn, notaResolucio
   tipo, detalle, estado, creadoEn: creadoEn.toISOString(), resueltoEn: resueltoEn?.toISOString() ?? null, notaResolucion,
 });
 
-const ventanaDTO = (p: Fila) => (p.ventanaInicio && p.ventanaFin ? { inicio: p.ventanaInicio.toISOString(), fin: p.ventanaFin.toISOString() } : null);
+const ventanaDTO = (inicio: Date | null, fin: Date | null) => (inicio && fin ? { inicio: inicio.toISOString(), fin: fin.toISOString() } : null);
 
 // La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
 function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
@@ -97,7 +100,7 @@ function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId, transporte: transporteDTO(p),
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
     tonKm: r.tonKm, participacion: r.participacion, ...horasDTO(recogida),
-    ventanaRecogida: ventanaDTO(p), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
+    ventanaRecogida: ventanaDTO(p.ventanaInicio, p.ventanaFin), ventanaEntrega: ventanaDTO(p.entregaInicio, p.entregaFin), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
     codigoEntrega: codigoEntrega(p.id),
     entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn, incidencias,
     reclamo: p.reclamo && reclamoDTO(p.reclamo),
@@ -138,26 +141,37 @@ async function cerrarSiLlena(plan: PlanInsercion, fila: Fila, ahora: Date): Prom
   return prisma.pedido.findUniqueOrThrow({ where: { id: fila.id }, include: incluir });
 }
 
-function planDe(u: UsuarioSesion, input: Cotizacion, ahora: Date): Promise<PlanInsercion> {
+/** Fecha y lugares válidos, y ventanas posibles (400 sin cotizar si no). */
+function validarPedido(input: Cotizacion, ahora: Date): { fechaRecogida: Date; ventanas: Ventanas } {
   const fechaRecogida = validarFechaYLugares(input, ahora);
-  if (u.sucursalId === null) throw new AppError(409, "El usuario no tiene sucursal");
-  const { origen, destino, pesoKg, volumenM3, horaRecogida } = input;
-  return planificar({ origen, destino, pesoKg, volumenM3, fechaRecogida, horaRecogida });
+  const ventanas = ventanasPedidas(fechaRecogida, input.horario ?? {});
+  const problema = validarVentanas(ventanas);
+  if (problema) throw new AppError(400, problema);
+  return { fechaRecogida, ventanas };
 }
 
-/** Vista previa sin guardar: precio estimado, hora sugerida y ventana garantizada. Si el cliente elige una hora
- * que ninguna ruta compartida cumple, `rutaNueva` avisa que pagará el envío individual. */
+function planDe(u: UsuarioSesion, input: Cotizacion, ahora: Date): Promise<PlanInsercion> {
+  const { fechaRecogida, ventanas } = validarPedido(input, ahora);
+  if (u.sucursalId === null) throw new AppError(409, "El usuario no tiene sucursal");
+  const { origen, destino, pesoKg, volumenM3 } = input;
+  return planificar({ origen, destino, pesoKg, volumenM3, fechaRecogida, ventanas });
+}
+
+const isoVentana = (v: Ventana | null) => v && { inicio: v.inicio.toISOString(), fin: v.fin.toISOString() };
+
+/** Vista previa sin guardar: precio estimado, hora estimada de recogida y las ventanas. Si con los horarios puestos
+ * ninguna ruta compartida sirve, `rutaNueva` avisa que pagará el envío individual. */
 export async function cotizarPedido(u: UsuarioSesion, input: Cotizacion, ahora = new Date()) {
   const plan = await planDe(u, input, ahora);
   return {
     precio: plan.cotizacion.precio, precioIndividual: plan.cotizacion.precioIndividual, rutaNueva: plan.evaluacion.rutaNueva,
-    horaRecogida: plan.horaRecogida.toISOString(), ventana: { inicio: plan.ventana.inicio.toISOString(), fin: plan.ventana.fin.toISOString() },
+    horaRecogida: plan.horaRecogida.toISOString(), ventana: isoVentana(plan.ventanas.recogida), ventanaEntrega: isoVentana(plan.ventanas.entrega),
   };
 }
 
 /** Planifica (lecturas + Google Maps) fuera de la transacción y luego guarda pedido, ruta y paradas juntos. */
 export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = new Date()): Promise<{ pedido: PedidoDTO; evaluacion: Evaluacion }> {
-  validarFechaYLugares(input, ahora); // falla antes de entrar a la cola
+  validarPedido(input, ahora); // falla antes de entrar a la cola
   return serializar(async () => {
     const plan = await planDe(u, input, ahora);
     const fila = await prisma.$transaction(async (tx) => {
@@ -166,7 +180,8 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
       const { precioIndividual, distanciaPedidoKm } = plan.cotizacion;
       const data = {
         rutaId, precioCotizado, precioIndividual, distanciaCompartidaKm: round2(distanciaPedidoKm),
-        ventanaInicio: plan.ventana.inicio, ventanaFin: plan.ventana.fin,
+        ventanaInicio: plan.ventanas.recogida.inicio, ventanaFin: plan.ventanas.recogida.fin,
+        entregaInicio: plan.ventanas.entrega?.inicio ?? null, entregaFin: plan.ventanas.entrega?.fin ?? null,
       };
       return tx.pedido.update({ where: { id }, data, include: incluir });
     });

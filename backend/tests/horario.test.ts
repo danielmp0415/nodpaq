@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { franjaSugerida, horaDelDia, jornada, simularHorario, ventanaAlrededor, ventanaGuardada } from "../src/ruteo/horario.js";
+import { franjaSugerida, horaDelDia, jornada, simularHorario, validarVentanas, ventanasPedidas, type Ventana, type Ventanas } from "../src/ruteo/horario.js";
 import type { FnDistancia, Parada } from "../src/ruteo/insercion.js";
 import { parsearFecha } from "../src/lib/fechas.js";
 
@@ -10,6 +10,8 @@ const dia = parsearFecha("2026-12-10");
 const a = (hhmm: string) => horaDelDia(dia, hhmm);
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 const { salida, fin } = jornada(dia);
+const v = (inicio: string, hasta: string): Ventana => ({ inicio: a(inicio), fin: a(hasta) });
+const solo = (recogida: Ventana, entrega: Ventana | null = null): Ventanas => ({ recogida, entrega });
 
 describe("simularHorario", () => {
   it("sin ventanas: la primera parada a la salida y cada una suma viaje + parada", () => {
@@ -19,42 +21,58 @@ describe("simularHorario", () => {
     expect(h.factible).toBe(true);
   });
 
-  it("la primera parada va a la hora acordada y el camión espera la ventana de las siguientes", () => {
-    const ventanas = new Map([[1, ventanaAlrededor(a("10:00"))], [2, ventanaAlrededor(a("13:00"))]]);
+  it("el camión espera el inicio de cada ventana de recogida", () => {
+    const ventanas = new Map([[1, solo(v("10:00", "12:00"))], [2, solo(v("13:00", "15:00"))]]);
     const h = simularHorario([R(1), R(2), E(1), E(2)], { minutos: sesenta, salida, ventanas, fin });
-    expect(h.horas.map(hhmm)).toEqual(["10:00", "11:30", "12:50", "14:10"]);
+    expect(h.horas.map(hhmm)).toEqual(["10:00", "13:00", "14:20", "15:40"]);
     expect(h.factible).toBe(true);
   });
 
-  it("si a la hora acordada no se cumple otra ventana, la primera se adelanta al inicio de la suya", () => {
-    const ventanas = new Map([[1, ventanaAlrededor(a("10:00"))], [2, ventanaAlrededor(a("08:00"))]]);
-    const h = simularHorario([R(1), R(2), E(1), E(2)], { minutos: sesenta, salida, ventanas, fin });
-    expect(h.horas.map(hhmm).slice(0, 2)).toEqual(["08:30", "09:50"]);
-    expect(h.factible).toBe(false); // 09:50 > 09:30: ni adelantando se cumple
-    const holgada = new Map([[1, ventanaAlrededor(a("10:00"))], [2, ventanaAlrededor(a("09:20"))]]);
-    const h2 = simularHorario([R(1), R(2), E(1), E(2)], { minutos: sesenta, salida, ventanas: holgada, fin });
-    expect(h2.horas.map(hhmm).slice(0, 2)).toEqual(["08:30", "09:50"]);
+  it("una recogida que llega después del fin de su ventana no es factible", () => {
+    const ventanas = new Map([[1, solo(v("10:00", "12:00"))], [2, solo(v("09:00", "10:30"))]]);
+    expect(simularHorario([R(1), R(2), E(1), E(2)], { minutos: sesenta, salida, ventanas, fin }).factible).toBe(false);
+  });
+
+  it("entrega: no es factible si llega después de su fin y espera si llega antes de su inicio", () => {
+    const tarde = new Map([[1, solo(v("14:00", "17:00"), v("06:00", "15:00"))]]);
+    const h = simularHorario([R(1), E(1)], { minutos: sesenta, salida, ventanas: tarde, fin });
+    expect(h.horas.map(hhmm)).toEqual(["14:00", "15:20"]);
+    expect(h.factible).toBe(false);
+    const temprano = new Map([[1, solo(v("09:00", "17:00"), v("13:00", "22:00"))]]);
+    const h2 = simularHorario([R(1), E(1)], { minutos: sesenta, salida, ventanas: temprano, fin });
+    expect(h2.horas.map(hhmm)).toEqual(["09:00", "13:00"]);
     expect(h2.factible).toBe(true);
   });
 
-  it("no es factible si termina después del fin de la jornada", () => {
-    // Ni adelantando al inicio de la ventana (20:30) alcanza: entrega 21:50, llegada 22:10.
-    const ventanas = new Map([[1, ventanaAlrededor(a("22:00"))]]);
+  it("no es factible si termina después del fin de la jornada; sin `fin` (reasignación) sí", () => {
+    const ventanas = new Map([[1, solo(v("21:00", "22:00"))]]);
     expect(simularHorario([R(1), E(1)], { minutos: sesenta, salida, ventanas, fin }).factible).toBe(false);
-    // Sin `fin` (reasignación de una ruta en curso) no se descarta.
     expect(simularHorario([R(1), E(1)], { minutos: sesenta, salida, ventanas }).factible).toBe(true);
   });
 
-  it("la franja sugerida empieza a su inicio (sin hora acordada)", () => {
-    const ventanas = new Map([[1, franjaSugerida(dia)]]);
+  it("la franja sugerida empieza a su inicio", () => {
+    const ventanas = new Map([[1, solo(franjaSugerida(dia))]]);
     expect(hhmm(simularHorario([R(1), E(1)], { minutos: sesenta, salida, ventanas, fin }).horas[0])).toBe("09:00");
   });
 });
 
-describe("ventanas", () => {
-  it("ventanaAlrededor es la hora ± 1.5 h y ventanaGuardada recupera la hora acordada", () => {
-    const v = ventanaAlrededor(a("14:00"));
-    expect([hhmm(v.inicio), hhmm(v.fin)]).toEqual(["12:30", "15:30"]);
-    expect(ventanaGuardada(v.inicio, v.fin)).toEqual(v);
+describe("ventanasPedidas y validarVentanas", () => {
+  const texto = (w: Ventana | null) => w && [hhmm(w.inicio), hhmm(w.fin)];
+  it("lo que se deja vacío toma la franja (recogida 9–17) y la jornada (entrega hasta las 22)", () => {
+    const vacio = ventanasPedidas(dia, {});
+    expect(texto(vacio.recogida)).toEqual(["09:00", "17:00"]);
+    expect(vacio.entrega).toBeNull();
+    const parcial = ventanasPedidas(dia, { recogidaDesde: "11:00", entregaHasta: "16:00" });
+    expect(texto(parcial.recogida)).toEqual(["11:00", "17:00"]);
+    expect(texto(parcial.entrega)).toEqual(["06:00", "16:00"]);
+    expect(texto(ventanasPedidas(dia, { entregaDesde: "18:00" }).entrega)).toEqual(["18:00", "22:00"]);
+  });
+
+  it("rechaza ventanas de menos de 1 h y una entrega que termina antes de que empiece la recogida", () => {
+    expect(validarVentanas(ventanasPedidas(dia, {}))).toBeNull();
+    expect(validarVentanas(ventanasPedidas(dia, { recogidaDesde: "11:00", entregaHasta: "10:00" }))).toBe("La entrega no puede terminar antes de que empiece la recogida");
+    expect(validarVentanas(ventanasPedidas(dia, { recogidaDesde: "10:00", recogidaHasta: "10:30" }))).toBe("La ventana de recogida debe durar al menos 1 hora");
+    expect(validarVentanas(ventanasPedidas(dia, { entregaDesde: "15:00", entregaHasta: "15:45" }))).toBe("La ventana de entrega debe durar al menos 1 hora");
+    expect(validarVentanas(ventanasPedidas(dia, { recogidaDesde: "10:00", recogidaHasta: "11:00" }))).toBeNull();
   });
 });

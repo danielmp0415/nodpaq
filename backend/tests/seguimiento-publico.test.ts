@@ -75,6 +75,7 @@ describe("GET /publico/seguimiento/:token", () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ codigo: `PED-${String(id).padStart(4, "0")}`, estado: "PROGRAMADO", empresa: expect.any(String) as string, posicion: null });
     expect((r.body as { horaEstimadaEntrega: string }).horaEstimadaEntrega).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(r.body).toMatchObject({ ventanaEntrega: null });
     const texto = JSON.stringify(r.body);
     for (const prohibido of ["precio", "codigoEntrega", "paradas", codigoEntrega(id), "direccion"]) expect(texto).not.toContain(prohibido);
   });

@@ -20,7 +20,6 @@ describe("cargarConfig", () => {
       horaFinRuta: 22,
       jornadaInicio: 9,
       jornadaFin: 17,
-      ventanaHoras: 1.5,
       minutosPorParada: 20,
       minutosTrasbordo: 60,
       factorVolumetrico: 250,

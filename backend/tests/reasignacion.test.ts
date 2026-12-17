@@ -178,6 +178,18 @@ describe("POST /incidencias/:id/reasignar", () => {
     expect(correo?.texto).toContain(`Nueva hora estimada de entrega: ${horaLocal(entrega.horaEstimada!)}`);
   });
 
+  it("una reasignación que rompe la ventana de entrega se guarda igual y el correo dice la hora nueva", async () => {
+    const f = await flota();
+    expect((await request(app).post(`/pedidos/${b.id}/recogida`).set(auth(conductorViejo.token))).status).toBe(204);
+    const finVentana = new Date(ahora.getTime() - 30 * 60_000); // ya pasó: no se puede cumplir
+    await prisma.pedido.update({ where: { id: b.id }, data: { entregaInicio: new Date(ahora.getTime() - 90 * 60_000), entregaFin: finVentana } });
+    expect((await reasignar(f.grande.placa)).status).toBe(200);
+    const entrega = await prisma.paradaRuta.findUniqueOrThrow({ where: { pedidoId_tipo: { pedidoId: b.id, tipo: "ENTREGA" } } });
+    expect(entrega.horaEstimada!.getTime()).toBeGreaterThan(finVentana.getTime());
+    const correo = vi.mocked(enviarCorreo).mock.calls.map((x) => x[0]).find((x) => x.asunto === `Cambio de camión en tu pedido PED-${String(b.id).padStart(4, "0")}`);
+    expect(correo?.texto).toContain(`Nueva hora estimada de entrega: ${horaLocal(entrega.horaEstimada!)}`);
+  });
+
   it("resolver después de reasignar conserva la nota de la reasignación (con y sin nota nueva)", async () => {
     const f = await flota();
     const nota = `Reasignada: camión ${placaVieja} → ${f.grande.placa}`;

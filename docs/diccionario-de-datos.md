@@ -285,8 +285,14 @@ Pedido de envío de una empresa: origen, destino, carga, fecha de recogida y pre
 | `distancia_compartida_km_solicitud` | DECIMAL(10,2) | Sí |  |  | Kilómetros de la ruta que le tocan a este pedido |
 | `precio_cotizado_solicitud` | DECIMAL(12,2) | Sí |  |  | Precio consolidado; tope: el precio individual (RF-04.2) |
 | `precio_individual_solicitud` | DECIMAL(12,2) | Sí |  |  | Lo que costaría enviarlo solo; base para mostrar el ahorro |
-| `ventana_inicio_solicitud` | TIMESTAMP | Sí |  |  | Inicio de la ventana garantizada de recogida (hora elegida ± VENTANA_HORAS) |
-| `ventana_fin_solicitud` | TIMESTAMP | Sí |  |  | Fin de la ventana garantizada de recogida |
+| `ventana_inicio_solicitud` | TIMESTAMP | Sí |  |  | Inicio de la ventana de recogida («recoger desde»; vacío = JORNADA_INICIO) (RF-03.7) |
+| `ventana_fin_solicitud` | TIMESTAMP | Sí |  |  | Fin de la ventana de recogida («recoger hasta»; vacío = JORNADA_FIN) |
+| `entrega_inicio_solicitud` | TIMESTAMP | Sí |  |  | Inicio de la ventana de entrega; NULL = sin ventana de entrega |
+| `entrega_fin_solicitud` | TIMESTAMP | Sí |  |  | Fin de la ventana de entrega («entregar hasta»; vacío = HORA_FIN_RUTA) |
+| `destinatario_nombre_solicitud` | VARCHAR(100) | Sí |  |  | Quién recibe (obligatorio desde RF-02.8; NULL en pedidos anteriores) |
+| `destinatario_telefono_solicitud` | VARCHAR(20) | Sí |  |  | Teléfono de quien recibe |
+| `destinatario_correo_solicitud` | VARCHAR(120) | Sí |  |  | Correo opcional de quien recibe: le llega el código y el enlace de seguimiento |
+| `seguimiento_hash_solicitud` | CHAR(64) | Sí |  | UQ | sha256 del token del enlace público de seguimiento; vence 24 h después de la entrega |
 | `estado_solicitud` | VARCHAR(20) | No |  |  | PENDIENTE, ASIGNADO, PROGRAMADO, EN_TRANSITO, ENTREGADO o CANCELADO |
 
 ### `parada`

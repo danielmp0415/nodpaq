@@ -4,7 +4,7 @@ import { AppError } from "../../http/errores.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { EstadoPedido, EstadoUsuario } from "../estados.js";
 import type { Coordenada } from "../../ruteo/distancias.js";
-import { ventanaGuardada, type Ventana } from "../../ruteo/horario.js";
+import type { Ventana, Ventanas } from "../../ruteo/horario.js";
 import { pesoCobrable } from "../../ruteo/pricing.js";
 
 // Lo que el módulo de ruteo puede leer de los pedidos (frontera RNF-05).
@@ -17,7 +17,7 @@ export type DatosRuteoPedido = {
   pesoKg: number;
   volumenM3: number;
   fechaRecogida: Date;
-  ventana: Ventana | null; // null: pedidos anteriores a las ventanas (sin restricción)
+  ventanas: Ventanas | null; // null: pedidos anteriores a las ventanas (sin restricción)
 };
 
 type Decimales = { id: number; lat: Prisma.Decimal | null; lng: Prisma.Decimal | null };
@@ -76,6 +76,13 @@ export async function pedidosDeRutas(rutaIds: number[]): Promise<Map<number, num
   return porRuta;
 }
 
+const ventana = (inicio: Date | null, fin: Date | null): Ventana | null => (inicio && fin ? { inicio, fin } : null);
+/** Los pedidos anteriores a la ventana de entrega la tienen en null; los anteriores a las ventanas, ninguna. */
+function ventanasGuardadas(p: { ventanaInicio: Date | null; ventanaFin: Date | null; entregaInicio: Date | null; entregaFin: Date | null }): Ventanas | null {
+  const recogida = ventana(p.ventanaInicio, p.ventanaFin);
+  return recogida && { recogida, entrega: ventana(p.entregaInicio, p.entregaFin) };
+}
+
 export async function datosRuteo(ids: number[]): Promise<DatosRuteoPedido[]> {
   const filas = await prisma.pedido.findMany({
     where: { id: { in: ids } },
@@ -90,7 +97,7 @@ export async function datosRuteo(ids: number[]): Promise<DatosRuteoPedido[]> {
     pesoKg: p.pesoKg.toNumber(),
     volumenM3: p.volumenM3.toNumber(),
     fechaRecogida: p.fechaRecogida,
-    ventana: p.ventanaInicio && p.ventanaFin ? ventanaGuardada(p.ventanaInicio, p.ventanaFin) : null,
+    ventanas: ventanasGuardadas(p),
   }));
 }
 

@@ -237,6 +237,8 @@ model Pedido {
   precioIndividual      Decimal?       @map("precio_individual_solicitud") @db.Decimal(12, 2)
   ventanaInicio         DateTime?      @map("ventana_inicio_solicitud") @db.Timestamp(6)
   ventanaFin            DateTime?      @map("ventana_fin_solicitud") @db.Timestamp(6)
+  entregaInicio         DateTime?      @map("entrega_inicio_solicitud") @db.Timestamp(6)
+  entregaFin            DateTime?      @map("entrega_fin_solicitud") @db.Timestamp(6)
   destinatarioNombre    String?        @map("destinatario_nombre_solicitud") @db.VarChar(100)
   destinatarioTelefono  String?        @map("destinatario_telefono_solicitud") @db.VarChar(20)
   destinatarioCorreo    String?        @map("destinatario_correo_solicitud") @db.VarChar(120)

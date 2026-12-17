@@ -7,7 +7,7 @@ import { datosRuteo, pedidosDeRuta, recotizarPedidos, type DatosRuteoPedido, typ
 import { AppError } from "../http/errores.js";
 import { diaLocal } from "../lib/fechas.js";
 import { MAX_PUNTOS, obtenerProveedor } from "./distancias.js";
-import { franjaSugerida, horaDelDia, jornada, simularHorario, ventanaAlrededor, ventanasDe, type Horario, type Ventana } from "./horario.js";
+import { jornada, simularHorario, ventanasDe, type Horario, type Ventanas } from "./horario.js";
 import { costoSecuencia, mejorInsercion, optimizar, type Contexto, type FnDistancia, type Parada } from "./insercion.js";
 import { cotizarRuta, pesoCobrable, round2, type Cotizacion } from "./pricing.js";
 
@@ -52,8 +52,8 @@ export type PlanInsercion = RutaArmada & {
   camion: CamionRuteo;
   cotizacion: Cotizacion; // la del pedido nuevo
   evaluacion: Evaluacion;
-  horaRecogida: Date; // la del pedido nuevo (la sugerida si el cliente no eligió)
-  ventana: Ventana; // ventana garantizada del pedido nuevo
+  horaRecogida: Date; // hora estimada de recogida del pedido nuevo
+  ventanas: Ventanas; // las del pedido nuevo
 };
 
 /** Una forma de llevar el pedido (insertado en una ruta abierta o en una ruta nueva). */
@@ -153,7 +153,7 @@ async function rutaNueva(nuevo: PedidoPlan, placas: string[]): Promise<Opcion> {
   const secuencia: Parada[] = [{ pedidoId: PEDIDO_NUEVO, tipo: "RECOGIDA" }, { pedidoId: PEDIDO_NUEVO, tipo: "ENTREGA" }];
   const dist = await medir([nuevo]);
   if (!horarioDe({ secuencia, pedidos: [nuevo], minutos: dist.minutos }).factible) {
-    throw new AppError(422, `Con esa hora de recogida la entrega terminaría después de las ${config.ruteo.horaFinRuta}:00`);
+    throw new AppError(422, `Con esos horarios la entrega terminaría después de las ${config.ruteo.horaFinRuta}:00`);
   }
   const libre = await buscarCamionDisponible({ carga: nuevo, excluirPlacas: placas, fecha: jornada(nuevo.fechaRecogida).salida });
   if (!libre) throw new AppError(409, "No hay un camión disponible con capacidad para este pedido en esa fecha");
@@ -187,7 +187,7 @@ function armarRuta(o: Armable): RutaArmada {
   };
 }
 
-function armarPlan(o: Opcion, evaluacion: Evaluacion): Omit<PlanInsercion, "ventana"> {
+function armarPlan(o: Opcion, evaluacion: Evaluacion): Omit<PlanInsercion, "ventanas"> {
   const ruta = armarRuta(o);
   const recogida = o.secuencia.findIndex((p) => p.pedidoId === PEDIDO_NUEVO && p.tipo === "RECOGIDA");
   return {
@@ -196,23 +196,19 @@ function armarPlan(o: Opcion, evaluacion: Evaluacion): Omit<PlanInsercion, "vent
   };
 }
 
-/** Datos del pedido a planificar; `horaRecogida` ("HH:MM") es la que eligió el cliente, si eligió. */
-export type DatosPlanificar = Omit<DatosRuteoPedido, "id" | "empresaId" | "ventana"> & { horaRecogida?: string };
+/** Datos del pedido a planificar, con sus ventanas ya completadas (`ventanasPedidas`). */
+export type DatosPlanificar = Omit<DatosRuteoPedido, "id" | "empresaId" | "ventanas"> & { ventanas: Ventanas };
 
-/** Solo lecturas y Google Maps: no escribe nada, así un fallo no deja datos a medias. Sin hora elegida se busca
- * la mejor recogida dentro de la franja sugerida y la ventana garantizada queda alrededor de esa hora. */
+/** Solo lecturas y Google Maps: no escribe nada, así un fallo no deja datos a medias. */
 export async function planificar(datos: DatosPlanificar): Promise<PlanInsercion> {
   const inicio = performance.now();
-  const { horaRecogida, ...pedido } = datos;
-  const pedida = horaRecogida === undefined ? null : ventanaAlrededor(horaDelDia(datos.fechaRecogida, horaRecogida));
-  const nuevo: PedidoPlan = { ...pedido, id: PEDIDO_NUEVO, ventana: pedida ?? franjaSugerida(datos.fechaRecogida) };
+  const nuevo: PedidoPlan = { ...datos, id: PEDIDO_NUEVO };
   const { abiertas, placas } = await rutasDelDia(jornada(datos.fechaRecogida).salida);
   const evaluadas = await Promise.all(abiertas.map((r, i) => evaluarRuta(r, nuevo, i + 1)));
   const elegida = elegir(evaluadas);
   const opcion = elegida ?? (await rutaNueva(nuevo, placas));
   const evaluacion: Evaluacion = { candidatas: evaluadas.map((e) => e.entrada), rutaNueva: elegida === null, duracionMs: 0 };
-  const parcial = armarPlan(opcion, evaluacion);
-  const plan = { ...parcial, ventana: pedida ?? ventanaAlrededor(parcial.horaRecogida) };
+  const plan = { ...armarPlan(opcion, evaluacion), ventanas: datos.ventanas };
   evaluacion.duracionMs = Math.round(performance.now() - inicio);
   return plan;
 }

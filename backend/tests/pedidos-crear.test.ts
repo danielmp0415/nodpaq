@@ -6,6 +6,7 @@ import { AppError } from "../src/http/errores.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
 import { parsearFecha } from "../src/lib/fechas.js";
 import { aplicarPlan, planificar } from "../src/ruteo/consolidacion.service.js";
+import { ventanasPedidas } from "../src/ruteo/horario.js";
 import { proveedorHaversine, usarProveedor } from "../src/ruteo/distancias.js";
 import { auth, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
@@ -20,7 +21,7 @@ const santiago = {
 type PedidoResp = {
   id: number; estado: string; rutaId: number; precioCotizado: number; precioIndividual: number; ahorro: number;
   participacion: number; codigoEntrega: string; sucursal: { id: number }; creadoPor: { id: number };
-  ventanaRecogida: { inicio: string; fin: string } | null; horaRecogidaEstimada: string | null;
+  ventanaRecogida: { inicio: string; fin: string } | null; ventanaEntrega: { inicio: string; fin: string } | null; horaRecogidaEstimada: string | null;
   destinatario: { nombre: string; telefono: string; correo: string | null };
 };
 type Candidata = {
@@ -94,9 +95,9 @@ describe("POST /pedidos", () => {
       { pedidoId: pedido.id, tipo: "RECOGIDA", orden: 0, horaEstimada: salida },
       { pedidoId: pedido.id, tipo: "ENTREGA", orden: 1, horaEstimada: new Date(ruta.llegadaEstimada.getTime() - 20 * 60_000) },
     ]);
-    // Ventana garantizada: hora sugerida ± 1.5 h.
-    const margen = 90 * 60_000;
-    expect(pedido.ventanaRecogida).toEqual({ inicio: new Date(salida.getTime() - margen).toISOString(), fin: new Date(salida.getTime() + margen).toISOString() });
+    // Sin horarios: la recogida en la franja de la jornada y sin ventana de entrega.
+    expect([hhmm(pedido.ventanaRecogida!.inicio), hhmm(pedido.ventanaRecogida!.fin)]).toEqual(["09:00", "17:00"]);
+    expect(pedido.ventanaEntrega).toBeNull();
 
     const fila = await prisma.pedido.findUniqueOrThrow({ where: { id: pedido.id } });
     expect(fila).toMatchObject({ estado: "ASIGNADO", descripcionCarga: "Cajas", origenProvincia: "Santo Domingo", bultos: 10 });
@@ -298,7 +299,7 @@ describe("POST /pedidos", () => {
     await flota();
     const a = (await post(nuevoPedido())).body.pedido;
     const { origen: o, destino: d, pesoKg, volumenM3, fechaRecogida } = nuevoPedido({ pesoKg: 500 });
-    const plan = await planificar({ origen: o, destino: d, pesoKg, volumenM3, fechaRecogida: parsearFecha(fechaRecogida) });
+    const plan = await planificar({ origen: o, destino: d, pesoKg, volumenM3, fechaRecogida: parsearFecha(fechaRecogida), ventanas: ventanasPedidas(parsearFecha(fechaRecogida), {}) });
     expect(plan.rutaId).toBe(a.rutaId);
     await prisma.ruta.update({ where: { id: a.rutaId }, data: { estado: "PROGRAMADA" } });
     await expect(prisma.$transaction((tx) => aplicarPlan(tx, plan, a.id))).rejects.toMatchObject({ status: 409, message: "La ruta ya no admite pedidos" });
@@ -321,41 +322,60 @@ const hhmm = (iso: string | null) => {
 };
 
 describe("ventanas horarias", () => {
-  it("con hora elegida la recogida va a esa hora y la ventana es ± 1.5 h", async () => {
+  it("RF-03.7: las cuatro horas opcionales se guardan como ventanas de recogida y de entrega", async () => {
     await flota();
-    const { pedido } = (await post(nuevoPedido({ horaRecogida: "14:00" }))).body;
-    expect(hhmm(pedido.horaRecogidaEstimada)).toBe("14:00");
-    expect([hhmm(pedido.ventanaRecogida!.inicio), hhmm(pedido.ventanaRecogida!.fin)]).toEqual(["12:30", "15:30"]);
+    const horario = { recogidaDesde: "11:00", recogidaHasta: "14:00", entregaDesde: "13:00", entregaHasta: "18:00" };
+    const { pedido } = (await post(nuevoPedido({ horario }))).body;
+    expect(hhmm(pedido.horaRecogidaEstimada)).toBe("11:00");
+    expect([hhmm(pedido.ventanaRecogida!.inicio), hhmm(pedido.ventanaRecogida!.fin)]).toEqual(["11:00", "14:00"]);
+    expect([hhmm(pedido.ventanaEntrega!.inicio), hhmm(pedido.ventanaEntrega!.fin)]).toEqual(["13:00", "18:00"]);
+    const entrega = await prisma.paradaRuta.findUniqueOrThrow({ where: { pedidoId_tipo: { pedidoId: pedido.id, tipo: "ENTREGA" } } });
+    expect(hhmm(entrega.horaEstimada!.toISOString())).toBe("13:00"); // llega antes y espera el inicio de la entrega
   });
 
-  it("hora inválida → 400; si ni sola llega a entregar antes de las 22:00 → 422", async () => {
+  it("ventanas imposibles → 400 sin cotizar; hora inválida → 400; si ni sola llega antes de las 22:00 → 422", async () => {
     await flota();
-    expect((await post(nuevoPedido({ horaRecogida: "25:00" }))).status).toBe(400);
-    const tarde = await post(nuevoPedido({ horaRecogida: "23:30" }));
+    const imposible = await post(nuevoPedido({ horario: { recogidaDesde: "11:00", entregaHasta: "10:00" } }));
+    expect(imposible.status).toBe(400);
+    expect(imposible.body.error).toBe("La entrega no puede terminar antes de que empiece la recogida");
+    const corta = await post(nuevoPedido({ horario: { recogidaDesde: "10:00", recogidaHasta: "10:30" } }));
+    expect(corta.body.error).toBe("La ventana de recogida debe durar al menos 1 hora");
+    expect((await request(app).post("/pedidos/cotizacion").set(auth(cliente.token)).send(nuevoPedido({ horario: { entregaDesde: "15:00", entregaHasta: "15:30" } }))).status).toBe(400);
+    expect((await post(nuevoPedido({ horario: { recogidaDesde: "25:00" } }))).status).toBe(400);
+    const viejo = (await post(nuevoPedido({ horaRecogida: "10:00" }))).body.pedido; // el campo anterior ya no existe: se ignora
+    expect([hhmm(viejo.ventanaRecogida!.inicio), hhmm(viejo.ventanaRecogida!.fin)]).toEqual(["09:00", "17:00"]);
+    const tarde = await post(nuevoPedido({ horario: { recogidaDesde: "21:30", recogidaHasta: "23:00" } }));
     expect(tarde.status).toBe(422);
-    expect(tarde.body.error).toBe("Con esa hora de recogida la entrega terminaría después de las 22:00");
+    expect(tarde.body.error).toBe("Con esos horarios la entrega terminaría después de las 22:00");
+    expect(await prisma.ruta.count()).toBe(1);
   });
 
-  it("un pedido que rompería la ventana de otro no entra en su ruta (HORARIO) y va a una nueva", async () => {
+  it("un pedido con ventana de entrega no cabe donde otro sin ella sí (HORARIO)", async () => {
     await flota(2);
-    const a = (await post(nuevoPedido({ horaRecogida: "09:00" }))).body.pedido;
-    // Santiago queda a más de 3 h: recogerlo también a las 09:00 deja a `a` fuera de su ventana (07:30–10:30).
-    const r = (await post(nuevoPedido({ ...santiago, horaRecogida: "09:00" }))).body;
-    expect(r.evaluacion.candidatas.map((c) => c.motivo)).toEqual(["HORARIO"]);
-    expect(r.pedido.rutaId).not.toBe(a.rutaId);
-    const recogidaA = await prisma.paradaRuta.findUniqueOrThrow({ where: { pedidoId_tipo: { pedidoId: a.id, tipo: "RECOGIDA" } } });
-    expect(hhmm(recogidaA.horaEstimada!.toISOString())).toBe("09:00");
+    const cercano = {
+      origen: { direccion: "Calle A", provincia: "Santo Domingo", lat: 18.49, lng: -69.955 },
+      destino: { direccion: "Calle B", provincia: "Santo Domingo", lat: 18.5, lng: -69.94 },
+    };
+    // Recoger y entregar entre las 9 y las 10: dos pedidos así no caben en un camión (4 paradas de 20 min).
+    const apretado = { recogidaDesde: "09:00", recogidaHasta: "10:00", entregaDesde: "09:00", entregaHasta: "10:00" };
+    const a = (await post(nuevoPedido({ horario: apretado }))).body.pedido;
+    const conVentana = (await post(nuevoPedido({ ...cercano, horario: apretado }))).body;
+    expect(conVentana.evaluacion.candidatas.map((c) => c.motivo)).toEqual(["HORARIO"]);
+    expect(conVentana.pedido.rutaId).not.toBe(a.rutaId);
+    const sinVentana = (await post(nuevoPedido(cercano))).body;
+    expect(sinVentana.evaluacion.rutaNueva).toBe(false);
   });
 
   it("POST /pedidos/cotizacion devuelve hora sugerida, ventana y precio sin guardar nada", async () => {
     await flota();
     const r = await request(app).post("/pedidos/cotizacion").set(auth(cliente.token)).send(nuevoPedido());
     expect(r.status).toBe(200);
-    const c = r.body as { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: { inicio: string; fin: string } };
+    const c = r.body as { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: { inicio: string; fin: string }; ventanaEntrega: null };
     expect(c.rutaNueva).toBe(true);
     expect(c.precio).toBe(c.precioIndividual);
     expect(hhmm(c.horaRecogida)).toBe("09:00");
-    expect([hhmm(c.ventana.inicio), hhmm(c.ventana.fin)]).toEqual(["07:30", "10:30"]);
+    expect([hhmm(c.ventana.inicio), hhmm(c.ventana.fin)]).toEqual(["09:00", "17:00"]);
+    expect(c.ventanaEntrega).toBeNull();
     expect(await prisma.pedido.count()).toBe(0);
     expect(await prisma.ruta.count()).toBe(0);
   });

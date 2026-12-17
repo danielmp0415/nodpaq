@@ -216,8 +216,10 @@ CREATE TABLE solicitud (
     distancia_compartida_km_solicitud   DECIMAL(10,2) NULL,
     precio_cotizado_solicitud           DECIMAL(12,2) NULL,   -- congelado al asignar la ruta (RF-04.2)
     precio_individual_solicitud         DECIMAL(12,2) NULL,   -- nuevo: costo de enviarlo solo, para el ahorro
-    ventana_inicio_solicitud            TIMESTAMP     NULL,   -- ventana garantizada de recogida (hora elegida ± VENTANA_HORAS)
+    ventana_inicio_solicitud            TIMESTAMP     NULL,   -- ventana de recogida (lo que el cliente deja vacío: 9:00–17:00)
     ventana_fin_solicitud               TIMESTAMP     NULL,
+    entrega_inicio_solicitud            TIMESTAMP     NULL,   -- ventana de entrega; NULL = sin restricción (solo el fin de la jornada)
+    entrega_fin_solicitud               TIMESTAMP     NULL,
     destinatario_nombre_solicitud       VARCHAR(100)  NULL,   -- quién recibe (obligatorio desde la app; NULL en pedidos viejos)
     destinatario_telefono_solicitud     VARCHAR(20)   NULL,
     destinatario_correo_solicitud       VARCHAR(120)  NULL,
