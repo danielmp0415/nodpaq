@@ -46,6 +46,7 @@ export const rutas: RouteObject[] = [
             { path: "/empresa", ...pagina(() => import("./paginas/empresa/PanelEmpresa"), "PanelEmpresa") },
             { path: "/empresa/pedidos", ...pagina(() => import("./paginas/empresa/Pedidos"), "Pedidos") },
             { path: "/empresa/perfil", element: <Perfil /> },
+            { path: "/empresa/facturacion", ...pagina(() => import("./paginas/empresa/Facturacion"), "Facturacion") },
             { path: "/empresa/pedidos/nuevo", ...pagina(() => import("./paginas/empresa/NuevoPedido"), "NuevoPedido") },
             { path: "/empresa/pedidos/:id/evaluacion", ...pagina(() => import("./paginas/empresa/EvaluacionRutas"), "EvaluacionRutas") },
             { path: "/empresa/pedidos/:id/editar", ...pagina(() => import("./paginas/empresa/EditarPedido"), "EditarPedido") },

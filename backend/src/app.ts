@@ -1,4 +1,4 @@
-import express, { type Express, type RequestHandler } from "express";
+import express, { type Express, type RequestHandler, type Router } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import { config } from "./config.js";
@@ -7,6 +7,7 @@ import { authRouter } from "./core/auth/auth.routes.js";
 import { perfilRouter } from "./core/perfil/perfil.routes.js";
 import { tarjetasRouter } from "./pagos/tarjetas.routes.js";
 import { cobrosRouter } from "./pagos/cobros.routes.js";
+import { facturasRouter } from "./pagos/facturas.routes.js";
 import { liquidacionesRouter } from "./pagos/liquidaciones.routes.js";
 import { sucursalesRouter } from "./core/sucursales/sucursales.routes.js";
 import { camionesRouter } from "./core/camiones/camiones.routes.js";
@@ -50,31 +51,36 @@ function base(app: Express): void {
   app.use(express.json({ reviver: rechazarNulos })); // 100 KB: la foto de entrega va aparte, como archivo (multer en su ruta)
 }
 
+const ROUTERS: [string, Router][] = [
+  ["/auth", authRouter],
+  ["/perfil", perfilRouter],
+  ["/tarjetas", tarjetasRouter],
+  ["/liquidaciones", liquidacionesRouter],
+  ["/cobros", cobrosRouter],
+  ["/facturas", facturasRouter],
+  ["/sucursales", sucursalesRouter],
+  ["/camiones", camionesRouter],
+  ["/conductores", conductoresRouter],
+  ["/operadores", operadoresRouter],
+  ["/pedidos", pedidosRouter],
+  ["/panel", panelRouter],
+  ["/publico", publicoRouter],
+  ["/rutas", rutasRouter],
+  ["/incidencias", incidenciasRouter],
+  ["/calificaciones", calificacionesRouter],
+  ["/reclamos", reclamosRouter],
+  ["/tipos-incidencia", tiposIncidenciaRouter],
+  ["/admin/transportistas", transportistasAdminRouter],
+  ["/admin/empresas", empresasAdminRouter],
+];
+
 export function createApp(): Express {
   const app = express();
   base(app);
 
   app.get("/health", salud);
 
-  app.use("/auth", authRouter);
-  app.use("/perfil", perfilRouter);
-  app.use("/tarjetas", tarjetasRouter);
-  app.use("/liquidaciones", liquidacionesRouter);
-  app.use("/cobros", cobrosRouter);
-  app.use("/sucursales", sucursalesRouter);
-  app.use("/camiones", camionesRouter);
-  app.use("/conductores", conductoresRouter);
-  app.use("/operadores", operadoresRouter);
-  app.use("/pedidos", pedidosRouter);
-  app.use("/panel", panelRouter);
-  app.use("/publico", publicoRouter);
-  app.use("/rutas", rutasRouter);
-  app.use("/incidencias", incidenciasRouter);
-  app.use("/calificaciones", calificacionesRouter);
-  app.use("/reclamos", reclamosRouter);
-  app.use("/tipos-incidencia", tiposIncidenciaRouter);
-  app.use("/admin/transportistas", transportistasAdminRouter);
-  app.use("/admin/empresas", empresasAdminRouter);
+  for (const [ruta, router] of ROUTERS) app.use(ruta, router);
   if (process.env.NODE_ENV !== "production") app.use("/admin", adminRouter);
 
   app.use((_req, res) => {
