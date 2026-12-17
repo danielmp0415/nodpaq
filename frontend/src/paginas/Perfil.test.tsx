@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PerfilDTO, Rol } from "../api/tipos";
@@ -289,5 +289,37 @@ describe("Perfil: actividad de la cuenta y sesiones (Tarea 8)", () => {
     montar("CLIENTE", {});
     expect(await screen.findByText("No se pudo cargar la actividad.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cerrar las demás sesiones" })).toBeTruthy();
+  });
+});
+
+describe("Perfil: logo de la empresa (Tarea 11)", () => {
+  const conLogo = { ...empresa, logo: true };
+  const archivo = (bytes: number, tipo = "image/png") => new File([new Uint8Array(bytes)], "logo.png", { type: tipo });
+  const crear = vi.fn(() => "blob:logo");
+  beforeEach(() => vi.stubGlobal("URL", class extends URL { static createObjectURL = crear; static revokeObjectURL = vi.fn(); }));
+
+  it("el AC sube un logo (va como archivo) y lo ve; uno de más de 1 MB no se envía", async () => {
+    const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: empresa }, { "PUT /perfil/logo": { status: 204 }, "GET /perfil/logo": { cuerpo: "png" } });
+    const campo = await screen.findByLabelText("Subir logo");
+    await userEvent.upload(campo, archivo(2 * 1024 * 1024));
+    expect(await screen.findByText("El logo debe ser JPG o PNG de hasta 1 MB")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "PUT")).toBe(false);
+    await userEvent.upload(campo, archivo(500));
+    await waitFor(() => expect(fetchMock.mock.calls.find(([url, init]) => url.endsWith("/perfil/logo") && init?.method === "PUT")?.[1]?.body).toBeInstanceOf(FormData));
+    expect(await screen.findByText("Logo actualizado")).toBeTruthy();
+  });
+
+  it("con logo lo muestra y se puede quitar", async () => {
+    const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: conLogo }, { "GET /perfil/logo": { cuerpo: "png" }, "DELETE /perfil/logo": { status: 204 } });
+    expect(await screen.findByRole("img", { name: "Logo de Distribuidora Ozama, SRL" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Quitar logo" }));
+    expect(await screen.findByText("Logo quitado")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url, init]) => url.endsWith("/perfil/logo") && init?.method === "DELETE")).toBe(true);
+  });
+
+  it("el usuario de sucursal no puede cambiarlo", async () => {
+    montar("CLIENTE", { organizacion: conLogo });
+    await screen.findByRole("heading", { name: "Perfil" });
+    expect(screen.queryByLabelText("Subir logo")).toBeNull();
   });
 });

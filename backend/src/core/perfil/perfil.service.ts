@@ -18,6 +18,7 @@ type Organizacion = {
   direccion?: string | null;
   estado: string;
   cuentaBancaria?: CuentaBancariaDTO | null;
+  logo?: boolean; // la empresa subió un logo (se pide en GET /perfil/logo)
 };
 export type CuentaBancariaDTO = { banco: string; tipo: string; titular: string; ultimos4: string };
 export type CuentaBancaria = { banco: string; tipo: string; numero: string; titular: string; password: string };
@@ -42,7 +43,7 @@ type FilaUsuario = { id: number; nombre: string; correo: string; telefono: strin
 const base = (u: UsuarioSesion, f: FilaUsuario) => ({
   id: f.id, nombre: f.nombre, email: f.correo, telefono: f.telefono, rol: u.rol, dosPasosActivo: f.dosPasos,
 });
-const orgEmpresa = (e: Empresa): Organizacion => ({ tipo: "EMPRESA", id: e.id, nombre: e.nombre, rnc: e.rnc, contacto: e.contacto, correo: e.correo, estado: e.estado });
+const orgEmpresa = (e: Empresa): Organizacion => ({ tipo: "EMPRESA", id: e.id, nombre: e.nombre, rnc: e.rnc, contacto: e.contacto, correo: e.correo, estado: e.estado, logo: e.logo !== null });
 // El número completo no sale del backend: solo los últimos 4 para reconocer la cuenta.
 const cuentaDe = ({ banco, tipoCuenta, titularCuenta, cuentaBancaria }: Transportista): CuentaBancariaDTO | null =>
   banco && tipoCuenta && titularCuenta && cuentaBancaria ? { banco, tipo: tipoCuenta, titular: titularCuenta, ultimos4: cuentaBancaria.slice(-4) } : null;

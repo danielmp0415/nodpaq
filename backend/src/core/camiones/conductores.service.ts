@@ -1,6 +1,7 @@
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
-import { crearInvitado, type Persona } from "../auth/invitacion.js";
+import { crearInvitado, yaInvitado, type Persona } from "../auth/invitacion.js";
+import { reenviarInvitacion } from "../auth/recuperacion.service.js";
 import { EstadoRuta, EstadoUsuario } from "../estados.js";
 
 export type ConductorRuta = { nombre: string; telefono: string | null };
@@ -36,12 +37,24 @@ export async function crearConductor(transportistaId: number, d: NuevoConductor)
   });
 }
 
+async function usuarioDelConductor({ transportistaId, id }: Alcance) {
+  const c = await prisma.conductor.findFirst({ where: { id, transportistaId }, select: { usuario: { select: { id: true, estado: true } } } });
+  if (!c) throw new AppError(404, "Conductor no encontrado");
+  if (!c.usuario) throw new AppError(409, "Este conductor no tiene usuario");
+  return { usuario: c.usuario };
+}
+
+/** Reenvía la invitación del usuario del conductor (solo de este transportista). */
+export async function reinvitarConductor(alcance: Alcance): Promise<void> {
+  const { usuario } = await usuarioDelConductor(alcance);
+  await reenviarInvitacion({ tabla: "transportista", id: usuario.id });
+}
+
 const PENDIENTES = [EstadoRuta.ABIERTA, EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
 
 export async function activarConductor({ transportistaId, id }: Alcance, activo: boolean): Promise<void> {
-  const c = await prisma.conductor.findFirst({ where: { id, transportistaId }, select: { usuario: { select: { id: true } } } });
-  if (!c) throw new AppError(404, "Conductor no encontrado");
-  if (!c.usuario) throw new AppError(409, "Este conductor no tiene usuario");
+  const c = await usuarioDelConductor({ transportistaId, id });
+  if (activo && c.usuario.estado === EstadoUsuario.INVITADO) throw yaInvitado();
   if (!activo && (await prisma.ruta.count({ where: { conductorId: id, estado: { in: PENDIENTES } } })) > 0) {
     throw new AppError(409, "Tiene rutas sin completar; reasígnalas antes de desactivarlo");
   }

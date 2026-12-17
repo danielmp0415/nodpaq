@@ -1,4 +1,6 @@
 import { Router } from "express";
+import multer from "multer";
+import { MAX_BYTES_FOTO } from "../../lib/archivos.js";
 import { z } from "zod";
 import { texto, digitos } from "../../http/validacion.js";
 import { cambiarDosPasos } from "../auth/dos-pasos.service.js";
@@ -7,6 +9,7 @@ import { requireAuth } from "../../http/autenticacion.js";
 import { ponerCookie } from "../../http/cookies.js";
 import { AppError } from "../../http/errores.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
+import { logoDe, quitarLogo, subirLogo } from "./logo.js";
 import { actualizarPerfil, cambiarPassword, cerrarOtrasSesiones, guardarCuentaBancaria, obtenerPerfil } from "./perfil.service.js";
 
 export const perfilRouter = Router();
@@ -76,4 +79,26 @@ perfilRouter.put("/cuenta-bancaria", requireAuth("ADMIN_TRANSPORTISTA"), async (
   const perfil = await guardarCuentaBancaria(req.usuario, cuentaBancaria.parse(req.body));
   registrarEvento("cuenta_bancaria_cambiada", { cuenta: cuentaDe(req.usuario) });
   res.json(perfil);
+});
+
+// El tope de multer es el de las fotos (su error habla de 10 MB); el de 1 MB lo pone subirLogo, con su propio mensaje.
+const subidaLogo = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES_FOTO, files: 1, fields: 0 } }).single("logo");
+const empresaDe = (u: { clienteId: number | null }) => u.clienteId ?? -1;
+
+perfilRouter.put("/logo", requireAuth("ADMIN_CLIENTE"), subidaLogo, async (req, res) => {
+  await subirLogo(empresaDe(req.usuario), req.file?.buffer);
+  registrarEvento("logo_cambiado", { cuenta: cuentaDe(req.usuario) });
+  res.status(204).end();
+});
+
+perfilRouter.delete("/logo", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
+  await quitarLogo(empresaDe(req.usuario));
+  res.status(204).end();
+});
+
+perfilRouter.get("/logo", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res, next) => {
+  const { ruta, tipo } = await logoDe(empresaDe(req.usuario));
+  res.sendFile(ruta, { headers: { "Content-Type": tipo, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" } }, (e?: Error & { status?: number }) => {
+    if (e) next(e.status === 404 ? new AppError(404, "La empresa no tiene logo") : e);
+  });
 });

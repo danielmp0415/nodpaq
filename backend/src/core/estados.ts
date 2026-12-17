@@ -47,10 +47,12 @@ export const EstadoFactura = {
   ANULADA: "ANULADA",
 } as const;
 
-export const EstadoSucursal = { ACTIVA: "ACTIVA" } as const;
+/** INACTIVA: no se asigna a usuarios; solo sin usuarios activos o invitados ni pedidos en curso, y nunca la principal. */
+export const EstadoSucursal = { ACTIVA: "ACTIVA", INACTIVA: "INACTIVA" } as const;
 
 // BLOQUEADO: lo puso la plataforma y solo ella lo quita (el admin de la empresa no puede reactivarlo).
-export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO", BLOQUEADO: "BLOQUEADO" } as const;
+/** INVITADO: lo creó su administrador y aún no elige su contraseña (no entra hasta usar el enlace). */
+export const EstadoUsuario = { ACTIVO: "ACTIVO", INACTIVO: "INACTIVO", BLOQUEADO: "BLOQUEADO", INVITADO: "INVITADO" } as const;
 /** Empresa cliente. Suspendida, sus usuarios no entran (cuentan como INACTIVO) pero conservan su estado propio. */
 export const EstadoEmpresa = { ACTIVO: "ACTIVO", SUSPENDIDA: "SUSPENDIDA" } as const;
 export type EstadoEmpresa = (typeof EstadoEmpresa)[keyof typeof EstadoEmpresa];

@@ -32,3 +32,4 @@
 .actividad { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
 .actividad li { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); justify-content: space-between; padding: var(--space-8) 0; border-bottom: 1px solid var(--color-neutral-100); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
 .actividad li:last-child { border-bottom: 0; }
+.logo { max-width: 160px; max-height: 80px; object-fit: contain; align-self: flex-start; }

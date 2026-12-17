@@ -35,7 +35,7 @@ describe("operadores de la empresa", () => {
     const norte = await crearSucursal(app, e.token, "Norte");
     const r = await request(app).post("/operadores").set(auth(e.token)).send(operador(norte.id));
     expect(r.status).toBe(201);
-    expect(r.body).toMatchObject({ nombre: "Ana Operadora", email: "ana@ozama.do", activo: true, sucursal: { id: norte.id, nombre: "Norte" } });
+    expect(r.body).toMatchObject({ nombre: "Ana Operadora", email: "ana@ozama.do", activo: false, estado: "INVITADO", sucursal: { id: norte.id, nombre: "Norte" } });
     expect(vi.mocked(enviarCorreo).mock.lastCall![0]).toMatchObject({ para: "ana@ozama.do", asunto: expect.stringContaining("invitaron") as string });
     expect((await login("ana@ozama.do", "secreta123")).status).toBe(401);
     const sesion = await aceptarInvitacion("ana@ozama.do");
@@ -106,7 +106,7 @@ describe("conductores del transportista", () => {
     const fila = await prisma.conductor.findUniqueOrThrow({ where: { id: (r.body as { id: number }).id } });
     expect(fila).toMatchObject({ transportistaId: t.transportistaId, cedula: "00112345678", nombre: "Luis Chofer" });
     const lista = (await request(app).get("/conductores").set(auth(t.token))).body as { usuario: unknown }[];
-    expect(lista[0].usuario).toMatchObject({ email: "luis@carga.do", activo: true });
+    expect(lista[0].usuario).toMatchObject({ email: "luis@carga.do", activo: false, estado: "INVITADO" }); // hasta aceptar la invitación
     expect((await aceptarInvitacion("luis@carga.do")).rol).toBe("CONDUCTOR");
   });
 
@@ -156,5 +156,58 @@ describe("conductores del transportista", () => {
     expect((await activo(t.token, id, false)).status).toBe(404);
     const sinUsuario = await prisma.conductor.create({ data: { transportistaId: t.transportistaId, nombre: "Viejo", cedula: "00300000000", licencia: "L" } });
     expect((await activo(t.token, sinUsuario.id, false)).status).toBe(409);
+  });
+});
+
+describe("invitación pendiente (INVITADO)", () => {
+  const invitar = async () => {
+    const e = await crearEmpresa(app);
+    const norte = await crearSucursal(app, e.token, "Norte");
+    const r = await request(app).post("/operadores").set(auth(e.token)).send({ nombre: "Inés", email: "ines@ozama.do", sucursalId: norte.id });
+    return { e, id: (r.body as { id: number }).id, body: r.body as Record<string, unknown> };
+  };
+  const reenviar = (token: string, id: number) => request(app).post(`/operadores/${id}/invitacion`).set(auth(token));
+
+  it("queda INVITADO y no entra; con el enlace pasa a ACTIVO y entra", async () => {
+    const { body } = await invitar();
+    expect(body).toMatchObject({ estado: "INVITADO", activo: false });
+    await prisma.usuarioCliente.update({ where: { correo: "ines@ozama.do" }, data: { clave: (await prisma.usuarioCliente.findFirstOrThrow({ where: { correo: { not: "ines@ozama.do" } } })).clave } });
+    expect((await login("ines@ozama.do", "secreta123")).status).toBe(401);
+    await aceptarInvitacion("ines@ozama.do");
+    expect((await prisma.usuarioCliente.findUniqueOrThrow({ where: { correo: "ines@ozama.do" } })).estado).toBe("ACTIVO");
+  });
+
+  it("«¿Olvidaste tu contraseña?» con el correo de un invitado manda una invitación nueva y anula la anterior", async () => {
+    await invitar();
+    const vieja = tokenEnviado();
+    expect((await request(app).post("/auth/recuperar").send({ email: "ines@ozama.do" })).status).toBe(204);
+    await vi.waitFor(() => expect(vi.mocked(enviarCorreo)).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(enviarCorreo).mock.lastCall![0].asunto).toContain("invitaron");
+    expect((await request(app).post("/auth/restablecer").send({ token: vieja, password: "nueva12345" })).status).toBe(400);
+    await aceptarInvitacion("ines@ozama.do");
+  });
+
+  it("reenviar: 204 a un invitado (anula el enlace anterior), 409 a uno activo, 404 de otra empresa; activarlo a mano da 409", async () => {
+    const { e, id } = await invitar();
+    const vieja = tokenEnviado();
+    expect((await reenviar(e.token, id)).status).toBe(204);
+    expect((await request(app).post("/auth/restablecer").send({ token: vieja, password: "nueva12345" })).status).toBe(400);
+    expect((await request(app).patch(`/operadores/${id}`).set(auth(e.token)).send({ activo: true })).status).toBe(409);
+    const otra = await crearEmpresa(app);
+    expect((await reenviar(otra.token, id)).status).toBe(404);
+    await aceptarInvitacion("ines@ozama.do");
+    const r = await reenviar(e.token, id);
+    expect(r.status).toBe(409);
+    expect(r.body).toEqual({ error: "Este usuario ya aceptó la invitación" });
+  });
+
+  it("el conductor invitado también: reenviar y, hasta aceptar, no recibe rutas", async () => {
+    const t = await crearTransportista(app);
+    const c = await request(app).post("/conductores").set(auth(t.token)).send({ nombre: "Pedro", email: "pedro@cibao.do", cedula: "00112345678", licencia: "L-1" });
+    const id = (c.body as { id: number }).id;
+    const lista = (await request(app).get("/conductores").set(auth(t.token))).body as { id: number; usuario: { estado: string } }[];
+    expect(lista.find((x) => x.id === id)?.usuario.estado).toBe("INVITADO");
+    expect((await request(app).post(`/conductores/${id}/invitacion`).set(auth(t.token))).status).toBe(204);
+    expect((await request(app).patch(`/conductores/${id}`).set(auth(t.token)).send({ activo: true })).status).toBe(409);
   });
 });

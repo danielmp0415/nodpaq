@@ -2,6 +2,7 @@ import type { FacturaDTO } from "../../api/tipos";
 import logo from "../../assets/logo.svg";
 import { codigoPedido, codigoRuta, decimal1, fechaLarga, hora, kg, km, m3, moneda, porcentaje2 } from "../../lib/formato";
 import { trayecto } from "../../lib/texto";
+import { LogoEmpresa } from "../../componentes/LogoEmpresa";
 import estilos from "./Factura.module.css";
 
 // Documento de la factura (09c), con la forma de una factura comercial: emisor, cliente, líneas y totales.
@@ -38,6 +39,7 @@ function Partes({ f }: { f: FacturaDTO }) {
     <section className={estilos.partes}>
       <div className={estilos.cliente}>
         <p className={estilos.rotulo}>FACTURAR A</p>
+        <LogoEmpresa nombre={f.empresa.nombre} className={estilos.logoCliente} />
         <strong>{f.empresa.nombre}</strong>
         <span>{`RNC ${f.empresa.rnc}`}</span>
         {f.ncf && <span>{`NCF ${f.ncf}`}</span>}

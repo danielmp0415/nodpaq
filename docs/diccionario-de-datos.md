@@ -45,6 +45,7 @@ Empresa que envía carga (generadora de carga). Es la unidad de aislamiento de d
 | `nombre_contacto_cliente` | VARCHAR(100) | Sí |  |  | Nombre de contacto |
 | `correo_cliente` | VARCHAR(120) | Sí |  |  | Correo electrónico |
 | `estado_cliente` | VARCHAR(20) | No | 'ACTIVO' |  | ACTIVO o SUSPENDIDA. Suspendida, sus usuarios no pueden entrar, pero cada uno conserva su estado propio |
+| `logo_cliente` | VARCHAR(60) | Sí |  |  | Archivo del logo (JPG o PNG ≤ 1 MB) en la carpeta de subidas; sale en el menú y en los recibos |
 | `fecha_registro_cliente` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de registro |
 
 ### `sucursal`
@@ -62,7 +63,8 @@ Punto de recogida de una empresa. Una empresa tiene una sucursal principal y pue
 | `latitud_sucursal` | DECIMAL(9,6) | Sí |  |  | Latitud |
 | `longitud_sucursal` | DECIMAL(9,6) | Sí |  |  | Longitud |
 | `es_principal_sucursal` | BOOLEAN | No | false |  | Indica si es la sucursal principal de la empresa |
-| `estado_sucursal` | VARCHAR(20) | No |  |  | ACTIVA |
+| `estado_sucursal` | VARCHAR(20) | No |  |  | ACTIVA o INACTIVA. Se desactiva si no es la principal, no tiene usuarios ACTIVO o INVITADO y sus usuarios no tienen pedidos en curso; inactiva no se asigna a usuarios |
+| `id_encargado_sucursal` | INT | Sí |  | FK → usuario_cliente | Usuario ACTIVO de la sucursal; su teléfono es el contacto de recogida que ve el conductor. Se quita si se desactiva o cambia de sucursal |
 | `fecha_creacion_sucursal` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de creación |
 
 ## Transportistas, conductores y vehículos
@@ -135,7 +137,7 @@ Cuenta de una persona de una empresa: administrador de la empresa u operador de 
 | `telefono_cliente` | VARCHAR(15) | Sí |  |  | Teléfono |
 | `usuario_cliente` | VARCHAR(50) | No |  | UQ | Usuario |
 | `clave_cliente` | VARCHAR(255) | No |  |  | Hash bcrypt de la contraseña |
-| `estado_usuario_cliente` | VARCHAR(20) | No |  |  | ACTIVO, INACTIVO (lo desactivó su empresa) o BLOQUEADO (lo bloqueó la plataforma; solo ella lo quita) |
+| `estado_usuario_cliente` | VARCHAR(20) | No |  |  | ACTIVO, INVITADO (creado por su administrador; entra al elegir su contraseña con el enlace), INACTIVO (lo desactivó su empresa) o BLOQUEADO (lo bloqueó la plataforma; solo ella lo quita) |
 | `dos_pasos_activo_usuario_cliente` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
 | `version_sesion_usuario_cliente` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
 | `notificaciones_leidas_hasta` | TIMESTAMP | Sí |  |  | Hasta cuándo leyó la campana; no leídas = las enviadas después (NULL: todas sin leer) |
@@ -154,7 +156,7 @@ Cuenta del lado transportista: su administrador o un conductor (vinculado a `con
 | `telefono_transportista` | VARCHAR(15) | Sí |  |  | Teléfono |
 | `usuario_transportista` | VARCHAR(50) | No |  | UQ | Usuario |
 | `clave_transportista` | VARCHAR(255) | No |  |  | Hash bcrypt de la contraseña |
-| `estado_usuario_transportista` | VARCHAR(20) | No |  |  | ACTIVO o INACTIVO |
+| `estado_usuario_transportista` | VARCHAR(20) | No |  |  | ACTIVO, INVITADO (conductor que aún no elige su contraseña) o INACTIVO |
 | `dos_pasos_activo_usuario_transportista` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
 | `version_sesion_usuario_transportista` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
 | `id_conductor_transportista` | INTEGER | Sí |  | FK → conductor, UQ | Conductor vinculado; nulo para el administrador del transportista (relación 1 : 0..1) |

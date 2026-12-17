@@ -6,7 +6,7 @@ import { enviarCorreo } from "../../lib/correo.js";
 import { buscarPorEmail, COSTO_BCRYPT } from "./auth.service.js";
 import { prisma } from "../../db.js";
 import { buscarVigentePorHash, columna, guardarCodigo, invalidar, refDeFila } from "./codigos.js";
-import { actualizarUsuario, revocarSesiones, type UsuarioRef } from "./usuarios.js";
+import { aceptarInvitacion, actualizarUsuario, revocarSesiones, type UsuarioRef } from "./usuarios.js";
 import { EstadoUsuario } from "../estados.js";
 import { cuentaDe, registrarError, registrarEvento } from "../../lib/registro.js";
 
@@ -34,6 +34,8 @@ function enviarSinEsperar(correo: Parameters<typeof enviarCorreo>[0]): void {
 // Responde igual exista o no el correo (no revela cuentas).
 export async function recuperarClave(email: string, ahora = new Date()): Promise<void> {
   const u = await buscarPorEmail(email);
+  // Un invitado que perdió el correo recibe la invitación de nuevo (la anterior queda anulada).
+  if (u?.estado === EstadoUsuario.INVITADO) return reenviarInvitacion({ tabla: u.sesion.tabla, id: u.sesion.id });
   if (!u || u.estado !== EstadoUsuario.ACTIVO) return;
   const enlace = await enlaceClave({ ref: { tabla: u.sesion.tabla, id: u.sesion.id }, correo: email, vigenciaMs: VIGENCIA_MS, ahora });
   // Sin await: el tiempo de respuesta no debe delatar si el correo existe (el envío por SMTP es lento).
@@ -61,9 +63,30 @@ export async function restablecerClave(d: { token: string; password: string }, a
     const { count } = await tx.codigo.updateMany({ where: { id: fila.id, fechaUso: null, fechaExpiracion: { gt: ahora } }, data: { fechaUso: ahora } });
     if (count !== 1) throw new AppError(400, "Token inválido o vencido");
     await actualizarUsuario(ref, { clave }, tx);
+    await aceptarInvitacion(ref, tx);
     await revocarSesiones(ref, tx);
     await tx.codigo.updateMany({ where: { ...columna(ref), fechaUso: null }, data: { fechaUso: ahora } });
   });
   registrarEvento("clave_restablecida", { cuenta: cuentaDe(ref) });
   return ref;
+}
+
+type Invitado = { correo: string; estado: string; organizacion: string };
+
+// Correo, estado y nombre de la organización (el de la invitación) de un usuario de cliente o de transportista.
+async function datosInvitado({ tabla, id }: UsuarioRef): Promise<Invitado | null> {
+  if (tabla === "cliente") {
+    const u = await prisma.usuarioCliente.findUnique({ where: { id }, select: { correo: true, estado: true, empresa: { select: { nombre: true, nombreComercial: true } } } });
+    return u && { correo: u.correo, estado: u.estado, organizacion: u.empresa.nombreComercial ?? u.empresa.nombre };
+  }
+  const u = await prisma.usuarioTransportista.findUnique({ where: { id }, select: { correo: true, estado: true, transportista: { select: { nombre: true } } } });
+  return u && { correo: u.correo, estado: u.estado, organizacion: u.transportista.nombre };
+}
+
+/** Manda una invitación nueva (anula la anterior). 409 si ya la aceptó. El alcance (empresa o transportista) lo comprueba quien llama. */
+export async function reenviarInvitacion(ref: UsuarioRef): Promise<void> {
+  const u = await datosInvitado(ref);
+  if (!u) throw new AppError(404, "Usuario no encontrado");
+  if (u.estado !== EstadoUsuario.INVITADO) throw new AppError(409, "Este usuario ya aceptó la invitación");
+  await invitarUsuario(ref, { correo: u.correo, organizacion: u.organizacion });
 }

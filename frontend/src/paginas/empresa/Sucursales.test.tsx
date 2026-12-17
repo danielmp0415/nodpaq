@@ -22,13 +22,13 @@ async function llenar(nombre: string) {
 }
 
 describe("Sucursales (CA3)", () => {
-  it("lista las sucursales con su dirección, usuarios y pedidos del mes, sin Encargado ni Estado", async () => {
+  it("lista las sucursales con su dirección, encargado, usuarios, pedidos del mes y estado", async () => {
     montar();
     expect(await screen.findByText("Recoge en Calle del Sol 5, Santiago")).toBeTruthy();
     expect(filas()).toHaveLength(2);
     expect(within(filas()[0]).getByText("Principal · principal")).toBeTruthy();
-    expect(screen.queryByRole("columnheader", { name: "Encargado" })).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: "Estado" })).toBeNull();
+    expect(screen.getByRole("columnheader", { name: "Encargado" })).toBeTruthy();
+    expect(within(filas()[0]).getByText("ACTIVA")).toBeTruthy();
     expect(screen.getByText(/solo ve los pedidos de esa sucursal/)).toBeTruthy();
   });
 
@@ -76,3 +76,38 @@ function montarDeNuevo(fetchMock: ReturnType<typeof montar>["fetchMock"]) {
   fetchMock.mockImplementation((url: string, init?: RequestInit) =>
     init?.method === "POST" ? Promise.resolve(new Response(JSON.stringify(nueva), { status: 201 })) : original(url, init));
 }
+
+
+describe("Sucursales: encargado y estado (Tarea 10)", () => {
+  const marta = { id: 4, nombre: "Marta Encargada", email: "marta@ozama.do", telefono: "809-555-0101", activo: true, estado: "ACTIVO", sucursal: { id: 2, nombre: "Santiago" } };
+  const conEncargado = { ...sucursalesFalsas[1], encargado: { id: 4, nombre: "Marta Encargada", telefono: "809-555-0101" } };
+
+  it("elige el encargado entre los usuarios activos de la sucursal", async () => {
+    const { fetchMock } = montar({ "GET /operadores": { cuerpo: [marta] }, "PATCH /sucursales/2": { cuerpo: conEncargado } });
+    await screen.findByText("Recoge en Calle del Sol 5, Santiago");
+    await userEvent.click(within(filas()[1]).getByRole("button", { name: "Editar" }));
+    const modal = screen.getByRole("dialog");
+    await userEvent.selectOptions(await within(modal).findByLabelText("Encargado"), "Marta Encargada");
+    await userEvent.click(within(modal).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(cuerpos(fetchMock, "/sucursales/2")).toEqual([expect.objectContaining({ encargadoId: 4 })]));
+    expect(await within(filas()[1]).findByText("Marta Encargada")).toBeTruthy();
+  });
+
+  it("desactivar pide confirmación; un 409 muestra lo que falta; la principal no tiene el botón", async () => {
+    montar({ "PATCH /sucursales/2/estado": { status: 409, cuerpo: { error: "Tiene 1 pedido en curso" } } });
+    await screen.findByText("Recoge en Calle del Sol 5, Santiago");
+    expect(within(filas()[0]).queryByRole("button", { name: "Desactivar" })).toBeNull();
+    await userEvent.click(within(filas()[1]).getByRole("button", { name: "Desactivar" }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Desactivar" }));
+    expect(await screen.findByText("Tiene 1 pedido en curso")).toBeTruthy();
+  });
+
+  it("desactivada muestra INACTIVA y se puede activar", async () => {
+    const inactiva = { ...sucursalesFalsas[1], estado: "INACTIVA" };
+    montar({ "GET /sucursales": { cuerpo: [sucursalesFalsas[0], inactiva] }, "PATCH /sucursales/2/estado": { cuerpo: { ...inactiva, estado: "ACTIVA" } } });
+    await screen.findByText("Recoge en Calle del Sol 5, Santiago");
+    expect(within(filas()[1]).getByText("INACTIVA")).toBeTruthy();
+    await userEvent.click(within(filas()[1]).getByRole("button", { name: "Activar" }));
+    expect(await within(filas()[1]).findByText("ACTIVA")).toBeTruthy();
+  });
+});

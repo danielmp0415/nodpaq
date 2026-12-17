@@ -169,3 +169,16 @@ describe("Conductores (RF-01.2)", () => {
     expect(await screen.findByText(/Tiene rutas sin completar/)).toBeTruthy();
   });
 });
+
+describe("Conductores: invitación pendiente (Tarea 9)", () => {
+  it("muestra INVITACIÓN ENVIADA y permite reenviarla; no se le asigna ruta", async () => {
+    const invitado = conductor({ id: 5, nombre: "Pedro Invitado", usuario: { email: "pedro@cibao.do", telefono: null, activo: false, estado: "INVITADO" } });
+    const { fetchMock } = montar({ "GET /conductores": { cuerpo: [invitado] }, "POST /conductores/5/invitacion": { status: 204 } });
+    const f = within(await fila("Pedro Invitado"));
+    expect(f.getByText("INVITACIÓN ENVIADA")).toBeTruthy();
+    expect(f.queryByRole("button", { name: /Asignar ruta|Activar/ })).toBeNull();
+    await userEvent.click(f.getByRole("button", { name: "Reenviar invitación" }));
+    expect(await screen.findByText("Invitación reenviada a pedro@cibao.do")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url, init]) => url.endsWith("/conductores/5/invitacion") && init?.method === "POST")).toBe(true);
+  });
+});

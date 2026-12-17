@@ -2,6 +2,7 @@ import request from "supertest";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
+import { contactosDePedidos } from "../src/core/pedidos/pedidos.consultas.js";
 import { auth, crearEmpresa, crearSucursal, crearUsuario } from "./helpers.js";
 
 const app = createApp();
@@ -53,5 +54,56 @@ describe("sucursales", () => {
     await prisma.pedido.create({ data: pedido });
     await prisma.pedido.create({ data: { ...pedido, creadoEn: new Date(2020, 0, 5) } });
     expect((await lista(token))[0]).toMatchObject({ esPrincipal: true, usuarios: 2, pedidosMes: 1 });
+  });
+});
+
+const pedidoMinimo = (creadoPorId: number) => ({
+  origenProvincia: "A", origenDireccion: "A", destinoProvincia: "B", destinoDireccion: "B", fechaRecogida: new Date(), fechaEntregaRequerida: new Date(),
+  pesoKg: 1, volumenM3: 1, bultos: 1, estado: "PENDIENTE", creadoPorId,
+});
+
+describe("encargado y estado de la sucursal (Tarea 10)", () => {
+  const estado = (token: string, id: number, activa: boolean) => request(app).patch(`/sucursales/${id}/estado`).set(auth(token)).send({ activa });
+  const encargar = (token: string, id: number, encargadoId: number | null) => request(app).patch(`/sucursales/${id}`).set(auth(token)).send({ encargadoId });
+
+  it("desactivar: la principal 409; con un pedido en curso 409 y dice qué falta; sin usuarios ni pedidos 200; inactiva no se asigna", async () => {
+    const e = await crearEmpresa(app);
+    const principal = (await lista(e.token)).find((s) => s.esPrincipal)!;
+    expect((await estado(e.token, principal.id, false)).body).toEqual({ error: "La sucursal principal no se puede desactivar" });
+    const norte = await crearSucursal(app, e.token, "Norte");
+    const cl = await crearUsuario("CLIENTE", { clienteId: e.clienteId, sucursalId: norte.id });
+    const { id: pedidoId } = await prisma.pedido.create({ data: { ...pedidoMinimo(cl.id), estado: "PROGRAMADO" } });
+    const r = await estado(e.token, norte.id, false);
+    expect(r.status).toBe(409);
+    expect((r.body as { error: string }).error).toBe("Tiene 1 pedido en curso y 1 usuario activo o invitado");
+    await prisma.pedido.update({ where: { id: pedidoId }, data: { estado: "ENTREGADO" } });
+    await prisma.usuarioCliente.update({ where: { id: cl.id }, data: { estado: "INACTIVO" } });
+    const ok = await estado(e.token, norte.id, false);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ estado: "INACTIVA" });
+    const asignar = await request(app).patch(`/operadores/${cl.id}`).set(auth(e.token)).send({ sucursalId: norte.id });
+    expect(asignar.status).toBe(409);
+    expect((await estado(e.token, norte.id, true)).body).toMatchObject({ estado: "ACTIVA" });
+  });
+
+  it("el encargado es un usuario ACTIVO de esa sucursal; de otra da 400; su teléfono es el contacto de recogida", async () => {
+    const e = await crearEmpresa(app);
+    const norte = await crearSucursal(app, e.token, "Norte");
+    const sur = await crearSucursal(app, e.token, "Sur");
+    const deNorte = await crearUsuario("CLIENTE", { clienteId: e.clienteId, sucursalId: norte.id });
+    const deSur = await crearUsuario("CLIENTE", { clienteId: e.clienteId, sucursalId: sur.id });
+    const mal = await encargar(e.token, norte.id, deSur.id);
+    expect(mal.status).toBe(400);
+    expect(mal.body).toEqual({ error: "El encargado debe ser un usuario activo de esta sucursal" });
+    await prisma.usuarioCliente.update({ where: { id: deNorte.id }, data: { nombre: "Marta Encargada", telefono: "809-555-0101" } });
+    const ok = await encargar(e.token, norte.id, deNorte.id);
+    expect(ok.body).toMatchObject({ encargado: { id: deNorte.id, nombre: "Marta Encargada", telefono: "809-555-0101" } });
+    const { id } = await prisma.pedido.create({ data: pedidoMinimo(deSur.id) });
+    await prisma.usuarioCliente.update({ where: { id: deSur.id }, data: { sucursalId: norte.id } });
+    expect((await contactosDePedidos([id])).get(id)?.recogida).toMatchObject({ nombre: "Marta Encargada", telefono: "809-555-0101" });
+    expect((await encargar(e.token, norte.id, null)).body).toMatchObject({ encargado: null });
+    await encargar(e.token, norte.id, deNorte.id);
+    await request(app).patch(`/operadores/${deNorte.id}`).set(auth(e.token)).send({ activo: false });
+    expect((await lista(e.token)).find((s) => s.id === norte.id)).toMatchObject({ encargado: null }); // desactivado, deja de ser encargado
   });
 });

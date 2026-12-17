@@ -121,3 +121,41 @@ describe("PATCH /perfil/password", () => {
     expect(await prisma.usuarioAdmin.count({ where: { versionSesion: 1 } })).toBe(1);
   });
 });
+
+describe("logo de la empresa (Tarea 11)", () => {
+  const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const png = (bytes: number) => Buffer.concat([PNG, Buffer.alloc(bytes)]);
+  const subir = (token: string, datos: Buffer, nombre = "logo.png") => request(app).put("/perfil/logo").set(auth(token)).attach("logo", datos, nombre);
+  const archivoDe = async (empresaId: number) => (await prisma.empresa.findUniqueOrThrow({ where: { id: empresaId } })).logo;
+
+  it("PNG de más de 1 MB o GIF → 400; subir otro borra el anterior; el CL lo ve pero no lo cambia", async () => {
+    const { existsSync } = await import("node:fs");
+    const { rutaImagen } = await import("../src/lib/archivos.js");
+    const e = await crearEmpresa(app);
+    const grande = await subir(e.token, png(1.2 * 1024 * 1024));
+    expect(grande.status).toBe(400);
+    expect(grande.body).toEqual({ error: "El logo debe ser JPG o PNG de hasta 1 MB" });
+    expect((await subir(e.token, Buffer.from("GIF89a....."), "logo.gif")).status).toBe(400);
+    expect((await subir(e.token, png(100))).status).toBe(204);
+    const primero = (await archivoDe(e.clienteId))!;
+    expect((await subir(e.token, png(200))).status).toBe(204);
+    expect(existsSync(rutaImagen(primero))).toBe(false);
+    const cl = await crearUsuario("CLIENTE", { clienteId: e.clienteId, sucursalId: e.sucursalId });
+    expect((await subir(cl.token, png(100))).status).toBe(403);
+    const visto = await request(app).get("/perfil/logo").set(auth(cl.token));
+    expect(visto.status).toBe(200);
+    expect(visto.headers["content-type"]).toBe("image/png");
+    expect((await request(app).get("/perfil").set(auth(e.token))).body).toMatchObject({ organizacion: { logo: true } });
+  });
+
+  it("quitar el logo borra el archivo; sin logo el GET da 404; otros roles no tienen logo", async () => {
+    const e = await crearEmpresa(app);
+    expect((await request(app).get("/perfil/logo").set(auth(e.token))).status).toBe(404);
+    await subir(e.token, png(100));
+    expect((await request(app).delete("/perfil/logo").set(auth(e.token))).status).toBe(204);
+    expect(await archivoDe(e.clienteId)).toBeNull();
+    expect((await request(app).get("/perfil/logo").set(auth(e.token))).status).toBe(404);
+    const t = await crearTransportista(app);
+    expect((await request(app).get("/perfil/logo").set(auth(t.token))).status).toBe(403);
+  });
+});

@@ -8,7 +8,14 @@ export function Insignia({ tono, texto }: Estado) {
   return <span className={`${estilos.insignia} ${estilos[tono]}`}>{texto}</span>;
 }
 
-export const estadoUsuario = (activo: boolean): Estado => (activo ? { tono: "exito", texto: "ACTIVO" } : { tono: "neutro", texto: "INACTIVO" });
+const INVITACION: Estado = { tono: "secundario", texto: "INVITACIÓN ENVIADA" };
+/** `estado` del backend si viene: un INVITADO aún no eligió su contraseña. */
+export const estadoUsuario = (activo: boolean, estado?: string): Estado => {
+  if (estado === "INVITADO") return INVITACION;
+  return activo ? { tono: "exito", texto: "ACTIVO" } : { tono: "neutro", texto: "INACTIVO" };
+};
+
+export const estadoSucursal = (estado: string): Estado => (estado === "INACTIVA" ? { tono: "neutro", texto: "INACTIVA" } : { tono: "exito", texto: "ACTIVA" });
 
 const PEDIDOS: Record<string, Estado> = {
   ASIGNADO: { tono: "primario", texto: "ASIGNADO A RUTA" },

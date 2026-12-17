@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Info } from "lucide-react";
-import { cambiarOperador, crearOperador, listarOperadores, type Operador } from "../../api/operadores";
+import { cambiarOperador, crearOperador, listarOperadores, reenviarInvitacion, type Operador } from "../../api/operadores";
 import { listarSucursales } from "../../api/sucursales";
 import type { Sucursal } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
@@ -63,6 +63,10 @@ function ModalOperador({ operador, sucursales, alGuardar, alCerrar }: PropsModal
   );
 }
 
+const invitado = (o: Operador) => o.estado === "INVITADO";
+// Un invitado no se activa a mano (el backend da 409): se le reenvía la invitación.
+const textoAlternar = (o: Operador) => (invitado(o) ? "Reenviar invitación" : o.activo ? "Desactivar" : "Activar");
+
 type PropsFila = { o: Operador; editar: () => void; alternar: () => void };
 
 function Fila({ o, editar, alternar }: PropsFila) {
@@ -70,11 +74,11 @@ function Fila({ o, editar, alternar }: PropsFila) {
     <tr>
       <td><strong>{o.nombre}</strong><span className={tablas.tenue}>{o.email}</span></td>
       <td>{o.sucursal?.nombre ?? "—"}</td>
-      <td><Insignia {...estadoUsuario(o.activo)} /></td>
+      <td><Insignia {...estadoUsuario(o.activo, o.estado)} /></td>
       <td className={tablas.derecha}>
         <button type="button" className={estilos.editar} onClick={editar}>Cambiar sucursal</button>
         {" · "}
-        <button type="button" className={estilos.editar} onClick={alternar}>{o.activo ? "Desactivar" : "Activar"}</button>
+        <button type="button" className={estilos.editar} onClick={alternar}>{textoAlternar(o)}</button>
       </td>
     </tr>
   );
@@ -99,7 +103,11 @@ function useAlternar(recargar: () => void) {
   const aplicar = useCambioConAviso(recargar);
   const [desactivando, setDesactivando] = useState<Operador | null>(null);
   const cambiar = (o: Operador) => aplicar(cambiarOperador(o.id, { activo: !o.activo }), o.activo ? `${o.nombre} ya no puede entrar` : `${o.nombre} puede volver a entrar`);
-  const alternar = (o: Operador) => (o.activo ? setDesactivando(o) : cambiar(o));
+  const alternar = (o: Operador) => {
+    if (invitado(o)) aplicar(reenviarInvitacion(o.id), `Invitación reenviada a ${o.email}`);
+    else if (o.activo) setDesactivando(o);
+    else cambiar(o);
+  };
   const confirmacion = desactivando && <Confirmar textos={{ titulo: "Desactivar usuario", texto: `${desactivando.nombre} no podrá entrar hasta que lo actives de nuevo. Sus pedidos se conservan.`, boton: "Desactivar" }} alConfirmar={() => cambiar(desactivando)} alCerrar={() => setDesactivando(null)} />;
   return { alternar, confirmacion };
 }

@@ -30,6 +30,13 @@ export async function actualizarUsuario({ tabla, id }: UsuarioRef, data: { clave
   else await db.usuarioAdmin.update(args);
 }
 
+/** Usar el enlace de la invitación la acepta: INVITADO pasa a ACTIVO (los demás estados no cambian). */
+export async function aceptarInvitacion({ tabla, id }: UsuarioRef, db: Cliente = prisma): Promise<void> {
+  const args = { where: { id, estado: EstadoUsuario.INVITADO }, data: { estado: EstadoUsuario.ACTIVO } };
+  if (tabla === "cliente") await db.usuarioCliente.updateMany(args);
+  else if (tabla === "transportista") await db.usuarioTransportista.updateMany(args);
+}
+
 // Estado y versión de sesión vigentes del usuario (null si no existe): una sola consulta mínima.
 export async function estadoSesion({ tabla, id }: UsuarioRef): Promise<{ estado: string; versionSesion: number } | null> {
   const args = { where: { id }, select: { estado: true, versionSesion: true } };

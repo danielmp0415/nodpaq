@@ -6,6 +6,7 @@ import { useSesion } from "../sesion/sesion";
 import { EstadoCola } from "../paginas/conductor/EstadoCola";
 import { Campana } from "./Campana";
 import { Logo } from "./Logo";
+import { LogoEmpresa } from "./LogoEmpresa";
 import estilos from "./Layout.module.css";
 
 export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[]> = {
@@ -76,8 +77,10 @@ function PieUsuario() {
   const { usuario, cerrar } = useSesion();
   if (!usuario) return null;
   const donde = [usuario.organizacion, usuario.rol === "CLIENTE" ? usuario.sucursal : null].filter(Boolean).join(" · ");
+  const cliente = usuario.rol === "CLIENTE" || usuario.rol === "ADMIN_CLIENTE";
   return (
     <div className={estilos.pie}>
+      {cliente && <LogoEmpresa nombre={usuario.organizacion ?? "la empresa"} className={estilos.logoEmpresa} />}
       <strong>{usuario.nombre}</strong>
       {donde && <span>{donde}</span>}
       <span className={estilos.rol}>{ROLES[usuario.rol]}</span>

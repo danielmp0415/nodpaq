@@ -11,6 +11,7 @@ type Organizacion = {
   correo: string | null;
   provincia?: string | null;
   direccion?: string | null;
+  logo?: boolean; // la empresa subió un logo (GET /perfil/logo)
   estado: string;
   cuentaBancaria?: CuentaBancariaDTO | null;
 };
@@ -67,6 +68,7 @@ export type Punto = { direccion: string; provincia: string; lat: number; lng: nu
 export type Sucursal = {
   id: number; nombre: string; provincia: string; municipio: string | null; direccion: string; lat: number | null; lng: number | null;
   esPrincipal: boolean; estado: string; usuarios: number; pedidosMes: number;
+  encargado?: { id: number; nombre: string; telefono: string | null } | null; // su teléfono es el contacto de recogida
 };
 
 export type NuevoPedido = {

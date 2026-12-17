@@ -1,4 +1,4 @@
-import { api } from "./cliente";
+import { api, nuloSi } from "./cliente";
 import type { PerfilDTO } from "./tipos";
 
 type CambiosOrganizacion = { contacto?: string; correo?: string; provincia?: string; direccion?: string };
@@ -26,3 +26,12 @@ export const cambiarDosPasos = (activo: boolean, password: string) =>
 export type NuevaCuenta = { banco: string; tipo: string; numero: string; titular: string; password: string };
 export const guardarCuentaBancaria = (c: NuevaCuenta) =>
   api<PerfilDTO>("/perfil/cuenta-bancaria", { metodo: "PUT", cuerpo: c, ignorar401: true });
+
+/** Logo de la empresa del usuario (AC y CL); null si no tiene. */
+export const obtenerLogo = () => nuloSi(404, api<Blob>("/perfil/logo", { blob: true }));
+export const subirLogo = (archivo: File) => {
+  const datos = new FormData();
+  datos.append("logo", archivo);
+  return api<void>("/perfil/logo", { metodo: "PUT", cuerpo: datos });
+};
+export const quitarLogo = () => api<void>("/perfil/logo", { metodo: "DELETE" });

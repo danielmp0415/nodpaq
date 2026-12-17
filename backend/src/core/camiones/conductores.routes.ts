@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { digitos, idParam, texto } from "../../http/validacion.js";
 import { invitado } from "../usuarios/validacion.js";
-import { activarConductor, crearConductor } from "./conductores.service.js";
+import { activarConductor, crearConductor, reinvitarConductor } from "./conductores.service.js";
 import { prisma } from "../../db.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { diaLocal } from "../../lib/fechas.js";
@@ -27,7 +27,7 @@ conductoresRouter.get("/", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) 
   res.json(
     filas.map(({ id, nombre, cedula, licencia, usuario, rutas: [r] }) => ({
       id, nombre, cedula, licencia,
-      usuario: usuario ? { email: usuario.correo, telefono: usuario.telefono, activo: usuario.estado === EstadoUsuario.ACTIVO } : null,
+      usuario: usuario ? { email: usuario.correo, telefono: usuario.telefono, activo: usuario.estado === EstadoUsuario.ACTIVO, estado: usuario.estado } : null,
       rutaActual: r ? { id: r.id, placa: r.camionPlaca, fechaSalida: r.fechaSalida, estadoOperativo: aEstadoOperativo(r.estado as EstadoRuta) } : null,
       calificacion: promedios.get(id) ?? null,
     })),
@@ -44,5 +44,10 @@ conductoresRouter.post("/", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res)
 conductoresRouter.patch("/:id", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
   const alcance = { transportistaId: req.usuario.transportistaId ?? -1, id: idParam(req.params.id) };
   await activarConductor(alcance, cambio.parse(req.body).activo);
+  res.status(204).end();
+});
+
+conductoresRouter.post("/:id/invitacion", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
+  await reinvitarConductor({ transportistaId: req.usuario.transportistaId ?? -1, id: idParam(req.params.id) });
   res.status(204).end();
 });

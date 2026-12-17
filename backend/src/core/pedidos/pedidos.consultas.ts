@@ -131,18 +131,24 @@ export async function resumenesDePedidos(ids: number[]): Promise<Map<number, Res
 type Contacto = { empresa: string; sucursal: string | null; nombre: string; telefono: string };
 export type ContactoPedido = { estado: EstadoPedido; empresaId: number; bultos: number; recogida: Contacto; entrega: Contacto };
 
-/** Estado, bultos y a quién llamar en cada parada: en la recogida, la sucursal y quien creó el pedido; en la entrega,
+/** Estado, bultos y a quién llamar en cada parada: en la recogida, la sucursal y su encargado (o quien creó el pedido); en la entrega,
  * quien recibe (los pedidos anteriores a ese dato usan el contacto de recogida). */
 export async function contactosDePedidos(ids: number[]): Promise<Map<number, ContactoPedido>> {
   const filas = await prisma.pedido.findMany({
     where: { id: { in: ids } },
     select: {
       id: true, estado: true, bultos: true, destinatarioNombre: true, destinatarioTelefono: true,
-      creadoPor: { select: { nombre: true, telefono: true, empresaId: true, empresa: { select: { nombre: true } }, sucursal: { select: { nombre: true } } } },
+      creadoPor: {
+        select: {
+          nombre: true, telefono: true, empresaId: true, empresa: { select: { nombre: true } },
+          sucursal: { select: { nombre: true, encargado: { select: { nombre: true, telefono: true } } } },
+        },
+      },
     },
   });
   return new Map(filas.map(({ id, estado, bultos, destinatarioNombre, destinatarioTelefono, creadoPor: c }) => {
-    const recogida = { empresa: c.empresa.nombre, sucursal: c.sucursal?.nombre ?? "", nombre: c.nombre, telefono: c.telefono ?? "" };
+    const quien = c.sucursal?.encargado ?? c; // el encargado de la sucursal, si tiene; si no, quien creó el pedido
+    const recogida = { empresa: c.empresa.nombre, sucursal: c.sucursal?.nombre ?? "", nombre: quien.nombre, telefono: quien.telefono ?? "" };
     const entrega = destinatarioNombre && destinatarioTelefono
       ? { empresa: c.empresa.nombre, sucursal: null, nombre: destinatarioNombre, telefono: destinatarioTelefono } : recogida;
     return [id, { estado: estado as EstadoPedido, empresaId: c.empresaId, bultos, recogida, entrega }];

@@ -5,7 +5,7 @@ export type Conductor = {
   nombre: string;
   cedula: string;
   licencia: string;
-  usuario: { email: string; telefono: string | null; activo: boolean } | null; // null: alta antigua sin usuario
+  usuario: { email: string; telefono: string | null; activo: boolean; estado?: string } | null; // null: alta antigua sin usuario
   rutaActual: { id: number; placa: string; fechaSalida: string; estadoOperativo: string } | null;
   calificacion: { conductor: number | null; servicio: number | null; total: number } | null; // null: sin calificaciones
 };
@@ -21,3 +21,6 @@ export const crearConductor = (d: NuevoConductor) => api<{ id: number }>("/condu
 
 export const activarConductor = (id: number, activo: boolean) =>
   api<unknown>(`/conductores/${id}`, { metodo: "PATCH", cuerpo: { activo } });
+
+/** Manda una invitación nueva al usuario del conductor (la anterior deja de servir). */
+export const reinvitarConductor = (id: number) => api<void>(`/conductores/${id}/invitacion`, { metodo: "POST" });

@@ -15,6 +15,7 @@ model Empresa {
   rnc             String           @unique @map("rnc_cliente") @db.VarChar(11)
   contacto        String?          @map("nombre_contacto_cliente") @db.VarChar(100)
   correo          String?          @map("correo_cliente") @db.VarChar(120)
+  logo            String?          @map("logo_cliente") @db.VarChar(60)
   estado          String           @default("ACTIVO") @map("estado_cliente") @db.VarChar(20)
   creadoEn        DateTime         @default(now()) @map("fecha_registro_cliente") @db.Timestamp(6)
   sucursales      Sucursal[]
@@ -36,8 +37,10 @@ model Sucursal {
   esPrincipal Boolean          @default(false) @map("es_principal_sucursal")
   estado      String           @map("estado_sucursal") @db.VarChar(20)
   creadoEn    DateTime         @default(now()) @map("fecha_creacion_sucursal") @db.Timestamp(6)
+  encargadoId Int?             @map("id_encargado_sucursal")
   empresa     Empresa          @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_sucursal_cliente")
-  usuarios    UsuarioCliente[]
+  encargado   UsuarioCliente?  @relation("EncargadoSucursal", fields: [encargadoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_sucursal_encargado")
+  usuarios    UsuarioCliente[] @relation("UsuariosSucursal")
 
   @@map("sucursal")
 }
@@ -134,7 +137,8 @@ model UsuarioCliente {
   versionSesion Int         @default(0) @map("version_sesion_usuario_cliente")
   leidasHasta   DateTime?   @map("notificaciones_leidas_hasta") @db.Timestamp(6)
   empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_cliente")
-  sucursal      Sucursal?   @relation(fields: [sucursalId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_sucursal")
+  sucursal      Sucursal?   @relation("UsuariosSucursal", fields: [sucursalId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_sucursal")
+  encargaDe     Sucursal[]  @relation("EncargadoSucursal")
   tipoUsuario   TipoUsuario @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_tipo")
   pedidos       Pedido[]
   codigos       Codigo[]

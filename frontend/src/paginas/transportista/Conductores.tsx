@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Info } from "lucide-react";
-import { activarConductor, asignarConductor, listarConductores, type Conductor } from "../../api/conductores";
+import { activarConductor, asignarConductor, listarConductores, reinvitarConductor, type Conductor } from "../../api/conductores";
 import { listarRutas, type RutaDTO } from "../../api/rutas";
 import { Boton } from "../../componentes/Boton";
 import { Confirmar } from "../../componentes/Confirmar";
@@ -24,10 +24,11 @@ import { Cargando } from "../../componentes/Cargando";
 type Ruta = NonNullable<Conductor["rutaActual"]>;
 
 const inactivo = (c: Conductor) => c.usuario?.activo === false; // sin usuario (alta antigua) cuenta como activo
+const invitado = (c: Conductor) => c.usuario?.estado === "INVITADO"; // también inactivo: no recibe rutas hasta aceptar
 
 function estado(c: Conductor): { tono: Tono; texto: string } {
   const r = c.rutaActual;
-  if (inactivo(c)) return estadoUsuario(false);
+  if (inactivo(c)) return estadoUsuario(false, c.usuario?.estado);
   if (!r) return { tono: "exito", texto: "DISPONIBLE" };
   return r.estadoOperativo === "EN_CURSO" ? { tono: "secundario", texto: "EN RUTA" } : { tono: "primario", texto: "PROGRAMADO" };
 }
@@ -82,7 +83,7 @@ function ModalAsignar({ conductor, alAsignar, alCerrar }: PropsModal) {
 type PropsAccion = { c: Conductor; asignar: () => void; alternar: () => void };
 
 function Accion({ c, asignar, alternar }: PropsAccion) {
-  const activar = <button type="button" className={estilos.accion} onClick={alternar}>{inactivo(c) ? "Activar" : "Desactivar"}</button>;
+  const activar = <button type="button" className={estilos.accion} onClick={alternar}>{invitado(c) ? "Reenviar invitación" : inactivo(c) ? "Activar" : "Desactivar"}</button>;
   if (inactivo(c)) return activar;
   return <>{c.usuario && !c.rutaActual && <>{activar}{" · "}</>}<AccionRuta c={c} asignar={asignar} /></>;
 }
@@ -140,7 +141,11 @@ function useAlternar(recargar: () => void) {
   const aplicar = useCambioConAviso(recargar);
   const [desactivando, setDesactivando] = useState<Conductor | null>(null);
   const cambiar = (c: Conductor) => aplicar(activarConductor(c.id, inactivo(c)), inactivo(c) ? `${c.nombre} puede volver a recibir rutas` : `${c.nombre} ya no puede entrar ni recibir rutas`);
-  const alternar = (c: Conductor) => (inactivo(c) ? cambiar(c) : setDesactivando(c));
+  const alternar = (c: Conductor) => {
+    if (invitado(c)) aplicar(reinvitarConductor(c.id), `Invitación reenviada a ${c.usuario?.email ?? c.nombre}`);
+    else if (inactivo(c)) cambiar(c);
+    else setDesactivando(c);
+  };
   const confirmacion = desactivando && <Confirmar textos={{ titulo: "Desactivar conductor", texto: `${desactivando.nombre} no podrá entrar ni recibir rutas hasta que lo actives de nuevo.`, boton: "Desactivar" }} alConfirmar={() => cambiar(desactivando)} alCerrar={() => setDesactivando(null)} />;
   return { alternar, confirmacion };
 }

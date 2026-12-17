@@ -15,6 +15,7 @@ import { MedidorClave } from "../componentes/MedidorClave";
 import { CuentaBancaria } from "./CuentaBancaria";
 import { ErrorAlCargar } from "./Errores";
 import { MetodosPago } from "./MetodosPago";
+import { LogoOrganizacion } from "./LogoOrganizacion";
 import { useEnvio } from "../lib/useEnvio";
 import { useValores } from "../lib/useValores";
 import estilos from "./Perfil.module.css";
@@ -206,6 +207,7 @@ export function Perfil() {
         <p className={estilos.texto}>Tus datos, tu organización, tus pagos y la seguridad de tu cuenta.</p>
       </header>
       <DatosCuenta perfil={datos} />
+      {datos.rol === "ADMIN_CLIENTE" && datos.organizacion && <LogoOrganizacion nombre={datos.organizacion.nombre} tieneLogo={!!datos.organizacion.logo} />}
       {datos.rol === "ADMIN_CLIENTE" && <MetodosPago />}
       {datos.rol === "ADMIN_TRANSPORTISTA" && <CuentaBancaria cuenta={datos.organizacion?.cuentaBancaria ?? null} />}
       <CambiarPassword />

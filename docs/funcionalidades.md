@@ -58,8 +58,9 @@ administrador de la plataforma.
 | Cancelar el pedido antes de la recogida, con un cargo escalonado según las horas que faltan (0 %–40 %; 85 % con la ruta iniciada) | detalle del pedido | RF-04.5 |
 | Calificar un pedido entregado una sola vez: conductor y servicio (1–5) y un comentario | detalle del pedido | RF-02.6 |
 | Métodos de pago (solo AC): registrar tarjetas, elegir la predeterminada y reintentar un cobro rechazado. Solo se guardan la marca, los últimos 4 dígitos y el token | perfil | RF-04.4, RF-04.6 |
-| **Sucursales** (solo AC): crear y editar sucursales con su dirección de recogida | `/empresa/sucursales` | RF-01.7 |
-| **Usuarios** (solo AC): crear, editar y desactivar usuarios de sucursal | `/empresa/usuarios` | RF-01.8 |
+| **Sucursales** (solo AC): crear y editar sucursales con su dirección de recogida y su encargado (un usuario activo de la sucursal, cuyo teléfono ve el conductor al recoger); desactivarlas y activarlas. No se desactiva la principal ni una con usuarios activos o invitados o con pedidos en curso: el aviso dice qué falta | `/empresa/sucursales` | RF-01.7 |
+| **Usuarios** (solo AC): crear, editar y desactivar usuarios de sucursal. Un usuario recién invitado sale como INVITACIÓN ENVIADA hasta que elige su contraseña; se le puede reenviar la invitación (la anterior deja de servir) | `/empresa/usuarios` | RF-01.8 |
+| **Logo de la empresa** (AC): JPG o PNG de hasta 1 MB; sale en el menú de los usuarios de la empresa y en sus recibos | `/empresa/perfil` | RF-01.4 |
 
 ## 4. Transportista (AT)
 
@@ -70,7 +71,7 @@ administrador de la plataforma.
 | **Rutas** asignadas y su detalle: paradas, carga, horarios y el camión en vivo | `/transportista/rutas` | RF-05.2–05.4, RF-07.5 |
 | Cambiar el conductor de una ruta que aún no empezó | detalle de ruta | RF-05.5 |
 | **Flota**: camiones con su capacidad de peso y volumen y su costo por km | `/transportista/flota` | RF-01.2 |
-| **Conductores**: crear y administrar conductores y ver su calificación | `/transportista/conductores` | RF-05.2 |
+| **Conductores**: crear y administrar conductores y ver su calificación. Un conductor invitado sale como INVITACIÓN ENVIADA, no recibe rutas hasta elegir su contraseña y se le puede reenviar la invitación | `/transportista/conductores` | RF-05.2 |
 | **Ganancias**: liquidaciones (bruto, comisión del 10 %, neto) y su estado | `/transportista/ganancias` | RF-04.7 |
 | Cuenta bancaria para cobrar; cambiarla pide la contraseña | perfil | RF-04.6 |
 | Calificaciones por conductor, sin saber qué empresa las escribió | conductores | RF-02.6 |

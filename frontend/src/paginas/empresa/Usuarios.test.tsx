@@ -98,3 +98,17 @@ describe("Usuarios de la empresa", () => {
     expect(await screen.findByText("Falla del servidor")).toBeTruthy();
   });
 });
+
+describe("Usuarios: invitación pendiente (Tarea 9)", () => {
+  const ines: Operador = { id: 9, nombre: "Inés Invitada", email: "ines@ozama.do", telefono: null, activo: false, estado: "INVITADO", sucursal: { id: 1, nombre: "Principal" } };
+
+  it("muestra INVITACIÓN ENVIADA y reenvía la invitación en vez de activar", async () => {
+    const { fetchMock } = montar({ "GET /operadores": { cuerpo: [ana, ines] }, "POST /operadores/9/invitacion": { status: 204 } });
+    const f = within(await fila("Inés"));
+    expect(f.getByText("INVITACIÓN ENVIADA")).toBeTruthy();
+    expect(f.queryByRole("button", { name: "Activar" })).toBeNull();
+    await userEvent.click(f.getByRole("button", { name: "Reenviar invitación" }));
+    expect(await screen.findByText("Invitación reenviada a ines@ozama.do")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url, init]) => url.endsWith("/operadores/9/invitacion") && init?.method === "POST")).toBe(true);
+  });
+});
