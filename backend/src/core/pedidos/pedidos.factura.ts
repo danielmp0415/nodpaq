@@ -34,12 +34,19 @@ export type FacturaDTO = Awaited<ReturnType<typeof armarFactura>>;
 /** La factura de un pedido visible para el usuario; si no, 404. */
 export const facturaDelPedido = async (u: UsuarioSesion, pedidoId: number): Promise<FacturaDTO> => armarFactura(await obtenerPedidoVisible(u, pedidoId));
 
+type Pdf = { nombre: string; contenido: Buffer };
+const adjuntoDe = async (factura: FacturaDTO): Promise<Pdf> =>
+  ({ nombre: `Factura ${factura.numero} PED-${pad4(factura.pedido.id)}.pdf`, contenido: await pdfDeFactura(factura) });
+
 /** La factura en PDF para el correo de entrega: la dispara el conductor, pero solo la recibe quien creó el pedido. */
 export async function facturaAdjunta(pedidoId: number): Promise<{ factura: FacturaDTO; adjunto: Adjunto }> {
   const [pedido] = await buscarPedidos({ where: { id: pedidoId } });
   const factura = await armarFactura(pedido);
-  return { factura, adjunto: { nombre: `Factura ${factura.numero} PED-${pad4(pedidoId)}.pdf`, contenido: await pdfDeFactura(factura) } };
+  return { factura, adjunto: await adjuntoDe(factura) };
 }
+
+/** El PDF de la factura de un pedido visible para el usuario (para descargarlo). */
+export const pdfDelPedido = async (u: UsuarioSesion, pedidoId: number): Promise<Pdf> => adjuntoDe(await facturaDelPedido(u, pedidoId));
 
 /** Reintento de pago desde la pantalla de la pasarela simulada; devuelve la factura con su nuevo estado. */
 export async function pagarFactura(u: UsuarioSesion, pedidoId: number, simularFallo: boolean): Promise<FacturaDTO> {

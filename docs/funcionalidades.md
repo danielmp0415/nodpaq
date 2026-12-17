@@ -50,7 +50,7 @@ administrador de la plataforma.
 | Detalle del pedido: resumen, precio estimado o final, estado, incidencias de la ruta y **reclamo** (hasta 72 h después de la entrega) | `/empresa/pedidos/:id` | RF-02.2, RF-02.9, RF-04.2 |
 | **Editar pedido**: con la ruta abierta cambia medidas, fecha, horarios y quién recibe (precio nuevo antes de guardar); cerrada, solo quién recibe y la descripción | `/empresa/pedidos/:id/editar` | RF-02.10 |
 | Plan de ruta en un mapa, por las calles, sin las direcciones de otras empresas; se ve el camión en vivo (última posición) hasta la entrega | `…/:id/ruta` | RF-02.4, RF-07.5 |
-| Recibo o factura con el desglose y el ITBIS | `…/:id/recibo` | RF-04.3 |
+| Recibo o factura con el desglose y el ITBIS; se descarga en PDF. Un cancelado sin cargo no tiene recibo | `…/:id/recibo` | RF-04.3 |
 | Etiquetas por bulto (impresora térmica 100 × 150 mm o carta), mientras el pedido no se haya entregado ni cancelado | `…/:id/etiquetas` | RF-02.7 |
 | Cancelar el pedido antes de la recogida, con un cargo escalonado según las horas que faltan (0 %–40 %; 85 % con la ruta iniciada) | detalle del pedido | RF-04.5 |
 | Calificar un pedido entregado una sola vez: conductor y servicio (1–5) y un comentario | detalle del pedido | RF-02.6 |

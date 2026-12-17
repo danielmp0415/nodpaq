@@ -17,6 +17,7 @@ export const obtenerPedido = (id: number) => api<PedidoDTO>(`/pedidos/${id}`);
 export const obtenerRuta = (id: number) => api<PlanRuta>(`/pedidos/${id}/ruta`);
 export const cancelarPedido = (id: number) =>
   api<{ pedido: PedidoDTO; cargo: { porcentaje: number; monto: number } }>(`/pedidos/${id}/cancelar`, { metodo: "POST" });
+export const descargarFactura = (id: number) => api<Blob>(`/pedidos/${id}/factura.pdf`, { blob: true });
 export const obtenerFactura = (id: number) => api<FacturaDTO>(`/pedidos/${id}/factura`);
 export const pagarFactura = (id: number, simularFallo: boolean) =>
   api<FacturaDTO>(`/pedidos/${id}/factura/pagar`, { metodo: "POST", cuerpo: { simularFallo } });

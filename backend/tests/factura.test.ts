@@ -65,3 +65,18 @@ describe("GET /pedidos/:id/factura", () => {
     expect((await getFactura(p.id, t.token)).status).toBe(403);
   });
 });
+
+describe("GET /pedidos/:id/factura.pdf", () => {
+  it("descarga el PDF con su nombre; antes del cierre 409; ajeno 404", async () => {
+    const p = await crear(a.token);
+    expect((await request(app).get(`/pedidos/${p.id}/factura.pdf`).set(auth(a.token))).status).toBe(409);
+    await cerrarRuta(p.rutaId, new Date());
+    const r = await request(app).get(`/pedidos/${p.id}/factura.pdf`).set(auth(a.token)).buffer(true);
+    expect(r.status).toBe(200);
+    expect(r.headers["content-type"]).toBe("application/pdf");
+    expect(r.headers["content-disposition"]).toBe(`attachment; filename="Factura REC-0001 PED-${String(p.id).padStart(4, "0")}.pdf"`);
+    expect((r.body as Buffer).subarray(0, 4).toString()).toBe("%PDF");
+    const otra = await crearEmpresa(app);
+    expect((await request(app).get(`/pedidos/${p.id}/factura.pdf`).set(auth(otra.token))).status).toBe(404);
+  });
+});

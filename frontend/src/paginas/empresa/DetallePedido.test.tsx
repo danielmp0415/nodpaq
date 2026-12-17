@@ -331,6 +331,22 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(await within(screen.getByRole("dialog")).findByText("La factura no tiene un cobro pendiente")).toBeTruthy();
   });
 
+  it("Recibo de un pedido cancelado sin cargo lo dice", async () => {
+    montar("/empresa/pedidos/148/recibo", { pedido: { estado: "CANCELADO", cargoCancelacion: null }, api: { "GET /pedidos/148/factura": { status: 409, cuerpo: { error: "x" } } } });
+    expect(await screen.findByText("Cancelado sin cargo: no hay recibo")).toBeTruthy();
+  });
+
+  it("Descargar PDF baja la factura con su nombre", async () => {
+    const crear = vi.fn(() => "blob:factura");
+    Object.assign(URL, { createObjectURL: crear, revokeObjectURL: vi.fn() });
+    const clic = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: factura }, "GET /pedidos/148/factura.pdf": { cuerpo: "%PDF" } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Descargar PDF" }));
+    await waitFor(() => expect(clic).toHaveBeenCalled());
+    expect((clic.mock.contexts[0] as HTMLAnchorElement).download).toBe("Factura REC-0142 PED-0148.pdf");
+    clic.mockRestore();
+  });
+
   it("Recibo emitido muestra REC-0142, el desglose y el botón Imprimir", async () => {
     const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
     montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: factura } } });
@@ -350,7 +366,7 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.getByRole("table", { name: "Detalle de la factura" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     expect(within(fila("Participación")).getByText("38.57 %")).toBeTruthy();
     expect(within(fila("Costo total de la ruta")).getByText("RD$ 6,144.00")).toBeTruthy();
-    expect(screen.queryByText(/PDF/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Descargar PDF" })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Imprimir" }));
     expect(imprimir).toHaveBeenCalled();
     // Al imprimir solo sale el recibo: migas, encabezado y pestañas van en .cabecera (oculta en @media print; jsdom no aplica media queries).

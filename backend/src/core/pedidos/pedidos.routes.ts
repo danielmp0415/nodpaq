@@ -11,7 +11,7 @@ import { cancelarPedido } from "./cancelacion.service.js";
 import { cotizarEdicion, editarPedido, esquemaEdicion } from "./edicion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
 import { abrirReclamo, esquemaReclamo } from "../reclamos/reclamos.service.js";
-import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
+import { facturaDelPedido, pagarFactura, pdfDelPedido } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { posicionDelPedido } from "../../ruteo/seguimiento.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
@@ -56,6 +56,11 @@ pedidosRouter.get("/:id/posicion", lectores, async (req, res) => {
 
 pedidosRouter.get("/:id/factura", lectores, async (req, res) => {
   res.json(await facturaDelPedido(req.usuario, parametros.parse(req.params).id));
+});
+
+pedidosRouter.get("/:id/factura.pdf", lectores, async (req, res) => {
+  const { nombre, contenido } = await pdfDelPedido(req.usuario, parametros.parse(req.params).id);
+  res.set({ "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${nombre}"`, "X-Content-Type-Options": "nosniff" }).send(contenido);
 });
 
 const clientes = requireAuth("ADMIN_CLIENTE", "CLIENTE");

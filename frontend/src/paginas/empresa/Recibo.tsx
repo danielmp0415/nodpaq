@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { nuloSi } from "../../api/cliente";
-import { obtenerFactura } from "../../api/pedidos";
+import { mensajeDeError, nuloSi } from "../../api/cliente";
+import { descargarFactura, obtenerFactura } from "../../api/pedidos";
 import type { FacturaDTO } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Insignia, type Tono } from "../../componentes/Insignia";
@@ -54,19 +54,43 @@ function useTituloFactura(f: FacturaDTO | null | undefined) {
   }, [f]);
 }
 
-// 09c: la factura existe cuando la ruta cierra (antes el backend responde 409). Sin PDF propio: se imprime.
+/** Baja el PDF con el mismo nombre que lleva en el correo. */
+function DescargarPdf({ factura }: { factura: FacturaDTO }) {
+  const [estado, setEstado] = useState({ cargando: false, error: "" });
+  const descargar = () => {
+    setEstado({ cargando: true, error: "" });
+    descargarFactura(factura.pedido.id).then((pdf) => {
+      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(pdf), download: `Factura ${factura.numero} ${codigoPedido(factura.pedido.id)}.pdf` });
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setEstado({ cargando: false, error: "" });
+    }, (e: unknown) => setEstado({ cargando: false, error: mensajeDeError(e) }));
+  };
+  return (
+    <>
+      <Boton variante="secundario" cargando={estado.cargando} onClick={descargar}>Descargar PDF</Boton>
+      {estado.error && <p role="alert" className={comun.ayuda}>{estado.error}</p>}
+    </>
+  );
+}
+
+// 09c: la factura existe cuando la ruta cierra (antes el backend responde 409). Un cancelado sin cargo no tiene.
 export function Recibo() {
-  const { id } = usePedido();
+  const { id, estado } = usePedido();
   const { datos, error, recargar } = useDatos(() => nuloSi(409, obtenerFactura(id)).then((factura) => ({ factura })), [id]);
   useTituloFactura(datos?.factura);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <Cargando />;
-  if (!datos.factura) return <section className={comun.tarjeta}><p className={comun.ayuda}>El recibo se emite cuando la ruta cierra</p></section>;
+  if (!datos.factura) {
+    const texto = estado === "CANCELADO" ? "Cancelado sin cargo: no hay recibo" : "El recibo se emite cuando la ruta cierra";
+    return <section className={comun.tarjeta}><p className={comun.ayuda}>{texto}</p></section>;
+  }
   return (
     <div className={estilos.recibo}>
       <DocumentoFactura f={datos.factura} />
       <div className={estilos.lado}>
         <Pago factura={datos.factura} alPagar={recargar} />
+        <DescargarPdf factura={datos.factura} />
         <Boton variante="secundario" onClick={() => window.print()}>Imprimir</Boton>
       </div>
     </div>
