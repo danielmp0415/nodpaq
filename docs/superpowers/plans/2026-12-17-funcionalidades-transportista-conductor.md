@@ -51,7 +51,7 @@ Las marcadas con **(confirmar)** son propuestas que el usuario aún no ha aproba
 - Create: `backend/src/pagos/comision.ts`
 - Modify: `backend/src/pagos/liquidaciones.service.ts` (`liquidarRuta`), `backend/src/ruteo/rutas.consultas.ts` (`RutaDTO`, `rutasDTO`), `backend/src/ruteo/rutas.routes.ts` (campos que se borran al conductor)
 - Modify: `frontend/src/api/rutas.ts`, `frontend/src/paginas/transportista/DetalleRuta.tsx` (`Resumen`), `frontend/src/paginas/transportista/Ganancias.tsx` (`Metricas`)
-- Test: `backend/tests/rutas.test.ts`, `backend/tests/liquidaciones.test.ts`, `frontend/src/paginas/transportista/Rutas.test.tsx`, la prueba de Ganancias
+- Test: `backend/tests/rutas.test.ts`, `backend/tests/liquidaciones.test.ts`, `frontend/src/paginas/transportista/Rutas.test.tsx`, `frontend/src/paginas/plataforma/Liquidaciones.test.tsx` (ahí se prueba Ganancias)
 
 **Interfaces:**
 - Produces: `repartir(bruto: number): { comision: number; neto: number }` en `comision.ts`, única fuente del cálculo. `RutaDTO.netoEstimado?: number | null`: suma de `precioCotizado` de sus pedidos (`resumenesDePedidos`) menos la comisión; `null` si la ruta está `COMPLETADA`, porque ya hay liquidación.
