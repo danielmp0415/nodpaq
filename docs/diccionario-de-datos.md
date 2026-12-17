@@ -219,6 +219,19 @@ Errores que el frontend no pudo manejar, para que el administrador de la platafo
 | `stack_error` | VARCHAR(4000) | Sí |  |  | Pila de llamadas (minificada; se traduce con los source maps) |
 | `cuenta_error` | VARCHAR(40) | Sí |  |  | «tabla:id» del usuario si tenía sesión; no se guarda la IP |
 
+### `actividad_cuenta`
+
+Accesos y cambios de seguridad que cada usuario ve en su perfil. Sin IP; el job borra los de más de 90 días.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_actividad` | INTEGER | No | autoincremental | PK | Identificador |
+| `tabla_actividad` | VARCHAR(20) | No |  |  | cliente, transportista o admin: la tabla del usuario (índice con el usuario y la fecha) |
+| `id_usuario_actividad` | INTEGER | No |  |  | El usuario en esa tabla |
+| `tipo_actividad` | VARCHAR(30) | No |  |  | LOGIN, LOGIN_FALLIDO, CLAVE_CAMBIADA, DOS_PASOS_ACTIVADO, DOS_PASOS_DESACTIVADO o SESIONES_CERRADAS |
+| `fecha_actividad` | TIMESTAMP | No | ahora |  | Cuándo pasó |
+| `navegador_actividad` | VARCHAR(60) | No |  |  | Navegador y sistema resumidos («Chrome · macOS»); no se guarda el User-Agent entero |
+
 ## Rutas y pedidos
 
 ### `ruta`

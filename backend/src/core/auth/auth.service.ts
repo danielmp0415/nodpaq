@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { cuentaDe, registrarEvento, registrarSeguridad } from "../../lib/registro.js";
+import { registrarActividad } from "./actividad.js";
 import { EstadoSucursal, EstadoTransportista, EstadoUsuario, estadoEfectivo } from "../estados.js";
 import { rolDeTipo, type Rol } from "./roles.js";
 import { dispositivoValido, enviarCodigo, recordarDispositivo } from "./dos-pasos.service.js";
@@ -66,8 +67,9 @@ async function cuentaDeLogin(identificador: string): Promise<{ u: Encontrado | n
   return { u, cuenta: u?.correo ?? identificador };
 }
 
-function loginFallido(u: Encontrado | null): AppError {
+async function loginFallido(u: Encontrado | null, agente: string | undefined): Promise<AppError> {
   registrarSeguridad("login_fallido", { cuenta: cuentaDe(u?.sesion) });
+  if (u) await registrarActividad(u.sesion, "LOGIN_FALLIDO", agente); // solo si la cuenta existe: es el dueño quien la ve
   return credencialesInvalidas();
 }
 
@@ -77,13 +79,16 @@ function abrirSesion(sesion: UsuarioSesion, evento: "sesion_iniciada" | "cuenta_
   return { token: firmarToken(sesion), rol: sesion.rol };
 }
 
-export async function iniciarSesion(identificador: string, password: string, dispositivo?: string): Promise<ResultadoLogin> {
+type Equipo = { dispositivo?: string; agente?: string };
+
+// El LOGIN correcto lo registra la ruta (también tras el código de 2FA); el fallido, aquí, que es donde se sabe de quién es la cuenta.
+export async function iniciarSesion(identificador: string, password: string, { dispositivo, agente }: Equipo): Promise<ResultadoLogin> {
   const { u, cuenta } = await cuentaDeLogin(identificador);
   await reservarIntento(cuenta);
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si la cuenta existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
   if (ok) await loginCorrecto(cuenta);
-  if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw loginFallido(u);
+  if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw await loginFallido(u, agente);
   if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
     await enviarCodigo(u.sesion);
     return { requiereCodigo: true, desafio: firmarDesafio(u.sesion) };

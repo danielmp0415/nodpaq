@@ -50,7 +50,8 @@ export async function invitarUsuario(ref: UsuarioRef, d: { correo: string; organ
   });
 }
 
-export async function restablecerClave(d: { token: string; password: string }, ahora = new Date()): Promise<void> {
+/** Devuelve de quién era la cuenta (para dejarlo en su actividad). */
+export async function restablecerClave(d: { token: string; password: string }, ahora = new Date()): Promise<UsuarioRef> {
   const fila = await buscarVigentePorHash({ proposito: "RECUPERAR_CLAVE", valor: d.token, ahora });
   if (!fila) throw new AppError(400, "Token inválido o vencido");
   const ref = refDeFila(fila);
@@ -64,4 +65,5 @@ export async function restablecerClave(d: { token: string; password: string }, a
     await tx.codigo.updateMany({ where: { ...columna(ref), fechaUso: null }, data: { fechaUso: ahora } });
   });
   registrarEvento("clave_restablecida", { cuenta: cuentaDe(ref) });
+  return ref;
 }

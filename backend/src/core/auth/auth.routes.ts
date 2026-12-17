@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import { z } from "zod";
 import { borrarCookie, leerCookie, ponerCookie } from "../../http/cookies.js";
+import { registrarActividad } from "./actividad.js";
 import { AppError } from "../../http/errores.js";
 import { limitar } from "../../http/limite.js";
 import { cuentaDe, registrarEvento, registrarSeguridad } from "../../lib/registro.js";
@@ -71,9 +72,10 @@ authRouter.post("/registro/transportista", registros, async (req, res) => {
 });
 authRouter.post("/login", logins, async (req, res) => {
   const { email, password } = login.parse(req.body);
-  const r = await iniciarSesion(email, password, leerCookie(req, "dispositivo"));
-  if ("token" in r) enviarSesion(res, r);
-  else res.json(r);
+  const r = await iniciarSesion(email, password, { dispositivo: leerCookie(req, "dispositivo"), agente: req.get("user-agent") });
+  if (!("token" in r)) return void res.json(r);
+  await registrarActividad(sesionDeToken(r.token)!, "LOGIN", req.get("user-agent")); // recién firmado: siempre válido
+  enviarSesion(res, r);
 });
 // Sin requireAuth: también borra la cookie de un token vencido. No toca versionSesion: los otros dispositivos siguen dentro.
 authRouter.post("/logout", (req, res) => {
@@ -94,10 +96,12 @@ authRouter.post("/verificar-codigo", async (req, res) => {
   const { desafio: ref, codigo, recordar } = verificacion.parse(req.body);
   if (!(await verificarCodigo(ref, codigo))) {
     registrarSeguridad("codigo_2fa_fallido", { cuenta: cuentaDe(ref) });
+    await registrarActividad(ref, "LOGIN_FALLIDO", req.get("user-agent"));
     throw new AppError(401, "Código inválido o vencido");
   }
   const { dispositivo, ...sesion } = await completarLogin(ref, recordar ?? false);
   if (dispositivo) ponerCookie(res, "dispositivo", dispositivo);
+  await registrarActividad(ref, "LOGIN", req.get("user-agent"));
   enviarSesion(res, sesion);
 });
 authRouter.post("/reenviar-codigo", async (req, res) => {
@@ -109,6 +113,7 @@ authRouter.post("/recuperar", recuperaciones, recuperacionesPorCorreo, async (re
   res.status(204).end();
 });
 authRouter.post("/restablecer", async (req, res) => {
-  await restablecerClave(z.object({ token: z.string().min(1).max(200), password: usuario.password }).parse(req.body));
+  const ref = await restablecerClave(z.object({ token: z.string().min(1).max(200), password: usuario.password }).parse(req.body));
+  await registrarActividad(ref, "CLAVE_CAMBIADA", req.get("user-agent"));
   res.status(204).end();
 });

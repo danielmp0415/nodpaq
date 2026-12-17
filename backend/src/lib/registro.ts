@@ -56,7 +56,7 @@ export const registrarSeguridad = (evento: EventoSeguridad, datos: Record<string
   console.log(linea("aviso", "Seguridad", { evento, ...datos }));
 
 type EventoNegocio =
-  | "sesion_iniciada" | "sesion_cerrada" | "cuenta_registrada" | "clave_cambiada" | "clave_restablecida" | "dos_pasos_cambiado"
+  | "sesion_iniciada" | "sesion_cerrada" | "cuenta_registrada" | "clave_cambiada" | "sesiones_cerradas" | "clave_restablecida" | "dos_pasos_cambiado"
   | "cuenta_bancaria_cambiada" | "operador_creado" | "operador_cambiado" | "transportista_revisado" | "tarjeta_registrada"
   | "tarjeta_eliminada" | "pedido_creado" | "pedido_cancelado" | "recogida_confirmada" | "entrega_confirmada" | "ruta_iniciada" | "ruta_cerrada"
   | "incidencia_reportada" | "camion_reasignado" | "factura_cobrada" | "liquidaciones_pagadas" | "empresa_cambiada" | "usuario_cambiado" | "transportista_suspendido"

@@ -255,3 +255,35 @@ describe("Perfil (10, 10b–10d, 14, C2, 10u)", () => {
     sesionViva();
   });
 });
+
+describe("Perfil: actividad de la cuenta y sesiones (Tarea 8)", () => {
+  const actividad = [
+    { tipo: "LOGIN", en: "2026-12-17T14:05:00Z", navegador: "Chrome · macOS" },
+    { tipo: "LOGIN_FALLIDO", en: "2026-12-17T14:04:00Z", navegador: "Safari · iOS" },
+  ];
+
+  it("lista la actividad reciente con el navegador", async () => {
+    montar("CONDUCTOR", {}, { "GET /perfil/actividad": { cuerpo: actividad } });
+    const lista = await screen.findByRole("list", { name: "Actividad reciente" });
+    const filas = within(lista).getAllByRole("listitem");
+    expect(filas[0].textContent).toContain("Inicio de sesión");
+    expect(filas[0].textContent).toContain("Chrome · macOS");
+    expect(filas[1].textContent).toContain("Intento fallido de inicio de sesión");
+  });
+
+  it("cerrar las demás sesiones avisa, mantiene esta y recarga la actividad", async () => {
+    const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: empresa }, {
+      "GET /perfil/actividad": { cuerpo: actividad }, "POST /perfil/sesiones/cerrar-otras": { status: 204 },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Cerrar las demás sesiones" }));
+    expect(await screen.findByText("Se cerraron las demás sesiones")).toBeTruthy();
+    sesionViva();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/perfil/actividad"))).toHaveLength(2));
+  });
+
+  it("si la actividad no carga, el resto del perfil sigue", async () => {
+    montar("CLIENTE", {});
+    expect(await screen.findByText("No se pudo cargar la actividad.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cerrar las demás sesiones" })).toBeTruthy();
+  });
+});

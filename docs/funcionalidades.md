@@ -33,6 +33,7 @@ administrador de la plataforma.
 |---|---|
 | Menú lateral según el rol (en el teléfono se pliega; el conductor lo ve siempre) | RF-01.8 |
 | Perfil: cambiar los datos de contacto, la contraseña y activar o desactivar los dos pasos | RF-01.4, RF-01.6 |
+| Perfil: actividad de la cuenta (las últimas 20: inicios de sesión, intentos fallidos, contraseña y dos pasos, con el navegador resumido; sin IP, 90 días) y «Cerrar las demás sesiones», que deja fuera los demás dispositivos y los recordados para el 2FA | RF-01.10 |
 | Los AC y AT editan además los datos de su organización | RF-01.4 |
 | Control de acceso por rol en el frontend y en el backend: cada uno ve solo sus datos | RF-01.8 |
 | Mensajes de error con «Reintentar» cuando falla una carga | — |

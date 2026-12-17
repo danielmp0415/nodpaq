@@ -2,11 +2,12 @@ import { Router } from "express";
 import { z } from "zod";
 import { texto, digitos } from "../../http/validacion.js";
 import { cambiarDosPasos } from "../auth/dos-pasos.service.js";
+import { actividadDe, registrarActividad } from "../auth/actividad.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { ponerCookie } from "../../http/cookies.js";
 import { AppError } from "../../http/errores.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
-import { actualizarPerfil, cambiarPassword, guardarCuentaBancaria, obtenerPerfil } from "./perfil.service.js";
+import { actualizarPerfil, cambiarPassword, cerrarOtrasSesiones, guardarCuentaBancaria, obtenerPerfil } from "./perfil.service.js";
 
 export const perfilRouter = Router();
 perfilRouter.use(requireAuth());
@@ -45,6 +46,7 @@ perfilRouter.patch("/", async (req, res) => {
 perfilRouter.patch("/password", async (req, res) => {
   ponerCookie(res, "sesion", await cambiarPassword(req.usuario, password.parse(req.body)));
   registrarEvento("clave_cambiada", { cuenta: cuentaDe(req.usuario) });
+  await registrarActividad(req.usuario, "CLAVE_CAMBIADA", req.get("user-agent"));
   res.status(204).end();
 });
 
@@ -52,6 +54,19 @@ perfilRouter.patch("/dos-pasos", async (req, res) => {
   const d = dosPasos.parse(req.body);
   await cambiarDosPasos(req.usuario, d);
   registrarEvento("dos_pasos_cambiado", { cuenta: cuentaDe(req.usuario), activo: d.activo });
+  await registrarActividad(req.usuario, d.activo ? "DOS_PASOS_ACTIVADO" : "DOS_PASOS_DESACTIVADO", req.get("user-agent"));
+  res.status(204).end();
+});
+
+perfilRouter.get("/actividad", async (req, res) => {
+  res.json(await actividadDe(req.usuario));
+});
+
+// Los demás dispositivos quedan fuera (también los recordados para el 2FA); este sigue con la cookie renovada.
+perfilRouter.post("/sesiones/cerrar-otras", async (req, res) => {
+  ponerCookie(res, "sesion", await cerrarOtrasSesiones(req.usuario));
+  registrarEvento("sesiones_cerradas", { cuenta: cuentaDe(req.usuario) });
+  await registrarActividad(req.usuario, "SESIONES_CERRADAS", req.get("user-agent"));
   res.status(204).end();
 });
 

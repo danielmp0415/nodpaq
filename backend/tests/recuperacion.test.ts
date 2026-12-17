@@ -22,6 +22,14 @@ beforeEach(() => {
 });
 
 describe("recuperación de contraseña", () => {
+  it("restablecer queda en la actividad de la cuenta como clave cambiada", async () => {
+    await crearEmpresa(app, { email: "act-rec@ozama.do" });
+    await recuperar("act-rec@ozama.do");
+    expect((await restablecer(tokenEnviado(), "nueva12345")).status).toBe(204);
+    const { id } = await prisma.usuarioCliente.findUniqueOrThrow({ where: { correo: "act-rec@ozama.do" } });
+    expect(await prisma.actividadCuenta.findMany({ where: { tabla: "cliente", usuarioId: id }, select: { tipo: true } })).toEqual([{ tipo: "CLAVE_CAMBIADA" }]);
+  });
+
   it("recuperar envía enlace y restablecer cambia la clave una sola vez", async () => {
     await crearEmpresa(app, { email: "a@ozama.do" });
     expect((await recuperar("a@ozama.do")).status).toBe(204);

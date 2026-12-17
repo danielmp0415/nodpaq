@@ -29,3 +29,6 @@
 .tarjetaPago > div { display: flex; flex: 1 1 200px; flex-direction: column; gap: var(--space-4); }
 .tarjetaPago strong { font: 600 16px/1.4 var(--font-sans); color: var(--color-neutral-900); }
 .clave { display: flex; flex-direction: column; gap: var(--space-8); }
+.actividad { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.actividad li { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-12); justify-content: space-between; padding: var(--space-8) 0; border-bottom: 1px solid var(--color-neutral-100); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.actividad li:last-child { border-bottom: 0; }

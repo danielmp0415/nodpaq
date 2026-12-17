@@ -478,3 +478,15 @@ model ErrorNavegador {
   @@index([fecha], map: "ix_error_navegador_fecha")
   @@map("error_navegador")
 }
+
+model ActividadCuenta {
+  id        Int      @id @default(autoincrement()) @map("id_actividad")
+  tabla     String   @map("tabla_actividad") @db.VarChar(20)
+  usuarioId Int      @map("id_usuario_actividad")
+  tipo      String   @map("tipo_actividad") @db.VarChar(30)
+  en        DateTime @default(now()) @map("fecha_actividad") @db.Timestamp(3)
+  navegador String   @map("navegador_actividad") @db.VarChar(60)
+
+  @@index([tabla, usuarioId, en], map: "ix_actividad_usuario")
+  @@map("actividad_cuenta")
+}

@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import type { Empresa, Sucursal, Transportista } from "@prisma/client";
+import type { Empresa, Prisma, Sucursal, Transportista } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { COSTO_BCRYPT } from "../auth/auth.service.js";
@@ -91,8 +91,16 @@ export async function guardarCuentaBancaria(u: UsuarioSesion, c: CuentaBancaria)
 export async function cambiarPassword(u: UsuarioSesion, d: { actual: string; nueva: string }): Promise<string> {
   await exigirClave(u, d.actual, "La contraseña actual no es correcta");
   const hash = await bcrypt.hash(d.nueva, COSTO_BCRYPT);
+  return renovarSesion(u, (tx) => actualizarUsuario(u, { clave: hash }, tx));
+}
+
+/** «Cerrar las demás sesiones»: igual que al cambiar la clave, sin tocarla. */
+export const cerrarOtrasSesiones = (u: UsuarioSesion): Promise<string> => renovarSesion(u, () => Promise.resolve());
+
+// Revoca los tokens y los dispositivos recordados (junto con `antes`, en la misma transacción) y firma el de esta sesión.
+async function renovarSesion(u: UsuarioSesion, antes: (tx: Prisma.TransactionClient) => Promise<unknown>): Promise<string> {
   const version = await prisma.$transaction(async (tx) => {
-    await actualizarUsuario(u, { clave: hash }, tx);
+    await antes(tx);
     await olvidarDispositivos(u, tx);
     return revocarSesiones(u, tx);
   });

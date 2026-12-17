@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent } from "react";
 import { ErrorApi } from "../api/cliente";
 import { actualizarPerfil, cambiarDosPasos, cambiarPassword, obtenerPerfil, type CambiosPerfil } from "../api/perfil";
+import { ActividadCuenta } from "./ActividadCuenta";
 import type { PerfilDTO, Rol } from "../api/tipos";
 import { Boton } from "../componentes/Boton";
 import { Campo } from "../componentes/Campo";
@@ -209,6 +210,7 @@ export function Perfil() {
       {datos.rol === "ADMIN_TRANSPORTISTA" && <CuentaBancaria cuenta={datos.organizacion?.cuentaBancaria ?? null} />}
       <CambiarPassword />
       <DosPasos perfil={datos} />
+      <ActividadCuenta />
     </div>
   );
 }
