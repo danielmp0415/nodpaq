@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FacturaDTO, PedidoDTO, PlanRuta } from "../../api/tipos";
+import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
 import { paradasFalsas, pedidoFalso, planFalso } from "../../test/pedido";
 
@@ -77,6 +78,35 @@ describe("Detalle del pedido (09a–09c)", () => {
     montar("/empresa/pedidos/148");
     expect(await screen.findByText("123456")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Incidencias" })).toBeNull();
+  });
+
+  it("entregado hace menos de 72 h: «Reportar un problema» abre el formulario y envía el reclamo", async () => {
+    const entrega = { en: new Date(Date.now() - 3_600_000).toISOString(), recibidoPor: "Pedro", bultosCompletos: true, nota: null, tieneFoto: false };
+    const reclamo = { id: 3, tipo: "FALTANTE" as const, detalle: "Faltó una caja", estado: "ABIERTO" as const, creadoEn: new Date().toISOString(), resueltoEn: null, notaResolucion: null };
+    const { fetchMock } = montar("/empresa/pedidos/148", {
+      pedido: { estado: "ENTREGADO", entrega }, api: { "POST /pedidos/148/reclamo": { status: 201, cuerpo: { reclamo } } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Reportar un problema" }));
+    await userEvent.selectOptions(screen.getByLabelText("Qué pasó"), "FALTANTE");
+    await userEvent.type(screen.getByLabelText("Cuéntanos el problema"), "Faltó una caja");
+    await userEvent.click(screen.getByRole("button", { name: "Enviar reclamo" }));
+    const bloque = await screen.findByRole("region", { name: "Reclamo" });
+    expect(within(bloque).getByText("Faltante")).toBeTruthy();
+    expect(within(bloque).getByText("ABIERTO")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/pedidos/148/reclamo")[0]).toEqual({ tipo: "FALTANTE", detalle: "Faltó una caja" });
+  });
+
+  it("reclamo resuelto muestra la nota; pasadas 72 h no se ofrece reportar", async () => {
+    const reclamo = { tipo: "DANO" as const, detalle: "Caja mojada", estado: "RESUELTO" as const, creadoEn: "2026-11-20T16:00:00Z", resueltoEn: "2026-11-21T12:00:00Z", notaResolucion: "Se repuso la caja" };
+    const entrega = { en: "2026-11-20T15:25:00Z", recibidoPor: "Pedro", bultosCompletos: true, nota: null, tieneFoto: false };
+    montar("/empresa/pedidos/148", { pedido: { estado: "ENTREGADO", entrega, reclamo } });
+    const bloque = await screen.findByRole("region", { name: "Reclamo" });
+    expect(within(bloque).getByText("Se repuso la caja")).toBeTruthy();
+    expect(within(bloque).getByText("Daño")).toBeTruthy();
+    cleanup();
+    montar("/empresa/pedidos/148", { pedido: { estado: "ENTREGADO", entrega } });
+    expect(await screen.findByText("Pedro")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reportar un problema" })).toBeNull();
   });
 
   it("Resumen muestra el código de entrega", async () => {

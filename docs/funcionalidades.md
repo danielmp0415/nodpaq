@@ -47,7 +47,7 @@ administrador de la plataforma.
 | Evaluación de rutas: antes de confirmar se ve en qué ruta entraría y a qué precio, y se avisa si irá solo en una ruta nueva al precio individual | `/empresa/pedidos/:id/evaluacion` | RF-03.1–03.7 |
 | Confirmación del pedido asignado | `/empresa/pedidos/:id/asignado` | RF-03.4 |
 | **Pedidos**: el CL ve los de su sucursal y el AC los de todas, con su estado | `/empresa/pedidos` | RF-02.2, RF-02.3 |
-| Detalle del pedido: resumen, precio estimado o final y estado | `/empresa/pedidos/:id` | RF-02.2, RF-04.2 |
+| Detalle del pedido: resumen, precio estimado o final, estado, incidencias de la ruta y **reclamo** (hasta 72 h después de la entrega) | `/empresa/pedidos/:id` | RF-02.2, RF-02.9, RF-04.2 |
 | Plan de ruta en un mapa, por las calles, sin las direcciones de otras empresas; se ve el camión en vivo (última posición) hasta la entrega | `…/:id/ruta` | RF-02.4, RF-07.5 |
 | Recibo o factura con el desglose y el ITBIS | `…/:id/recibo` | RF-04.3 |
 | Etiquetas por bulto (impresora térmica 100 × 150 mm o carta), mientras el pedido no se haya entregado ni cancelado | `…/:id/etiquetas` | RF-02.7 |
@@ -97,6 +97,7 @@ administrador de la plataforma.
 | **Pedidos**: todos los pedidos con su detalle, ruta y recibo | `/plataforma/pedidos` | RF-08.2 |
 | **Rutas**: todas las rutas con su detalle y el camión en vivo | `/plataforma/rutas` | RF-08.2, RF-07.5 |
 | **Incidencias**: consultarlas, resolverlas con una nota y **reasignar** la ruta a otro camión con capacidad (recalcula las horas sin cambiar los precios) | `/plataforma/incidencias` | RF-08.3, RF-08.4 |
+| **Reclamos** de los clientes (faltante, daño u otro): listarlos y resolverlos con una nota; el panel cuenta los abiertos | `/plataforma/reclamos` | RF-02.9 |
 | **Liquidaciones**: pendientes, fallidas y pagadas, con un contador en cada pestaña y búsqueda por transportista o placa; pagar todas o solo las elegidas, con una transferencia por transportista y confirmación previa | `/plataforma/liquidaciones` | RF-08.6 |
 | **Transferencias fallidas**: si la pasarela rechaza o falla una transferencia, la liquidación sigue pendiente y queda marcada «TRANSFERENCIA FALLIDA» con la fecha y el motivo; la pestaña «Fallidas» deja reintentarla. Al pagarse, la marca se borra. El transportista también la ve en Ganancias. En la demo, la pasarela simulada rechaza las cuentas que terminan en 0000 | `/plataforma/liquidaciones?vista=fallidas` | RF-08.6 |
 | **Cobros**: lo que los clientes aún deben, con el total arriba (el mismo que el panel). Una pestaña para los rechazados (la pasarela rechazó el cobro o la empresa no tiene tarjeta; el cliente puede reintentar) y otra para los que se cobran al completar la ruta. Cada fila enlaza al recibo del pedido; búsqueda por empresa o pedido | `/plataforma/cobros` | RF-04.4 |

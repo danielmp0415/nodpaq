@@ -13,6 +13,8 @@ export type PanelPlataformaDTO = {
   /** Instante ISO de la solicitud pendiente más antigua. */
   pendienteMasAntiguo: string | null;
   incidenciasAbiertas: number;
+  /** Reclamos de clientes sin resolver. */
+  reclamosAbiertos: number;
   ultimaIncidencia: IncidenciaDTO | null;
   /** Rutas con alguna incidencia abierta. */
   rutasConIncidencia: number[];

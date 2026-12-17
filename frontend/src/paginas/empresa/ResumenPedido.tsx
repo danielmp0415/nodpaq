@@ -12,6 +12,7 @@ import { useBases } from "../../lib/bases";
 import { PASO_ACTUAL, pasosPedido } from "../../lib/pasosPedido";
 import { useDatos } from "../../lib/useDatos";
 import { CalificarPedido } from "./CalificarPedido";
+import { ReclamoPedido } from "./ReclamoPedido";
 import { LineaEstado } from "./LineaEstado";
 import { Fila, usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
@@ -150,6 +151,7 @@ export function ResumenPedido() {
       {p.entrega ? <Entrega id={p.id} entrega={p.entrega} /> : p.estado !== "ENTREGADO" && p.codigoEntrega && <CodigoEntrega codigo={p.codigoEntrega} />}
       {p.incidencias.length > 0 && <Incidencias lista={p.incidencias} />}
       <CalificarPedido pedido={p} />
+      <ReclamoPedido pedido={p} />
       {p.transporte && p.rutaId !== null && <Transporte rutaId={p.rutaId} t={p.transporte} />}
       <Capacidad id={p.id} />
       <Datos p={p} />

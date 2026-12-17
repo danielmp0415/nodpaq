@@ -113,6 +113,7 @@ export const rutas: RouteObject[] = [
           { path: "/plataforma/rutas", ...pagina(() => import("./paginas/transportista/RutasAsignadas"), "RutasAsignadas") },
           { path: "/plataforma/rutas/:id", element: <DetalleRuta /> },
           { path: "/plataforma/incidencias", ...pagina(() => import("./paginas/plataforma/Incidencias"), "Incidencias") },
+          { path: "/plataforma/reclamos", ...pagina(() => import("./paginas/plataforma/Reclamos"), "Reclamos") },
           { path: "/plataforma/liquidaciones", ...pagina(() => import("./paginas/plataforma/Liquidaciones"), "Liquidaciones") },
           { path: "/plataforma/cobros", ...pagina(() => import("./paginas/plataforma/Cobros"), "Cobros") },
           { path: "/plataforma/errores", ...pagina(() => import("./paginas/plataforma/Errores"), "Errores") },

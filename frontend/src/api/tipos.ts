@@ -1,3 +1,5 @@
+import type { Reclamo } from "./reclamos";
+
 export type Rol = "ADMIN_PLATAFORMA" | "ADMIN_TRANSPORTISTA" | "CONDUCTOR" | "ADMIN_CLIENTE" | "CLIENTE";
 
 type Organizacion = {
@@ -111,6 +113,7 @@ export type PedidoDTO = {
   creadoEn: string;
   calificacion: Calificacion | null; // solo en pedidos entregados y ya calificados
   incidencias: IncidenciaPedido[]; // del pedido y de su ruta, sin el detalle del conductor
+  reclamo: Reclamo | null;
 };
 
 export type Calificacion = { notaConductor: number; notaServicio: number; comentario: string | null };
