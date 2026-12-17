@@ -68,7 +68,8 @@ describe("GET /rutas", () => {
       expect.objectContaining({ orden: 0, tipo: "RECOGIDA", pedidoId: a.id, direccion: "Av. Isabel Aguiar 120, Herrera", pesoKg: 1000, volumenM3: 2, bultos: 10, estadoPedido: "ASIGNADO", empresaId: cliente.clienteId }),
       expect.objectContaining({ orden: 1, tipo: "ENTREGA", pedidoId: a.id }),
     ]);
-    expect(rutas[0].paradas[0].contacto).toEqual({ empresa: empresa.nombre, sucursal: "Principal", telefono: "8091112222" });
+    expect(rutas[0].paradas[0].contacto).toEqual({ empresa: empresa.nombre, sucursal: "Principal", nombre: expect.any(String) as string, telefono: "8091112222" });
+    expect(rutas[0].paradas[1].contacto).toEqual({ empresa: empresa.nombre, sucursal: null, nombre: "Ana Pérez", telefono: "809-555-0101" });
     expect(JSON.stringify(rutas)).not.toContain("codigoEntrega");
   });
 

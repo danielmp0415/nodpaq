@@ -218,6 +218,9 @@ CREATE TABLE solicitud (
     precio_individual_solicitud         DECIMAL(12,2) NULL,   -- nuevo: costo de enviarlo solo, para el ahorro
     ventana_inicio_solicitud            TIMESTAMP     NULL,   -- ventana garantizada de recogida (hora elegida ± VENTANA_HORAS)
     ventana_fin_solicitud               TIMESTAMP     NULL,
+    destinatario_nombre_solicitud       VARCHAR(100)  NULL,   -- quién recibe (obligatorio desde la app; NULL en pedidos viejos)
+    destinatario_telefono_solicitud     VARCHAR(20)   NULL,
+    destinatario_correo_solicitud       VARCHAR(120)  NULL,
     estado_solicitud                    VARCHAR(20)   NOT NULL,   -- ASIGNADO, PROGRAMADO, EN_TRANSITO, ENTREGADO
     CONSTRAINT fk_solicitud_usuario_cliente
         FOREIGN KEY (id_usuario_cliente_solicitud) REFERENCES usuario_cliente (id_usuario_cliente),

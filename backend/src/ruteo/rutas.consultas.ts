@@ -79,7 +79,7 @@ export async function planDeRuta(rutaId: number): Promise<PlanDeRuta> {
 
 // recibidoPor: quién firmó la entrega (solo en paradas ENTREGA ya hechas).
 export type ParadaRutaDTO = ParadaPlan & {
-  pesoKg: number; volumenM3: number; bultos: number; estadoPedido: EstadoPedido; empresaId: number; contacto: ContactoPedido["contacto"]; recibidoPor: string | null;
+  pesoKg: number; volumenM3: number; bultos: number; estadoPedido: EstadoPedido; empresaId: number; contacto: ContactoPedido["recogida"]; recibidoPor: string | null;
 };
 export type RutaDTO = Progreso & {
   id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null; transportista: { id: number; nombre: string };
@@ -92,7 +92,8 @@ const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? {
 function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
   const cargas = new Map(plan.ocupacion.cargas.map((c) => [c.pedidoId, c]));
   const paradas = plan.paradas.map((p): ParadaRutaDTO => {
-    const { estado, bultos, contacto, empresaId } = extras.contactos.get(p.pedidoId)!;
+    const { estado, bultos, empresaId, ...contactos } = extras.contactos.get(p.pedidoId)!;
+    const contacto = p.tipo === "ENTREGA" ? contactos.entrega : contactos.recogida;
     const { pesoKg, volumenM3 } = cargas.get(p.pedidoId)!;
     const recibidoPor = p.tipo === "ENTREGA" ? extras.recibidos.get(p.pedidoId) ?? null : null;
     return { ...p, pesoKg, volumenM3, bultos, estadoPedido: estado, empresaId, contacto, recibidoPor };

@@ -46,6 +46,7 @@ const haciaSantiago = {
   origen: { direccion: "Av. San Vicente de Paúl #50", provincia: "Santo Domingo", lat: 18.49, lng: -69.86 },
   destino: { direccion: "Calle del Sol #90, Santiago", provincia: "Santiago", lat: 19.45, lng: -70.69 },
   volumenM3: 2, pesoKg: 500, bultos: 10, fechaRecogida: "2026-12-02",
+  destinatario: { nombre: "Ana Pérez", telefono: "8095550101" },
 };
 const pedir = async (email: string, cuerpo: object) => {
   const { token } = await ingresar(email, "demo1234");

@@ -13,7 +13,7 @@ import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { posicionDelPedido } from "../../ruteo/seguimiento.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
-import { cotizarPedido, crearPedido, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
+import { cotizarPedido, crearPedido, esquemaCotizacion, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
 
 export const pedidosRouter = Router();
 
@@ -33,7 +33,7 @@ pedidosRouter.post("/", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res
 const cotizaciones = limitar({ nombre: "cotizar", max: 30, ventanaMs: 15 * 60_000, mensaje: "Demasiadas cotizaciones; espera unos minutos", clave: (req) => `empresa:${req.usuario.clienteId ?? -1}` });
 
 pedidosRouter.post("/cotizacion", requireAuth("ADMIN_CLIENTE", "CLIENTE"), cotizaciones, async (req, res) => {
-  res.json(await cotizarPedido(req.usuario, esquemaNuevoPedido.parse(req.body)));
+  res.json(await cotizarPedido(req.usuario, esquemaCotizacion.parse(req.body)));
 });
 
 pedidosRouter.get("/", lectores, async (req, res) => {

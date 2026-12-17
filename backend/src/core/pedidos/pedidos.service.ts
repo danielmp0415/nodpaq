@@ -24,14 +24,24 @@ const punto = z.object({
 // Decimal(10,2): mínimo 0.01 (si no, se redondea a 0) y menor que 10^8.
 const medida = z.number().min(0.01).lt(100_000_000);
 
+export const esquemaDestinatario = z.object({
+  nombre: texto(100),
+  telefono: z.string().trim().regex(/^[0-9+\-() ]{7,20}$/, "Teléfono inválido"),
+  correo: z.string().trim().pipe(z.email().max(120)).transform((e) => e.toLowerCase()).optional(),
+});
+
 // Sin .strict(): un `sucursalId` enviado se descarta; la sucursal es siempre la del usuario.
 export const esquemaNuevoPedido = z.object({
   origen: punto, destino: punto, volumenM3: medida, pesoKg: medida,
   bultos: z.number().int().min(1).max(32767), fechaRecogida: esquemaFecha, descripcion: z.string().trim().max(255).optional(),
   // Sin hora: el sistema sugiere la mejor dentro de JORNADA_INICIO–JORNADA_FIN.
   horaRecogida: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora inválida (HH:MM)").optional(),
+  destinatario: esquemaDestinatario,
 });
 export type NuevoPedido = z.infer<typeof esquemaNuevoPedido>;
+/** Para cotizar todavía no hace falta saber quién recibe. */
+export const esquemaCotizacion = esquemaNuevoPedido.partial({ destinatario: true });
+export type Cotizacion = z.infer<typeof esquemaCotizacion>;
 
 const incluir = {
   creadoPor: { include: { sucursal: true } },
@@ -61,6 +71,9 @@ const cargoDe = (p: Fila, { r, recogida }: Extras) => cargoCancelacion({
 /** Quién lleva el pedido; mientras la ruta está abierta, al cerrarla puede pasar a un camión más barato. */
 const transporteDTO = ({ ruta: r }: Fila) => r && { placa: r.camionPlaca, conductor: r.conductor.nombre, transportista: r.camion.transportista };
 
+const destinatarioDTO = (p: Fila) =>
+  p.destinatarioNombre && p.destinatarioTelefono ? { nombre: p.destinatarioNombre, telefono: p.destinatarioTelefono, correo: p.destinatarioCorreo } : null;
+
 const ventanaDTO = (p: Fila) => (p.ventanaInicio && p.ventanaFin ? { inicio: p.ventanaInicio.toISOString(), fin: p.ventanaFin.toISOString() } : null);
 
 // La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
@@ -76,7 +89,7 @@ function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId, transporte: transporteDTO(p),
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
     tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: recogida?.estimada?.toISOString() ?? null,
-    ventanaRecogida: ventanaDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
+    ventanaRecogida: ventanaDTO(p), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
     codigoEntrega: codigoEntrega(p.id), recogidoEn: recogida?.real?.toISOString() ?? null,
     entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn,
     calificacion: p.calificacion && { notaConductor: p.calificacion.notaConductor, notaServicio: p.calificacion.notaServicio, comentario: p.calificacion.comentario },
@@ -84,7 +97,7 @@ function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
 }
 export type PedidoDTO = ReturnType<typeof aDTO>;
 
-function validarFechaYLugares(input: NuevoPedido, ahora: Date): Date {
+function validarFechaYLugares(input: Cotizacion, ahora: Date): Date {
   if (input.origen.lat === input.destino.lat && input.origen.lng === input.destino.lng) {
     throw new AppError(422, "Origen y destino no pueden ser iguales");
   }
@@ -101,6 +114,7 @@ const datosPedido = (creadoPorId: number, input: NuevoPedido, fechaRecogida: Dat
   destinoDireccion: input.destino.direccion, destinoProvincia: input.destino.provincia, destinoLat: input.destino.lat, destinoLng: input.destino.lng,
   fechaRecogida, fechaEntregaRequerida: fechaRecogida, descripcionCarga: input.descripcion || null,
   pesoKg: input.pesoKg, volumenM3: input.volumenM3, bultos: input.bultos,
+  destinatarioNombre: input.destinatario.nombre, destinatarioTelefono: input.destinatario.telefono, destinatarioCorreo: input.destinatario.correo ?? null,
 });
 
 /** RF-04.3: si el pedido llenó el camión, la ruta cierra ya. Si falla, el pedido sigue creado y el job la cerrará. */
@@ -115,7 +129,7 @@ async function cerrarSiLlena(plan: PlanInsercion, fila: Fila, ahora: Date): Prom
   return prisma.pedido.findUniqueOrThrow({ where: { id: fila.id }, include: incluir });
 }
 
-function planDe(u: UsuarioSesion, input: NuevoPedido, ahora: Date): Promise<PlanInsercion> {
+function planDe(u: UsuarioSesion, input: Cotizacion, ahora: Date): Promise<PlanInsercion> {
   const fechaRecogida = validarFechaYLugares(input, ahora);
   if (u.sucursalId === null) throw new AppError(409, "El usuario no tiene sucursal");
   const { origen, destino, pesoKg, volumenM3, horaRecogida } = input;
@@ -124,7 +138,7 @@ function planDe(u: UsuarioSesion, input: NuevoPedido, ahora: Date): Promise<Plan
 
 /** Vista previa sin guardar: precio estimado, hora sugerida y ventana garantizada. Si el cliente elige una hora
  * que ninguna ruta compartida cumple, `rutaNueva` avisa que pagará el envío individual. */
-export async function cotizarPedido(u: UsuarioSesion, input: NuevoPedido, ahora = new Date()) {
+export async function cotizarPedido(u: UsuarioSesion, input: Cotizacion, ahora = new Date()) {
   const plan = await planDe(u, input, ahora);
   return {
     precio: plan.cotizacion.precio, precioIndividual: plan.cotizacion.precioIndividual, rutaNueva: plan.evaluacion.rutaNueva,

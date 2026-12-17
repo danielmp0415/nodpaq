@@ -157,6 +157,7 @@ export const nuevoPedido = (extra: Record<string, unknown> = {}) => ({
   pesoKg: 1000,
   bultos: 10,
   fechaRecogida: fechaEnDias(2),
+  destinatario: { nombre: "Ana Pérez", telefono: "809-555-0101" },
   ...extra,
 });
 

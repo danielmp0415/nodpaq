@@ -21,6 +21,7 @@ type PedidoResp = {
   id: number; estado: string; rutaId: number; precioCotizado: number; precioIndividual: number; ahorro: number;
   participacion: number; codigoEntrega: string; sucursal: { id: number }; creadoPor: { id: number };
   ventanaRecogida: { inicio: string; fin: string } | null; horaRecogidaEstimada: string | null;
+  destinatario: { nombre: string; telefono: string; correo: string | null };
 };
 type Candidata = {
   opcion: number; resultado: string; motivo: string | null; deltaKm: number | null;
@@ -221,6 +222,25 @@ describe("POST /pedidos", () => {
     expect((await post({ ...p, origen: { ...p.origen, lat: 91 } })).status).toBe(400);
     expect((await post({ ...p, destino: { ...p.destino, direccion: " " } })).status).toBe(400);
     expect(await prisma.pedido.count()).toBe(0);
+  });
+
+  it("RF-03.8: quién recibe es obligatorio; el pedido lo devuelve", async () => {
+    await flota();
+    expect((await post(nuevoPedido({ destinatario: undefined }))).status).toBe(400);
+    expect((await post(nuevoPedido({ destinatario: { nombre: "Ana", telefono: "abc" } }))).status).toBe(400);
+    expect((await post(nuevoPedido({ destinatario: { nombre: "Ana", telefono: "8095550101", correo: "no-es-correo" } }))).status).toBe(400);
+    const destinatario = { nombre: "Ana Pérez", telefono: "(809) 555-0101", correo: "ana@ejemplo.com" };
+    const r = await post(nuevoPedido({ destinatario }));
+    expect(r.status).toBe(201);
+    expect(r.body.pedido.destinatario).toEqual(destinatario);
+    const sinCorreo = await post(nuevoPedido());
+    expect(sinCorreo.body.pedido.destinatario).toEqual({ nombre: "Ana Pérez", telefono: "809-555-0101", correo: null });
+  });
+
+  it("la cotización no exige el destinatario", async () => {
+    await flota();
+    const r = await request(app).post("/pedidos/cotizacion").set(auth(cliente.token)).send(nuevoPedido({ destinatario: undefined }));
+    expect(r.status).toBe(200);
   });
 
   it("ADMIN_TRANSPORTISTA, CONDUCTOR o ADMIN_PLATAFORMA no pueden crear pedidos → 403", async () => {
