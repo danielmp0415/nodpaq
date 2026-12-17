@@ -95,7 +95,10 @@ export async function cambiarPassword(u: UsuarioSesion, d: { actual: string; nue
 }
 
 /** «Cerrar las demás sesiones»: igual que al cambiar la clave, sin tocarla. */
-export const cerrarOtrasSesiones = (u: UsuarioSesion): Promise<string> => renovarSesion(u, () => Promise.resolve());
+export async function cerrarOtrasSesiones(u: UsuarioSesion, password: string): Promise<string> {
+  await exigirClave(u, password, "La contraseña no es correcta");
+  return renovarSesion(u, () => Promise.resolve());
+}
 
 // Revoca los tokens y los dispositivos recordados (junto con `antes`, en la misma transacción) y firma el de esta sesión.
 async function renovarSesion(u: UsuarioSesion, antes: (tx: Prisma.TransactionClient) => Promise<unknown>): Promise<string> {

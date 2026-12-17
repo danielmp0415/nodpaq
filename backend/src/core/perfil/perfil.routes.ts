@@ -12,6 +12,7 @@ import { actualizarPerfil, cambiarPassword, cerrarOtrasSesiones, guardarCuentaBa
 export const perfilRouter = Router();
 perfilRouter.use(requireAuth());
 
+const conClave = z.object({ password: z.string().min(1).max(72) }).strict();
 const dosPasos = z.object({ activo: z.boolean(), password: z.string().min(1).max(72) });
 const password = z.object({ actual: z.string().min(1).max(72), nueva: z.string().min(8).max(72) }).strict();
 const usuario = { nombre: texto(100).optional(), telefono: texto(15).optional() };
@@ -63,8 +64,9 @@ perfilRouter.get("/actividad", async (req, res) => {
 });
 
 // Los demás dispositivos quedan fuera (también los recordados para el 2FA); este sigue con la cookie renovada.
+// Pide la contraseña, como los demás cambios de seguridad: con un token robado no se echa al dueño.
 perfilRouter.post("/sesiones/cerrar-otras", async (req, res) => {
-  ponerCookie(res, "sesion", await cerrarOtrasSesiones(req.usuario));
+  ponerCookie(res, "sesion", await cerrarOtrasSesiones(req.usuario, conClave.parse(req.body).password));
   registrarEvento("sesiones_cerradas", { cuenta: cuentaDe(req.usuario) });
   await registrarActividad(req.usuario, "SESIONES_CERRADAS", req.get("user-agent"));
   res.status(204).end();

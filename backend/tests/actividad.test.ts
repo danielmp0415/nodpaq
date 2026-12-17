@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { limpiarActividad, resumirNavegador } from "../src/core/auth/actividad.js";
@@ -15,6 +15,7 @@ describe("actividad de la cuenta", () => {
     const { token } = await crearEmpresa(app, { email: "act@ozama.do" });
     const login = (password: string) => request(app).post("/auth/login").set("User-Agent", CHROME_MAC).send({ email: "act@ozama.do", password });
     expect((await login("mala")).status).toBe(401);
+    await vi.waitFor(async () => expect(await prisma.actividadCuenta.count()).toBe(1)); // el fallido se guarda sin esperar (tiempo de respuesta parejo)
     expect((await login("secreta123")).status).toBe(200);
     const filas = await actividad(token);
     expect(filas.map((f) => f.tipo)).toEqual(["LOGIN", "LOGIN_FALLIDO"]);
@@ -52,9 +53,16 @@ describe("actividad de la cuenta", () => {
 });
 
 describe("POST /perfil/sesiones/cerrar-otras", () => {
+  it("pide la contraseña: sin ella o mala no cierra nada", async () => {
+    const { token } = await crearEmpresa(app);
+    expect((await request(app).post("/perfil/sesiones/cerrar-otras").set(auth(token)).send({})).status).toBe(400);
+    expect((await request(app).post("/perfil/sesiones/cerrar-otras").set(auth(token)).send({ password: "mala" })).status).toBe(401);
+    expect((await request(app).get("/perfil").set(auth(token))).status).toBe(200);
+  });
+
   it("el token viejo da 401, la cookie de la respuesta sigue sirviendo y queda en la actividad", async () => {
     const { token } = await crearEmpresa(app);
-    const r = await request(app).post("/perfil/sesiones/cerrar-otras").set(auth(token));
+    const r = await request(app).post("/perfil/sesiones/cerrar-otras").set(auth(token)).send({ password: "secreta123" });
     expect(r.status).toBe(204);
     expect((await request(app).get("/perfil").set(auth(token))).status).toBe(401);
     const nuevo = cookieDe(r, "sesion");

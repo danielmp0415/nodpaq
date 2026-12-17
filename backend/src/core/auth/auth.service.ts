@@ -67,9 +67,10 @@ async function cuentaDeLogin(identificador: string): Promise<{ u: Encontrado | n
   return { u, cuenta: u?.correo ?? identificador };
 }
 
-async function loginFallido(u: Encontrado | null, agente: string | undefined): Promise<AppError> {
+function loginFallido(u: Encontrado | null, agente: string | undefined): AppError {
   registrarSeguridad("login_fallido", { cuenta: cuentaDe(u?.sesion) });
-  if (u) await registrarActividad(u.sesion, "LOGIN_FALLIDO", agente); // solo si la cuenta existe: es el dueño quien la ve
+  // Solo si la cuenta existe (es el dueño quien la ve), y sin esperar: el tiempo de respuesta no debe delatar que existe.
+  if (u) void registrarActividad(u.sesion, "LOGIN_FALLIDO", agente);
   return credencialesInvalidas();
 }
 
@@ -88,7 +89,7 @@ export async function iniciarSesion(identificador: string, password: string, { d
   // Siempre se compara el hash (aunque no exista el usuario) para no revelar si la cuenta existe por el tiempo de respuesta.
   const ok = await bcrypt.compare(password, u?.clave ?? HASH_FALSO);
   if (ok) await loginCorrecto(cuenta);
-  if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw await loginFallido(u, agente);
+  if (!u || !ok || u.estado !== EstadoUsuario.ACTIVO) throw loginFallido(u, agente);
   if (u.dosPasos && !(dispositivo && (await dispositivoValido(u.sesion, dispositivo)))) {
     await enviarCodigo(u.sesion);
     return { requiereCodigo: true, desafio: firmarDesafio(u.sesion) };

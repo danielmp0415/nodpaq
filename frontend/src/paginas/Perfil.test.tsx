@@ -276,7 +276,11 @@ describe("Perfil: actividad de la cuenta y sesiones (Tarea 8)", () => {
       "GET /perfil/actividad": { cuerpo: actividad }, "POST /perfil/sesiones/cerrar-otras": { status: 204 },
     });
     await userEvent.click(await screen.findByRole("button", { name: "Cerrar las demás sesiones" }));
+    const modal = screen.getByRole("dialog");
+    await userEvent.type(within(modal).getByLabelText("Contraseña"), "secreta123");
+    await userEvent.click(within(modal).getByRole("button", { name: "Cerrar sesiones" }));
     expect(await screen.findByText("Se cerraron las demás sesiones")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/perfil/sesiones/cerrar-otras")).toEqual([{ password: "secreta123" }]);
     sesionViva();
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/perfil/actividad"))).toHaveLength(2));
   });

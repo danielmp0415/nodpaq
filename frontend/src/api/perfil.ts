@@ -16,7 +16,8 @@ export type Actividad = { tipo: string; en: string; navegador: string };
 /** Las últimas 20 de la propia cuenta (sin IP). */
 export const obtenerActividad = () => api<Actividad[]>("/perfil/actividad");
 /** Revoca los demás tokens y dispositivos recordados; la cookie de esta sesión vuelve renovada. */
-export const cerrarOtrasSesiones = () => api<void>("/perfil/sesiones/cerrar-otras", { metodo: "POST" });
+export const cerrarOtrasSesiones = (password: string) =>
+  api<void>("/perfil/sesiones/cerrar-otras", { metodo: "POST", cuerpo: { password }, ignorar401: true }); // 401 = contraseña mala, no sesión vencida
 
 export const cambiarDosPasos = (activo: boolean, password: string) =>
   api<void>("/perfil/dos-pasos", { metodo: "PATCH", cuerpo: { activo, password }, ignorar401: true });

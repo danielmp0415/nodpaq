@@ -1,5 +1,8 @@
 import { cerrarOtrasSesiones, obtenerActividad, type Actividad } from "../api/perfil";
+import { useState } from "react";
 import { Boton } from "../componentes/Boton";
+import { Campo } from "../componentes/Campo";
+import { Modal } from "../componentes/Modal";
 import { Tarjeta } from "../componentes/Tarjeta";
 import { useToast } from "../componentes/Toast";
 import { fechaCorta, hora } from "../lib/formato";
@@ -29,26 +32,45 @@ function Lista({ filas }: { filas: Actividad[] }) {
   );
 }
 
-/** Sección «Seguridad» del perfil: lo que pasó en la cuenta (90 días, sin IP) y cerrar los demás dispositivos. */
-export function ActividadCuenta() {
+function ModalCerrar({ cerrar }: { cerrar: (hecho: boolean) => void }) {
   const toast = useToast();
-  const { datos, error: errorCarga, recargar } = useDatos(obtenerActividad, []);
+  const [password, setPassword] = useState("");
   const { error, cargando, enviar } = useEnvio(async () => {
-    await cerrarOtrasSesiones();
+    await cerrarOtrasSesiones(password);
     toast("Se cerraron las demás sesiones");
-    recargar();
+    cerrar(true);
   });
   return (
-    <Tarjeta className={estilos.seccion}>
+    <Modal titulo="Cerrar las demás sesiones" abierto alCerrar={() => cerrar(false)}>
       <form className={estilos.formulario} onSubmit={enviar}>
-        <h2>Actividad de la cuenta</h2>
-        <p className={estilos.texto}>Los últimos accesos y cambios de seguridad. Si ves algo que no reconoces, cambia la contraseña.</p>
-        {errorCarga && <p className={estilos.texto}>No se pudo cargar la actividad.</p>}
-        {datos?.length === 0 && <p className={estilos.texto}>Todavía no hay actividad.</p>}
-        {!!datos?.length && <Lista filas={datos} />}
-        {error && <p role="alert" className={estilos.error}>{error}</p>}
-        <div className={estilos.acciones}><Boton type="submit" variante="secundario" cargando={cargando}>Cerrar las demás sesiones</Boton></div>
+        <p className={estilos.texto}>Los demás dispositivos tendrán que volver a entrar (y a pedir el código, si usas dos pasos). Este sigue abierto.</p>
+        <Campo etiqueta="Contraseña" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} error={error || undefined} />
+        <div className={estilos.acciones}>
+          <Boton type="button" variante="secundario" onClick={() => cerrar(false)}>Cancelar</Boton>
+          <Boton type="submit" cargando={cargando}>Cerrar sesiones</Boton>
+        </div>
       </form>
+    </Modal>
+  );
+}
+
+/** Sección «Seguridad» del perfil: lo que pasó en la cuenta (90 días, sin IP) y cerrar los demás dispositivos. */
+export function ActividadCuenta() {
+  const { datos, error, recargar } = useDatos(obtenerActividad, []);
+  const [abierto, setAbierto] = useState(false);
+  const cerrar = (hecho: boolean) => {
+    setAbierto(false);
+    if (hecho) recargar();
+  };
+  return (
+    <Tarjeta className={estilos.seccion}>
+      <h2>Actividad de la cuenta</h2>
+      <p className={estilos.texto}>Los últimos accesos y cambios de seguridad. Si ves algo que no reconoces, cambia la contraseña.</p>
+      {error && <p className={estilos.texto}>No se pudo cargar la actividad.</p>}
+      {datos?.length === 0 && <p className={estilos.texto}>Todavía no hay actividad.</p>}
+      {!!datos?.length && <Lista filas={datos} />}
+      <div className={estilos.acciones}><Boton type="button" variante="secundario" onClick={() => setAbierto(true)}>Cerrar las demás sesiones</Boton></div>
+      {abierto && <ModalCerrar cerrar={cerrar} />}
     </Tarjeta>
   );
 }
