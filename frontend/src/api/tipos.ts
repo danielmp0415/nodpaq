@@ -160,7 +160,7 @@ export type FacturaDTO = {
   };
 };
 
-export type SucursalPanel = { id: number; nombre: string; direccion: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number };
+export type SucursalPanel = { id: number; nombre: string; direccion: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number; ahorroTotal: number };
 
 // `usuarios` y `porSucursal` solo llegan para ADMIN_CLIENTE; `ocupacionMedia` es una fracción 0–1.
 export type PanelEmpresaDTO = {

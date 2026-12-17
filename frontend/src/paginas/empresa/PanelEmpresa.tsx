@@ -95,14 +95,15 @@ const FilaSucursal = ({ s }: { s: SucursalPanel }) => (
     <td className={comun.mono}>{s.pedidosActivos}</td>
     <td className={`${comun.mono} ${comun.derecha}`}>{moneda(s.gastoMes)}</td>
     <td className={`${comun.mono} ${comun.derecha}`}>{moneda(s.ahorroMes)}</td>
+    <td className={`${comun.mono} ${comun.derecha}`}>{moneda(s.ahorroTotal)}</td>
     <td className={comun.derecha}><Link to={`/empresa/pedidos?sucursal=${s.id}`} className={comun.enlace}>Ver pedidos</Link></td>
   </tr>
 );
 
 const PorSucursal = ({ filas, mes }: { filas: SucursalPanel[]; mes: string }) => (
-  <Seccion titulo="Por sucursal" texto={`Gasto y pedidos de ${nombreMes(mes)}.`} accion={<Link to="/empresa/sucursales" className={comun.enlace}>Administrar sucursales</Link>}>
+  <Seccion titulo="Por sucursal" texto={`Gasto y pedidos de ${nombreMes(mes)}; el ahorro acumulado suma todos los meses.`} accion={<Link to="/empresa/sucursales" className={comun.enlace}>Administrar sucursales</Link>}>
     <table className={comun.tabla} aria-label="Por sucursal">
-      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={comun.derecha}>{`Gasto de ${nombreMes(mes)}`}</th><th className={comun.derecha}>{`Ahorro de ${nombreMes(mes)}`}</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
+      <thead><tr><th>Sucursal</th><th>Usuarios</th><th>Pedidos activos</th><th className={comun.derecha}>{`Gasto de ${nombreMes(mes)}`}</th><th className={comun.derecha}>{`Ahorro de ${nombreMes(mes)}`}</th><th className={comun.derecha}>Ahorro acumulado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
       <tbody>{filas.map((s) => <FilaSucursal key={s.id} s={s} />)}</tbody>
     </table>
   </Seccion>

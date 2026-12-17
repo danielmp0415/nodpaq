@@ -17,7 +17,7 @@ const cercano = {
   destino: { direccion: "Calle B", provincia: "Santo Domingo", lat: 18.545, lng: -69.91 },
 };
 type Pedido = { id: number; rutaId: number; precioCotizado: number; precioIndividual: number; ahorro: number };
-type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number };
+type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number; ahorroTotal: number };
 type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
 type SerieEmpresa = { mes: string; pedidos: number; gasto: number; ahorro: number };
 type PanelEmpresa = Montos & { serie: SerieEmpresa[]; pedidosPorEstado: { estado: string; n: number }[]; usuarios?: number; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[] };
@@ -122,6 +122,25 @@ describe("GET /panel/empresa", () => {
     expect(ajeno.pedidosPorEstado).toEqual([]);
   });
 
+  it("RF-02.5: cada sucursal trae su ahorro acumulado de todos los meses, sin cancelados; las filas suman el de la empresa", async () => {
+    await conductor();
+    const b = await crearSucursal(app, empresa.token, "Santiago");
+    const otra = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: b.id });
+    const [viejo, cancelado] = [await crear(empresa.token), await crear(empresa.token, { fechaRecogida: fechaEnDias(3) })];
+    await crear(otra.token, { ...cercano, fechaRecogida: fechaEnDias(4) });
+    const pasado = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 10, 12);
+    await prisma.pedido.update({ where: { id: viejo.id }, data: { creadoEn: pasado } });
+    await prisma.pedido.update({ where: { id: cancelado.id }, data: { estado: "CANCELADO" } });
+
+    const vigentes = await prisma.pedido.findMany({ where: { estado: { not: "CANCELADO" } }, include: { creadoPor: true } });
+    const ahorroDe = (sucursalId: number) => round2(vigentes.filter((p) => p.creadoPor.sucursalId === sucursalId)
+      .reduce((t, p) => t + p.precioIndividual!.toNumber() - p.precioCotizado!.toNumber(), 0));
+    const body = await panel(empresa.token);
+    expect(body.porSucursal!.map((f) => [f.id, f.ahorroTotal])).toEqual([[empresa.sucursalId, ahorroDe(empresa.sucursalId)], [b.id, ahorroDe(b.id)]]);
+    expect(round2(body.porSucursal!.reduce((t, f) => t + f.ahorroTotal, 0))).toBeCloseTo(body.ahorroTotal, 2);
+    expect((await panel(empresa.token, claveMes(pasado))).porSucursal!.map((f) => f.ahorroTotal)).toEqual(body.porSucursal!.map((f) => f.ahorroTotal));
+  });
+
   it("?mes inválido o futuro → 400", async () => {
     for (const mes of ["hola", "2026-13", "2999-01"]) expect((await get(`/panel/empresa?mes=${mes}`, empresa.token)).status).toBe(400);
   });
@@ -145,8 +164,8 @@ describe("GET /panel/empresa", () => {
       ocupacionMedia: 0, usuarios: 1, recientes: [], pedidosPorEstado: [],
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, gasto: 0, ahorro: 0 })),
       porSucursal: [
-        { id: empresa.sucursalId, nombre: "Principal", direccion: "Av. 27 de Febrero 1", usuarios: 1, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0 },
-        { id: vacia.id, nombre: "Vacía", direccion: "Calle 2", usuarios: 0, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0 },
+        { id: empresa.sucursalId, nombre: "Principal", direccion: "Av. 27 de Febrero 1", usuarios: 1, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0 },
+        { id: vacia.id, nombre: "Vacía", direccion: "Calle 2", usuarios: 0, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0 },
       ],
     });
   });

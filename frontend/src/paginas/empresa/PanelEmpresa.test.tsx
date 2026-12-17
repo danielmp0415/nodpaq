@@ -18,9 +18,9 @@ const panel = (extra: Partial<PanelEmpresaDTO> = {}): PanelEmpresaDTO => ({
 const panelAdmin = panel({
   usuarios: 12,
   porSucursal: [
-    { id: 1, nombre: "Santo Domingo", direccion: "Av. Máximo Gómez 112", usuarios: 5, pedidosActivos: 11, gastoMes: 92410, ahorroMes: 21300 },
-    { id: 2, nombre: "Santiago", direccion: "Av. 27 de Febrero 45", usuarios: 4, pedidosActivos: 8, gastoMes: 61780, ahorroMes: 13950 },
-    { id: 3, nombre: "La Romana", direccion: "Calle Duarte 18", usuarios: 3, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0 },
+    { id: 1, nombre: "Santo Domingo", direccion: "Av. Máximo Gómez 112", usuarios: 5, pedidosActivos: 11, gastoMes: 92410, ahorroMes: 21300, ahorroTotal: 187450.5 },
+    { id: 2, nombre: "Santiago", direccion: "Av. 27 de Febrero 45", usuarios: 4, pedidosActivos: 8, gastoMes: 61780, ahorroMes: 13950, ahorroTotal: 98200 },
+    { id: 3, nombre: "La Romana", direccion: "Calle Duarte 18", usuarios: 3, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0 },
   ],
 });
 
@@ -84,6 +84,8 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(within(tabla).getByText("Av. Máximo Gómez 112")).toBeTruthy();
     expect(within(tabla).getByText("RD$ 92,410.00")).toBeTruthy();
     expect(within(tabla).getByText("RD$ 13,950.00")).toBeTruthy();
+    expect(within(tabla).getByRole("columnheader", { name: "Ahorro acumulado" })).toBeTruthy();
+    expect(within(tabla).getByText("RD$ 187,450.50")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Administrar sucursales" }).getAttribute("href")).toBe("/empresa/sucursales");
     expect(within(screen.getByRole("table", { name: "Pedidos recientes" })).getAllByText("Santiago").length).toBeGreaterThan(0);
   });
@@ -105,6 +107,7 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(await screen.findByText(`GASTO DE ${nombre.toUpperCase()}`)).toBeTruthy();
     expect(screen.getByText(`Gasto de ${nombre}`)).toBeTruthy();
     expect(screen.getByText(`Ahorro de ${nombre}`)).toBeTruthy();
+    expect(screen.getByText("RD$ 187,450.50")).toBeTruthy(); // el acumulado no depende del mes
     const pedidas = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes("/panel/empresa"));
     expect(pedidas.at(-1)).toContain(`?mes=${elegido}`);
     await userEvent.click(screen.getByRole("button", { name: "Volver a este mes" }));

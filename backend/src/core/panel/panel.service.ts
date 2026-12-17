@@ -67,8 +67,12 @@ async function datosDeEmpresa(empresaId: number, a: Agregados) {
   const sucursalDe = new Map(usuarios.map((x) => [x.id, x.sucursalId]));
   const porSucursal = sucursales.map((s) => {
     const deEsta = (g: { creadoPorId: number }) => sucursalDe.get(g.creadoPorId) === s.id;
-    const t = delMes({ estados: a.estados.filter(deEsta), mes: a.mes.filter(deEsta) });
-    return { id: s.id, nombre: s.nombre, direccion: s.direccion, usuarios: s._count.usuarios, ...t, gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes) };
+    const estados = a.estados.filter(deEsta);
+    const t = delMes({ estados, mes: a.mes.filter(deEsta) });
+    return {
+      id: s.id, nombre: s.nombre, direccion: s.direccion, usuarios: s._count.usuarios, ...t, gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes),
+      ahorroTotal: round2(suma(estados, "individual") - suma(estados, "cotizado")),
+    };
   });
   return { usuarios: usuarios.length, porSucursal };
 }
