@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { limitar } from "../../http/limite.js";
+import { esquemaToken, seguimientoPublico } from "../seguimiento/seguimiento-publico.js";
 import { cotizarPublico, esquemaCotizacionPublica, esquemaRastreo, rastrearPedido } from "./publico.service.js";
 
 // Sin sesión: lo usa el landing. Tope por IP en los dos: cotizar pide distancias (de pago) y rastrear no debe
@@ -11,6 +12,11 @@ const rastreos = limitar({ nombre: "rastrear", max: 10, ventanaMs: 15 * 60_000, 
 
 publicoRouter.post("/cotizacion", cotizaciones, async (req, res) => {
   res.json(await cotizarPublico(esquemaCotizacionPublica.parse(req.body)));
+});
+
+// El mismo tope que rastrear: el enlace no debe poder adivinarse probando.
+publicoRouter.get("/seguimiento/:token", rastreos, async (req, res) => {
+  res.json(await seguimientoPublico(esquemaToken.parse(req.params).token));
 });
 
 publicoRouter.post("/rastreo", rastreos, async (req, res) => {

@@ -1,0 +1,41 @@
+import { randomBytes } from "node:crypto";
+import type { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { prisma } from "../../db.js";
+import { AppError } from "../../http/errores.js";
+import { posicionEnCurso } from "../../ruteo/seguimiento.js";
+import { sha256 } from "../auth/codigos.js";
+import { EstadoPedido } from "../estados.js";
+
+// Enlace para quien recibe: token aleatorio de 32 bytes que solo viaja en su correo; se guarda su sha256.
+const VIGENCIA_TRAS_ENTREGA_MS = 24 * 60 * 60_000;
+export const esquemaToken = z.object({ token: z.string().regex(/^[\w-]{43}$/) });
+
+/** Crea (o reemplaza) el enlace de seguimiento del pedido y devuelve el token en claro. */
+export async function nuevoTokenSeguimiento(pedidoId: number): Promise<string> {
+  const token = randomBytes(32).toString("base64url");
+  await prisma.pedido.update({ where: { id: pedidoId }, data: { seguimientoHash: sha256(token) } });
+  return token;
+}
+
+const noEncontrado = () => new AppError(404, "Este enlace de seguimiento no existe o ya venció");
+
+const seleccion = {
+  id: true, estado: true, rutaId: true, creadoPor: { select: { empresa: { select: { nombre: true } } } },
+  entrega: { select: { confirmadaEn: true } }, paradas: { where: { tipo: "ENTREGA" }, select: { horaEstimada: true } },
+} satisfies Prisma.PedidoSelect;
+type Fila = Prisma.PedidoGetPayload<{ select: typeof seleccion }>;
+
+const vencido = (f: Fila, ahora: Date) => f.entrega !== null && ahora.getTime() - f.entrega.confirmadaEn.getTime() > VIGENCIA_TRAS_ENTREGA_MS;
+const posicionSiEnCamino = ({ estado, rutaId }: Fila) => (estado === EstadoPedido.EN_TRANSITO && rutaId !== null ? posicionEnCurso(rutaId) : null);
+
+/** Lo justo para esperar la carga: sin precio, código de entrega, direcciones ni otras paradas. */
+export async function seguimientoPublico(token: string, ahora = new Date()) {
+  const p = await prisma.pedido.findUnique({ where: { seguimientoHash: sha256(token) }, select: seleccion });
+  if (!p || vencido(p, ahora)) throw noEncontrado();
+  return {
+    codigo: `PED-${String(p.id).padStart(4, "0")}`, estado: p.estado, empresa: p.creadoPor.empresa.nombre,
+    horaEstimadaEntrega: p.paradas[0]?.horaEstimada?.toISOString() ?? null, entregadoEn: p.entrega?.confirmadaEn.toISOString() ?? null,
+    posicion: await posicionSiEnCamino(p),
+  };
+}

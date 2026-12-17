@@ -150,6 +150,7 @@ export type PedidoPorNotificar = {
   origenDireccion: string;
   codigoEntrega: string;
   fechaRecogida: Date;
+  destinatario: { nombre: string; correo: string } | null;
 };
 
 /** Pedidos PROGRAMADOS con recogida ≤ `hasta` que aún no tienen su recordatorio (una sola consulta). */
@@ -173,5 +174,6 @@ export async function pendientesDeNotificar(hasta: Date): Promise<PedidoPorNotif
     origenDireccion: p.origenDireccion,
     codigoEntrega: codigoEntrega(p.id),
     fechaRecogida: p.fechaRecogida,
+    destinatario: p.destinatarioNombre && p.destinatarioCorreo ? { nombre: p.destinatarioNombre, correo: p.destinatarioCorreo } : null,
   }));
 }

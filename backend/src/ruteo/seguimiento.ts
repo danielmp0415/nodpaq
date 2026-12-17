@@ -28,7 +28,7 @@ export async function guardarPosicion(u: UsuarioSesion, rutaId: number, { lat, l
 /** Al terminar la ruta (completada, cancelada o con otro camión) su posición deja de valer. */
 export const olvidarPosicion = (tx: Prisma.TransactionClient, rutaId: number) => tx.posicionRuta.deleteMany({ where: { rutaId } });
 
-async function posicionEnCurso(rutaId: number): Promise<PosicionDTO | null> {
+export async function posicionEnCurso(rutaId: number): Promise<PosicionDTO | null> {
   const p = await prisma.posicionRuta.findFirst({ where: { rutaId, ruta: { estado: EstadoRuta.EN_CURSO } } });
   return p && { lat: p.lat.toNumber(), lng: p.lng.toNumber(), actualizada: p.fecha };
 }

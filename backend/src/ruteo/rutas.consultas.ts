@@ -23,10 +23,11 @@ export type PlanDeRuta = Progreso & { rutaId: number; estado: EstadoRuta; distan
 export type TipoParada = ParadaPlan["tipo"];
 
 /** Hora estimada de recogida (null si aún no se calcula) y hora real (null si aún no se recoge) de cada pedido. */
-export async function horasDeRecogida(ids: number[]): Promise<Map<number, { estimada: Date | null; real: Date | null }>> {
-  const filas = await prisma.paradaRuta.findMany({ where: { pedidoId: { in: ids }, tipo: "RECOGIDA" } });
+export async function horasDeParadas(ids: number[], tipo: "RECOGIDA" | "ENTREGA"): Promise<Map<number, { estimada: Date | null; real: Date | null }>> {
+  const filas = await prisma.paradaRuta.findMany({ where: { pedidoId: { in: ids }, tipo } });
   return new Map(filas.map((f) => [f.pedidoId, { estimada: f.horaEstimada, real: f.horaReal }]));
 }
+export const horasDeRecogida = (ids: number[]) => horasDeParadas(ids, "RECOGIDA");
 
 type PlanYCamion = { plan: PlanDeRuta; camion: CamionRuteo };
 type FilaParada = { pedidoId: number; tipo: string; orden: number; horaEstimada: Date | null; horaReal: Date | null };

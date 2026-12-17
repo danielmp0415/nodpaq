@@ -221,6 +221,7 @@ CREATE TABLE solicitud (
     destinatario_nombre_solicitud       VARCHAR(100)  NULL,   -- quién recibe (obligatorio desde la app; NULL en pedidos viejos)
     destinatario_telefono_solicitud     VARCHAR(20)   NULL,
     destinatario_correo_solicitud       VARCHAR(120)  NULL,
+    seguimiento_hash_solicitud          CHAR(64)      NULL UNIQUE,   -- sha256 del enlace público de seguimiento
     estado_solicitud                    VARCHAR(20)   NOT NULL,   -- ASIGNADO, PROGRAMADO, EN_TRANSITO, ENTREGADO
     CONSTRAINT fk_solicitud_usuario_cliente
         FOREIGN KEY (id_usuario_cliente_solicitud) REFERENCES usuario_cliente (id_usuario_cliente),

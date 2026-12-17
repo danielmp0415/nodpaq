@@ -84,7 +84,7 @@ describe("enviarNotificacionesPendientes", () => {
 
 describe("correoRecordatorio", () => {
   it("arma asunto y texto con los datos del pedido", () => {
-    const pedido = { id: 142, rutaId: 31, emailCreador: "a@b.do", nombreEmpresa: "Acme", origenDireccion: "Calle 1", codigoEntrega: "123456", fechaRecogida: F };
+    const pedido = { id: 142, rutaId: 31, emailCreador: "a@b.do", nombreEmpresa: "Acme", origenDireccion: "Calle 1", codigoEntrega: "123456", fechaRecogida: F, destinatario: null };
     const hora = new Date(2026, 10, 18, 7, 55);
     const { asunto, texto } = correoRecordatorio({ pedido, hora, paradas: 4 });
     expect(asunto).toBe("Mañana recogemos tu pedido PED-0142 · hora estimada 07:55");

@@ -239,6 +239,7 @@ model Pedido {
   destinatarioNombre    String?        @map("destinatario_nombre_solicitud") @db.VarChar(100)
   destinatarioTelefono  String?        @map("destinatario_telefono_solicitud") @db.VarChar(20)
   destinatarioCorreo    String?        @map("destinatario_correo_solicitud") @db.VarChar(120)
+  seguimientoHash       String?        @unique @map("seguimiento_hash_solicitud") @db.Char(64)
   estado                String         @map("estado_solicitud") @db.VarChar(20)
   creadoPor             UsuarioCliente @relation(fields: [creadoPorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_usuario_cliente")
   ruta                  Ruta?          @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_ruta")
