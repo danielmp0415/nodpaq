@@ -5,7 +5,13 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   // "hidden": genera los .map sin enlazarlos desde el JS; el Dockerfile los saca de lo que sirve nginx (scripts/stack-navegador.mjs).
-  build: { sourcemap: "hidden" },
+  build: {
+    sourcemap: "hidden",
+    // React y el router en su propio archivo: cambian poco, así que el navegador lo guarda entre versiones de la app.
+    rollupOptions: { output: { manualChunks: { react: ["react", "react-dom", "react-router"] } } },
+    // El único archivo de más de 500 kB es el diccionario de contraseñas, que se baja aparte al escribir una clave (lib/fuerzaClave.ts).
+    chunkSizeWarningLimit: 900,
+  },
   html: { cspNonce: "NONCE_CSP" }, // nginx lo cambia por uno distinto en cada respuesta (nginx.conf)
   server: {
     host: "0.0.0.0", // necesario para acceder desde fuera del contenedor
