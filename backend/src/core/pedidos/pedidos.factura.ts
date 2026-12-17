@@ -20,7 +20,7 @@ async function armarFactura(pedido: PedidoDTO) {
     select: { distanciaCompartidaKm: true, creadoPor: { select: { empresa: { select: { nombre: true, rnc: true, tarjetas: tarjetaACobrar } } } } },
   });
   return {
-    numero: f.numero, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: { nombre: creadoPor.empresa.nombre, rnc: creadoPor.empresa.rnc }, tarjeta: creadoPor.empresa.tarjetas.at(0) ?? null, ruta: f.ruta, estado: f.estado,
+    numero: f.numero, ncf: f.ncf, emitidaEn: f.emitidaEn.toISOString(), pedido, empresa: { nombre: creadoPor.empresa.nombre, rnc: creadoPor.empresa.rnc }, tarjeta: creadoPor.empresa.tarjetas.at(0) ?? null, ruta: f.ruta, estado: f.estado,
     pago: f.pago && { ...f.pago, fecha: f.pago.fecha.toISOString() },
     desglose: {
       distanciaPedidoKm: distanciaCompartidaKm?.toNumber() ?? 0, tonKm: pedido.tonKm, costoRuta: f.costoRuta,

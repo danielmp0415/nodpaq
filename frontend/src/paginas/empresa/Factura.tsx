@@ -40,6 +40,7 @@ function Partes({ f }: { f: FacturaDTO }) {
         <p className={estilos.rotulo}>FACTURAR A</p>
         <strong>{f.empresa.nombre}</strong>
         <span>{`RNC ${f.empresa.rnc}`}</span>
+        {f.ncf && <span>{`NCF ${f.ncf}`}</span>}
         {p.sucursal && <span>{`Sucursal ${p.sucursal.nombre}`}</span>}
         <span>{`Solicitado por ${p.creadoPor.nombre}`}</span>
       </div>

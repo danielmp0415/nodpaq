@@ -349,10 +349,20 @@ model Factura {
   total     Decimal  @map("total_factura") @db.Decimal(12, 2)
   estado    String   @map("estado_factura") @db.VarChar(20)
   pedidoId  Int      @unique @map("id_solicitud_factura")
+  ncf       String?  @unique @map("ncf_factura") @db.VarChar(13)
   pedido    Pedido   @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_factura_solicitud")
   pago      Pago?
 
   @@map("factura")
+}
+
+model SecuenciaNcf {
+  tipo      String   @id @db.VarChar(3)
+  siguiente Int
+  hasta     Int
+  vence     DateTime @db.Date
+
+  @@map("secuencia_ncf")
 }
 
 model Pago {

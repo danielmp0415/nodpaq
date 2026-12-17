@@ -10,7 +10,7 @@ import { paradasFalsas, pedidoFalso, planFalso } from "../../test/pedido";
 const plan: PlanRuta = { ...planFalso, paradas: paradasFalsas };
 
 const factura: FacturaDTO = {
-  numero: "REC-0142", emitidaEn: "2026-11-19T22:00:00Z", estado: "EMITIDA", pago: null, pedido: pedidoFalso(), empresa: { nombre: "Distribuidora Ozama, SRL", rnc: "131000001" }, tarjeta: { marca: "VISA", ultimos4: "4242" },
+  numero: "REC-0142", ncf: "B0100000142", emitidaEn: "2026-11-19T22:00:00Z", estado: "EMITIDA", pago: null, pedido: pedidoFalso(), empresa: { nombre: "Distribuidora Ozama, SRL", rnc: "131000001" }, tarjeta: { marca: "VISA", ultimos4: "4242" },
   ruta: { id: 34, placa: "L-284519", fechaRecogida: "2026-11-20" },
   desglose: {
     distanciaPedidoKm: 45, tonKm: 54, costoRuta: 6144, participacion: 0.3857, precio: 2369.83,
@@ -352,6 +352,7 @@ describe("Detalle del pedido (09a–09c)", () => {
     montar("/empresa/pedidos/148/recibo", { api: { "GET /pedidos/148/factura": { cuerpo: factura } } });
     expect(await screen.findByText("REC-0142")).toBeTruthy();
     expect(screen.getByText("Distribuidora Ozama, SRL")).toBeTruthy();
+    expect(screen.getByText("NCF B0100000142")).toBeTruthy();
     expect(within(fila("Ruta")).getByText("R-0034 · L-284519")).toBeTruthy();
     expect(within(fila("Término")).getByText("Tarjeta VISA •••• 4242")).toBeTruthy();
     expect(screen.getByText("Transporte compartido · PED-0148")).toBeTruthy();

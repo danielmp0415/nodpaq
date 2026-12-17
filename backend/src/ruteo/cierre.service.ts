@@ -3,6 +3,7 @@ import { config } from "../config.js";
 import { prisma } from "../db.js";
 import { camionMasBarato, type CamionRuteo } from "../core/camiones/camiones.service.js";
 import { EstadoFactura, EstadoRuta } from "../core/estados.js";
+import { siguienteNcf } from "../pagos/ncf.js";
 import { marcarProgramados, recotizarPedidos, resumenesDePedidos, type ResumenPedido } from "../core/pedidos/pedidos.consultas.js";
 import { corteDe, fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { serializar } from "../lib/serializar.js";
@@ -50,7 +51,9 @@ async function guardarCierre(tx: Prisma.TransactionClient, c: Cierre): Promise<b
   }
   if (c.cambioRuta) await recotizarPedidos(tx, c.precios);
   const ids = [...c.precios.keys()];
-  await tx.factura.createMany({ data: ids.map((id) => datosFactura(id, c.precios.get(id)!.precioCotizado, c.ahora)) });
+  const facturas = [];
+  for (const id of ids) facturas.push({ ...datosFactura(id, c.precios.get(id)!.precioCotizado, c.ahora), ncf: await siguienteNcf(tx, c.ahora) });
+  await tx.factura.createMany({ data: facturas });
   await marcarProgramados(tx, ids);
   return true;
 }

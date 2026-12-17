@@ -4,7 +4,7 @@ import type { FacturaDTO } from "../src/core/pedidos/pedidos.factura.js";
 
 const punto = (direccion: string) => ({ direccion, provincia: "Santo Domingo", lat: 18.5, lng: -69.9 });
 const factura = (direccion: string): FacturaDTO => ({
-  numero: "REC-0142", emitidaEn: "2026-12-13T22:00:00Z", empresa: { nombre: "Distribuidora Caribe, SRL", rnc: "101234567" },
+  numero: "REC-0142", ncf: "B0100000142", emitidaEn: "2026-12-13T22:00:00Z", empresa: { nombre: "Distribuidora Caribe, SRL", rnc: "101234567" },
   tarjeta: null, ruta: null, estado: "EMITIDA", pago: null,
   pedido: {
     id: 142, sucursal: null, creadoPor: { id: 1, nombre: "Kelvin Sosa" }, origen: punto(direccion), destino: punto(direccion),

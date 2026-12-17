@@ -76,7 +76,7 @@ function partes(doc: Doc, f: FacturaDTO, y: number): number {
   const cliente = { x: X, ancho: 348 };
   let fin = escribir(doc, "FACTURAR A", { ...cliente, y, tam: 11, letra: "monoNegrita", color: GRIS }) + 4;
   fin = escribir(doc, f.empresa.nombre, { ...cliente, y: fin, tam: 15, letra: "negrita" });
-  for (const t of [`RNC ${f.empresa.rnc}`, ...(p.sucursal ? [`Sucursal ${p.sucursal.nombre}`] : []), `Solicitado por ${p.creadoPor.nombre}`]) {
+  for (const t of [`RNC ${f.empresa.rnc}${f.ncf ? ` · NCF ${f.ncf}` : ""}`, ...(p.sucursal ? [`Sucursal ${p.sucursal.nombre}`] : []), `Solicitado por ${p.creadoPor.nombre}`]) {
     fin = escribir(doc, t, { ...cliente, y: fin, color: GRIS_OSCURO });
   }
   const emitida = new Date(f.emitidaEn);

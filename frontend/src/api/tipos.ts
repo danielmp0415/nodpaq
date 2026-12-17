@@ -156,6 +156,7 @@ export type EstadoFactura = "EMITIDA" | "PAGADA" | "PENDIENTE_PAGO" | "ANULADA";
 
 export type FacturaDTO = {
   numero: string;
+  ncf: string | null; // comprobante fiscal B01; null si se emitió sin NCF
   emitidaEn: string;
   estado: EstadoFactura;
   pago: { estado: "APROBADO" | "RECHAZADO"; fecha: string; referencia: string | null; metodo: string } | null;

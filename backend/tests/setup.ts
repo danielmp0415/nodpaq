@@ -13,6 +13,8 @@ export async function limpiarBD(): Promise<void> {
     .map((t) => `"${t.tablename}"`)
     .join(", ");
   if (lista) await prisma.$executeRawUnsafe(`TRUNCATE ${lista} RESTART IDENTITY CASCADE`);
+  // La secuencia de NCF es configuración, no datos: cada prueba parte del B0100000001.
+  await prisma.$executeRaw`INSERT INTO secuencia_ncf (tipo, siguiente, hasta, vence) VALUES ('B01', 1, 99999999, '2027-12-31')`;
 }
 
 beforeEach(async () => {

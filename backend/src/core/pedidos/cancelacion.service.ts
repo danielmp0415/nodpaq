@@ -4,6 +4,7 @@ import { AppError } from "../../http/errores.js";
 import { serializar } from "../../lib/serializar.js";
 import { cobrarFactura } from "../../pagos/cobros.service.js";
 import { cobrarYLiquidarRuta } from "../../pagos/liquidaciones.service.js";
+import { siguienteNcf } from "../../pagos/ncf.js";
 import { datosFactura } from "../../ruteo/cierre.service.js";
 import { guardarRutaAbierta, rutaSinPedido, type RutaArmada } from "../../ruteo/consolidacion.service.js";
 import { guardarHoras, nuevoHorario, type HorarioPendiente } from "../../ruteo/reasignacion.service.js";
@@ -51,7 +52,8 @@ async function facturarCargo(tx: Prisma.TransactionClient, { pedidoId, cargo, ah
     return null;
   }
   const datos = datosFactura(pedidoId, cargo.monto, ahora);
-  return (await tx.factura.upsert({ where: { pedidoId }, create: datos, update: datos })).id;
+  if (previa) return (await tx.factura.update({ where: { pedidoId }, data: datos })).id; // conserva su NCF
+  return (await tx.factura.create({ data: { ...datos, ncf: await siguienteNcf(tx, ahora) } })).id;
 }
 
 async function cargoActual(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; ruta: Ruta | null }> {
