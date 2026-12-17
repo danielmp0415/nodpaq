@@ -40,6 +40,13 @@ describe("Ruta de hoy", () => {
     expect(screen.getAllByText("1,200 kg · 4.5 m³ · 12 bultos").length).toBeGreaterThan(0);
   });
 
+  it("en una entrega el contacto es quien recibe, con su nombre y tel:", async () => {
+    const entrega = paradaFalsa(0, ["ENTREGA", 140], { contacto: { empresa: "Empresa 140", sucursal: null, nombre: "Luis Gómez", telefono: "809-555-0199" } });
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas: [entrega] })] } });
+    expect((await screen.findByRole("link", { name: "809-555-0199" })).getAttribute("href")).toBe("tel:809-555-0199");
+    expect(screen.getByText(/Luis Gómez · Empresa 140/)).toBeTruthy();
+  });
+
   it("una copia guardada sin el dato de bultos muestra solo peso y volumen", async () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas: [paradaFalsa(0, ["RECOGIDA", 140], { bultos: undefined })] })] } });
     expect(await screen.findByText("1,200 kg · 4.5 m³")).toBeTruthy();

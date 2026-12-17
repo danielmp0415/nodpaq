@@ -50,10 +50,10 @@ function Recogida({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfi
 }
 
 function Contacto({ p }: { p: ParadaRutaDTO }) {
-  const { empresa, sucursal, telefono } = p.contacto;
+  const { empresa, sucursal, nombre, telefono } = p.contacto;
   return (
     <p className={estilos.contacto}>
-      {`${empresa} · ${sucursal}`}
+      {[nombre, empresa, sucursal].filter(Boolean).join(" · ")}
       {telefono && <a href={`tel:${telefono}`}>{telefono}</a>}
     </p>
   );

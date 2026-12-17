@@ -70,7 +70,9 @@ export type Sucursal = {
 export type NuevoPedido = {
   origen: Punto; destino: Punto; volumenM3: number; pesoKg: number; bultos: number; fechaRecogida: string; descripcion?: string;
   horaRecogida?: string; // "HH:MM"; sin ella el sistema sugiere una
+  destinatario: Destinatario;
 };
+export type Destinatario = { nombre: string; telefono: string; correo?: string | null };
 
 export type Ventana = { inicio: string; fin: string };
 
@@ -100,6 +102,7 @@ export type PedidoDTO = {
   participacion: number;
   horaRecogidaEstimada: string | null;
   ventanaRecogida: Ventana | null;
+  destinatario: Destinatario | null; // null en pedidos anteriores a ese dato
   cargoCancelacion: { porcentaje: number; monto: number } | null; // null: ya no se puede cancelar
   codigoEntrega?: string;
   recogidoEn: string | null;

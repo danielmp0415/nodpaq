@@ -36,6 +36,8 @@ async function llenar({ peso = "800", volumen = "3", bultos = "12" } = {}) {
   if (peso) await userEvent.type(screen.getByLabelText("Peso (kg)"), peso);
   if (volumen) await userEvent.type(screen.getByLabelText("Volumen (m³)"), volumen);
   if (bultos) await userEvent.type(screen.getByLabelText("Bultos"), bultos);
+  await userEvent.type(screen.getByLabelText("Nombre de quien recibe"), "Luis Gómez");
+  await userEvent.type(screen.getByLabelText("Teléfono de quien recibe"), "809-555-0199");
 }
 
 const botonCrear = () => screen.getByRole("button", { name: /^Crear pedido/ });
@@ -65,7 +67,29 @@ describe("Nuevo pedido", () => {
       origen: { direccion: "Calle del Sol 5, Santiago", provincia: "Santiago", lat: 19.45, lng: -70.69 },
       destino: { direccion: "Villa Mella, Santo Domingo Norte", provincia: "Santo Domingo", lat: 18.553, lng: -69.905 },
       pesoKg: 800, volumenM3: 3, bultos: 12, fechaRecogida: fechaMinima(),
+      destinatario: { nombre: "Luis Gómez", telefono: "809-555-0199" },
     });
+  });
+
+  it("«Quién recibe»: nombre y teléfono son obligatorios; el correo es opcional y se envía si se escribe", async () => {
+    const { fetchMock } = await montar();
+    expect(screen.getByRole("group", { name: "Quién recibe" })).toBeTruthy();
+    await llenar();
+    await userEvent.clear(screen.getByLabelText("Nombre de quien recibe"));
+    await userEvent.clear(screen.getByLabelText("Teléfono de quien recibe"));
+    await userEvent.type(screen.getByLabelText("Teléfono de quien recibe"), "abc");
+    await crear();
+    expect(screen.getByText("Escribe el nombre de quien recibe")).toBeTruthy();
+    expect(screen.getByText("Escribe un teléfono válido")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/pedidos")).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText("Nombre de quien recibe"), "Luis");
+    await userEvent.clear(screen.getByLabelText("Teléfono de quien recibe"));
+    await userEvent.type(screen.getByLabelText("Teléfono de quien recibe"), "8095550199");
+    await userEvent.type(screen.getByLabelText("Correo de quien recibe (opcional)"), "luis@ejemplo.com");
+    await crear();
+    await waitFor(() => expect(cuerpos(fetchMock, "/pedidos")[0]).toMatchObject({
+      destinatario: { nombre: "Luis", telefono: "8095550199", correo: "luis@ejemplo.com" },
+    }));
   });
 
   it("con «reducir movimiento» no sale el camión: pasa directo a la confirmación y luego a la evaluación", async () => {

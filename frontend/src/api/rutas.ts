@@ -5,7 +5,8 @@ export type ParadaRutaDTO = {
   orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string;
   horaEstimada: string | null; completadaEn: string | null; pesoKg: number; volumenM3: number; estadoPedido: string;
   bultos?: number; // falta en las copias sin conexión guardadas antes de que existiera
-  contacto: { empresa: string; sucursal: string; telefono: string | null };
+  // En la recogida, la sucursal y quien creó el pedido; en la entrega, quien recibe (sucursal null).
+  contacto: { empresa: string; sucursal: string | null; nombre?: string; telefono: string | null }; // nombre falta en copias viejas
   empresaId?: number; // falta en las copias sin conexión viejas
   recibidoPor: string | null; // solo en entregas hechas
   porEnviar?: boolean; // solo en la copia local: confirmada sin señal, falta enviarla

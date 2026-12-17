@@ -64,6 +64,7 @@ function Resumen({ p }: { p: ParadaRutaDTO }) {
     <aside className={estilos.resumen} aria-label="Resumen de la parada">
       <h2>Entrega</h2>
       <strong>{p.contacto.empresa}</strong>
+      {p.contacto.nombre && <span>{`Recibe: ${p.contacto.nombre}`}</span>}
       <span>{p.direccion}</span>
       <dl>
         <div><dt>PEDIDO</dt><dd>{codigoPedido(p.pedidoId)}</dd></div>

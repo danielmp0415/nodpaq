@@ -14,9 +14,10 @@ import { codigoPedido, fechaCorta, fechaLarga, hora, kg, m3, moneda, ventana } f
 import { useDatos } from "../../lib/useDatos";
 import estilos from "./NuevoPedido.module.css";
 
-type Valores = { peso: string; volumen: string; bultos: string; fecha: string; hora: string; descripcion: string };
+type Valores = { peso: string; volumen: string; bultos: string; fecha: string; hora: string; descripcion: string; nombre: string; telefono: string; correo: string };
 type Formulario = { origen: Punto | null; destino: Punto | null; valores: Valores };
-type Errores = Partial<Record<"origen" | "destino" | "peso" | "volumen" | "bultos" | "fecha", string>>;
+type Errores = Partial<Record<"origen" | "destino" | "peso" | "volumen" | "bultos" | "fecha" | "nombre" | "telefono", string>>;
+const TELEFONO = /^[0-9+\-() ]{7,20}$/; // el mismo del backend
 
 // Mañana, o pasado mañana desde las 18:00; en hora local (nunca new Date("YYYY-MM-DD")).
 export function fechaMinima(ahora = new Date()): string {
@@ -33,6 +34,8 @@ function validar({ origen, destino, valores: v }: Formulario, minima: string): E
   if (!(Number(v.volumen) > 0)) e.volumen = "Escribe un volumen mayor que 0";
   if (!(Number.isInteger(Number(v.bultos)) && Number(v.bultos) >= 1)) e.bultos = "Escribe al menos 1 bulto";
   if (v.fecha < minima) e.fecha = `La fecha mínima es ${fechaLarga(minima)}`;
+  if (!v.nombre.trim()) e.nombre = "Escribe el nombre de quien recibe";
+  if (!TELEFONO.test(v.telefono.trim())) e.telefono = "Escribe un teléfono válido";
   return e;
 }
 
@@ -40,6 +43,7 @@ const aPedido = ({ origen, destino, valores: v }: Formulario): Pedido => ({
   origen: origen as Punto, destino: destino as Punto, pesoKg: Number(v.peso), volumenM3: Number(v.volumen),
   bultos: Number(v.bultos), fechaRecogida: v.fecha, ...(v.descripcion.trim() && { descripcion: v.descripcion.trim() }),
   ...(v.hora && { horaRecogida: v.hora }),
+  destinatario: { nombre: v.nombre.trim(), telefono: v.telefono.trim(), ...(v.correo.trim() && { correo: v.correo.trim() }) },
 });
 
 /** Una cotización vale mientras el formulario no cambie. */
@@ -54,7 +58,7 @@ function useFormulario() {
   }, []);
   const [origen, setOrigen] = useState<Punto | null | undefined>(undefined);
   const [destino, setDestino] = useState<Punto | null>(null);
-  const [valores, setValores] = useState<Valores>({ peso: "", volumen: "", bultos: "", fecha: fechaMinima(), hora: "", descripcion: "" });
+  const [valores, setValores] = useState<Valores>({ peso: "", volumen: "", bultos: "", fecha: fechaMinima(), hora: "", descripcion: "", nombre: "", telefono: "", correo: "" });
   const f: Formulario = { origen: origen === undefined ? puntoDe(sucursal.datos) : origen, destino, valores };
   const enlazar = (nombre: keyof Valores) => ({
     value: valores[nombre],
@@ -205,7 +209,22 @@ function Campos({ formulario, errores }: PropsCampos) {
       <Campo etiqueta="Hora de recogida (opcional)" type="time" {...enlazar("hora")} />
       <p className={estilos.ayuda}>Déjala vacía y te sugerimos la mejor entre las 9:00 y las 17:00. Tu recogida queda garantizada ± 1.5 h.</p>
       <Campo etiqueta="Descripción de la carga (opcional)" maxLength={255} {...enlazar("descripcion")} />
+      <QuienRecibe formulario={formulario} errores={errores} />
     </>
+  );
+}
+
+function QuienRecibe({ formulario: { enlazar }, errores }: PropsCampos) {
+  return (
+    <fieldset className={estilos.grupo}>
+      <legend>Quién recibe</legend>
+      <div className={estilos.fila}>
+        <Campo etiqueta="Nombre de quien recibe" maxLength={100} autoComplete="off" error={errores.nombre} {...enlazar("nombre")} />
+        <Campo etiqueta="Teléfono de quien recibe" type="tel" maxLength={20} autoComplete="off" error={errores.telefono} {...enlazar("telefono")} />
+      </div>
+      <Campo etiqueta="Correo de quien recibe (opcional)" type="email" maxLength={120} autoComplete="off" {...enlazar("correo")} />
+      <p className={estilos.ayuda}>El conductor lo llama si hace falta al entregar.</p>
+    </fieldset>
   );
 }
 
