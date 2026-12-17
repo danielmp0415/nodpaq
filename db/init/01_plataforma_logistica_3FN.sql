@@ -220,6 +220,7 @@ CREATE TABLE solicitud (
     ventana_fin_solicitud               TIMESTAMP     NULL,
     entrega_inicio_solicitud            TIMESTAMP     NULL,   -- ventana de entrega; NULL = sin restricción (solo el fin de la jornada)
     entrega_fin_solicitud               TIMESTAMP     NULL,
+    version_codigo_solicitud            SMALLINT      NOT NULL DEFAULT 0,  -- sube al cambiar quién recibe: el código de entrega anterior deja de servir
     destinatario_nombre_solicitud       VARCHAR(100)  NULL,   -- quién recibe (obligatorio desde la app; NULL en pedidos viejos)
     destinatario_telefono_solicitud     VARCHAR(20)   NULL,
     destinatario_correo_solicitud       VARCHAR(120)  NULL,

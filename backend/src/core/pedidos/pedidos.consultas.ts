@@ -169,7 +169,7 @@ const aNotificar = (p: FilaNotificar): PedidoPorNotificar => ({
   emailCreador: p.creadoPor.correo,
   nombreEmpresa: p.creadoPor.empresa.nombre,
   origenDireccion: p.origenDireccion,
-  codigoEntrega: codigoEntrega(p.id),
+  codigoEntrega: codigoEntrega(p.id, p.versionCodigo),
   fechaRecogida: p.fechaRecogida,
   destinatario: p.destinatarioNombre && p.destinatarioCorreo ? { nombre: p.destinatarioNombre, correo: p.destinatarioCorreo } : null,
 });

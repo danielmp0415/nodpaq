@@ -101,7 +101,7 @@ function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
     tonKm: r.tonKm, participacion: r.participacion, ...horasDTO(recogida),
     ventanaRecogida: ventanaDTO(p.ventanaInicio, p.ventanaFin), ventanaEntrega: ventanaDTO(p.entregaInicio, p.entregaFin), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
-    codigoEntrega: codigoEntrega(p.id),
+    codigoEntrega: codigoEntrega(p.id, p.versionCodigo),
     entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn, incidencias,
     reclamo: p.reclamo && reclamoDTO(p.reclamo),
     calificacion: p.calificacion && calificacionDTO(p.calificacion),

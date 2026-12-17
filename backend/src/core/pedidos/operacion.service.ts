@@ -66,10 +66,11 @@ export async function confirmarRecogida(u: UsuarioSesion, pedidoId: number, ahor
     return count === 1;
   });
   if (!recogido) throw new AppError(409, "El pedido ya fue recogido");
+  const { versionCodigo } = await prisma.pedido.findUniqueOrThrow({ where: { id: pedidoId }, select: { versionCodigo: true } });
   const codigo = `PED-${pad4(pedidoId)}`;
   const texto = [
     `Tu pedido ${codigo} ya va en camino.`, "",
-    `Código de entrega: ${codigoEntrega(pedidoId)}`,
+    `Código de entrega: ${codigoEntrega(pedidoId, versionCodigo)}`,
     "Entrégale este código a quien reciba la mercancía; el conductor lo pedirá al entregar.",
   ].join("\n");
   await avisarCreadores({ pedidoIds: [pedidoId], tipo: "RECOGIDA", correo: { asunto: `Recogimos tu pedido ${codigo}`, texto }, ahora });
@@ -80,12 +81,12 @@ const intentosVigentes = (pedidoId: number) => {
   return previo && Date.now() - previo.desde < BLOQUEO_MS ? previo : undefined;
 };
 
-function validarEntrega(estado: string, d: DatosEntrega): void {
+function validarEntrega({ estado, versionCodigo }: { estado: string; versionCodigo: number }, d: DatosEntrega): void {
   if (estado !== EstadoPedido.EN_TRANSITO) throw new AppError(409, "El pedido no está en tránsito");
   const vigente = intentosVigentes(d.pedidoId);
   const fallidos = vigente?.n ?? 0;
   if (fallidos >= MAX_INTENTOS_CODIGO) throw new AppError(429, "Demasiados intentos con el código de entrega");
-  const esperado = Buffer.from(codigoEntrega(d.pedidoId));
+  const esperado = Buffer.from(codigoEntrega(d.pedidoId, versionCodigo));
   const dado = Buffer.from(d.codigo);
   if (dado.length !== esperado.length || !timingSafeEqual(dado, esperado)) {
     intentosFallidos.set(d.pedidoId, { n: fallidos + 1, desde: vigente?.desde ?? Date.now() });
@@ -146,8 +147,7 @@ async function horaDeEntrega(pedidoId: number, hora: Date): Promise<Date> {
 
 export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, hora = new Date()): Promise<void> {
   const ruta = await rutaDelConductor(u, d.pedidoId);
-  const { estado } = await prisma.pedido.findUniqueOrThrow({ where: { id: d.pedidoId }, select: { estado: true } });
-  validarEntrega(estado, d);
+  validarEntrega(await prisma.pedido.findUniqueOrThrow({ where: { id: d.pedidoId }, select: { estado: true, versionCodigo: true } }), d);
   const ahora = await horaDeEntrega(d.pedidoId, hora);
   const foto = d.foto ? await guardarImagen(d.foto) : null;
   let entregado = false;

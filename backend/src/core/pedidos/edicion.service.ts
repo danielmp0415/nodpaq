@@ -68,14 +68,22 @@ function revisarEstado(p: Actual, ruteo: boolean): void {
 
 type PlanEdicion = { input: NuevoPedido; fechaRecogida: Date; plan: PlanInsercion };
 
-/** Mover la fecha bajaría (o quitaría) el cargo por cancelar: solo se permite mientras cancelar no cobra. */
-async function revisarFecha(p: Actual, cambios: CambiosPedido, ahora: Date): Promise<void> {
-  if (cambios.fechaRecogida === undefined || cambios.fechaRecogida === formatearFecha(p.fechaRecogida)) return;
-  const recogida = (await horasDeRecogida([p.id])).get(p.id);
-  const situacion = { estado: p.estado, precio: p.precioCotizado?.toNumber() ?? 0, fechaRecogida: p.fechaRecogida, rutaIniciada: false, recogida };
-  if ((cargoCancelacion(situacion, ahora)?.porcentaje ?? 0) > 0) {
-    throw new AppError(409, "A menos de 72 h de la recogida la fecha ya no se cambia: cancelar tendría cargo");
-  }
+const BAJA_CARGO = "Con cargo por cancelar no se puede cambiar el pedido de forma que lo baje: ni otra fecha u hora más tarde, ni menos carga";
+
+/** Mientras cancelar cobra, editar no puede servir para bajar ese cargo: ni recoger más tarde (baja el porcentaje)
+ * ni llevar menos carga (baja el precio). Se revisa sobre el plan resultante, no sobre un campo. */
+async function cobraCancelar(p: Actual, ahora: Date): Promise<{ cobra: boolean; recogida: Date | null }> {
+  const horas = (await horasDeRecogida([p.id])).get(p.id);
+  const situacion = { estado: p.estado, precio: p.precioCotizado?.toNumber() ?? 0, fechaRecogida: p.fechaRecogida, rutaIniciada: false, recogida: horas };
+  return { cobra: (cargoCancelacion(situacion, ahora)?.porcentaje ?? 0) > 0, recogida: horas?.estimada ?? p.ventanaInicio };
+}
+
+const menosCarga = (p: Pedido, input: NuevoPedido) => input.pesoKg < p.pesoKg.toNumber() || input.volumenM3 < p.volumenM3.toNumber();
+
+async function revisarCargo(p: Actual, { input, plan }: PlanEdicion, ahora: Date): Promise<void> {
+  const { cobra, recogida } = await cobraCancelar(p, ahora);
+  const masTarde = recogida !== null && plan.horaRecogida > recogida;
+  if (cobra && (masTarde || menosCarga(p, input))) throw new AppError(409, BAJA_CARGO);
 }
 
 /** Si cambia quién recibe, el enlace de seguimiento del anterior deja de servir. */
@@ -83,7 +91,9 @@ function otroDestinatario(p: Pedido, cambios: CambiosPedido): boolean {
   const d = cambios.destinatario;
   return !!d && (d.nombre !== p.destinatarioNombre || d.telefono !== p.destinatarioTelefono || (d.correo ?? null) !== p.destinatarioCorreo);
 }
-const revocar = (p: Pedido, cambios: CambiosPedido) => (otroDestinatario(p, cambios) ? { seguimientoHash: null } : {});
+/** El enlace de seguimiento y el código de entrega que conocía el anterior dejan de servir. */
+const revocar = (p: Pedido, cambios: CambiosPedido) =>
+  (otroDestinatario(p, cambios) ? { seguimientoHash: null, versionCodigo: { increment: 1 } } : {});
 
 async function planDeEdicion(p: Actual, cambios: CambiosPedido, ahora: Date): Promise<PlanEdicion> {
   const input = entrada(p, cambios);
@@ -99,14 +109,16 @@ export async function cotizarEdicion(u: UsuarioSesion, { id, cambios }: Edicion,
   await obtenerPedidoVisible(u, id);
   const p = await leer(id);
   revisarEstado(p, true);
-  await revisarFecha(p, cambios, ahora);
-  return resumenCotizacion((await planDeEdicion(p, cambios, ahora)).plan);
+  const edicion = await planDeEdicion(p, cambios, ahora);
+  await revisarCargo(p, edicion, ahora);
+  return resumenCotizacion(edicion.plan);
 }
 
 /** Pedido, ruta vieja y ruta nueva en una transacción; 409 si la ruta cerró o el pedido cambió mientras tanto. */
 async function replanificar(p: Actual, cambios: CambiosPedido, ahora: Date): Promise<void> {
-  await revisarFecha(p, cambios, ahora);
-  const { input, fechaRecogida, plan } = await planDeEdicion(p, cambios, ahora);
+  const edicion = await planDeEdicion(p, cambios, ahora);
+  await revisarCargo(p, edicion, ahora);
+  const { input, fechaRecogida, plan } = edicion;
   const vieja = p.ruta && plan.rutaId !== p.ruta.id ? await prepararRuta(p.ruta, p.id) : null;
   const datos = { ...datosPedido(p.creadoPorId, input, fechaRecogida), ...revocar(p, cambios) };
   await prisma.$transaction(async (tx) => {

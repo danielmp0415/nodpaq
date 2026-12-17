@@ -72,7 +72,9 @@ export function correoDestinatario({ pedido, entrega, enlace }: DatosDestinatari
 async function avisarDestinatario(pedido: PedidoPorNotificar, entrega: Date | null): Promise<void> {
   if (!pedido.destinatario) return;
   try {
-    const enlace = `${config.frontendUrl}/seguimiento/${await nuevoTokenSeguimiento(pedido.id)}`;
+    const token = await nuevoTokenSeguimiento(pedido.id, pedido.destinatario.correo);
+    if (!token) return; // cambió quién recibe: el aviso es del nuevo, no de este
+    const enlace = `${config.frontendUrl}/seguimiento/${token}`;
     await enviarCorreo({ para: pedido.destinatario.correo, ...correoDestinatario({ pedido, entrega, enlace }) });
   } catch (e) {
     registrarError(`No se pudo avisar al destinatario del pedido ${pedido.id}:`, mensajeDe(e));

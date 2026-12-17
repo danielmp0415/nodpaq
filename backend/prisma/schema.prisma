@@ -239,6 +239,7 @@ model Pedido {
   ventanaFin            DateTime?      @map("ventana_fin_solicitud") @db.Timestamp(6)
   entregaInicio         DateTime?      @map("entrega_inicio_solicitud") @db.Timestamp(6)
   entregaFin            DateTime?      @map("entrega_fin_solicitud") @db.Timestamp(6)
+  versionCodigo         Int            @default(0) @map("version_codigo_solicitud") @db.SmallInt
   destinatarioNombre    String?        @map("destinatario_nombre_solicitud") @db.VarChar(100)
   destinatarioTelefono  String?        @map("destinatario_telefono_solicitud") @db.VarChar(20)
   destinatarioCorreo    String?        @map("destinatario_correo_solicitud") @db.VarChar(120)

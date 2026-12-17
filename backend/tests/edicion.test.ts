@@ -115,12 +115,15 @@ describe("PATCH /pedidos/:id con la ruta cerrada", () => {
 });
 
 describe("PATCH /pedidos/:id sin saltarse el cargo ni dejar accesos viejos", () => {
-  it("con cargo por cancelar no se puede mover la fecha (sí lo demás)", async () => {
+  it("con cargo por cancelar no se puede bajar: ni fecha u hora más tarde ni menos carga (sí lo demás)", async () => {
     const a = await crear({ fechaRecogida: fechaEnDias(2) }); // < 72 h: cancelar ya cobra
     const r = await editar(a.id, { fechaRecogida: fechaEnDias(6) });
     expect(r.status).toBe(409);
-    expect((r.body as { error: string }).error).toBe("A menos de 72 h de la recogida la fecha ya no se cambia: cancelar tendría cargo");
-    expect((await editar(a.id, { bultos: 3 })).status).toBe(200);
+    expect((r.body as { error: string }).error).toBe("Con cargo por cancelar no se puede cambiar el pedido de forma que lo baje: ni otra fecha u hora más tarde, ni menos carga");
+    expect((await editar(a.id, { horario: { recogidaDesde: "15:00" } })).status).toBe(409); // la recogida más tarde baja el cargo
+    expect((await editar(a.id, { pesoKg: 500 })).status).toBe(409);
+    expect((await cotizarEdicion(a.id, { pesoKg: 500 })).status).toBe(409);
+    expect((await editar(a.id, { bultos: 3, pesoKg: 1500 })).status).toBe(200);
     const lejos = await crear({ fechaRecogida: fechaEnDias(5) });
     expect((await editar(lejos.id, { fechaRecogida: fechaEnDias(6) })).status).toBe(200);
   });
@@ -133,10 +136,14 @@ describe("PATCH /pedidos/:id sin saltarse el cargo ni dejar accesos viejos", () 
 
   it("cambiar quién recibe revoca el enlace de seguimiento anterior", async () => {
     const a = await crear();
-    const token = await nuevoTokenSeguimiento(a.id);
+    expect(await nuevoTokenSeguimiento(a.id, "otro@example.com")).toBeNull(); // ya no es su destinatario: no hay enlace
+    const token = (await nuevoTokenSeguimiento(a.id))!;
     expect((await request(app).get(`/publico/seguimiento/${token}`)).status).toBe(200);
-    expect((await editar(a.id, { destinatario: { nombre: "Otra Persona", telefono: "809-555-0111" } })).status).toBe(200);
+    const antes = (await request(app).get(`/pedidos/${a.id}`).set(auth(cliente.token))).body as { codigoEntrega: string };
+    const r = await editar(a.id, { destinatario: { nombre: "Otra Persona", telefono: "809-555-0111" } });
+    expect(r.status).toBe(200);
     expect((await request(app).get(`/publico/seguimiento/${token}`)).status).toBe(404);
+    expect((r.body as { pedido: { codigoEntrega: string } }).pedido.codigoEntrega).not.toBe(antes.codigoEntrega); // el anterior conocía el código
     expect((await editar(a.id, { descripcion: "Sin cambio de quién recibe" })).status).toBe(200);
   });
 

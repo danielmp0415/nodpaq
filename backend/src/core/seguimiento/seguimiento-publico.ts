@@ -11,11 +11,14 @@ import { EstadoPedido } from "../estados.js";
 const VIGENCIA_TRAS_ENTREGA_MS = 24 * 60 * 60_000;
 export const esquemaToken = z.object({ token: z.string().regex(/^[\w-]{43}$/) });
 
-/** Crea (o reemplaza) el enlace de seguimiento del pedido y devuelve el token en claro. */
-export async function nuevoTokenSeguimiento(pedidoId: number): Promise<string> {
+/** Crea (o reemplaza) el enlace de seguimiento del pedido y devuelve el token en claro. Con `correo`, solo si ese
+ * sigue siendo el de quien recibe (si cambió mientras tanto, null: el enlace no debe llegar al anterior). */
+export async function nuevoTokenSeguimiento(pedidoId: number, correo?: string): Promise<string | null> {
   const token = randomBytes(32).toString("base64url");
-  await prisma.pedido.update({ where: { id: pedidoId }, data: { seguimientoHash: sha256(token) } });
-  return token;
+  const { count } = await prisma.pedido.updateMany({
+    where: { id: pedidoId, ...(correo !== undefined && { destinatarioCorreo: correo }) }, data: { seguimientoHash: sha256(token) },
+  });
+  return count === 1 ? token : null;
 }
 
 const noEncontrado = () => new AppError(404, "Este enlace de seguimiento no existe o ya venció");
