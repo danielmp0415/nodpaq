@@ -2,7 +2,7 @@ import { useParams } from "react-router";
 import { seguimientoPublico, type SeguimientoPublico } from "../../api/publico";
 import { Insignia, estadoPedido } from "../../componentes/Insignia";
 import { MapaRuta } from "../../componentes/MapaRuta";
-import { hora } from "../../lib/formato";
+import { hora, ventana } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { MarcoTarjeta } from "./Marcos";
 import estilos from "./Marcos.module.css";
@@ -17,6 +17,7 @@ function Detalle({ s }: { s: SeguimientoPublico }) {
       <p className={estilos.texto}>{`Te lo envía ${s.empresa}`}</p>
       <Insignia {...estadoPedido(s.estado)} />
       {valor && <p className={estilos.texto}>{rotulo} <strong>{hora(valor)}</strong></p>}
+      {!s.entregadoEn && s.ventanaEntrega && <p className={estilos.texto}>Ventana de entrega <strong>{ventana(s.ventanaEntrega)}</strong></p>}
       {s.posicion && <MapaRuta paradas={SIN_PARADAS} camion={s.posicion} />}
     </>
   );

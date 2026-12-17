@@ -243,13 +243,20 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("antes de recoger muestra las ventanas de recogida y de entrega", async () => {
+    const ventanas = { ventanaRecogida: { inicio: "2026-11-20T13:00:00Z", fin: "2026-11-20T21:00:00Z" }, ventanaEntrega: { inicio: "2026-11-20T16:00:00Z", fin: "2026-11-20T20:00:00Z" } };
+    montar("/empresa/pedidos/148", { pedido: ventanas });
+    expect(await screen.findByText("Ventana de recogida: 09:00–17:00")).toBeTruthy();
+    expect(screen.getByText("Ventana de entrega: 12:00–16:00")).toBeTruthy();
+  });
+
   it("sin cargoCancelacion (ya recogido) no hay botón; cancelado muestra SIN EFECTO", async () => {
     montar("/empresa/pedidos/148", { pedido: { estado: "CANCELADO", cargoCancelacion: null } });
     expect(await screen.findByText("SIN EFECTO")).toBeTruthy();
     expect(screen.getAllByText("CANCELADO").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Cancelar pedido" })).toBeNull();
     expect(screen.getByText("Este pedido se canceló.")).toBeTruthy();
-    expect(screen.queryByText(/Ventana garantizada de recogida/)).toBeNull();
+    expect(screen.queryByText(/Ventana de recogida/)).toBeNull();
     expect(screen.queryByText(/previsto/)).toBeNull();
   });
 

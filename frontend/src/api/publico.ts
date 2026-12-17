@@ -18,6 +18,7 @@ export const rastrearPedido = (cuerpo: { codigo: string; correo: string }) =>
 /** Página de quien recibe (enlace del correo): sin precios, direcciones ni código de entrega. */
 export type SeguimientoPublico = {
   codigo: string; estado: EstadoPedido; empresa: string; horaEstimadaEntrega: string | null; entregadoEn: string | null;
+  ventanaEntrega: { inicio: string; fin: string } | null;
   posicion: (Punto & { actualizada: string }) | null;
 };
 export const seguimientoPublico = (token: string) =>

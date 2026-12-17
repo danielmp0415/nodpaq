@@ -4,7 +4,7 @@ import { mensajeDeError } from "../../api/cliente";
 import { cotizarPedido, crearPedido } from "../../api/pedidos";
 import { obtenerPerfil } from "../../api/perfil";
 import { listarSucursales, puntoDe } from "../../api/sucursales";
-import type { Cotizacion, NuevoPedido as Pedido, Punto } from "../../api/tipos";
+import type { Cotizacion, Horario, NuevoPedido as Pedido, Punto } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { BotonCamion, type FaseCamion } from "../../componentes/BotonCamion";
 import { Campo } from "../../componentes/Campo";
@@ -14,7 +14,13 @@ import { codigoPedido, fechaCorta, fechaLarga, hora, kg, m3, moneda, ventana } f
 import { useDatos } from "../../lib/useDatos";
 import estilos from "./NuevoPedido.module.css";
 
-type Valores = { peso: string; volumen: string; bultos: string; fecha: string; hora: string; descripcion: string; nombre: string; telefono: string; correo: string };
+const HORAS = { recogidaDesde: "Recoger desde", recogidaHasta: "Recoger hasta", entregaDesde: "Entregar desde", entregaHasta: "Entregar hasta" } as const;
+type CampoHora = keyof typeof HORAS;
+type Valores = Record<"peso" | "volumen" | "bultos" | "fecha" | "descripcion" | "nombre" | "telefono" | "correo" | CampoHora, string>;
+const VACIO: Valores = {
+  peso: "", volumen: "", bultos: "", fecha: "", descripcion: "", nombre: "", telefono: "", correo: "",
+  recogidaDesde: "", recogidaHasta: "", entregaDesde: "", entregaHasta: "",
+};
 type Formulario = { origen: Punto | null; destino: Punto | null; valores: Valores };
 type Errores = Partial<Record<"origen" | "destino" | "peso" | "volumen" | "bultos" | "fecha" | "nombre" | "telefono", string>>;
 const TELEFONO = /^[0-9+\-() ]{7,20}$/; // el mismo del backend
@@ -48,8 +54,11 @@ function validar(f: Formulario, minima: string): Errores {
 const aCarga = ({ origen, destino, valores: v }: Formulario): Omit<Pedido, "destinatario"> => ({
   origen: origen as Punto, destino: destino as Punto, pesoKg: Number(v.peso), volumenM3: Number(v.volumen),
   bultos: Number(v.bultos), fechaRecogida: v.fecha, ...(v.descripcion.trim() && { descripcion: v.descripcion.trim() }),
-  ...(v.hora && { horaRecogida: v.hora }),
+  ...(conHorario(v) && { horario: horarioDe(v) }),
 });
+const camposHora = Object.keys(HORAS) as CampoHora[];
+const conHorario = (v: Valores) => camposHora.some((k) => v[k] !== "");
+const horarioDe = (v: Valores): Horario => Object.fromEntries(camposHora.filter((k) => v[k]).map((k) => [k, v[k]]));
 const aPedido = (f: Formulario): Pedido => ({
   ...aCarga(f), destinatario: destinatarioDe(f.valores),
 });
@@ -69,7 +78,7 @@ function useFormulario() {
   }, []);
   const [origen, setOrigen] = useState<Punto | null | undefined>(undefined);
   const [destino, setDestino] = useState<Punto | null>(null);
-  const [valores, setValores] = useState<Valores>({ peso: "", volumen: "", bultos: "", fecha: fechaMinima(), hora: "", descripcion: "", nombre: "", telefono: "", correo: "" });
+  const [valores, setValores] = useState<Valores>({ ...VACIO, fecha: fechaMinima() });
   const f: Formulario = { origen: origen === undefined ? puntoDe(sucursal.datos) : origen, destino, valores };
   const enlazar = (nombre: keyof Valores) => ({
     value: valores[nombre],
@@ -78,7 +87,7 @@ function useFormulario() {
   return { f, sucursal, setOrigen, setDestino, enlazar };
 }
 
-// Vista previa: precio estimado, hora sugerida y ventana; si el cliente no eligió hora, al crear se usa la sugerida.
+// Vista previa: precio estimado, hora estimada de recogida y las ventanas.
 function useCotizar(f: Formulario, setErrores: (e: Errores) => void) {
   const [cotizada, setCotizada] = useState<Cotizada | null>(null);
   const [estado, setEstado] = useState({ cotizando: false, errorCotizar: "" });
@@ -96,9 +105,6 @@ function useCotizar(f: Formulario, setErrores: (e: Errores) => void) {
   const vigente = cotizada?.clave === claveDe(f) ? cotizada.datos : null;
   return { cotizacion: vigente, cotizar, ...estado };
 }
-
-const conHoraSugerida = (f: Formulario, c: Cotizacion | null): Pedido =>
-  f.valores.hora || !c ? aPedido(f) : { ...aPedido(f), horaRecogida: hora(c.horaRecogida) };
 
 /** Duraciones de la animación del botón (ms). Las pruebas las ponen en 0. */
 export const TIEMPOS = { transformarse: 700, rotular: 380, salir: 1050, leer: 2400 };
@@ -145,7 +151,7 @@ function useCrear(f: Formulario) {
     if (enCurso.current || Object.keys(nuevos).length > 0) return;
     enCurso.current = true;
     setError("");
-    camion.correr(() => crearPedido(conHoraSugerida(f, cotizar.cotizacion))).catch((err: unknown) => {
+    camion.correr(() => crearPedido(aPedido(f))).catch((err: unknown) => {
       enCurso.current = false;
       camion.setFase("inicio");
       setError(mensajeDeError(err));
@@ -156,16 +162,17 @@ function useCrear(f: Formulario) {
 
 const corto = (p: Punto | null) => p?.direccion.split(",")[0] ?? "—";
 
-function Cotizado({ c, horaElegida }: { c: Cotizacion; horaElegida: boolean }) {
-  const aviso = horaElegida
-    ? "Ninguna ruta compartida pasa a esa hora: irá en una ruta nueva y pagará el envío individual. Borra la hora para usar la sugerida."
+function Cotizado({ c, conHoras }: { c: Cotizacion; conHoras: boolean }) {
+  const aviso = conHoras
+    ? "Con esos horarios ninguna ruta compartida sirve: irá en una ruta nueva y pagará el envío individual. Quita horarios para compartir camión."
     : "Por ahora va solo en el camión: el precio baja si otros pedidos se suman a la ruta.";
   return (
     <>
       <div className={estilos.dato}><span>Precio estimado</span><span>{moneda(c.precio)}</span></div>
       <div className={estilos.dato}><span>Envío individual</span><span>{moneda(c.precioIndividual)}</span></div>
-      <div className={estilos.dato}><span>{horaElegida ? "Recogida" : "Recogida sugerida"}</span><span>{hora(c.horaRecogida)}</span></div>
-      <div className={estilos.dato}><span>Ventana garantizada</span><span>{ventana(c.ventana)}</span></div>
+      <div className={estilos.dato}><span>Recogida estimada</span><span>{hora(c.horaRecogida)}</span></div>
+      <div className={estilos.dato}><span>Ventana de recogida</span><span>{ventana(c.ventana)}</span></div>
+      {c.ventanaEntrega && <div className={estilos.dato}><span>Ventana de entrega</span><span>{ventana(c.ventanaEntrega)}</span></div>}
       {c.rutaNueva && <p className={estilos.nota}>{aviso}</p>}
     </>
   );
@@ -185,8 +192,8 @@ function VistaPrevia({ f, cotizacion }: { f: Formulario; cotizacion: Cotizacion 
       <p className={estilos.subtitulo}>{`${corto(f.origen)} – ${corto(f.destino)}`}</p>
       {filas.map(([k, v]) => <div key={k} className={estilos.dato}><span>{k}</span><span>{v}</span></div>)}
       {cotizacion
-        ? <Cotizado c={cotizacion} horaElegida={f.valores.hora !== ""} />
-        : <p className={estilos.nota}>Pulsa «Ver precio y horario» para conocer el precio estimado y la hora de recogida sugerida.</p>}
+        ? <Cotizado c={cotizacion} conHoras={conHorario(f.valores)} />
+        : <p className={estilos.nota}>Pulsa «Ver precio y horario» para conocer el precio estimado y la hora de recogida.</p>}
     </aside>
   );
 }
@@ -217,11 +224,23 @@ function Campos({ formulario, errores }: PropsCampos) {
         <Campo etiqueta="Bultos" type="number" step="1" error={errores.bultos} {...enlazar("bultos")} />
         <Campo etiqueta="Fecha de recogida" type="date" min={fechaMinima()} error={errores.fecha} {...enlazar("fecha")} />
       </div>
-      <Campo etiqueta="Hora de recogida (opcional)" type="time" {...enlazar("hora")} />
-      <p className={estilos.ayuda}>Déjala vacía y te sugerimos la mejor entre las 9:00 y las 17:00. Tu recogida queda garantizada ± 1.5 h.</p>
+      <Horarios enlazar={enlazar} />
       <Campo etiqueta="Descripción de la carga (opcional)" maxLength={255} {...enlazar("descripcion")} />
       <QuienRecibe formulario={formulario} errores={errores} />
     </>
+  );
+}
+
+// RF-03.7: todas opcionales; lo vacío queda libre (recogida entre 9:00 y 17:00, entrega hasta el fin de la jornada).
+function Horarios({ enlazar }: Pick<PropsCampos["formulario"], "enlazar">) {
+  return (
+    <fieldset className={estilos.grupo}>
+      <legend>Horario (opcional)</legend>
+      <div className={estilos.fila}>
+        {camposHora.map((k) => <Campo key={k} etiqueta={HORAS[k]} type="time" {...enlazar(k)} />)}
+      </div>
+      <p className={estilos.ayuda}>Cuantos menos horarios fijes, más fácil es compartir camión y más barato sale. Sin horario, recogemos entre las 9:00 y las 17:00.</p>
+    </fieldset>
   );
 }
 

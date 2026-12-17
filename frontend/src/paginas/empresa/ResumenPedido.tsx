@@ -18,6 +18,12 @@ import { Fila, usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
 import comun from "./Pedidos.module.css";
 
+function Ventanas({ p }: { p: PedidoDTO }) {
+  const recogida = !p.recogidoEn && p.ventanaRecogida && `Ventana de recogida: ${ventana(p.ventanaRecogida)}`;
+  const entrega = !p.entrega && p.ventanaEntrega && `Ventana de entrega: ${ventana(p.ventanaEntrega)}`;
+  return [recogida, entrega].filter(Boolean).map((t) => <p key={t as string} className={estilos.ayuda}>{t}</p>);
+}
+
 function Estado({ p }: { p: PedidoDTO }) {
   const cancelado = p.estado === "CANCELADO";
   return (
@@ -26,7 +32,7 @@ function Estado({ p }: { p: PedidoDTO }) {
       <LineaEstado pasos={pasosPedido({ ...p, entregadoEn: p.entrega?.en ?? null })} actual={PASO_ACTUAL[p.estado]} />
       {p.estado === "EN_TRANSITO" && p.recogidoEn && <p className={estilos.ayuda}>{`Recogido a las ${hora(p.recogidoEn)}`}</p>}
       {cancelado && <p className={estilos.ayuda}>Este pedido se canceló.</p>}
-      {!cancelado && !p.recogidoEn && p.ventanaRecogida && <p className={estilos.ayuda}>{`Ventana garantizada de recogida: ${ventana(p.ventanaRecogida)}`}</p>}
+      {!cancelado && <Ventanas p={p} />}
     </section>
   );
 }

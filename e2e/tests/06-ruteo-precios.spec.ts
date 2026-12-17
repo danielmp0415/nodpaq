@@ -13,7 +13,7 @@ type Ruta = { id: number; estado: string };
 type Parada = { pedidoId: number; tipo: string; orden: number; horaEstimada: string | null };
 const pedido = (id: number) => apiGet<PedidoApi>(CUENTAS.plataforma, `/pedidos/${id}`);
 
-test("E2E-30 al cotizar sugiere hora de recogida con ventana garantizada y avisa si una hora elegida va en ruta nueva", async ({ page }) => {
+test("E2E-30 al cotizar muestra la hora y las ventanas, y avisa si con los horarios puestos va en ruta nueva", async ({ page }) => {
   await entrar(page, CUENTAS.cliente);
   await page.goto("/empresa/pedidos/nuevo");
   await page.getByLabel("Destino (entrega)").selectOption({ label: "Villa Mella, Santo Domingo Norte" });
@@ -22,14 +22,16 @@ test("E2E-30 al cotizar sugiere hora de recogida con ventana garantizada y avisa
   await page.getByLabel("Bultos").fill("3");
   await page.getByLabel("Fecha de recogida").fill(DIA_COTIZAR);
   await page.getByRole("button", { name: "Ver precio y horario" }).click();
-  await expect(page.getByText("Recogida sugerida")).toBeVisible();
-  await expect(page.getByText("Ventana garantizada")).toBeVisible();
+  await expect(page.getByText("Recogida estimada")).toBeVisible();
+  await expect(page.getByText("Ventana de recogida")).toBeVisible();
+  await expect(page.getByText("Ventana de entrega")).toHaveCount(0);
   await expect(page.getByText("Por ahora va solo en el camión: el precio baja si otros pedidos se suman a la ruta.")).toBeVisible();
 
-  await page.getByLabel("Hora de recogida (opcional)").fill("15:30");
+  await page.getByLabel("Recoger desde").fill("15:30");
+  await page.getByLabel("Entregar hasta").fill("19:00");
   await page.getByRole("button", { name: "Ver precio y horario" }).click();
-  await expect(page.getByText("Recogida sugerida")).toHaveCount(0); // con hora elegida el rótulo es «Recogida» (también lo usa el resumen)
-  await expect(page.getByText(/Ninguna ruta compartida pasa a esa hora/)).toBeVisible();
+  await expect(page.getByText("Ventana de entrega")).toBeVisible();
+  await expect(page.getByText(/Con esos horarios ninguna ruta compartida sirve/)).toBeVisible();
 });
 
 test("E2E-31 el precio baja cuando otro pedido se suma a la ruta, sube si se cancela y nunca supera el envío individual", async ({ page }) => {

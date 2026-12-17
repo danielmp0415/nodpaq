@@ -11,12 +11,13 @@ import { useDatos } from "../../lib/useDatos";
 import estilos from "./NuevoPedido.module.css";
 import { Cargando } from "../../componentes/Cargando";
 
-function Horario({ pedido: { horaRecogidaEstimada: estimada, ventanaRecogida: v } }: { pedido: PedidoDTO }) {
+function Horario({ pedido: { horaRecogidaEstimada: estimada, ventanaRecogida: v, ventanaEntrega: e } }: { pedido: PedidoDTO }) {
   if (!estimada || !v) return <p className={estilos.ayuda}>La hora se calcula al cerrar la ruta. Te la enviamos por correo un día antes.</p>;
   return (
     <>
       <div className={estilos.dato}><span>Hora estimada</span><span>{hora(estimada)}</span></div>
-      <div className={estilos.dato}><span>Ventana garantizada</span><span>{ventana(v)}</span></div>
+      <div className={estilos.dato}><span>Ventana de recogida</span><span>{ventana(v)}</span></div>
+      {e && <div className={estilos.dato}><span>Ventana de entrega</span><span>{ventana(e)}</span></div>}
       <p className={estilos.ayuda}>La hora puede moverse dentro de la ventana si otros pedidos se suman a la ruta. Te la confirmamos por correo un día antes.</p>
     </>
   );

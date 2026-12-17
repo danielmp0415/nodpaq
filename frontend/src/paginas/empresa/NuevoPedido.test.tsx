@@ -17,7 +17,7 @@ const creado = { status: 201, cuerpo: { pedido: pedidoFalso(), evaluacion: evalu
 // Horas en UTC: la app las muestra en America/Santo_Domingo (UTC-4).
 const cotizacion = (extra: Partial<Cotizacion> = {}): Cotizacion => ({
   precio: 1200, precioIndividual: 2176, rutaNueva: false, horaRecogida: "2026-11-20T13:00:00Z",
-  ventana: { inicio: "2026-11-20T11:30:00Z", fin: "2026-11-20T14:30:00Z" }, ...extra,
+  ventana: { inicio: "2026-11-20T13:00:00Z", fin: "2026-11-20T21:00:00Z" }, ventanaEntrega: null, ...extra,
 });
 
 type Opciones = { rol?: Rol; sucursalId?: number; sucursales?: Sucursal[]; api?: Api; estricto?: boolean };
@@ -199,29 +199,35 @@ describe("Nuevo pedido", () => {
     expect(screen.getByText("Precio estimado")).toBeTruthy();
   });
 
-  it("Ver precio y horario muestra la cotización y al crear se envía la hora sugerida", async () => {
+  it("Ver precio y horario muestra la cotización y sin horarios no envía ninguno", async () => {
     const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion() } } });
     await llenar();
     await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
     expect(await screen.findByText("Precio estimado")).toBeTruthy();
     expect(screen.getAllByText("RD$ 1,200.00")).toHaveLength(2); // en la vista previa y al lado de «Crear pedido»
     expect(botonCrear().textContent).toContain("RD$ 1,200.00");
-    expect(screen.getByText("Recogida sugerida")).toBeTruthy();
+    expect(screen.getByText("Recogida estimada")).toBeTruthy();
     expect(screen.getByText("09:00")).toBeTruthy();
-    expect(screen.getByText("07:30–10:30")).toBeTruthy();
+    expect(screen.getByText("09:00–17:00")).toBeTruthy();
+    expect(screen.queryByText("Ventana de entrega")).toBeNull();
     expect(screen.queryByText(/ruta nueva|va solo en el camión/)).toBeNull(); // comparte ruta: sin aviso
     await crear();
     await waitFor(() => expect(cuerpos(fetchMock, "/pedidos")).toHaveLength(1));
-    expect(cuerpos(fetchMock, "/pedidos")[0]).toMatchObject({ horaRecogida: "09:00" });
+    expect(cuerpos(fetchMock, "/pedidos")[0]).not.toHaveProperty("horario");
   });
 
-  it("con hora elegida que ninguna ruta cumple avisa que irá en una ruta nueva; cambiar datos invalida la cotización", async () => {
-    const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion({ rutaNueva: true, precio: 2176 }) } } });
+  it("con horarios que ninguna ruta cumple avisa que irá en una ruta nueva; cambiar datos invalida la cotización", async () => {
+    const entrega = { inicio: "2026-11-20T10:00:00Z", fin: "2026-11-20T19:00:00Z" };
+    const { fetchMock } = await montar({ api: { "POST /pedidos/cotizacion": { cuerpo: cotizacion({ rutaNueva: true, precio: 2176, ventanaEntrega: entrega }) } } });
     await llenar();
-    await userEvent.type(screen.getByLabelText("Hora de recogida (opcional)"), "15:00");
+    expect(screen.getByText(/Cuantos menos horarios fijes, más fácil es compartir camión y más barato sale/)).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Recoger desde"), "11:00");
+    await userEvent.type(screen.getByLabelText("Entregar hasta"), "15:00");
     await userEvent.click(screen.getByRole("button", { name: "Ver precio y horario" }));
     expect(await screen.findByText(/irá en una ruta nueva y pagará el envío individual/)).toBeTruthy();
-    expect(cuerpos(fetchMock, "/pedidos/cotizacion")[0]).toMatchObject({ horaRecogida: "15:00" });
+    expect(screen.getByText("Ventana de entrega")).toBeTruthy();
+    expect(screen.getByText("06:00–15:00")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/pedidos/cotizacion")[0]).toMatchObject({ horario: { recogidaDesde: "11:00", entregaHasta: "15:00" } });
     await userEvent.type(screen.getByLabelText("Bultos"), "3");
     expect(screen.queryByText(/irá en una ruta nueva/)).toBeNull();
     expect(screen.getByText(/Pulsa «Ver precio y horario»/)).toBeTruthy();

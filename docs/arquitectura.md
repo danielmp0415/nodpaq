@@ -399,7 +399,7 @@ es su diseño.
   faltan con Google Routes y publica `PosicionRecibida`.
 - **Consulta:** la empresa ve el camión en el mapa y la hora estimada de su pedido, por WebSocket. Solo ve la ruta mientras
   lleva uno de sus pedidos, y no ve las otras empresas de la ruta.
-- **Alertas:** si la hora estimada pasa la ventana garantizada de recogida o la fecha de entrega, se avisa a la empresa y a la
+- **Alertas:** si la hora estimada pasa la ventana de recogida o de entrega, se avisa a la empresa y a la
   plataforma.
 - **Privacidad:** la posición se guarda 30 días y solo durante la ruta. Fuera de servicio no se rastrea al conductor (Ley 172-13).
 

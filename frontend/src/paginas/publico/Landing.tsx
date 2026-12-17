@@ -26,7 +26,7 @@ const PERFILES = [
 
 const PREGUNTAS = [
   { p: "¿Cómo se calcula lo que pago?", r: "El costo de la ruta se reparte por ton-km entre los pedidos que la comparten: cuánto pesa tu carga y cuántos kilómetros viaja. Al crear el pedido ves un precio estimado; el final se fija al cerrar la ruta." },
-  { p: "¿Cuándo pasan a recoger mi carga?", r: "Eliges la fecha y, si quieres, la hora. Si la dejas vacía te sugerimos la mejor entre las 9:00 y las 17:00. Un día antes recibes la hora estimada, con margen de ± 1.5 h." },
+  { p: "¿Cuándo pasan a recoger mi carga?", r: "Eliges la fecha y, si quieres, desde y hasta qué hora recoger o entregar. Sin horario recogemos entre las 9:00 y las 17:00, y un día antes recibes la hora estimada." },
   { p: "¿Puedo cancelar un pedido?", r: "Sí, mientras no lo hayan recogido. Con más de 72 horas de anticipación no tiene cargo; después el cargo sube según lo cerca que esté la recogida." },
   { p: "¿Cómo empiezo como transportista?", r: "Crea tu cuenta, registra tus camiones y su capacidad. La plataforma revisa tus datos y, al aprobarte, empiezas a recibir rutas. Las ganancias se liquidan por transferencia cada semana." },
 ];

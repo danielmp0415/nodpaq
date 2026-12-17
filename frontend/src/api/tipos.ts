@@ -71,16 +71,18 @@ export type Sucursal = {
 
 export type NuevoPedido = {
   origen: Punto; destino: Punto; volumenM3: number; pesoKg: number; bultos: number; fechaRecogida: string; descripcion?: string;
-  horaRecogida?: string; // "HH:MM"; sin ella el sistema sugiere una
+  horario?: Horario; // RF-03.7: lo que se deja vacío toma el límite de la jornada
   destinatario: Destinatario;
 };
 export type Destinatario = { nombre: string; telefono: string; correo?: string | null };
 
 export type Ventana = { inicio: string; fin: string };
 export type IncidenciaPedido = { tipo: string; estado: string; creadaEn: string; resueltaEn: string | null; notaResolucion: string | null };
+/** Las cuatro horas opcionales del pedido ("HH:MM"). */
+export type Horario = { recogidaDesde?: string; recogidaHasta?: string; entregaDesde?: string; entregaHasta?: string };
 
 /** Vista previa de POST /pedidos/cotizacion: no guarda nada. */
-export type Cotizacion = { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: Ventana };
+export type Cotizacion = { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: Ventana; ventanaEntrega: Ventana | null };
 
 export type EstadoPedido = "ASIGNADO" | "PROGRAMADO" | "EN_TRANSITO" | "ENTREGADO" | "CANCELADO";
 
@@ -105,6 +107,7 @@ export type PedidoDTO = {
   participacion: number;
   horaRecogidaEstimada: string | null;
   ventanaRecogida: Ventana | null;
+  ventanaEntrega: Ventana | null; // null: sin ventana de entrega
   destinatario: Destinatario | null; // null en pedidos anteriores a ese dato
   cargoCancelacion: { porcentaje: number; monto: number } | null; // null: ya no se puede cancelar
   codigoEntrega?: string;
