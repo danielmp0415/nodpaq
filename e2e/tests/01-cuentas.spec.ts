@@ -223,8 +223,8 @@ test("E2E-39 el admin de la empresa invita a un usuario de sucursal y luego lo d
   await dialogo.getByLabel("Correo (será su usuario)").fill(operador.email);
   await dialogo.getByLabel("Sucursal").selectOption({ label: "Almacén Herrera" });
   await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
-  await expect(page.getByText("Invitación enviada")).toBeVisible();
-  await expect(page.getByRole("row", { name: /Rosa E2E/ }).getByText("ACTIVO")).toBeVisible();
+  await expect(page.getByText("Invitación enviada", { exact: true })).toBeVisible(); // el aviso; la insignia va en mayúsculas
+  await expect(page.getByRole("row", { name: /Rosa E2E/ }).getByText("INVITACIÓN ENVIADA")).toBeVisible(); // aún no elige su clave
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
 
   await aceptarInvitacion(page, operador.email, operador.clave);
@@ -255,8 +255,8 @@ test("E2E-40 el admin del transportista da de alta un conductor y luego lo desac
   await dialogo.getByLabel("Cédula").fill("402-0000040-1");
   await dialogo.getByLabel("Licencia de conducir").fill("LIC-E2E-40");
   await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
-  await expect(page.getByText("Invitación enviada")).toBeVisible();
-  await expect(page.getByRole("row", { name: /Mario E2E/ }).getByText("DISPONIBLE")).toBeVisible();
+  await expect(page.getByText("Invitación enviada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Mario E2E/ }).getByText("INVITACIÓN ENVIADA")).toBeVisible(); // sin rutas hasta aceptar
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
 
   await aceptarInvitacion(page, conductor.email, conductor.clave);
