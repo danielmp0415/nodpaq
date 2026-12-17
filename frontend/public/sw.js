@@ -48,6 +48,7 @@ async function asset(request) {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (e.request.mode === "navigate") e.respondWith(navegar(e.request));
+  // /api abierto en la pestaña es un JSON: no se guarda como si fuera la app (sin señal abriría ese JSON).
+  if (e.request.mode === "navigate" && !url.pathname.startsWith("/api/")) e.respondWith(navegar(e.request));
   else if (url.pathname.startsWith("/assets/")) e.respondWith(asset(e.request));
 });
