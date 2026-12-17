@@ -60,3 +60,6 @@ const SUSPENDIDAS: string[] = [EstadoEmpresa.SUSPENDIDA, EstadoTransportista.SUS
 /** Estado con el que entra un usuario: el suyo, salvo que su organización (empresa o transportista) esté suspendida. */
 export const estadoEfectivo = (u: { estado: string }, organizacion: { estado: string }) =>
   SUSPENDIDAS.includes(organizacion.estado) ? EstadoUsuario.INACTIVO : u.estado;
+
+export const EstadoReclamo = { ABIERTO: "ABIERTO", RESUELTO: "RESUELTO" } as const;
+export type EstadoReclamo = (typeof EstadoReclamo)[keyof typeof EstadoReclamo];

@@ -49,6 +49,7 @@ const incluir = {
     select: { estado: true, camionPlaca: true, conductor: { select: { nombre: true } }, camion: { select: { transportista: { select: { id: true, nombre: true } } } } },
   },
   calificacion: true,
+  reclamo: true,
 } satisfies Prisma.PedidoInclude;
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
@@ -75,6 +76,12 @@ const transporteDTO = ({ ruta: r }: Fila) => r && { placa: r.camionPlaca, conduc
 const destinatarioDTO = (p: Fila) =>
   p.destinatarioNombre && p.destinatarioTelefono ? { nombre: p.destinatarioNombre, telefono: p.destinatarioTelefono, correo: p.destinatarioCorreo } : null;
 
+const horasDTO = (h: Extras["recogida"]) => ({ horaRecogidaEstimada: h?.estimada?.toISOString() ?? null, recogidoEn: h?.real?.toISOString() ?? null });
+const calificacionDTO = ({ notaConductor, notaServicio, comentario }: NonNullable<Fila["calificacion"]>) => ({ notaConductor, notaServicio, comentario });
+const reclamoDTO = ({ tipo, detalle, estado, creadoEn, resueltoEn, notaResolucion }: NonNullable<Fila["reclamo"]>) => ({
+  tipo, detalle, estado, creadoEn: creadoEn.toISOString(), resueltoEn: resueltoEn?.toISOString() ?? null, notaResolucion,
+});
+
 const ventanaDTO = (p: Fila) => (p.ventanaInicio && p.ventanaFin ? { inicio: p.ventanaInicio.toISOString(), fin: p.ventanaFin.toISOString() } : null);
 
 // La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
@@ -89,11 +96,12 @@ function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
     volumenM3: p.volumenM3.toNumber(), pesoKg: p.pesoKg.toNumber(), bultos: p.bultos,
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId, transporte: transporteDTO(p),
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
-    tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: recogida?.estimada?.toISOString() ?? null,
+    tonKm: r.tonKm, participacion: r.participacion, ...horasDTO(recogida),
     ventanaRecogida: ventanaDTO(p), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
-    codigoEntrega: codigoEntrega(p.id), recogidoEn: recogida?.real?.toISOString() ?? null,
+    codigoEntrega: codigoEntrega(p.id),
     entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn, incidencias,
-    calificacion: p.calificacion && { notaConductor: p.calificacion.notaConductor, notaServicio: p.calificacion.notaServicio, comentario: p.calificacion.comentario },
+    reclamo: p.reclamo && reclamoDTO(p.reclamo),
+    calificacion: p.calificacion && calificacionDTO(p.calificacion),
   };
 }
 export type PedidoDTO = ReturnType<typeof aDTO>;

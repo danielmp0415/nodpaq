@@ -176,29 +176,30 @@ model UsuarioAdmin {
   versionSesion Int          @default(0) @map("version_sesion_admin_sistema")
   tipoUsuario   TipoUsuario  @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_admin_tipo")
   codigos       Codigo[]
+  reclamos      Reclamo[]
   incidencias   Incidencia[]
 
   @@map("usuario_admin")
 }
 
 model Ruta {
-  id               Int          @id @default(autoincrement()) @map("id_ruta")
-  camionPlaca      String       @map("placa_vehiculo_ruta") @db.VarChar(10)
-  conductorId      Int          @map("id_conductor_ruta")
-  origenProvincia  String       @map("origen_provincia_ruta") @db.VarChar(80)
-  destinoProvincia String       @map("destino_provincia_ruta") @db.VarChar(80)
-  fechaSalida      DateTime     @map("fecha_salida_ruta") @db.Timestamp(6)
-  llegadaEstimada  DateTime     @map("fecha_llegada_estimada_ruta") @db.Timestamp(6)
-  llegadaReal      DateTime?    @map("fecha_llegada_real_ruta") @db.Timestamp(6)
-  pesoOcupadoKg    Decimal      @default(0) @map("peso_ocupado_kg_ruta") @db.Decimal(10, 2)
-  volumenOcupadoM3 Decimal      @default(0) @map("volumen_ocupado_m3_ruta") @db.Decimal(10, 2)
-  tarifaKg         Decimal      @map("tarifa_kg_ruta") @db.Decimal(10, 2)
-  tarifaM3         Decimal      @map("tarifa_m3_ruta") @db.Decimal(10, 2)
-  distanciaTotalKm Decimal?     @map("distancia_km_ruta") @db.Decimal(10, 2)
-  costoTotal       Decimal      @default(0) @map("costo_total_ruta") @db.Decimal(12, 2)
-  estado           String       @map("estado_ruta") @db.VarChar(20)
-  camion           Camion       @relation(fields: [camionPlaca], references: [placa], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_vehiculo")
-  conductor        Conductor    @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_conductor")
+  id               Int           @id @default(autoincrement()) @map("id_ruta")
+  camionPlaca      String        @map("placa_vehiculo_ruta") @db.VarChar(10)
+  conductorId      Int           @map("id_conductor_ruta")
+  origenProvincia  String        @map("origen_provincia_ruta") @db.VarChar(80)
+  destinoProvincia String        @map("destino_provincia_ruta") @db.VarChar(80)
+  fechaSalida      DateTime      @map("fecha_salida_ruta") @db.Timestamp(6)
+  llegadaEstimada  DateTime      @map("fecha_llegada_estimada_ruta") @db.Timestamp(6)
+  llegadaReal      DateTime?     @map("fecha_llegada_real_ruta") @db.Timestamp(6)
+  pesoOcupadoKg    Decimal       @default(0) @map("peso_ocupado_kg_ruta") @db.Decimal(10, 2)
+  volumenOcupadoM3 Decimal       @default(0) @map("volumen_ocupado_m3_ruta") @db.Decimal(10, 2)
+  tarifaKg         Decimal       @map("tarifa_kg_ruta") @db.Decimal(10, 2)
+  tarifaM3         Decimal       @map("tarifa_m3_ruta") @db.Decimal(10, 2)
+  distanciaTotalKm Decimal?      @map("distancia_km_ruta") @db.Decimal(10, 2)
+  costoTotal       Decimal       @default(0) @map("costo_total_ruta") @db.Decimal(12, 2)
+  estado           String        @map("estado_ruta") @db.VarChar(20)
+  camion           Camion        @relation(fields: [camionPlaca], references: [placa], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_vehiculo")
+  conductor        Conductor     @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_conductor")
   pedidos          Pedido[]
   liquidacion      Liquidacion?
   posicion         PosicionRuta?
@@ -249,6 +250,7 @@ model Pedido {
   notificaciones        Notificacion[]
   factura               Factura?
   incidencias           Incidencia[]
+  reclamo               Reclamo?
 
   @@index([rutaId], map: "ix_solicitud_ruta")
   @@index([creadoPorId, creadoEn], map: "ix_solicitud_usuario_fecha")
@@ -399,6 +401,22 @@ model Incidencia {
   tipo                 TipoIncidencia @relation(fields: [tipoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_incidencia_tipo")
 
   @@map("incidencia")
+}
+
+model Reclamo {
+  id             Int           @id @default(autoincrement()) @map("id_reclamo")
+  pedidoId       Int           @unique @map("id_solicitud_reclamo")
+  adminId        Int?          @map("id_admin_reclamo")
+  tipo           String        @map("tipo_reclamo") @db.VarChar(10)
+  detalle        String        @map("detalle_reclamo") @db.VarChar(500)
+  estado         String        @map("estado_reclamo") @db.VarChar(10)
+  creadoEn       DateTime      @default(now()) @map("fecha_creacion_reclamo") @db.Timestamp(6)
+  resueltoEn     DateTime?     @map("fecha_resolucion_reclamo") @db.Timestamp(6)
+  notaResolucion String?       @map("nota_resolucion_reclamo") @db.VarChar(255)
+  pedido         Pedido        @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reclamo_solicitud")
+  admin          UsuarioAdmin? @relation(fields: [adminId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reclamo_admin")
+
+  @@map("reclamo")
 }
 
 /// Tiene el CHECK ck_codigo_un_solo_usuario (exactamente un usuario), que Prisma no modela.

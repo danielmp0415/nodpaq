@@ -9,6 +9,7 @@ import { MAX_BYTES_FOTO } from "../../lib/archivos.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, esquemaRecogida, fotoDeEntrega, horaConfirmacion } from "./operacion.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
+import { abrirReclamo, esquemaReclamo } from "../reclamos/reclamos.service.js";
 import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
 import { planDelPedido } from "./pedidos.plan.js";
 import { posicionDelPedido } from "../../ruteo/seguimiento.js";
@@ -65,6 +66,12 @@ pedidosRouter.post("/:id/cancelar", clientes, async (req, res) => {
 });
 pedidosRouter.post("/:id/calificacion", clientes, async (req, res) => {
   res.json(await calificarPedido(req.usuario, parametros.parse(req.params).id, esquemaCalificacion.parse(req.body)));
+});
+pedidosRouter.post("/:id/reclamo", clientes, async (req, res) => {
+  const pedidoId = parametros.parse(req.params).id;
+  const reclamo = await abrirReclamo(req.usuario, { pedidoId, ...esquemaReclamo.parse(req.body) });
+  registrarEvento("reclamo_abierto", { cuenta: cuentaDe(req.usuario), pedido: pedidoId, tipo: reclamo.tipo });
+  res.status(201).json({ reclamo });
 });
 
 const pago = z.object({ simularFallo: z.boolean().default(false) });

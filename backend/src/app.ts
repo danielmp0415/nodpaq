@@ -15,6 +15,7 @@ import { operadoresRouter } from "./core/usuarios/operadores.routes.js";
 import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
 import { panelRouter } from "./core/panel/panel.routes.js";
 import { publicoRouter } from "./core/publico/publico.routes.js";
+import { reclamosRouter } from "./core/reclamos/reclamos.routes.js";
 import { manejadorErrores } from "./http/errores.js";
 import { registrarPeticiones } from "./http/peticiones.js";
 import { erroresNavegadorRouter } from "./http/erroresNavegador.js";
@@ -70,6 +71,7 @@ export function createApp(): Express {
   app.use("/rutas", rutasRouter);
   app.use("/incidencias", incidenciasRouter);
   app.use("/calificaciones", calificacionesRouter);
+  app.use("/reclamos", reclamosRouter);
   app.use("/tipos-incidencia", tiposIncidenciaRouter);
   app.use("/admin/transportistas", transportistasAdminRouter);
   app.use("/admin/empresas", empresasAdminRouter);

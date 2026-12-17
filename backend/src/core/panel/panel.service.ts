@@ -11,6 +11,7 @@ import { filtroPedidos } from "../alcance.js";
 import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista } from "../estados.js";
 import { COBRABLES } from "../../pagos/cobros.service.js";
 import { buscarPedidos, type PedidoDTO } from "../pedidos/pedidos.service.js";
+import { reclamosAbiertos } from "../reclamos/reclamos.service.js";
 
 const terminados: string[] = [EstadoPedido.ENTREGADO, EstadoPedido.CANCELADO];
 const porRecoger: string[] = [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO];
@@ -179,15 +180,15 @@ async function pedidosPorEstado(mes: string, donde: Prisma.PedidoWhereInput = {}
 
 export async function panelPlataforma(mes?: string, ahora = new Date()) {
   const elegido = mes ?? claveMes(ahora);
-  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas, errores, serie, porEstado] = await Promise.all([
+  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas, errores, serie, porEstado, reclamos] = await Promise.all([
     pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null), pendientesDePlataforma(), resumenAbiertas(),
-    finanzasDePlataforma(elegido), erroresRecientes(ahora), seriePlataforma(ahora), pedidosPorEstado(elegido),
+    finanzasDePlataforma(elegido), erroresRecientes(ahora), seriePlataforma(ahora), pedidosPorEstado(elegido), reclamosAbiertos(),
   ]);
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
     pedidosActivos: pedidos.pedidosActivos, enRuta: pedidos.enRuta,
     rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionPromedio,
     ...pendientes, ...incidencias, ...finanzas, ...errores, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
-    serie, pedidosPorEstado: porEstado,
+    serie, pedidosPorEstado: porEstado, reclamosAbiertos: reclamos,
   };
 }

@@ -329,7 +329,7 @@ describe("GET /panel/plataforma", () => {
     const ap = await crearUsuario("ADMIN_PLATAFORMA");
     expect((await get("/panel/plataforma", ap.token)).body).toEqual({
       pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0,
-      pendienteMasAntiguo: null, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
+      pendienteMasAntiguo: null, reclamosAbiertos: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, cobradoMes: 0, cobrosMes: 0,
       erroresNavegador: 0, ultimoErrorNavegador: null, pedidosPorEstado: [],
