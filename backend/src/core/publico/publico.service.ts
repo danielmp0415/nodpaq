@@ -13,20 +13,24 @@ const enRD = z.object({ lat: z.number().min(17.3).max(20.1), lng: z.number().min
 export const esquemaCotizacionPublica = z.object({ origen: enRD, destino: enRD, pesoKg: z.number().min(1).max(30_000) }).strict();
 type CotizacionPublica = z.infer<typeof esquemaCotizacionPublica>;
 
-/** Costo por km y capacidad promedio de los camiones de transportistas aprobados. */
-async function flota(): Promise<{ costoPorKm: number; capacidadKg: number }> {
-  const { _avg: p } = await prisma.camion.aggregate({
-    where: { transportista: { estado: EstadoTransportista.APROBADO } }, _avg: { costoPorKm: true, capacidadPesoKg: true },
+/** Costo por km y capacidad promedio de los camiones de transportistas aprobados, y la del más grande. */
+async function flota(): Promise<{ costoPorKm: number; capacidadKg: number; maximaKg: number }> {
+  const { _avg: p, _max: max } = await prisma.camion.aggregate({
+    where: { transportista: { estado: EstadoTransportista.APROBADO } },
+    _avg: { costoPorKm: true, capacidadPesoKg: true }, _max: { capacidadPesoKg: true },
   });
-  if (!p.costoPorKm || !p.capacidadPesoKg) throw new AppError(503, "Todavía no hay camiones para cotizar");
-  return { costoPorKm: p.costoPorKm.toNumber(), capacidadKg: p.capacidadPesoKg.toNumber() };
+  if (!p.costoPorKm || !p.capacidadPesoKg || !max.capacidadPesoKg) throw new AppError(503, "Todavía no hay camiones para cotizar");
+  return { costoPorKm: p.costoPorKm.toNumber(), capacidadKg: p.capacidadPesoKg.toNumber(), maximaKg: max.capacidadPesoKg.toNumber() };
 }
 
 /** Estimado para el landing (sin cuenta). El precio real depende de con quién comparta la ruta: aquí se supone un
  * camión tan lleno como el promedio de las rutas (o como el umbral de cierre si aún no hay rutas) y que todos
  * recorren lo mismo, así que la parte de cada uno es su peso sobre la carga del camión. Nunca más que el camión solo. */
 export async function cotizarPublico({ origen, destino, pesoKg }: CotizacionPublica) {
-  const [matriz, f, ocupacion] = await Promise.all([obtenerProveedor().matriz([origen, destino]), flota(), ocupacionMedia(null)]);
+  const f = await flota();
+  // Antes de consultar distancias: si ningún camión lo lleva, crear el pedido fallaría igual.
+  if (pesoKg > f.maximaKg) throw new AppError(422, `El camión más grande lleva ${f.maximaKg} kg: divide la carga en varios pedidos`);
+  const [matriz, ocupacion] = await Promise.all([obtenerProveedor().matriz([origen, destino]), ocupacionMedia(null)]);
   const km = matriz.km[0]?.[1] ?? 0;
   if (km < 1) throw new AppError(422, "Elige un origen y un destino distintos");
   const llenado = ocupacion > 0 ? ocupacion : config.ruteo.umbralCierreCapacidad;

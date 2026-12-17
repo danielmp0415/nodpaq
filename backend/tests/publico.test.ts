@@ -32,8 +32,15 @@ describe("POST /publico/cotizacion", () => {
 
   it("nunca cobra más que el camión completo", async () => {
     await conFlota();
-    const r = await cotizar({ origen: SANTO_DOMINGO, destino: SANTIAGO, pesoKg: 25_000 });
+    const r = await cotizar({ origen: SANTO_DOMINGO, destino: SANTIAGO, pesoKg: 9_500 }); // cabe, pero pasa del 90 % de llenado
     expect((r.body as { participacion: number }).participacion).toBe(1);
+  });
+
+  it("si ningún camión aprobado lleva ese peso, 422 en vez de un precio", async () => {
+    await conFlota();
+    const r = await cotizar({ origen: SANTO_DOMINGO, destino: SANTIAGO, pesoKg: 10_001 });
+    expect(r.status).toBe(422);
+    expect((r.body as { error: string }).error).toContain("10000 kg");
   });
 
   it("solo cuenta camiones de transportistas aprobados", async () => {
