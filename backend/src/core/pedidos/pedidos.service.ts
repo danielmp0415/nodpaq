@@ -57,14 +57,15 @@ const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
 export const CATEGORIA_FOTO = "CARGA";
 const contarFotos = { _count: { select: { fotos: { where: { tipo: CATEGORIA_FOTO } } } } } satisfies Prisma.EntregaInclude;
 type FilaEntrega = Prisma.EntregaGetPayload<{ include: typeof contarFotos }>;
-type Extras = { r: ResumenPedido; recogida?: { estimada: Date | null; real: Date | null }; entrega?: FilaEntrega };
+type IncidenciaCliente = { tipo: string; estado: string; creadaEn: string; resueltaEn: string | null; notaResolucion: string | null };
+type Extras = { r: ResumenPedido; recogida?: { estimada: Date | null; real: Date | null }; entrega?: FilaEntrega; incidencias: IncidenciaCliente[] };
 
 const entregaDTO = (e: FilaEntrega) => ({
   en: e.confirmadaEn.toISOString(), recibidoPor: e.recibidoPor, bultosCompletos: e.bultosCompletos, nota: e.nota, tieneFoto: e._count.fotos > 0,
 });
 
 /** Lo que costaría cancelarlo ahora (para mostrarlo antes de confirmar); null si ya no se puede. */
-const cargoDe = (p: Fila, { r, recogida }: Extras) => cargoCancelacion({
+const cargoDe = (p: Fila, { r, recogida }: Pick<Extras, "r" | "recogida">) => cargoCancelacion({
   estado: p.estado, precio: r.precioCotizado, fechaRecogida: p.fechaRecogida, rutaIniciada: p.ruta?.estado === EstadoRuta.EN_CURSO, recogida,
 }, new Date());
 
@@ -77,7 +78,7 @@ const destinatarioDTO = (p: Fila) =>
 const ventanaDTO = (p: Fila) => (p.ventanaInicio && p.ventanaFin ? { inicio: p.ventanaInicio.toISOString(), fin: p.ventanaFin.toISOString() } : null);
 
 // La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
-function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
+function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
   const s = p.creadoPor.sucursal;
   return {
     id: p.id, estado: p.estado,
@@ -91,7 +92,7 @@ function aDTO(p: Fila, { r, recogida, entrega }: Extras) {
     tonKm: r.tonKm, participacion: r.participacion, horaRecogidaEstimada: recogida?.estimada?.toISOString() ?? null,
     ventanaRecogida: ventanaDTO(p), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
     codigoEntrega: codigoEntrega(p.id), recogidoEn: recogida?.real?.toISOString() ?? null,
-    entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn,
+    entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn, incidencias,
     calificacion: p.calificacion && { notaConductor: p.calificacion.notaConductor, notaServicio: p.calificacion.notaServicio, comentario: p.calificacion.comentario },
   };
 }
@@ -166,14 +167,28 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
   });
 }
 
+/** Incidencias del pedido y de su ruta (pueden ser de otro pedido): sin el detalle del conductor, que puede nombrar a otros clientes. */
+async function incidenciasDe(filas: Fila[]): Promise<(f: Fila) => IncidenciaCliente[]> {
+  const rutaIds = filas.flatMap((f) => (f.rutaId === null ? [] : [f.rutaId]));
+  const lista = await prisma.incidencia.findMany({
+    where: { OR: [{ pedidoId: { in: filas.map((f) => f.id) } }, { pedido: { rutaId: { in: rutaIds } } }] },
+    select: { pedidoId: true, estado: true, reportadaEn: true, resueltaEn: true, notaResolucion: true, tipo: { select: { nombre: true } }, pedido: { select: { rutaId: true } } },
+    orderBy: [{ reportadaEn: "asc" }, { id: "asc" }],
+  });
+  const dto = (i: (typeof lista)[number]): IncidenciaCliente => ({
+    tipo: i.tipo.nombre, estado: i.estado, creadaEn: i.reportadaEn.toISOString(), resueltaEn: i.resueltaEn?.toISOString() ?? null, notaResolucion: i.notaResolucion,
+  });
+  return (f) => lista.filter((i) => i.pedidoId === f.id || (f.rutaId !== null && i.pedido?.rutaId === f.rutaId)).map(dto);
+}
+
 async function aDTOs(filas: Fila[]): Promise<PedidoDTO[]> {
   const ids = filas.map((f) => f.id);
-  const [resumenes, horas, entregas] = await Promise.all([
+  const [resumenes, horas, entregas, incidencias] = await Promise.all([
     resumenesDePedidos(ids), horasDeRecogida(ids),
-    prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, include: contarFotos }),
+    prisma.entrega.findMany({ where: { pedidoId: { in: ids } }, include: contarFotos }), incidenciasDe(filas),
   ]);
   const entregaDe = new Map(entregas.map((e) => [e.pedidoId, e]));
-  return filas.map((f) => aDTO(f, { r: resumenes.get(f.id)!, recogida: horas.get(f.id), entrega: entregaDe.get(f.id) }));
+  return filas.map((f) => aDTO(f, { r: resumenes.get(f.id)!, recogida: horas.get(f.id), entrega: entregaDe.get(f.id), incidencias: incidencias(f) }));
 }
 
 /** PedidoDTO de los pedidos que cumplan la búsqueda (el alcance lo pone quien llama). */

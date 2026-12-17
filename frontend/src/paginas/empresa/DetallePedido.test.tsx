@@ -62,6 +62,23 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.queryByRole("link", { name: "Transportes Cibao" })).toBeNull();
   });
 
+  it("Resumen lista las incidencias de la ruta con su estado y la nota de resolución; sin ellas no hay bloque", async () => {
+    const incidencias = [
+      { tipo: "Avería del camión", estado: "RESUELTA", creadaEn: "2026-11-20T13:10:00Z", resueltaEn: "2026-11-20T14:00:00Z", notaResolucion: "Se cambió el camión" },
+      { tipo: "Tráfico", estado: "ABIERTA", creadaEn: "2026-11-20T15:00:00Z", resueltaEn: null, notaResolucion: null },
+    ];
+    montar("/empresa/pedidos/148", { pedido: { incidencias } });
+    const bloque = await screen.findByRole("region", { name: "Incidencias" });
+    expect(within(bloque).getByText("Avería del camión")).toBeTruthy();
+    expect(within(bloque).getByText("Se cambió el camión")).toBeTruthy();
+    expect(within(bloque).getByText("RESUELTA")).toBeTruthy();
+    expect(within(bloque).getByText("ABIERTA")).toBeTruthy();
+    cleanup();
+    montar("/empresa/pedidos/148");
+    expect(await screen.findByText("123456")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Incidencias" })).toBeNull();
+  });
+
   it("Resumen muestra el código de entrega", async () => {
     montar("/empresa/pedidos/148");
     expect(await screen.findByText("123456")).toBeTruthy();

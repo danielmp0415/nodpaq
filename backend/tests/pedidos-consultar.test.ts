@@ -177,3 +177,26 @@ describe("enmascararPlan", () => {
     expect(enmascararPlan(plan, 7, "ADMIN_PLATAFORMA").paradas[1]).toMatchObject({ pedidoId: 9, direccion: "x", propia: false });
   });
 });
+
+describe("incidencias en el detalle del pedido", () => {
+  it("trae las de su ruta (también de otro pedido) sin el detalle del conductor; las de otra ruta no", async () => {
+    const propio = await crear(a.token, cercano);
+    const ajeno = await crear(b.token, cercano);
+    const otraRuta = await crear(b.token, { ...cercano, fechaRecogida: "2099-02-01" });
+    expect(ajeno.rutaId).toBe(propio.rutaId);
+    expect(otraRuta.rutaId).not.toBe(propio.rutaId);
+    const tipo = await prisma.tipoIncidencia.findFirstOrThrow();
+    const resueltaEn = new Date("2099-01-01T15:00:00Z");
+    await prisma.incidencia.create({
+      data: { tipoId: tipo.id, pedidoId: ajeno.id, detalle: "Cliente Empresa B no estaba", estado: "RESUELTA", resueltaEn, notaResolucion: "Se reprogramó" },
+    });
+    await prisma.incidencia.create({ data: { tipoId: tipo.id, pedidoId: otraRuta.id, detalle: "Otra ruta", estado: "ABIERTA" } });
+
+    const r = await get(`/pedidos/${propio.id}`, a.token);
+    expect(r.body).toMatchObject({
+      incidencias: [{ tipo: tipo.nombre, estado: "RESUELTA", creadaEn: expect.any(String) as string, resueltaEn: resueltaEn.toISOString(), notaResolucion: "Se reprogramó" }],
+    });
+    expect(JSON.stringify(r.body)).not.toContain("no estaba");
+    expect(((await get(`/pedidos/${otraRuta.id}`, b.token)).body as { incidencias: object[] }).incidencias).toHaveLength(1);
+  });
+});

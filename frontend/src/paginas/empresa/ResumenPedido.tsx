@@ -2,7 +2,8 @@ import { useCallback } from "react";
 import { Link } from "react-router";
 import { obtenerFotoEntrega, obtenerRuta } from "../../api/pedidos";
 import { nuloSi } from "../../api/cliente";
-import type { Ocupacion, PedidoDTO } from "../../api/tipos";
+import type { IncidenciaPedido, Ocupacion, PedidoDTO } from "../../api/tipos";
+import { Insignia } from "../../componentes/Insignia";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import {
   codigoRuta, decimal1, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2, ventana,
@@ -59,6 +60,28 @@ function Entrega({ id, entrega }: { id: number; entrega: NonNullable<PedidoDTO["
       <Fila rotulo="Bultos">{entrega.bultosCompletos ? "Completos" : "Incompletos"}</Fila>
       {entrega.nota && <Fila rotulo="Nota">{entrega.nota}</Fila>}
       {entrega.tieneFoto && <FotoEntrega id={id} />}
+    </section>
+  );
+}
+
+function Incidencia({ i }: { i: IncidenciaPedido }) {
+  const abierta = i.estado === "ABIERTA";
+  return (
+    <li>
+      <Fila rotulo={i.tipo}><Insignia tono={abierta ? "secundario" : "exito"} texto={i.estado} /></Fila>
+      <Fila rotulo="Reportada">{`${fechaLarga(i.creadaEn)} · ${hora(i.creadaEn)}`}</Fila>
+      {i.resueltaEn && <Fila rotulo="Resuelta">{`${fechaLarga(i.resueltaEn)} · ${hora(i.resueltaEn)}`}</Fila>}
+      {i.notaResolucion && <Fila rotulo="Nota">{i.notaResolucion}</Fila>}
+    </li>
+  );
+}
+
+// Lo que pasó en la ruta (también con otros pedidos); el detalle del conductor no llega al cliente.
+function Incidencias({ lista }: { lista: IncidenciaPedido[] }) {
+  return (
+    <section className={estilos.tarjeta} aria-label="Incidencias">
+      <p className={estilos.rotulo}>INCIDENCIAS</p>
+      <ul className={estilos.lista}>{lista.map((i) => <Incidencia key={i.creadaEn + i.tipo} i={i} />)}</ul>
     </section>
   );
 }
@@ -125,6 +148,7 @@ export function ResumenPedido() {
     <>
       <Estado p={p} />
       {p.entrega ? <Entrega id={p.id} entrega={p.entrega} /> : p.estado !== "ENTREGADO" && p.codigoEntrega && <CodigoEntrega codigo={p.codigoEntrega} />}
+      {p.incidencias.length > 0 && <Incidencias lista={p.incidencias} />}
       <CalificarPedido pedido={p} />
       {p.transporte && p.rutaId !== null && <Transporte rutaId={p.rutaId} t={p.transporte} />}
       <Capacidad id={p.id} />

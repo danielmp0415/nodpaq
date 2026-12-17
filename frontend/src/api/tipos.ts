@@ -75,6 +75,7 @@ export type NuevoPedido = {
 export type Destinatario = { nombre: string; telefono: string; correo?: string | null };
 
 export type Ventana = { inicio: string; fin: string };
+export type IncidenciaPedido = { tipo: string; estado: string; creadaEn: string; resueltaEn: string | null; notaResolucion: string | null };
 
 /** Vista previa de POST /pedidos/cotizacion: no guarda nada. */
 export type Cotizacion = { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: Ventana };
@@ -109,6 +110,7 @@ export type PedidoDTO = {
   entrega: { en: string; recibidoPor: string; bultosCompletos: boolean; nota: string | null; tieneFoto: boolean } | null;
   creadoEn: string;
   calificacion: Calificacion | null; // solo en pedidos entregados y ya calificados
+  incidencias: IncidenciaPedido[]; // del pedido y de su ruta, sin el detalle del conductor
 };
 
 export type Calificacion = { notaConductor: number; notaServicio: number; comentario: string | null };
