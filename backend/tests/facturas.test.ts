@@ -37,7 +37,7 @@ describe("GET /facturas", () => {
   it("el AC ve las de toda la empresa, el CL las de su sucursal y otra empresa ninguna", async () => {
     const todas = (await listar(ac.token)).cuerpo.facturas;
     expect(todas.map((f) => f.pedidoId).sort()).toEqual([...pedidos].sort());
-    expect(todas[0]).toMatchObject({ numero: expect.stringMatching(/^REC-\d{4}$/) as string, ncf: null, estado: "EMITIDA" });
+    expect(todas[0]).toMatchObject({ numero: expect.stringMatching(/^REC-\d{4}$/) as string, ncf: expect.stringMatching(/^B01\d{8}$/) as string, estado: "EMITIDA" });
     expect(todas.map((f) => f.sucursal).sort()).toEqual(["Norte", "Principal"]);
     const propias = (await listar(cl.token)).cuerpo.facturas;
     expect(propias.map((f) => f.pedidoId)).toEqual([pedidos[1]]);

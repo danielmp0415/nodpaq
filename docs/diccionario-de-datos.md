@@ -393,6 +393,7 @@ Factura de un pedido, con subtotal, ITBIS (18 %) y total.
 | `itbis_factura` | DECIMAL(12,2) | No |  |  | ITBIS (18 % del subtotal) |
 | `total_factura` | DECIMAL(12,2) | No |  |  | Total |
 | `estado_factura` | VARCHAR(20) | No |  |  | EMITIDA, PENDIENTE_PAGO, PAGADA o ANULADA |
+| `ncf_factura` | VARCHAR(13) | Sí |  | UQ | Comprobante fiscal B01 + 8 dígitos (secuencia simulada); NULL si se emitió con la secuencia agotada o vencida |
 | `id_solicitud_factura` | INTEGER | No |  | FK → solicitud, UQ | Pedido facturado (relación 1 : 0..1) |
 
 ### `pago`
