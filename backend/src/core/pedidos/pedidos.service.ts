@@ -96,7 +96,7 @@ function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
     creadoPor: { id: p.creadoPor.id, nombre: p.creadoPor.nombre },
     origen: { direccion: p.origenDireccion, provincia: p.origenProvincia, lat: num(p.origenLat), lng: num(p.origenLng) },
     destino: { direccion: p.destinoDireccion, provincia: p.destinoProvincia, lat: num(p.destinoLat), lng: num(p.destinoLng) },
-    volumenM3: p.volumenM3.toNumber(), pesoKg: p.pesoKg.toNumber(), bultos: p.bultos,
+    volumenM3: p.volumenM3.toNumber(), pesoKg: p.pesoKg.toNumber(), bultos: p.bultos, descripcion: p.descripcionCarga,
     fechaRecogida: formatearFecha(p.fechaRecogida), rutaId: p.rutaId, transporte: transporteDTO(p),
     precioCotizado: r.precioCotizado, precioIndividual: r.precioIndividual, ahorro: round2(r.precioIndividual - r.precioCotizado),
     tonKm: r.tonKm, participacion: r.participacion, ...horasDTO(recogida),
@@ -120,7 +120,7 @@ function validarFechaYLugares(input: Cotizacion, ahora: Date): Date {
   return fechaRecogida;
 }
 
-const datosPedido = (creadoPorId: number, input: NuevoPedido, fechaRecogida: Date) => ({
+export const datosPedido = (creadoPorId: number, input: NuevoPedido, fechaRecogida: Date) => ({
   creadoPorId, estado: EstadoPedido.ASIGNADO,
   origenDireccion: input.origen.direccion, origenProvincia: input.origen.provincia, origenLat: input.origen.lat, origenLng: input.origen.lng,
   destinoDireccion: input.destino.direccion, destinoProvincia: input.destino.provincia, destinoLat: input.destino.lat, destinoLng: input.destino.lng,
@@ -142,7 +142,7 @@ async function cerrarSiLlena(plan: PlanInsercion, fila: Fila, ahora: Date): Prom
 }
 
 /** Fecha y lugares válidos, y ventanas posibles (400 sin cotizar si no). */
-function validarPedido(input: Cotizacion, ahora: Date): { fechaRecogida: Date; ventanas: Ventanas } {
+export function validarPedido(input: Cotizacion, ahora: Date): { fechaRecogida: Date; ventanas: Ventanas } {
   const fechaRecogida = validarFechaYLugares(input, ahora);
   const ventanas = ventanasPedidas(fechaRecogida, input.horario ?? {});
   const problema = validarVentanas(ventanas);
@@ -162,7 +162,10 @@ const isoVentana = (v: Ventana | null) => v && { inicio: v.inicio.toISOString(),
 /** Vista previa sin guardar: precio estimado, hora estimada de recogida y las ventanas. Si con los horarios puestos
  * ninguna ruta compartida sirve, `rutaNueva` avisa que pagará el envío individual. */
 export async function cotizarPedido(u: UsuarioSesion, input: Cotizacion, ahora = new Date()) {
-  const plan = await planDe(u, input, ahora);
+  return resumenCotizacion(await planDe(u, input, ahora));
+}
+
+export function resumenCotizacion(plan: PlanInsercion) {
   return {
     precio: plan.cotizacion.precio, precioIndividual: plan.cotizacion.precioIndividual, rutaNueva: plan.evaluacion.rutaNueva,
     horaRecogida: plan.horaRecogida.toISOString(), ventana: isoVentana(plan.ventanas.recogida), ventanaEntrega: isoVentana(plan.ventanas.entrega),

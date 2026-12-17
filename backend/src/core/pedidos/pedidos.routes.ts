@@ -8,6 +8,7 @@ import { limitar } from "../../http/limite.js";
 import { MAX_BYTES_FOTO } from "../../lib/archivos.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, esquemaRecogida, fotoDeEntrega, horaConfirmacion } from "./operacion.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
+import { cotizarEdicion, editarPedido, esquemaEdicion } from "./edicion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
 import { abrirReclamo, esquemaReclamo } from "../reclamos/reclamos.service.js";
 import { facturaDelPedido, pagarFactura } from "./pedidos.factura.js";
@@ -63,6 +64,13 @@ pedidosRouter.post("/:id/cancelar", clientes, async (req, res) => {
   const r = await cancelarPedido(req.usuario, parametros.parse(req.params).id);
   registrarEvento("pedido_cancelado", { cuenta: cuentaDe(req.usuario), pedido: r.pedido.id, cargo: r.cargo.monto });
   res.json(r);
+});
+pedidosRouter.post("/:id/cotizacion-edicion", clientes, cotizaciones, async (req, res) => {
+  res.json(await cotizarEdicion(req.usuario, { id: parametros.parse(req.params).id, cambios: esquemaEdicion.parse(req.body) }));
+});
+pedidosRouter.patch("/:id", clientes, async (req, res) => {
+  const pedido = await editarPedido(req.usuario, { id: parametros.parse(req.params).id, cambios: esquemaEdicion.parse(req.body) });
+  res.json({ pedido });
 });
 pedidosRouter.post("/:id/calificacion", clientes, async (req, res) => {
   res.json(await calificarPedido(req.usuario, parametros.parse(req.params).id, esquemaCalificacion.parse(req.body)));

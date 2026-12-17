@@ -8,6 +8,11 @@ export const crearPedido = (p: NuevoPedido) =>
 
 export const listarPedidos = (sucursalId?: number) =>
   api<PedidoDTO[]>(sucursalId ? `/pedidos?sucursalId=${sucursalId}` : "/pedidos");
+/** RF-02.10: lo que no viene se conserva. */
+export const cotizarEdicion = (id: number, cambios: Partial<NuevoPedido>) =>
+  api<Cotizacion>(`/pedidos/${id}/cotizacion-edicion`, { metodo: "POST", cuerpo: cambios });
+export const editarPedido = (id: number, cambios: Partial<NuevoPedido>) =>
+  api<{ pedido: PedidoDTO }>(`/pedidos/${id}`, { metodo: "PATCH", cuerpo: cambios });
 export const obtenerPedido = (id: number) => api<PedidoDTO>(`/pedidos/${id}`);
 export const obtenerRuta = (id: number) => api<PlanRuta>(`/pedidos/${id}/ruta`);
 export const cancelarPedido = (id: number) =>

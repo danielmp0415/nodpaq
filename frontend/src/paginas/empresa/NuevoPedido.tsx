@@ -16,13 +16,13 @@ import estilos from "./NuevoPedido.module.css";
 
 const HORAS = { recogidaDesde: "Recoger desde", recogidaHasta: "Recoger hasta", entregaDesde: "Entregar desde", entregaHasta: "Entregar hasta" } as const;
 type CampoHora = keyof typeof HORAS;
-type Valores = Record<"peso" | "volumen" | "bultos" | "fecha" | "descripcion" | "nombre" | "telefono" | "correo" | CampoHora, string>;
-const VACIO: Valores = {
+export type Valores = Record<"peso" | "volumen" | "bultos" | "fecha" | "descripcion" | "nombre" | "telefono" | "correo" | CampoHora, string>;
+export const VACIO: Valores = {
   peso: "", volumen: "", bultos: "", fecha: "", descripcion: "", nombre: "", telefono: "", correo: "",
   recogidaDesde: "", recogidaHasta: "", entregaDesde: "", entregaHasta: "",
 };
 type Formulario = { origen: Punto | null; destino: Punto | null; valores: Valores };
-type Errores = Partial<Record<"origen" | "destino" | "peso" | "volumen" | "bultos" | "fecha" | "nombre" | "telefono", string>>;
+export type Errores = Partial<Record<"origen" | "destino" | "peso" | "volumen" | "bultos" | "fecha" | "nombre" | "telefono", string>>;
 const TELEFONO = /^[0-9+\-() ]{7,20}$/; // el mismo del backend
 
 // Mañana, o pasado mañana desde las 18:00; en hora local (nunca new Date("YYYY-MM-DD")).
@@ -44,12 +44,14 @@ function validarCarga({ origen, destino, valores: v }: Formulario, minima: strin
   return e;
 }
 
-function validar(f: Formulario, minima: string): Errores {
-  const e = validarCarga(f, minima), v = f.valores;
+export function validarDestinatario(v: Valores): Errores {
+  const e: Errores = {};
   if (!v.nombre.trim()) e.nombre = "Escribe el nombre de quien recibe";
   if (!TELEFONO.test(v.telefono.trim())) e.telefono = "Escribe un teléfono válido";
   return e;
 }
+
+export const validar = (f: Formulario, minima: string): Errores => ({ ...validarCarga(f, minima), ...validarDestinatario(f.valores) });
 
 const aCarga = ({ origen, destino, valores: v }: Formulario): Omit<Pedido, "destinatario"> => ({
   origen: origen as Punto, destino: destino as Punto, pesoKg: Number(v.peso), volumenM3: Number(v.volumen),
@@ -57,18 +59,30 @@ const aCarga = ({ origen, destino, valores: v }: Formulario): Omit<Pedido, "dest
   ...(conHorario(v) && { horario: horarioDe(v) }),
 });
 const camposHora = Object.keys(HORAS) as CampoHora[];
-const conHorario = (v: Valores) => camposHora.some((k) => v[k] !== "");
-const horarioDe = (v: Valores): Horario => Object.fromEntries(camposHora.filter((k) => v[k]).map((k) => [k, v[k]]));
+export const conHorario = (v: Valores) => camposHora.some((k) => v[k] !== "");
+export const horarioDe = (v: Valores): Horario => Object.fromEntries(camposHora.filter((k) => v[k]).map((k) => [k, v[k]]));
 const aPedido = (f: Formulario): Pedido => ({
   ...aCarga(f), destinatario: destinatarioDe(f.valores),
 });
-const destinatarioDe = (v: Valores) => ({
+export const destinatarioDe = (v: Valores) => ({
   nombre: v.nombre.trim(), telefono: v.telefono.trim(), ...(v.correo.trim() && { correo: v.correo.trim() }),
 });
 
 /** Una cotización vale mientras el formulario no cambie. */
 type Cotizada = { clave: string; datos: Cotizacion };
 const claveDe = (f: Formulario) => JSON.stringify(aCarga(f));
+
+export type Enlazar = (nombre: keyof Valores) => { value: string; onChange: (e: ChangeEvent<HTMLInputElement>) => void };
+
+/** Estado de los campos de texto del formulario. */
+export function useValores(inicial: Valores) {
+  const [valores, setValores] = useState<Valores>(inicial);
+  const enlazar: Enlazar = (nombre) => ({
+    value: valores[nombre],
+    onChange: (e) => setValores((v) => ({ ...v, [nombre]: e.target.value })),
+  });
+  return { valores, enlazar };
+}
 
 // La sucursal del usuario (fija); su dirección precarga el origen hasta que el usuario lo cambie.
 function useFormulario() {
@@ -78,12 +92,8 @@ function useFormulario() {
   }, []);
   const [origen, setOrigen] = useState<Punto | null | undefined>(undefined);
   const [destino, setDestino] = useState<Punto | null>(null);
-  const [valores, setValores] = useState<Valores>({ ...VACIO, fecha: fechaMinima() });
+  const { valores, enlazar } = useValores({ ...VACIO, fecha: fechaMinima() });
   const f: Formulario = { origen: origen === undefined ? puntoDe(sucursal.datos) : origen, destino, valores };
-  const enlazar = (nombre: keyof Valores) => ({
-    value: valores[nombre],
-    onChange: (e: ChangeEvent<HTMLInputElement>) => setValores((v) => ({ ...v, [nombre]: e.target.value })),
-  });
   return { f, sucursal, setOrigen, setDestino, enlazar };
 }
 
@@ -162,7 +172,7 @@ function useCrear(f: Formulario) {
 
 const corto = (p: Punto | null) => p?.direccion.split(",")[0] ?? "—";
 
-function Cotizado({ c, conHoras }: { c: Cotizacion; conHoras: boolean }) {
+export function Cotizado({ c, conHoras }: { c: Cotizacion; conHoras: boolean }) {
   const aviso = conHoras
     ? "Con esos horarios ninguna ruta compartida sirve: irá en una ruta nueva y pagará el envío individual. Quita horarios para compartir camión."
     : "Por ahora va solo en el camión: el precio baja si otros pedidos se suman a la ruta.";
@@ -218,21 +228,27 @@ function Campos({ formulario, errores }: PropsCampos) {
       <CampoDireccion etiqueta="Origen (recogida)" valor={f.origen} alCambiar={setOrigen} error={errores.origen} />
       <CampoDireccion etiqueta="Destino (entrega)" valor={f.destino} alCambiar={setDestino} error={errores.destino} />
       <Ubicacion formulario={formulario} />
-      <div className={estilos.fila}>
-        <Campo etiqueta="Peso (kg)" type="number" step="any" error={errores.peso} {...enlazar("peso")} />
-        <Campo etiqueta="Volumen (m³)" type="number" step="any" error={errores.volumen} {...enlazar("volumen")} />
-        <Campo etiqueta="Bultos" type="number" step="1" error={errores.bultos} {...enlazar("bultos")} />
-        <Campo etiqueta="Fecha de recogida" type="date" min={fechaMinima()} error={errores.fecha} {...enlazar("fecha")} />
-      </div>
+      <Medidas enlazar={enlazar} errores={errores} />
       <Horarios enlazar={enlazar} />
       <Campo etiqueta="Descripción de la carga (opcional)" maxLength={255} {...enlazar("descripcion")} />
-      <QuienRecibe formulario={formulario} errores={errores} />
+      <QuienRecibe enlazar={enlazar} errores={errores} />
     </>
   );
 }
 
+export function Medidas({ enlazar, errores }: { enlazar: Enlazar; errores: Errores }) {
+  return (
+    <div className={estilos.fila}>
+      <Campo etiqueta="Peso (kg)" type="number" step="any" error={errores.peso} {...enlazar("peso")} />
+      <Campo etiqueta="Volumen (m³)" type="number" step="any" error={errores.volumen} {...enlazar("volumen")} />
+      <Campo etiqueta="Bultos" type="number" step="1" error={errores.bultos} {...enlazar("bultos")} />
+      <Campo etiqueta="Fecha de recogida" type="date" min={fechaMinima()} error={errores.fecha} {...enlazar("fecha")} />
+    </div>
+  );
+}
+
 // RF-03.7: todas opcionales; lo vacío queda libre (recogida entre 9:00 y 17:00, entrega hasta el fin de la jornada).
-function Horarios({ enlazar }: Pick<PropsCampos["formulario"], "enlazar">) {
+export function Horarios({ enlazar }: { enlazar: Enlazar }) {
   return (
     <fieldset className={estilos.grupo}>
       <legend>Horario (opcional)</legend>
@@ -244,7 +260,7 @@ function Horarios({ enlazar }: Pick<PropsCampos["formulario"], "enlazar">) {
   );
 }
 
-function QuienRecibe({ formulario: { enlazar }, errores }: PropsCampos) {
+export function QuienRecibe({ enlazar, errores }: { enlazar: Enlazar; errores: Errores }) {
   return (
     <fieldset className={estilos.grupo}>
       <legend>Quién recibe</legend>

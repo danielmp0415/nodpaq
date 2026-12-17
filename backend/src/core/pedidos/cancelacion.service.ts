@@ -20,7 +20,7 @@ import { registrarError } from "../../lib/registro.js";
 type Ajuste = { ruta: Ruta; abierta?: RutaArmada | null; horario?: HorarioPendiente | null };
 
 /** Lecturas y Google Maps fuera de la transacción: abierta se reoptimiza y recotiza; cerrada solo recalcula horas pendientes. */
-async function prepararRuta(ruta: Ruta, pedidoId: number): Promise<Ajuste> {
+export async function prepararRuta(ruta: Ruta, pedidoId: number): Promise<Ajuste> {
   if (ruta.estado === EstadoRuta.ABIERTA) return { ruta, abierta: await rutaSinPedido(ruta, pedidoId) };
   const ids = (await pedidosDeRuta(ruta.id)).filter((id) => id !== pedidoId);
   if (ids.length === 0) return { ruta, horario: null };
@@ -28,7 +28,7 @@ async function prepararRuta(ruta: Ruta, pedidoId: number): Promise<Ajuste> {
   return { ruta, horario: await nuevoHorario(await datosRuteo(ids), ultima?.horaReal ?? ruta.fechaSalida) };
 }
 
-async function ajustarRuta(tx: Prisma.TransactionClient, a: Ajuste, ahora: Date): Promise<void> {
+export async function ajustarRuta(tx: Prisma.TransactionClient, a: Ajuste, ahora: Date): Promise<void> {
   if (a.abierta === null || a.horario === null) {
     await tx.ruta.update({ where: { id: a.ruta.id }, data: { estado: EstadoRuta.CANCELADA } });
     await olvidarPosicion(tx, a.ruta.id);

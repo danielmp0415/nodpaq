@@ -21,6 +21,8 @@ export const usePedido = () => useOutletContext<PedidoDTO>();
 /** Se pegan antes de la recogida o en el camino: un pedido entregado o cancelado ya no las necesita. */
 export const admiteEtiquetas = (p: PedidoDTO) => p.estado !== "ENTREGADO" && p.estado !== "CANCELADO";
 
+const editable = (p: PedidoDTO) => p.estado === "ASIGNADO" || p.estado === "PROGRAMADO";
+
 type PropsFila = { rotulo: string; children: ReactNode; className?: string };
 export const Fila = ({ rotulo, children, className = "" }: PropsFila) => (
   <div className={`${estilos.fila} ${className}`}><span>{rotulo}</span><span className={estilos.valor}>{children}</span></div>
@@ -40,6 +42,7 @@ function Encabezado({ pedido, recargar }: { pedido: PedidoDTO; recargar: () => v
           <p>{trayecto(pedido)}</p>
         </div>
         <div className={estilos.titulo}>
+          {!plataforma && editable(pedido) && <Link to={`${base}/editar`} className={estilos.editar}>Editar</Link>}
           {!plataforma && <CancelarPedido pedido={pedido} alCancelar={recargar} />}
           <Precio precio={pedido.precioCotizado} estado={pedido.estado} />
         </div>

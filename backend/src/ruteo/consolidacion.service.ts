@@ -86,11 +86,20 @@ export async function cargarRuta(r: Ruta): Promise<RutaAbierta> {
   return { id: r.id, conductorId: r.conductorId, camion, secuencia, pedidos };
 }
 
-/** Rutas abiertas del día (candidatas) y placas ocupadas ese día (cualquier estado). */
-async function rutasDelDia(fechaSalida: Date): Promise<{ abiertas: RutaAbierta[]; placas: string[] }> {
+const sinPedido = (r: RutaAbierta, id: number): RutaAbierta =>
+  ({ ...r, pedidos: r.pedidos.filter((p) => p.id !== id), secuencia: r.secuencia.filter((p) => p.pedidoId !== id) });
+
+/** Rutas abiertas del día (candidatas) y placas ocupadas ese día (cualquier estado). Al editar, el pedido `excluir`
+ * sale de su ruta; si la deja vacía, ni es candidata ni ocupa su camión (se cancelará). */
+async function rutasDelDia(fechaSalida: Date, excluir?: number): Promise<{ abiertas: RutaAbierta[]; placas: string[]; propia: RutaAbierta | null }> {
   const rutas = await prisma.ruta.findMany({ where: { fechaSalida: diaLocal(fechaSalida), ...rutaVigente }, orderBy: { id: "asc" } });
-  const abiertas = await Promise.all(rutas.filter((r) => r.estado === EstadoRuta.ABIERTA).map(cargarRuta));
-  return { abiertas, placas: rutas.map((r) => r.camionPlaca) };
+  const cargadas = await Promise.all(rutas.filter((r) => r.estado === EstadoRuta.ABIERTA).map(cargarRuta));
+  const abiertas = excluir === undefined ? cargadas : cargadas.map((r) => sinPedido(r, excluir));
+  const vacias = new Set(abiertas.filter((r) => r.pedidos.length === 0).map((r) => r.id));
+  return {
+    abiertas: abiertas.filter((r) => !vacias.has(r.id)), placas: rutas.filter((r) => !vacias.has(r.id)).map((r) => r.camionPlaca),
+    propia: abiertas.find((r) => vacias.has(r.id)) ?? null,
+  };
 }
 
 function motivoCapacidad(nuevo: Carga, libre: Carga): Motivo | null {
@@ -149,11 +158,15 @@ function elegir(evaluadas: Evaluada[]): Opcion | null {
   return mejor.opcion;
 }
 
-async function rutaNueva(nuevo: PedidoPlan, placas: string[]): Promise<Opcion> {
+/** Va solo: en la ruta que dejó vacía al editarlo (si su camión aún sirve) o en una nueva con un camión libre. */
+async function rutaNueva(nuevo: PedidoPlan, { placas, propia }: { placas: string[]; propia: RutaAbierta | null }): Promise<Opcion> {
   const secuencia: Parada[] = [{ pedidoId: PEDIDO_NUEVO, tipo: "RECOGIDA" }, { pedidoId: PEDIDO_NUEVO, tipo: "ENTREGA" }];
   const dist = await medir([nuevo]);
   if (!horarioDe({ secuencia, pedidos: [nuevo], minutos: dist.minutos }).factible) {
     throw new AppError(422, `Con esos horarios la entrega terminaría después de las ${config.ruteo.horaFinRuta}:00`);
+  }
+  if (propia && !motivoCapacidad(nuevo, { pesoKg: propia.camion.capacidadPesoKg, volumenM3: propia.camion.capacidadVolumenM3 })) {
+    return { rutaId: propia.id, conductorId: propia.conductorId, camion: propia.camion, secuencia, pedidos: [nuevo], dist };
   }
   const libre = await buscarCamionDisponible({ carga: nuevo, excluirPlacas: placas, fecha: jornada(nuevo.fechaRecogida).salida });
   if (!libre) throw new AppError(409, "No hay un camión disponible con capacidad para este pedido en esa fecha");
@@ -196,17 +209,19 @@ function armarPlan(o: Opcion, evaluacion: Evaluacion): Omit<PlanInsercion, "vent
   };
 }
 
-/** Datos del pedido a planificar, con sus ventanas ya completadas (`ventanasPedidas`). */
-export type DatosPlanificar = Omit<DatosRuteoPedido, "id" | "empresaId" | "ventanas"> & { ventanas: Ventanas };
+/** Datos del pedido a planificar, con sus ventanas ya completadas (`ventanasPedidas`). `excluir`: el pedido que se
+ * edita, que se planifica de nuevo como si no estuviera en su ruta. */
+export type DatosPlanificar = Omit<DatosRuteoPedido, "id" | "empresaId" | "ventanas"> & { ventanas: Ventanas; excluir?: number };
 
 /** Solo lecturas y Google Maps: no escribe nada, así un fallo no deja datos a medias. */
 export async function planificar(datos: DatosPlanificar): Promise<PlanInsercion> {
   const inicio = performance.now();
-  const nuevo: PedidoPlan = { ...datos, id: PEDIDO_NUEVO };
-  const { abiertas, placas } = await rutasDelDia(jornada(datos.fechaRecogida).salida);
+  const { excluir, ...pedido } = datos;
+  const nuevo: PedidoPlan = { ...pedido, id: PEDIDO_NUEVO };
+  const { abiertas, placas, propia } = await rutasDelDia(jornada(datos.fechaRecogida).salida, excluir);
   const evaluadas = await Promise.all(abiertas.map((r, i) => evaluarRuta(r, nuevo, i + 1)));
   const elegida = elegir(evaluadas);
-  const opcion = elegida ?? (await rutaNueva(nuevo, placas));
+  const opcion = elegida ?? (await rutaNueva(nuevo, { placas: [...placas, ...(propia ? [propia.camion.placa] : [])], propia }));
   const evaluacion: Evaluacion = { candidatas: evaluadas.map((e) => e.entrada), rutaNueva: elegida === null, duracionMs: 0 };
   const plan = { ...armarPlan(opcion, evaluacion), ventanas: datos.ventanas };
   evaluacion.duracionMs = Math.round(performance.now() - inicio);

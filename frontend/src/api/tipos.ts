@@ -96,6 +96,7 @@ export type PedidoDTO = {
   volumenM3: number;
   pesoKg: number;
   bultos: number;
+  descripcion: string | null;
   fechaRecogida: string;
   rutaId: number | null;
   /** Quién lo lleva; null sin ruta (cancelado). Con la ruta abierta el camión aún puede cambiar al cerrarla. */
