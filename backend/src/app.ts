@@ -8,6 +8,7 @@ import { perfilRouter } from "./core/perfil/perfil.routes.js";
 import { tarjetasRouter } from "./pagos/tarjetas.routes.js";
 import { cobrosRouter } from "./pagos/cobros.routes.js";
 import { facturasRouter } from "./pagos/facturas.routes.js";
+import { bandejaRouter } from "./notificaciones/bandeja.routes.js";
 import { liquidacionesRouter } from "./pagos/liquidaciones.routes.js";
 import { sucursalesRouter } from "./core/sucursales/sucursales.routes.js";
 import { camionesRouter } from "./core/camiones/camiones.routes.js";
@@ -69,6 +70,7 @@ const ROUTERS: [string, Router][] = [
   ["/incidencias", incidenciasRouter],
   ["/calificaciones", calificacionesRouter],
   ["/reclamos", reclamosRouter],
+  ["/notificaciones", bandejaRouter],
   ["/tipos-incidencia", tiposIncidenciaRouter],
   ["/admin/transportistas", transportistasAdminRouter],
   ["/admin/empresas", empresasAdminRouter],

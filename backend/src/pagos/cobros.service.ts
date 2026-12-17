@@ -4,6 +4,7 @@ import { AppError } from "../http/errores.js";
 import { serializar } from "../lib/serializar.js";
 import { obtenerPasarela } from "./pasarela.js";
 import { registrarError, registrarEvento } from "../lib/registro.js";
+import { avisarEnCampana, pad4 } from "../notificaciones/notificaciones.service.js";
 
 export const COBRABLES: string[] = [EstadoFactura.EMITIDA, EstadoFactura.PENDIENTE_PAGO];
 
@@ -11,9 +12,13 @@ const conTarjeta = {
   pedido: { select: { creadoPor: { select: { empresa: { select: { tarjetas: { where: { predeterminada: true }, select: { token: true, marca: true, ultimos4: true } } } } } } } },
 };
 
+const avisarRechazo = (pedidoId: number, motivo: string) =>
+  avisarEnCampana({ pedidoId, tipo: "COBRO_RECHAZADO", mensaje: `No se pudo cobrar el pedido PED-${pad4(pedidoId)}: ${motivo}`, ahora: new Date() });
+
 // Sin tarjeta predeterminada no hay a qué cobrar: queda pendiente y el cliente reintenta tras registrar una.
-async function sinTarjeta(facturaId: number): Promise<never> {
+async function sinTarjeta(facturaId: number, pedidoId: number): Promise<never> {
   await prisma.factura.update({ where: { id: facturaId }, data: { estado: EstadoFactura.PENDIENTE_PAGO } });
+  await avisarRechazo(pedidoId, "no hay una tarjeta predeterminada: registra una y reintenta desde el recibo");
   throw new AppError(409, "La empresa no tiene una tarjeta predeterminada");
 }
 
@@ -21,7 +26,7 @@ async function cobrar(facturaId: number, simularFallo: boolean): Promise<boolean
   const f = await prisma.factura.findUniqueOrThrow({ where: { id: facturaId }, include: conTarjeta });
   if (!COBRABLES.includes(f.estado)) throw new AppError(409, "La factura no tiene un cobro pendiente");
   const [tarjeta] = f.pedido.creadoPor.empresa.tarjetas;
-  if (!tarjeta) return sinTarjeta(facturaId);
+  if (!tarjeta) return sinTarjeta(facturaId, f.pedidoId);
   const r = await obtenerPasarela().cobrar({ facturaId, monto: f.total.toNumber(), token: tarjeta.token, simularFallo });
   // Pago guarda el último intento (factura 1 : 0..1 pago).
   const pago = { monto: f.total, metodo: `${tarjeta.marca} •••• ${tarjeta.ultimos4}`, referencia: r.referencia, estado: r.aprobado ? "APROBADO" : "RECHAZADO", fecha: new Date() };
@@ -29,6 +34,7 @@ async function cobrar(facturaId: number, simularFallo: boolean): Promise<boolean
     prisma.pago.upsert({ where: { facturaId }, create: { facturaId, ...pago }, update: pago }),
     prisma.factura.update({ where: { id: facturaId }, data: { estado: r.aprobado ? EstadoFactura.PAGADA : EstadoFactura.PENDIENTE_PAGO } }),
   ]);
+  if (!r.aprobado) await avisarRechazo(f.pedidoId, "la pasarela rechazó la tarjeta: reintenta desde el recibo");
   registrarEvento("factura_cobrada", { factura: facturaId, monto: f.total.toNumber(), aprobado: r.aprobado, referencia: r.referencia });
   return r.aprobado;
 }

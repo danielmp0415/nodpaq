@@ -42,6 +42,7 @@ administrador de la plataforma.
 | Funcionalidad | Dónde | RF |
 |---|---|---|
 | **Panel**: pedidos activos, próxima recogida, gasto y ahorro del mes, ahorro acumulado, ocupación media y pedidos recientes. El AC ve también los usuarios y una fila por sucursal con su gasto y ahorro del mes y su ahorro acumulado | `/empresa` | RF-02.5 |
+| **Campana**: arriba a la derecha, las últimas 30 notificaciones de los pedidos que el usuario ve (el AC, los de la empresa; el usuario de sucursal, los de su sucursal) con enlace al pedido: lo que llega por correo más cancelaciones, cobros rechazados y reclamos resueltos. El contador cuenta las no leídas de ese usuario; abrirla las marca como leídas. Se actualiza cada minuto mientras la pestaña está visible | todas las páginas de la empresa | RF-06.6 |
 | **Nuevo pedido**: origen, destino, volumen, peso, bultos, fecha y quién recibe (nombre, teléfono y correo opcional). Horario opcional con cuatro horas (recoger desde/hasta, entregar desde/hasta); lo que se deja vacío queda libre (recogida 9:00–17:00, entrega hasta las 22:00) | `/empresa/pedidos/nuevo` | RF-02.1, RF-02.8, RF-03.7 |
 | **Seguimiento para quien recibe**: enlace del correo con el estado, la hora estimada de entrega y el camión en el mapa mientras va en camino; vence 24 h después de la entrega | `/seguimiento/:token` | RF-02.8 |
 | Evaluación de rutas: antes de confirmar se ve en qué ruta entraría y a qué precio, y se avisa si irá solo en una ruta nueva al precio individual | `/empresa/pedidos/:id/evaluacion` | RF-03.1–03.7 |

@@ -6,6 +6,7 @@ import { texto } from "../../http/validacion.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { EstadoPedido, EstadoReclamo } from "../estados.js";
 import { obtenerPedidoVisible } from "../pedidos/pedidos.service.js";
+import { avisarEnCampana, pad4 } from "../../notificaciones/notificaciones.service.js";
 
 // RF-02.9: lo abre el cliente hasta 72 h después de la entrega; la plataforma lo cierra con una nota. Sin reembolso.
 const PLAZO_MS = 72 * 60 * 60_000;
@@ -54,6 +55,7 @@ export async function resolverReclamo(u: UsuarioSesion, { id, nota }: { id: numb
   const r = await prisma.reclamo.findUnique({ where: { id } });
   if (!r) throw new AppError(404, "Reclamo no encontrado");
   if (count === 0) throw new AppError(409, "El reclamo ya estaba resuelto");
+  await avisarEnCampana({ pedidoId: r.pedidoId, tipo: "RECLAMO_RESUELTO", mensaje: `Resolvimos tu reclamo del pedido PED-${pad4(r.pedidoId)}: ${nota}`, ahora });
   return reclamoDTO(r);
 }
 

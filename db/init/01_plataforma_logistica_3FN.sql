@@ -120,6 +120,7 @@ CREATE TABLE usuario_cliente (
     estado_usuario_cliente            VARCHAR(20)  NOT NULL,
     dos_pasos_activo_usuario_cliente  BOOLEAN      NOT NULL DEFAULT FALSE,
     version_sesion_usuario_cliente    INT          NOT NULL DEFAULT 0,
+    notificaciones_leidas_hasta       TIMESTAMP    NULL,   -- la campana: no leídas = las enviadas después
     CONSTRAINT fk_usuario_cliente_cliente
         FOREIGN KEY (id_cliente_usuario) REFERENCES cliente (id_cliente),
     CONSTRAINT fk_usuario_cliente_tipo

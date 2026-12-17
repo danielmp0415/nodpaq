@@ -16,6 +16,7 @@ import { CANCELABLES, cargoCancelacion, type Cargo } from "./cancelacion.js";
 import { datosRuteo, pedidosDeRuta } from "./pedidos.consultas.js";
 import { obtenerPedidoVisible, type PedidoDTO } from "./pedidos.service.js";
 import { registrarError } from "../../lib/registro.js";
+import { avisarEnCampana, pad4 } from "../../notificaciones/notificaciones.service.js";
 
 /** Cómo queda la ruta sin el pedido; `null` en `abierta`/`horario` = no le quedan pedidos. */
 type Ajuste = { ruta: Ruta; abierta?: RutaArmada | null; horario?: HorarioPendiente | null };
@@ -88,6 +89,8 @@ async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; 
 export async function cancelarPedido(u: UsuarioSesion, pedidoId: number, ahora = new Date()): Promise<{ pedido: PedidoDTO; cargo: Cargo }> {
   await obtenerPedidoVisible(u, pedidoId);
   const { cargo, facturaId, rutaId } = await serializar(() => cancelar(pedidoId, ahora));
+  const conCargo = cargo.monto > 0 ? ` con un cargo de RD$ ${cargo.monto.toFixed(2)}` : " sin cargo";
+  await avisarEnCampana({ pedidoId, tipo: "CANCELACION", mensaje: `Pedido PED-${pad4(pedidoId)} cancelado${conCargo}`, ahora });
   if (facturaId !== null) {
     try {
       await cobrarFactura(facturaId);

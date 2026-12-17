@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
 import { useSesion } from "../sesion/sesion";
 import { EstadoCola } from "../paginas/conductor/EstadoCola";
+import { Campana } from "./Campana";
 import { Logo } from "./Logo";
 import estilos from "./Layout.module.css";
 
@@ -122,6 +123,7 @@ export function Layout() {
       <main className={estilos.contenido}>
         {pendiente && <div role="status" className={estilos.franja}>{AVISO}</div>}
         {usuario.rol === "CONDUCTOR" && <EstadoCola />}
+        {(usuario.rol === "CLIENTE" || usuario.rol === "ADMIN_CLIENTE") && <Campana />}
         <Outlet />
       </main>
     </div>

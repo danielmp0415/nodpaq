@@ -132,6 +132,7 @@ model UsuarioCliente {
   estado        String      @map("estado_usuario_cliente") @db.VarChar(20)
   dosPasos      Boolean     @default(false) @map("dos_pasos_activo_usuario_cliente")
   versionSesion Int         @default(0) @map("version_sesion_usuario_cliente")
+  leidasHasta   DateTime?   @map("notificaciones_leidas_hasta") @db.Timestamp(6)
   empresa       Empresa     @relation(fields: [empresaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_cliente")
   sucursal      Sucursal?   @relation(fields: [sucursalId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_sucursal")
   tipoUsuario   TipoUsuario @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_cliente_tipo")

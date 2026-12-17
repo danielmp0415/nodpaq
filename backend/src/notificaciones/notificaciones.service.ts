@@ -7,7 +7,9 @@ import { nuevoTokenSeguimiento } from "../core/seguimiento/seguimiento-publico.j
 import { horasDeParadas, horasDeRecogida, planDeRuta } from "../ruteo/rutas.consultas.js";
 import { registrarError } from "../lib/registro.js";
 
-export type TipoNotificacion = "RECORDATORIO_RECOGIDA" | "RECOGIDA" | "ENTREGA" | "INCIDENCIA" | "CAMBIO_CAMION";
+export type TipoNotificacion =
+  | "RECORDATORIO_RECOGIDA" | "RECOGIDA" | "ENTREGA" | "INCIDENCIA" | "CAMBIO_CAMION"
+  | "CANCELACION" | "COBRO_RECHAZADO" | "RECLAMO_RESUELTO"; // estos tres solo van a la campana
 type Registro = { pedidoId: number; tipo: TipoNotificacion; mensaje: string; ahora: Date };
 
 const ZONA = "America/Santo_Domingo";
@@ -19,6 +21,15 @@ export const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : e);
 /** Deja constancia de un correo ya enviado (la usan también las notificaciones de las Tareas 13-15). */
 export async function registrarNotificacion({ pedidoId, tipo, mensaje, ahora }: Registro): Promise<void> {
   await prisma.notificacion.create({ data: { pedidoId, tipo, mensaje: mensaje.slice(0, 255), enviadaEn: ahora } });
+}
+
+/** Aviso que solo va a la campana (sin correo). Un fallo solo se registra: la operación que lo dispara ya ocurrió. */
+export async function avisarEnCampana(registro: Registro): Promise<void> {
+  try {
+    await registrarNotificacion(registro);
+  } catch (e) {
+    registrarError(`No se pudo dejar el aviso ${registro.tipo} del pedido ${registro.pedidoId}:`, mensajeDe(e));
+  }
 }
 
 type DatosCorreo = { pedido: PedidoPorNotificar; hora: Date; paradas: number };

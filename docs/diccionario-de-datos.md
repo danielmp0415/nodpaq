@@ -138,6 +138,7 @@ Cuenta de una persona de una empresa: administrador de la empresa u operador de 
 | `estado_usuario_cliente` | VARCHAR(20) | No |  |  | ACTIVO, INACTIVO (lo desactivó su empresa) o BLOQUEADO (lo bloqueó la plataforma; solo ella lo quita) |
 | `dos_pasos_activo_usuario_cliente` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
 | `version_sesion_usuario_cliente` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
+| `notificaciones_leidas_hasta` | TIMESTAMP | Sí |  |  | Hasta cuándo leyó la campana; no leídas = las enviadas después (NULL: todas sin leer) |
 
 ### `usuario_conductor`
 
@@ -357,7 +358,7 @@ Avisos enviados a la empresa sobre su pedido (recordatorio, recogida, entrega, i
 |---|---|---|---|---|---|
 | `id_notificacion` | INTEGER | No | autoincremental | PK | Identificador |
 | `id_solicitud_notificacion` | INTEGER | No |  | FK → solicitud | Referencia a `solicitud` |
-| `tipo_notificacion` | VARCHAR(30) | No |  |  | RECORDATORIO_RECOGIDA, RECOGIDA, ENTREGA, INCIDENCIA o CAMBIO_CAMION |
+| `tipo_notificacion` | VARCHAR(30) | No |  |  | RECORDATORIO_RECOGIDA, RECOGIDA, ENTREGA, INCIDENCIA o CAMBIO_CAMION (también por correo); CANCELACION, COBRO_RECHAZADO o RECLAMO_RESUELTO (solo en la campana) |
 | `mensaje_notificacion` | VARCHAR(255) | No |  |  | Mensaje |
 | `fecha_envio_notificacion` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de envío |
 | `leida_notificacion` | BOOLEAN | No | false |  | Leída |

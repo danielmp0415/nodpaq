@@ -165,7 +165,7 @@ describe("recogida y entrega", () => {
     const [archivo] = await enDisco();
     expect(entrega.adjuntos?.[0]).toEqual({ nombre: archivo, ruta: join(config.uploadsDir, archivo) });
     const tipos = (await prisma.notificacion.findMany({ where: { pedidoId: id }, orderBy: { id: "asc" } })).map((n) => n.tipo);
-    expect(tipos).toEqual(["RECOGIDA", "ENTREGA"]);
+    expect(tipos).toEqual(["RECOGIDA", "ENTREGA", "COBRO_RECHAZADO"]); // la empresa no tiene tarjeta: el cobro al completar falla y queda en la campana
   });
 
   it("el correo de entrega lleva la factura en PDF con el número y el total que el cliente ve en la app", async () => {
