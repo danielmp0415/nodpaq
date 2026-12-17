@@ -37,11 +37,11 @@ function Pestanas({ activa, elegir, id }: { activa: Clave; elegir: (c: Clave) =>
     lista.current?.querySelector<HTMLElement>(`[data-clave="${otra}"]`)?.focus();
   };
   return (
-    <div ref={lista} role="tablist" aria-label="Qué quieres hacer" className={estilos.pestanas} onKeyDown={teclas}>
+    <div ref={lista} role="tablist" aria-label="Qué quieres hacer" className={estilos.pestanas}>
       <span className={estilos.deslizante} style={estilo} aria-hidden="true" />
       {PESTANAS.map((p) => (
         <button key={p.clave} type="button" role="tab" data-clave={p.clave} id={`${id}-${p.clave}`} aria-selected={activa === p.clave}
-          aria-controls={`${id}-panel`} tabIndex={activa === p.clave ? 0 : -1} onClick={() => elegir(p.clave)}>{p.texto}</button>
+          aria-controls={`${id}-panel`} tabIndex={activa === p.clave ? 0 : -1} onClick={() => elegir(p.clave)} onKeyDown={teclas}>{p.texto}</button>
       ))}
     </div>
   );

@@ -67,7 +67,8 @@ export function Resenas() {
     <section id="resenas" className={estilos.resenas} aria-labelledby="titulo-resenas"
       onMouseEnter={pausar(true)} onMouseLeave={pausar(false)} onFocus={pausar(true)} onBlur={pausar(false)}>
       <h2 id="titulo-resenas">Lo que cambia cuando la carga se comparte.</h2>
-      <ul ref={pista} className={estilos.pista} tabIndex={0} aria-label="Opiniones" onKeyDown={teclas}>
+      {/* El tabIndex se queda: una lista que se desplaza tiene que poder enfocarse para moverla con el teclado. */}
+      <ul ref={pista} className={estilos.pista} tabIndex={0} aria-label="Opiniones" onKeyDown={teclas}>{/* NOSONAR */}
         {RESENAS.map((r) => <Tarjeta key={r.nombre} r={r} />)}
       </ul>
       <div className={estilos.mandos}>
