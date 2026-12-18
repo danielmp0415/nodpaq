@@ -7,7 +7,7 @@ import { enviarCorreo } from "../src/lib/correo.js";
 import { aHoraLocal, inicioDeMes, parsearFecha } from "../src/lib/fechas.js";
 import { claveMes, ultimos12 } from "../src/lib/meses.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
-import { auth, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
+import { auth, conTarjeta, crearCamion, crearEmpresa, crearSucursal, crearTransportista, crearUsuario, fechaEnDias, nuevoPedido } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -161,6 +161,8 @@ describe("GET /panel/empresa", () => {
     expect(body).toEqual({
       pedidosActivos: 0, totalPedidos: 0, asignados: 0, enTransito: 0, proximaRecogida: null, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0, individualTotal: 0,
       ocupacionMedia: 0, recientes: [], pedidosPorEstado: [],
+      enDevolucion: { n: 0, pedidoId: null }, conReclamo: { n: 0, pedidoId: null }, sinCalificar: { n: 0, pedidoId: null },
+      cobrosRechazados: 0, montoRechazado: 0, sinTarjeta: true, usuariosInvitados: 0,
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, gasto: 0, ahorro: 0 })),
       porSucursal: [
         { id: empresa.sucursalId, nombre: "Principal", direccion: "Av. 27 de Febrero 1", usuarios: 1, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0 },
@@ -182,6 +184,33 @@ describe("GET /panel/empresa", () => {
     expect(ids(body.recientes)).toEqual([otroDia.id, delDia[3].id, delDia[2].id, delDia[1].id]);
     // Ruta del día: 4000 kg de 10000 (0.4) vs 8 m³ de 30; la otra: 1000 kg (0.1) vs 2 m³ → (0.4 + 0.1) / 2.
     expect(body.ocupacionMedia).toBe(0.25);
+  });
+
+  it("avisa de devoluciones, reclamos, pedidos sin calificar, cobros, tarjeta e invitaciones; el CL solo lo de su sucursal", async () => {
+    const co = await conductor();
+    const b = await crearSucursal(app, empresa.token, "Santiago");
+    const cl = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: b.id });
+    const [devuelta, reclamado, calificado, deSucursal] = [await crear(empresa.token), await crear(empresa.token), await crear(empresa.token), await crear(cl.token)];
+    const estado = (id: number, valor: string) => prisma.pedido.update({ where: { id }, data: { estado: valor } });
+    await estado(devuelta.id, "EN_DEVOLUCION");
+    for (const p of [reclamado, calificado, deSucursal]) await estado(p.id, "ENTREGADO");
+    await prisma.reclamo.create({ data: { pedidoId: reclamado.id, tipo: "DANO", detalle: "Rota", estado: "ABIERTO" } });
+    await prisma.reclamo.create({ data: { pedidoId: calificado.id, tipo: "DANO", detalle: "Rota", estado: "RESUELTO" } });
+    const { conductorId } = await prisma.usuarioTransportista.findUniqueOrThrow({ where: { id: co.id } });
+    await prisma.calificacion.create({ data: { pedidoId: calificado.id, conductorId: conductorId!, notaConductor: 5, notaServicio: 5 } });
+    await prisma.factura.create({ data: { pedidoId: reclamado.id, subtotal: 100, itbis: 18, total: 118, estado: "PENDIENTE_PAGO" } });
+    await prisma.factura.create({ data: { pedidoId: calificado.id, subtotal: 100, itbis: 18, total: 118, estado: "EMITIDA" } });
+    const invitado = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: b.id });
+    await prisma.usuarioCliente.update({ where: { id: invitado.id }, data: { estado: "INVITADO" } });
+    await conTarjeta(empresa.clienteId);
+
+    expect(await panel(empresa.token)).toMatchObject({
+      enDevolucion: { n: 1, pedidoId: devuelta.id }, conReclamo: { n: 1, pedidoId: reclamado.id }, sinCalificar: { n: 2, pedidoId: reclamado.id },
+      cobrosRechazados: 1, montoRechazado: 118, sinTarjeta: false, usuariosInvitados: 1,
+    });
+    const delCliente = await panel(cl.token);
+    expect(delCliente).toMatchObject({ enDevolucion: { n: 0, pedidoId: null }, conReclamo: { n: 0 }, sinCalificar: { n: 1, pedidoId: deSucursal.id } });
+    for (const campo of ["cobrosRechazados", "montoRechazado", "sinTarjeta", "usuariosInvitados"]) expect(delCliente).not.toHaveProperty(campo);
   });
 
   it("la próxima recogida ignora fechas pasadas", async () => {

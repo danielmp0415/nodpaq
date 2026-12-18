@@ -88,6 +88,8 @@ describe("Panel de plataforma", () => {
     const filas = within(await screen.findByRole("table", { name: "Rutas de hoy" })).getAllByRole("row").slice(1);
     expect(filas.map((f) => f.querySelector("td")?.textContent)).toEqual(["R-0002", "R-0026", "R-0001", "R-0003"]);
     expect(screen.getByText("9 en curso · 3 programadas · 1 atrasada")).toBeTruthy();
+    expect(screen.getByText("1 ruta de hoy atrasada")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ver rutas" }).getAttribute("href")).toBe("/plataforma/rutas");
   });
 
   it("compara comisión, cobrado y pedidos con el mes anterior", async () => {

@@ -183,10 +183,14 @@ export type FacturaDTO = {
 
 export type SucursalPanel = { id: number; nombre: string; direccion: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number; ahorroTotal: number };
 
-// `porSucursal` solo llega para ADMIN_CLIENTE; `ocupacionMedia` es una fracción 0–1; `totalPedidos` no cuenta los cancelados.
+/** Cuántos pedidos esperan algo del cliente y el más antiguo. */
+export type PorAtender = { n: number; pedidoId: number | null };
+// `porSucursal`, los cobros, la tarjeta y las invitaciones solo llegan para ADMIN_CLIENTE; `ocupacionMedia` es una fracción 0–1; `totalPedidos` no cuenta los cancelados.
 export type PanelEmpresaDTO = {
   pedidosActivos: number; totalPedidos: number; asignados: number; enTransito: number; proximaRecogida: PedidoDTO | null;
   gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number;
+  enDevolucion: PorAtender; conReclamo: PorAtender; sinCalificar: PorAtender;
+  cobrosRechazados?: number; montoRechazado?: number; sinTarjeta?: boolean; usuariosInvitados?: number;
   porSucursal?: SucursalPanel[]; recientes: PedidoDTO[];
   serie: { mes: string; pedidos: number; gasto: number; ahorro: number }[]; pedidosPorEstado: { estado: string; n: number }[];
 };

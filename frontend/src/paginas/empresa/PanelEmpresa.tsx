@@ -1,16 +1,17 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { obtenerPanelEmpresa } from "../../api/panel";
-import type { PanelEmpresaDTO, PedidoDTO, SucursalPanel } from "../../api/tipos";
+import type { PanelEmpresaDTO, PedidoDTO, PorAtender, SucursalPanel } from "../../api/tipos";
 import { Encabezado } from "../../componentes/Encabezado";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { Precio } from "../../componentes/Precio";
+import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
 import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
-import { nombreCorto, trayecto } from "../../lib/texto";
+import { nombreCorto, plural, trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useMes } from "../../lib/useMes";
 import { useSesion } from "../../sesion/sesion";
@@ -24,8 +25,6 @@ type PropsMetrica = { rotulo: string; children: ReactNode };
 const Metrica = ({ rotulo, children }: PropsMetrica) => (
   <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
 );
-
-const plural = (n: number, palabra: string) => `${n} ${palabra}${n === 1 ? "" : palabra.endsWith("l") ? "es" : "s"}`;
 
 function ProximaRecogida({ p }: { p: PedidoDTO | null }) {
   if (!p) return <Metrica rotulo="PRÓXIMA RECOGIDA"><p className={estilos.nota}>Sin recogidas programadas</p></Metrica>;
@@ -54,7 +53,7 @@ function AhorroAcumulado({ panel }: { panel: PanelEmpresaDTO }) {
   return (
     <Metrica rotulo="AHORRO ACUMULADO (HISTÓRICO)">
       <p className={estilos.ahorro}><Cifra texto={moneda(panel.ahorroTotal)} /></p>
-      <p className={estilos.nota}>{`${texto} · ${plural(panel.totalPedidos, "pedido")}`}</p>
+      <p className={estilos.nota}>{`${texto} · ${plural(panel.totalPedidos, "pedido", "pedidos")}`}</p>
     </Metrica>
   );
 }
@@ -79,7 +78,7 @@ function MetricasEmpresa({ panel, mes }: { panel: PanelEmpresaDTO; mes: string }
     <div className={estilos.metricas}>
       <Metrica rotulo="PEDIDOS ACTIVOS">
         <p className={estilos.grande}><Cifra texto={String(panel.pedidosActivos)} /></p>
-        <p className={estilos.nota}>{`En ${plural(conActivos, "sucursal")}`}</p>
+        <p className={estilos.nota}>{`En ${plural(conActivos, "sucursal", "sucursales")}`}</p>
       </Metrica>
       <GastoDelMes panel={panel} mes={mes} />
       <Metrica rotulo="OCUPACIÓN MEDIA">
@@ -143,6 +142,20 @@ const Recientes = ({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal
   </Seccion>
 );
 
+/** Aviso sobre pedidos: lleva al más antiguo; al resolverlo, el siguiente ocupa su lugar. */
+const dePedidos = ({ n, pedidoId }: PorAtender, { titulo, detalle, accion }: { titulo: string; detalle: string; accion: string }): Aviso => ({
+  n, titulo, detalle: n > 1 && pedidoId !== null ? `${detalle} El más antiguo es ${codigoPedido(pedidoId)}.` : detalle, a: `/empresa/pedidos/${pedidoId ?? ""}`, accion,
+});
+
+const avisosDe = (p: PanelEmpresaDTO): Aviso[] => [
+  { n: p.cobrosRechazados ?? 0, titulo: plural(p.cobrosRechazados ?? 0, "cobro rechazado", "cobros rechazados"), detalle: `${moneda(p.montoRechazado ?? 0)} por pagar. Reintenta desde el recibo.`, a: "/empresa/facturacion", accion: "Ver facturas" },
+  { n: Number(p.sinTarjeta ?? false), titulo: "Falta una tarjeta predeterminada", detalle: "Sin ella no podemos cobrar tus pedidos.", a: "/empresa/perfil", accion: "Registrar tarjeta" },
+  dePedidos(p.enDevolucion, { titulo: plural(p.enDevolucion.n, "pedido en devolución", "pedidos en devolución"), detalle: "No se pudo entregar: la carga vuelve al punto de recogida.", accion: "Ver devolución" }),
+  dePedidos(p.conReclamo, { titulo: plural(p.conReclamo.n, "reclamo abierto", "reclamos abiertos"), detalle: "La plataforma lo está revisando.", accion: "Ver reclamo" }),
+  dePedidos(p.sinCalificar, { titulo: plural(p.sinCalificar.n, "pedido entregado sin calificar", "pedidos entregados sin calificar"), detalle: "Cuéntanos cómo estuvo el servicio.", accion: "Calificar" }),
+  { n: p.usuariosInvitados ?? 0, titulo: plural(p.usuariosInvitados ?? 0, "invitación sin aceptar", "invitaciones sin aceptar"), detalle: "Puedes reenviarla desde Usuarios.", a: "/empresa/usuarios", accion: "Ver usuarios" },
+];
+
 // Devuelve también el mes pedido: los rótulos nombran siempre el mes de las cifras que se ven.
 const cargar = (mes: string) => obtenerPanelEmpresa(mes).then((panel) => ({ mes, panel }));
 
@@ -163,6 +176,7 @@ function Grafico({ panel, mes, elegir }: Pick<Vista, "panel" | "mes" | "elegir">
 const VistaEmpresa = (v: Vista) => (
   <>
     <Encabezado titulo="Panel de la empresa" texto={`Todas las sucursales de ${v.nombre} en un vistazo.`}><VolverAlMes /></Encabezado>
+    <RequiereAtencion avisos={avisosDe(v.panel)} />
     <MetricasEmpresa panel={v.panel} mes={v.mes} />
     <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
     <PorSucursal filas={v.panel.porSucursal ?? []} mes={v.mes} />
@@ -173,6 +187,7 @@ const VistaEmpresa = (v: Vista) => (
 const VistaSucursal = (v: Vista) => (
   <>
     <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${v.nombre}: activos, próxima recogida y ahorro.`}><VolverAlMes /></Encabezado>
+    <RequiereAtencion avisos={avisosDe(v.panel)} />
     <MetricasSucursal panel={v.panel} mes={v.mes} />
     <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
     <Recientes pedidos={v.panel.recientes} conSucursal={false} />

@@ -8,7 +8,7 @@ import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupacionMedia, ocupacionPorMes, yaSalieron } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { filtroPedidos } from "../alcance.js";
-import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista, TERMINADOS } from "../estados.js";
+import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoReclamo, EstadoRuta, EstadoTransportista, EstadoUsuario, TERMINADOS } from "../estados.js";
 import { COBRABLES } from "../../pagos/cobros.service.js";
 import { buscarPedidos, type PedidoDTO } from "../pedidos/pedidos.service.js";
 import { reclamosAbiertos } from "../reclamos/reclamos.service.js";
@@ -58,7 +58,7 @@ async function destacados(where: Prisma.PedidoWhereInput, ahora: Date): Promise<
   return { proximaRecogida: proxima[0] ?? null, recientes };
 }
 
-/** Solo AC: una fila por sucursal (también las que no tienen pedidos). */
+/** Solo AC: sus avisos y una fila por sucursal (también las que no tienen pedidos). */
 async function datosDeEmpresa(empresaId: number, a: Agregados) {
   const [usuarios, sucursales] = await Promise.all([
     prisma.usuarioCliente.findMany({ where: { empresaId }, select: { id: true, sucursalId: true } }),
@@ -74,7 +74,33 @@ async function datosDeEmpresa(empresaId: number, a: Agregados) {
       ahorroTotal: round2(suma(estados, "individual") - suma(estados, "cotizado")),
     };
   });
-  return { porSucursal };
+  return { porSucursal, ...(await pendientesDeEmpresa(empresaId)) };
+}
+
+/** Cuántos pedidos cumplen la condición y el más antiguo, para enlazarlo. */
+async function porAtender(where: Prisma.PedidoWhereInput, condicion: Prisma.PedidoWhereInput) {
+  const { _count, _min } = await prisma.pedido.aggregate({ where: { AND: [where, condicion] }, _count: true, _min: { id: true } });
+  return { n: _count, pedidoId: _min.id };
+}
+
+/** Lo que el cliente tiene que resolver en sus pedidos. */
+async function pendientesDeCliente(where: Prisma.PedidoWhereInput) {
+  const [enDevolucion, conReclamo, sinCalificar] = await Promise.all([
+    porAtender(where, { estado: EstadoPedido.EN_DEVOLUCION }),
+    porAtender(where, { reclamo: { estado: EstadoReclamo.ABIERTO } }),
+    porAtender(where, { estado: EstadoPedido.ENTREGADO, calificacion: null }),
+  ]);
+  return { enDevolucion, conReclamo, sinCalificar };
+}
+
+/** Solo AC: cobros rechazados, si tiene a qué tarjeta cobrarle e invitaciones sin aceptar. */
+async function pendientesDeEmpresa(empresaId: number) {
+  const [rechazados, tarjetas, usuariosInvitados] = await Promise.all([
+    prisma.factura.aggregate({ where: { estado: EstadoFactura.PENDIENTE_PAGO, pedido: { creadoPor: { empresaId } } }, _count: true, _sum: { total: true } }),
+    prisma.tarjeta.count({ where: { empresaId, predeterminada: true } }),
+    prisma.usuarioCliente.count({ where: { empresaId, estado: EstadoUsuario.INVITADO } }),
+  ]);
+  return { cobrosRechazados: rechazados._count, montoRechazado: aNumero(rechazados._sum.total), sinTarjeta: tarjetas === 0, usuariosInvitados };
 }
 
 const rutasDe = async (where: Prisma.PedidoWhereInput) =>
@@ -95,16 +121,16 @@ async function seriePedidos(where: Prisma.PedidoWhereInput, ahora: Date) {
 export async function panelEmpresa(u: UsuarioSesion, mes?: string, ahora = new Date()) {
   const where = filtroPedidos(u);
   const a = await agregados(where, rangoDeMes(mes ?? claveMes(ahora)));
-  const [{ proximaRecogida, recientes }, ocupacion, empresa, serie, porEstado] = await Promise.all([
+  const [{ proximaRecogida, recientes }, ocupacion, empresa, serie, porEstado, pendientes] = await Promise.all([
     destacados(where, ahora), rutasDe(where).then((ids) => ocupacionMedia({ id: { in: ids } })), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, a) : {},
-    seriePedidos(where, ahora), pedidosPorEstado(mes ?? claveMes(ahora), where),
+    seriePedidos(where, ahora), pedidosPorEstado(mes ?? claveMes(ahora), where), pendientesDeCliente(where),
   ]);
   const t = delMes(a);
   const individualTotal = suma(a.estados, "individual");
   return {
     pedidosActivos: t.pedidosActivos, totalPedidos: cuenta(a.estados, [EstadoPedido.CANCELADO], false), asignados: cuenta(a.estados, porRecoger), enTransito: cuenta(a.estados, [EstadoPedido.EN_TRANSITO]), proximaRecogida,
     gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes), ahorroTotal: round2(individualTotal - suma(a.estados, "cotizado")),
-    individualTotal: round2(individualTotal), ocupacionMedia: ocupacion, ...empresa, recientes, serie, pedidosPorEstado: porEstado,
+    individualTotal: round2(individualTotal), ocupacionMedia: ocupacion, ...pendientes, ...empresa, recientes, serie, pedidosPorEstado: porEstado,
   };
 }
 

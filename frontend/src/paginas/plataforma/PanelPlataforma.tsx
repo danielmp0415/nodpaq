@@ -65,7 +65,9 @@ function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
 function pendientes(p: PanelPlataformaDTO): Aviso[] {
   const { pendienteMasAntiguo: antiguo, ultimaIncidencia: u, ultimoErrorNavegador: e } = p;
   const ruta = u?.rutaId == null ? "Sin ruta" : <Link to={`/plataforma/rutas/${u.rutaId}`} className={comun.enlace}>{codigoRuta(u.rutaId)}</Link>;
+  const atrasadas = p.rutasDeHoy.filter((r) => r.atrasada).length;
   return [
+    { n: atrasadas, titulo: plural(atrasadas, "ruta de hoy atrasada", "rutas de hoy atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/plataforma/rutas", accion: "Ver rutas" },
     { n: p.transportistasPendientes, titulo: `${plural(p.transportistasPendientes, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" },
     { n: p.incidenciasAbiertas, titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? <>{ruta}{`: ${u.tipo.nombre}.`}</> : "", a: "/plataforma/incidencias", accion: "Ver incidencias" },
     { n: p.reclamosAbiertos, titulo: plural(p.reclamosAbiertos, "reclamo de cliente sin resolver", "reclamos de clientes sin resolver"), detalle: "Faltantes o daños reportados después de la entrega.", a: "/plataforma/reclamos", accion: "Ver reclamos" },
