@@ -12,6 +12,7 @@ import { bandejaRouter } from "./notificaciones/bandeja.routes.js";
 import { liquidacionesRouter } from "./pagos/liquidaciones.routes.js";
 import { sucursalesRouter } from "./core/sucursales/sucursales.routes.js";
 import { camionesRouter } from "./core/camiones/camiones.routes.js";
+import { indisponibilidadesRouter } from "./core/camiones/indisponibilidad.routes.js";
 import { conductoresRouter } from "./core/camiones/conductores.routes.js";
 import { operadoresRouter } from "./core/usuarios/operadores.routes.js";
 import { pedidosRouter } from "./core/pedidos/pedidos.routes.js";
@@ -62,6 +63,7 @@ const ROUTERS: [string, Router][] = [
   ["/sucursales", sucursalesRouter],
   ["/camiones", camionesRouter],
   ["/conductores", conductoresRouter],
+  ["/indisponibilidades", indisponibilidadesRouter],
   ["/operadores", operadoresRouter],
   ["/pedidos", pedidosRouter],
   ["/panel", panelRouter],

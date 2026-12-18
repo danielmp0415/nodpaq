@@ -353,6 +353,19 @@ Foto tomada por el conductor como evidencia de la entrega.
 | `tamano_bytes_foto` | INTEGER | Sí |  |  | Tamaño del archivo, en bytes |
 | `fecha_subida_foto` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de subida |
 
+### `indisponibilidad`
+
+Días en que un camión o un conductor no está disponible (RF-05.7): en ese rango no recibe rutas. Exactamente uno de los dos (CHECK).
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_indisponibilidad` | INTEGER | No | autoincremental | PK | Identificador |
+| `placa_indisponibilidad` | VARCHAR(10) | Sí |  | FK → vehiculo | Camión fuera de servicio |
+| `id_conductor_indisponibilidad` | INTEGER | Sí |  | FK → conductor | Conductor no disponible |
+| `desde_indisponibilidad` | DATE | No |  |  | Primer día |
+| `hasta_indisponibilidad` | DATE | Sí |  |  | Último día; NULL = hasta nuevo aviso (CHECK: ≥ desde) |
+| `motivo_indisponibilidad` | VARCHAR(100) | Sí |  |  | Taller, vacaciones, etc. |
+
 ### `confirmacion_recogida`
 
 Evidencia que deja el conductor al recoger (RF-07.7). Solicitud 1 : 0..1: las recogidas confirmadas antes de esta versión no la tienen.

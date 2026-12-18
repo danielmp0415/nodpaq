@@ -97,6 +97,7 @@ model Conductor {
   licencia        String                @map("licencia_conducir_conductor") @db.VarChar(20)
   transportista   Transportista         @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_conductor_transportista")
   rutas           Ruta[]
+  indisponibilidades Indisponibilidad[]
   usuario         UsuarioTransportista?
   calificaciones  Calificacion[]
 
@@ -118,6 +119,7 @@ model Camion {
   color              String        @default("#FDBC22") @map("color_vehiculo") @db.Char(7)
   transportista      Transportista @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_vehiculo_transportista")
   rutas              Ruta[]
+  indisponibilidades Indisponibilidad[]
 
   @@map("vehiculo")
 }
@@ -537,4 +539,18 @@ model ActividadCuenta {
 
   @@index([tabla, usuarioId, en], map: "ix_actividad_usuario")
   @@map("actividad_cuenta")
+}
+
+/// RF-05.7: un camión o un conductor (uno de los dos, CHECK en la BD) fuera de servicio de `desde` a `hasta` (null = hasta nuevo aviso).
+model Indisponibilidad {
+  id          Int        @id @default(autoincrement()) @map("id_indisponibilidad")
+  placa       String?    @map("placa_indisponibilidad") @db.VarChar(10)
+  conductorId Int?       @map("id_conductor_indisponibilidad")
+  desde       DateTime   @map("desde_indisponibilidad") @db.Date
+  hasta       DateTime?  @map("hasta_indisponibilidad") @db.Date
+  motivo      String?    @map("motivo_indisponibilidad") @db.VarChar(100)
+  camion      Camion?    @relation(fields: [placa], references: [placa], onDelete: NoAction, onUpdate: NoAction, map: "fk_indisponibilidad_vehiculo")
+  conductor   Conductor? @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_indisponibilidad_conductor")
+
+  @@map("indisponibilidad")
 }

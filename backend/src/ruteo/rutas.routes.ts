@@ -5,11 +5,13 @@ import { prisma } from "../db.js";
 import { rutasVisibles } from "../core/alcance.js";
 import type { UsuarioSesion } from "../core/auth/sesion.js";
 import { conductorDelTransportista } from "../core/camiones/conductores.service.js";
+import { conductorFueraDeServicio } from "../core/camiones/indisponibilidad.service.js";
 import { EstadoRuta, rutaVigente } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
 import { AppError } from "../http/errores.js";
 import { limitar } from "../http/limite.js";
 import { diaLocal, esquemaFecha, fechaLocal } from "../lib/fechas.js";
+import { serializar } from "../lib/serializar.js";
 import { horaLocal, pad4 } from "../notificaciones/notificaciones.service.js";
 import { dejarAviso } from "../notificaciones/transportista.service.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
@@ -37,6 +39,7 @@ async function reasignarConductor(u: UsuarioSesion, rutaId: number, conductorId:
   if (iniciadas.includes(ruta.estado)) throw new AppError(409, "La ruta ya está en curso o completada");
   const ocupado = await prisma.ruta.count({ where: { conductorId, id: { not: rutaId }, fechaSalida: diaLocal(ruta.fechaSalida), ...rutaVigente } });
   if (ocupado > 0) throw new AppError(409, "El conductor ya tiene otra ruta ese día");
+  if (await conductorFueraDeServicio(conductorId, ruta.fechaSalida)) throw new AppError(409, "El conductor no está disponible ese día");
   const actualizada = await prisma.ruta.update({ where: { id: rutaId }, data: { conductorId } });
   if (ruta.conductorId !== conductorId) await avisarCambioConductor(ruta, conductorId);
   return (await rutasDTO([actualizada]))[0];
@@ -56,7 +59,8 @@ rutasRouter.get("/", requireAuth("ADMIN_TRANSPORTISTA", "CONDUCTOR", "ADMIN_PLAT
 
 rutasRouter.patch("/:id", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
   const { id } = z.object({ id: entero }).parse(req.params);
-  res.json(await reasignarConductor(req.usuario, id, cambio.parse(req.body).conductorId));
+  const { conductorId } = cambio.parse(req.body);
+  res.json(await serializar(() => reasignarConductor(req.usuario, id, conductorId))); // no se cruza con una indisponibilidad nueva
 });
 
 /** El conductor inicia su ruta cerrada (PROGRAMADA → EN_CURSO). Repetirlo no falla; confirmar una recogida también la inicia. */

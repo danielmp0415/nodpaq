@@ -4,6 +4,7 @@ import { AppError } from "../../http/errores.js";
 import { diaLocal } from "../../lib/fechas.js";
 import { EstadoTransportista, rutaVigente } from "../estados.js";
 import { conductorHabilitado } from "./conductores.service.js";
+import { fueraDeServicio } from "./indisponibilidad.service.js";
 
 export type CamionRuteo = {
   placa: string;
@@ -43,13 +44,22 @@ type Busqueda = { carga: { pesoKg: number; volumenM3: number }; excluirPlacas: s
 export type CamionDisponible = { camion: CamionRuteo; transportista: string; conductor: { id: number; nombre: string } };
 
 type Dia = { gte: Date; lt: Date };
-const camionOcupado = async (placa: string, dia: Dia): Promise<boolean> =>
-  (await prisma.ruta.count({ where: { camionPlaca: placa, fechaSalida: dia, ...rutaVigente } })) > 0;
+/** Con una ruta ese día o fuera de servicio (RF-05.7). */
+async function camionOcupado(placa: string, dia: Dia): Promise<boolean> {
+  const [rutas, fuera] = await Promise.all([
+    prisma.ruta.count({ where: { camionPlaca: placa, fechaSalida: dia, ...rutaVigente } }),
+    prisma.indisponibilidad.count({ where: { placa, ...fueraDeServicio(dia.gte) } }),
+  ]);
+  return rutas + fuera > 0;
+}
 
 // El conductor libre de menor id del transportista ese día.
 function conductorLibre(c: Camion, dia: Dia): Promise<{ id: number; nombre: string } | null> {
   return prisma.conductor.findFirst({
-    where: { transportistaId: c.transportistaId, rutas: { none: { fechaSalida: dia, ...rutaVigente } }, ...conductorHabilitado },
+    where: {
+      transportistaId: c.transportistaId, rutas: { none: { fechaSalida: dia, ...rutaVigente } },
+      indisponibilidades: { none: fueraDeServicio(dia.gte) }, ...conductorHabilitado,
+    },
     orderBy: { id: "asc" },
     select: { id: true, nombre: true },
   });
