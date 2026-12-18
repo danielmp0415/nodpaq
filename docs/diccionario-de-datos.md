@@ -378,6 +378,15 @@ Evidencia que deja el conductor al recoger (RF-07.7). Solicitud 1 : 0..1: las re
 | `foto_recogida` | VARCHAR(255) | Sí |  |  | Nombre del archivo de la foto en el volumen de fotos |
 | `fecha_recogida_confirmada` | TIMESTAMP | No |  |  | Hora de la recogida (la del teléfono si se confirmó sin señal) |
 
+### `reclamo` (columnas de RF-02.11)
+
+Respuesta del transportista a un reclamo de un pedido de sus rutas. La ve la plataforma antes de resolver; el cliente no.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `respuesta_transportista_reclamo` | VARCHAR(500) | Sí |  |  | Lo que explica el transportista; se responde una sola vez |
+| `fecha_respuesta_reclamo` | TIMESTAMP | Sí |  |  | Cuándo respondió |
+
 ### `intento_entrega`
 
 Entrega fallida (RF-07.6): por qué no se pudo entregar y la devolución de la carga al punto de recogida.

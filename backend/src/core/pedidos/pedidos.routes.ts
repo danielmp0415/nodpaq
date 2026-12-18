@@ -1,7 +1,7 @@
 import { Router, type Request, type RequestHandler } from "express";
 import multer from "multer";
 import { config } from "../../config.js";
-import { AppError } from "../../http/errores.js";
+import { enviarImagen } from "../../http/foto.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { limitar } from "../../http/limite.js";
@@ -96,13 +96,8 @@ pedidosRouter.post("/:id/factura/pagar", clientes, async (req, res) => {
 });
 
 type BuscarFoto = (u: Request["usuario"], pedidoId: number) => Promise<{ ruta: string; tipo: string }>;
-/** Envía la foto que da `buscar`. Si la fila existe pero el archivo no, es la misma respuesta que sin foto. */
 const enviarFoto = (buscar: BuscarFoto, sinFoto: string): RequestHandler => async (req, res, next) => {
-  const { ruta, tipo } = await buscar(req.usuario, parametros.parse(req.params).id);
-  const headers = { "Content-Type": tipo, "X-Content-Type-Options": "nosniff" }; // solo si el archivo se envía
-  res.sendFile(ruta, { headers }, (e?: Error & { status?: number }) => {
-    if (e) next(e.status === 404 ? new AppError(404, sinFoto) : e);
-  });
+  enviarImagen(res, next, { ...(await buscar(req.usuario, parametros.parse(req.params).id)), sinFoto });
 };
 pedidosRouter.get("/:id/foto-entrega", lectores, enviarFoto(fotoDeEntrega, "El pedido no tiene foto de entrega"));
 pedidosRouter.get("/:id/foto-recogida", lectores, enviarFoto(fotoDeRecogida, "El pedido no tiene foto de la recogida"));

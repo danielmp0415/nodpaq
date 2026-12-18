@@ -451,6 +451,8 @@ CREATE TABLE reclamo (
     fecha_creacion_reclamo     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     fecha_resolucion_reclamo   TIMESTAMP    NULL,
     nota_resolucion_reclamo    VARCHAR(255) NULL,
+    respuesta_transportista_reclamo VARCHAR(500) NULL,         -- RF-02.11: la ve la plataforma, no el cliente
+    fecha_respuesta_reclamo    TIMESTAMP    NULL,
     CONSTRAINT fk_reclamo_solicitud FOREIGN KEY (id_solicitud_reclamo) REFERENCES solicitud (id_solicitud),
     CONSTRAINT fk_reclamo_admin FOREIGN KEY (id_admin_reclamo) REFERENCES usuario_admin (id_admin_sistema)
 );

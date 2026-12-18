@@ -477,6 +477,8 @@ model Reclamo {
   creadoEn       DateTime      @default(now()) @map("fecha_creacion_reclamo") @db.Timestamp(6)
   resueltoEn     DateTime?     @map("fecha_resolucion_reclamo") @db.Timestamp(6)
   notaResolucion String?       @map("nota_resolucion_reclamo") @db.VarChar(255)
+  respuesta      String?       @map("respuesta_transportista_reclamo") @db.VarChar(500)
+  respondidoEn   DateTime?     @map("fecha_respuesta_reclamo") @db.Timestamp(6)
   pedido         Pedido        @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reclamo_solicitud")
   admin          UsuarioAdmin? @relation(fields: [adminId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_reclamo_admin")
 

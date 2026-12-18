@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { prisma } from "../src/db.js";
 import { codigoEntrega } from "../src/lib/codigoEntrega.js";
+import { enviarCorreo } from "../src/lib/correo.js";
 import { cerrarRuta } from "../src/ruteo/cierre.service.js";
 import { abrirReclamo } from "../src/core/reclamos/reclamos.service.js";
 import type { UsuarioSesion } from "../src/core/auth/sesion.js";
@@ -11,25 +12,28 @@ import { auth, crearCamion, crearEmpresa, crearTransportista, crearUsuario, fech
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
 const app = createApp();
+const FOTO = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from("jpeg-falso")]);
 type Pedido = { id: number; rutaId: number };
 type Reclamo = { id: number; pedidoId: number; codigo: string; empresa: string; tipo: string; detalle: string; estado: string; notaResolucion: string | null };
 
 let cliente: Awaited<ReturnType<typeof crearEmpresa>>;
 let conductor: string;
 let plataforma: string;
+let transportista: string;
 beforeEach(async () => {
   cliente = await crearEmpresa(app, { razonSocial: "Ferretería Sur" });
   const t = await crearTransportista(app);
+  transportista = t.token;
   await crearCamion(app, t.token);
   conductor = (await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId })).token;
   plataforma = (await crearUsuario("ADMIN_PLATAFORMA")).token;
 });
 
-async function entregado(bultosCompletos = true): Promise<Pedido> {
-  const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido({ fechaRecogida: fechaEnDias(2) }));
+async function entregado(bultosCompletos = true, dias = 2): Promise<Pedido> {
+  const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido({ fechaRecogida: fechaEnDias(dias) }));
   const p = (r.body as { pedido: Pedido }).pedido;
   await cerrarRuta(p.rutaId, new Date());
-  await request(app).post(`/pedidos/${p.id}/recogida`).set(auth(conductor)).expect(204);
+  await request(app).post(`/pedidos/${p.id}/recogida`).set(auth(conductor)).field("bultos", 1).field("nota", "Solo había una caja").attach("foto", FOTO, "x.jpg").expect(204);
   await request(app).post(`/pedidos/${p.id}/entrega`).set(auth(conductor))
     .send({ codigo: codigoEntrega(p.id), recibidoPor: "María", bultosCompletos }).expect(204);
   return p;
@@ -98,5 +102,75 @@ describe("reclamos de la plataforma", () => {
     expect((await request(app).patch("/reclamos/1").set(auth(cliente.token)).send({ nota: "x" })).status).toBe(403);
     const panel = await request(app).get("/panel/plataforma").set(auth(plataforma));
     expect((panel.body as { reclamosAbiertos: number }).reclamosAbiertos).toBe(1);
+  });
+});
+
+describe("reclamos del transportista (RF-02.11)", () => {
+  const listar = (token = transportista) => request(app).get("/reclamos").set(auth(token));
+  const responder = (id: number, token = transportista, texto = "El cliente recibió dos cajas: hay foto") =>
+    request(app).patch(`/reclamos/${id}/respuesta`).set(auth(token)).send({ texto });
+
+  it("el transportista ve solo los reclamos de sus rutas, con la evidencia de la recogida y la entrega", async () => {
+    const p = await entregado(false);
+    await reclamar(p.id);
+    const [rec] = (await listar()).body as (Reclamo & { recogida: object; entrega: object; respuesta: null })[];
+    expect(rec).toMatchObject({
+      pedidoId: p.id, respuesta: null,
+      recogida: { bultos: 1, nota: "Solo había una caja", tieneFoto: true }, entrega: { bultosCompletos: false, tieneFoto: false },
+    });
+    const otro = await crearTransportista(app);
+    expect((await listar(otro.token)).body).toEqual([]);
+    expect((await listar(conductor)).status).toBe(403);
+  });
+
+  it("responde una vez; la segunda → 409; un reclamo resuelto → 409; uno ajeno → 404", async () => {
+    const p = await entregado();
+    await reclamar(p.id);
+    const [{ id }] = (await listar()).body as Reclamo[];
+    expect((await responder(id, transportista, "")).status).toBe(400);
+    expect((await responder(id, (await crearTransportista(app)).token)).status).toBe(404);
+    expect((await responder(id, plataforma)).status).toBe(403);
+    expect((await responder(id)).status).toBe(204);
+    expect((await responder(id)).status).toBe(409);
+    const [visto] = (await request(app).get("/reclamos").set(auth(plataforma))).body as { respuesta: { texto: string; en: string } }[];
+    expect(visto.respuesta).toEqual({ texto: "El cliente recibió dos cajas: hay foto", en: expect.any(String) as string });
+
+    const q = await entregado(true, 4);
+    await reclamar(q.id);
+    const segundo = ((await listar()).body as Reclamo[]).find((r) => r.pedidoId === q.id)!;
+    await request(app).patch(`/reclamos/${segundo.id}`).set(auth(plataforma)).send({ nota: "Listo" }).expect(200);
+    expect((await responder(segundo.id)).status).toBe(409);
+  });
+
+  it("la respuesta no llega al cliente", async () => {
+    const p = await entregado();
+    await reclamar(p.id);
+    const [{ id }] = (await listar()).body as Reclamo[];
+    await responder(id).expect(204);
+    const pedido = (await request(app).get(`/pedidos/${p.id}`).set(auth(cliente.token))).body as { reclamo: object };
+    expect(pedido.reclamo).not.toHaveProperty("respuesta");
+  });
+
+  it("al abrir un reclamo se avisa por correo al transportista", async () => {
+    const p = await entregado();
+    vi.mocked(enviarCorreo).mockClear();
+    await reclamar(p.id);
+    const correo = vi.mocked(enviarCorreo).mock.calls.map(([c]) => c).find((c) => c.asunto.includes("Reclamo"));
+    expect(correo?.texto).toContain("Faltó una caja");
+    const tipos = ((await request(app).get("/notificaciones").set(auth(transportista))).body as { notificaciones: { tipo: string }[] }).notificaciones.map((n) => n.tipo);
+    expect(tipos).toContain("RECLAMO");
+  });
+
+  it("la foto de la recogida la ven la plataforma y el transportista dueño; la de un reclamo ajeno → 404", async () => {
+    const p = await entregado();
+    await reclamar(p.id);
+    const [{ id }] = (await listar()).body as Reclamo[];
+    const foto = (token: string, momento = "recogida") => request(app).get(`/reclamos/${id}/foto/${momento}`).set(auth(token));
+    expect((await foto(transportista)).status).toBe(200);
+    expect((await foto(plataforma)).status).toBe(200);
+    expect((await foto(transportista, "entrega")).status).toBe(404); // sin foto
+    expect((await foto(transportista, "otra")).status).toBe(400);
+    expect((await foto((await crearTransportista(app)).token)).status).toBe(404);
+    expect((await foto(cliente.token)).status).toBe(403);
   });
 });

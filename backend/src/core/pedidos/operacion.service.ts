@@ -144,6 +144,11 @@ export async function confirmarEntrega(u: UsuarioSesion, d: DatosEntrega, hora =
 /** Última foto de entrega de un pedido visible para el usuario. */
 export async function fotoDeEntrega(u: UsuarioSesion, pedidoId: number): Promise<{ ruta: string; tipo: string }> {
   await obtenerPedidoVisible(u, pedidoId);
+  return archivoDeEntrega(pedidoId);
+}
+
+/** Sin revisar quién la pide: el llamador ya lo hizo. */
+export async function archivoDeEntrega(pedidoId: number): Promise<{ ruta: string; tipo: string }> {
   const foto = await prisma.fotoEntrega.findFirst({ where: { entrega: { pedidoId }, tipo: CATEGORIA_FOTO }, orderBy: { id: "desc" } });
   if (!foto) throw new AppError(404, "El pedido no tiene foto de entrega");
   return { ruta: rutaImagen(foto.rutaArchivo), tipo: foto.rutaArchivo.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg" };

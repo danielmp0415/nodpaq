@@ -70,6 +70,11 @@ export async function confirmarRecogida(u: UsuarioSesion, d: Recogida, ahora = n
 /** Foto de la recogida de un pedido visible para el usuario. */
 export async function fotoDeRecogida(u: UsuarioSesion, pedidoId: number): Promise<{ ruta: string; tipo: string }> {
   await obtenerPedidoVisible(u, pedidoId);
+  return archivoDeRecogida(pedidoId);
+}
+
+/** Sin revisar quién la pide: el llamador ya lo hizo. */
+export async function archivoDeRecogida(pedidoId: number): Promise<{ ruta: string; tipo: string }> {
   const r = await prisma.confirmacionRecogida.findUnique({ where: { pedidoId }, select: { foto: true } });
   if (!r?.foto) throw new AppError(404, "El pedido no tiene foto de la recogida");
   return { ruta: rutaImagen(r.foto), tipo: r.foto.toLowerCase().endsWith(".png") ? "image/png" : "image/jpeg" };
