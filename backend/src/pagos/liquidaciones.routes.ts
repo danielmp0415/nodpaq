@@ -3,6 +3,7 @@ import { z } from "zod";
 import { EstadoLiquidacion } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
 import { listarLiquidaciones, pagarLiquidaciones } from "./liquidaciones.service.js";
+import { documentar } from "../http/docs.js";
 
 export const liquidacionesRouter = Router();
 
@@ -20,4 +21,8 @@ liquidacionesRouter.get("/", requireAuth("ADMIN_TRANSPORTISTA", "ADMIN_PLATAFORM
 
 liquidacionesRouter.post("/pagar", requireAuth("ADMIN_PLATAFORMA"), async (req, res) => {
   res.json(await pagarLiquidaciones(pago.parse(req.body).ids));
+});
+
+documentar(liquidacionesRouter, {
+  "POST /pagar": pago,
 });

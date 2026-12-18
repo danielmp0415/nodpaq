@@ -19,6 +19,7 @@ import { recuperarAtraso } from "./atrasos.service.js";
 import { listarRutas, rutasDTO, type RutaDTO } from "./rutas.consultas.js";
 import { esquemaRechazo, rechazarRuta } from "./rechazo.service.js";
 import { esquemaPosicion, guardarPosicion, posicionDeRuta } from "./seguimiento.js";
+import { documentar } from "../http/docs.js";
 
 export const rutasRouter = Router();
 
@@ -99,4 +100,10 @@ rutasRouter.put("/:id/posicion", requireAuth("CONDUCTOR"), envios, async (req, r
 
 rutasRouter.get("/:id/posicion", requireAuth("ADMIN_TRANSPORTISTA", "ADMIN_PLATAFORMA"), async (req, res) => {
   res.json(await posicionDeRuta(req.usuario, z.object({ id: entero }).parse(req.params).id));
+});
+
+documentar(rutasRouter, {
+  "PATCH /:id": cambio,
+  "POST /:id/rechazo": esquemaRechazo,
+  "PUT /:id/posicion": esquemaPosicion,
 });

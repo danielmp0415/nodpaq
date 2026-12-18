@@ -11,6 +11,7 @@ import { AppError } from "../../http/errores.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
 import { logoDe, quitarLogo, subirLogo } from "./logo.js";
 import { actualizarPerfil, cambiarPassword, cerrarOtrasSesiones, guardarCuentaBancaria, obtenerPerfil } from "./perfil.service.js";
+import { documentar } from "../../http/docs.js";
 
 export const perfilRouter = Router();
 perfilRouter.use(requireAuth());
@@ -103,4 +104,13 @@ perfilRouter.get("/logo", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, r
   res.sendFile(logo.ruta, { headers: { "Content-Type": logo.tipo, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" } }, (e?: Error & { status?: number }) => {
     if (e) next(e.status === 404 ? new AppError(404, "La empresa no tiene logo") : e);
   });
+});
+
+documentar(perfilRouter, {
+  "PATCH /": cuerpoPerfil("ADMIN_CLIENTE").or(cuerpoPerfil("ADMIN_TRANSPORTISTA")),
+  "PATCH /password": password,
+  "PATCH /dos-pasos": dosPasos,
+  "POST /sesiones/cerrar-otras": conClave,
+  "PUT /cuenta-bancaria": cuentaBancaria,
+  "PUT /logo": { archivo: "logo" },
 });

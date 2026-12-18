@@ -4,6 +4,7 @@ import { requireAuth } from "../http/autenticacion.js";
 import { digitos, idParam, texto } from "../http/validacion.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { eliminarTarjeta, listarTarjetas, predeterminarTarjeta, registrarTarjeta } from "./tarjetas.service.js";
+import { documentar } from "../http/docs.js";
 
 export const tarjetasRouter = Router();
 
@@ -36,4 +37,8 @@ tarjetasRouter.delete("/:id", requireAuth("ADMIN_CLIENTE"), async (req, res) => 
   const quedan = await eliminarTarjeta(empresa(req.usuario), id);
   registrarEvento("tarjeta_eliminada", { cuenta: cuentaDe(req.usuario), tarjeta: id });
   res.json(quedan);
+});
+
+documentar(tarjetasRouter, {
+  "POST /": nueva,
 });

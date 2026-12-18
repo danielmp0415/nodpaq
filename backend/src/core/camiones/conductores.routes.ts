@@ -9,6 +9,7 @@ import { diaLocal } from "../../lib/fechas.js";
 import { aEstadoOperativo } from "../../ruteo/progreso.js";
 import { EstadoRuta, EstadoUsuario } from "../estados.js";
 import { promediosPorConductor } from "../calificaciones/calificaciones.service.js";
+import { documentar } from "../../http/docs.js";
 
 export const conductoresRouter = Router();
 
@@ -50,4 +51,9 @@ conductoresRouter.patch("/:id", requireAuth("ADMIN_TRANSPORTISTA"), async (req, 
 conductoresRouter.post("/:id/invitacion", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
   await reinvitarConductor({ transportistaId: req.usuario.transportistaId ?? -1, id: idParam(req.params.id) });
   res.status(204).end();
+});
+
+documentar(conductoresRouter, {
+  "POST /": nuevo,
+  "PATCH /:id": cambio,
 });

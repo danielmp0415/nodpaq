@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../../http/autenticacion.js";
 import { idParam } from "../../http/validacion.js";
 import { borrarIndisponibilidad, crearIndisponibilidad, esquemaIndisponibilidad, listarIndisponibilidades } from "./indisponibilidad.service.js";
+import { documentar } from "../../http/docs.js";
 
 export const indisponibilidadesRouter = Router();
 const admin = requireAuth("ADMIN_TRANSPORTISTA");
@@ -17,4 +18,8 @@ indisponibilidadesRouter.post("/", admin, async (req, res) => {
 indisponibilidadesRouter.delete("/:id", admin, async (req, res) => {
   await borrarIndisponibilidad(req.usuario.transportistaId ?? -1, idParam(req.params.id));
   res.status(204).end();
+});
+
+documentar(indisponibilidadesRouter, {
+  "POST /": esquemaIndisponibilidad,
 });

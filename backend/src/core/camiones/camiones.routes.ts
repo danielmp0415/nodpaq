@@ -6,6 +6,7 @@ import { requireAuth } from "../../http/autenticacion.js";
 import { AppError } from "../../http/errores.js";
 import { sinNulo } from "../../http/validacion.js";
 import { EstadoRuta } from "../estados.js";
+import { documentar } from "../../http/docs.js";
 
 export const camionesRouter = Router();
 camionesRouter.use(requireAuth("ADMIN_TRANSPORTISTA"));
@@ -74,4 +75,9 @@ camionesRouter.patch("/:placa", async (req, res) => {
   const datos = cambios.parse(req.body);
   const clave = placa.parse(req.params.placa);
   res.json(camionDTO(await actualizarCamion(clave, req.usuario.transportistaId ?? -1, datos)));
+});
+
+documentar(camionesRouter, {
+  "POST /": nuevo,
+  "PATCH /:placa": cambios,
 });

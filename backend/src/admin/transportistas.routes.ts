@@ -7,6 +7,7 @@ import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { prisma } from "../db.js";
 import { AppError } from "../http/errores.js";
 import { camionDTO } from "../core/camiones/camiones.routes.js";
+import { documentar } from "../http/docs.js";
 
 export const transportistasAdminRouter = Router();
 transportistasAdminRouter.use(requireAuth("ADMIN_PLATAFORMA"));
@@ -58,4 +59,10 @@ transportistasAdminRouter.patch("/:id/usuarios/:usuarioId", async (req, res) => 
   await activarUsuarioDeTransportista({ transportistaId, id: usuarioId }, valor);
   registrarEvento("usuario_cambiado", { cuenta: cuentaDe(req.usuario), transportista: transportistaId, usuario: usuarioId, activo: valor });
   res.status(204).end();
+});
+
+documentar(transportistasAdminRouter, {
+  "PATCH /:id": cuerpo,
+  "PATCH /:id/suspension": suspension,
+  "PATCH /:id/usuarios/:usuarioId": activo,
 });

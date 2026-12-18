@@ -5,6 +5,7 @@ import { cambiarOperador, crearOperador, listarOperadores, reinvitarOperador } f
 import { idParam } from "../../http/validacion.js";
 import { invitado } from "./validacion.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
+import { documentar } from "../../http/docs.js";
 
 /** Usuarios operadores (rol CLIENTE) de la empresa, gestionados por su administrador. */
 export const operadoresRouter = Router();
@@ -35,4 +36,9 @@ operadoresRouter.patch("/:id", async (req, res) => {
 operadoresRouter.post("/:id/invitacion", async (req, res) => {
   await reinvitarOperador({ empresaId: req.usuario.clienteId ?? -1, id: idParam(req.params.id) });
   res.status(204).end();
+});
+
+documentar(operadoresRouter, {
+  "POST /": nuevo,
+  "PATCH /:id": cambio,
 });

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { limitar } from "../../http/limite.js";
 import { esquemaToken, seguimientoPublico } from "../seguimiento/seguimiento-publico.js";
 import { cotizarPublico, esquemaCotizacionPublica, esquemaRastreo, rastrearPedido } from "./publico.service.js";
+import { documentar } from "../../http/docs.js";
 
 // Sin sesión: lo usa el landing. Tope por IP en los dos: cotizar pide distancias (de pago) y rastrear no debe
 // servir para probar códigos y correos a ciegas.
@@ -21,4 +22,9 @@ publicoRouter.get("/seguimiento/:token", rastreos, async (req, res) => {
 
 publicoRouter.post("/rastreo", rastreos, async (req, res) => {
   res.json(await rastrearPedido(esquemaRastreo.parse(req.body)));
+});
+
+documentar(publicoRouter, {
+  "POST /cotizacion": esquemaCotizacionPublica,
+  "POST /rastreo": esquemaRastreo,
 });

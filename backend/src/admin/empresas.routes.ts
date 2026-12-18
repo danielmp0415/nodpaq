@@ -4,6 +4,7 @@ import { EstadoEmpresa } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { activarUsuarioDeEmpresa, cambiarEstadoEmpresa, listarEmpresas, sucursalesDeEmpresa, usuariosDeEmpresa } from "./empresas.service.js";
+import { documentar } from "../http/docs.js";
 
 export const empresasAdminRouter = Router();
 empresasAdminRouter.use(requireAuth("ADMIN_PLATAFORMA"));
@@ -40,4 +41,9 @@ empresasAdminRouter.patch("/:id/usuarios/:usuarioId", async (req, res) => {
   await activarUsuarioDeEmpresa({ empresaId, id: usuarioId }, valor);
   registrarEvento("usuario_cambiado", { cuenta: cuentaDe(req.usuario), empresa: empresaId, usuario: usuarioId, activo: valor });
   res.status(204).end();
+});
+
+documentar(empresasAdminRouter, {
+  "PATCH /:id": estado,
+  "PATCH /:id/usuarios/:usuarioId": activo,
 });

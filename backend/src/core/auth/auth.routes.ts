@@ -10,6 +10,7 @@ import { completarLogin, iniciarSesion, registrarEmpresa, registrarTransportista
 import { enviarCodigo, verificarCodigo } from "./dos-pasos.service.js";
 import { recuperarClave, restablecerClave } from "./recuperacion.service.js";
 import { refDeDesafio, sesionDeToken } from "./sesion.js";
+import { documentar } from "../../http/docs.js";
 
 const usuario = {
   nombreUsuario: z.string().min(1).max(100),
@@ -45,6 +46,9 @@ const transportista = z.object({
 });
 // `email` admite también el nombre de usuario.
 const login = z.object({ email: z.string().min(1).max(50).transform((e) => e.toLowerCase()), password: z.string().min(1).max(72) });
+
+const recuperacion = z.object({ email: usuario.email });
+const restablecimiento = z.object({ token: z.string().min(1).max(200), password: usuario.password });
 
 export const authRouter = Router();
 
@@ -90,6 +94,7 @@ const desafio = z.string().min(1).max(1000).transform((d) => {
   if (!ref) throw new AppError(401, "Código inválido o vencido");
   return ref;
 });
+const reenvio = z.object({ desafio });
 const verificacion = z.object({ desafio, codigo: z.string().regex(/^\d{6}$/), recordar: z.boolean().optional() });
 
 authRouter.post("/verificar-codigo", async (req, res) => {
@@ -105,15 +110,25 @@ authRouter.post("/verificar-codigo", async (req, res) => {
   enviarSesion(res, sesion);
 });
 authRouter.post("/reenviar-codigo", async (req, res) => {
-  await enviarCodigo(z.object({ desafio }).parse(req.body).desafio);
+  await enviarCodigo(reenvio.parse(req.body).desafio);
   res.status(204).end();
 });
 authRouter.post("/recuperar", recuperaciones, recuperacionesPorCorreo, async (req, res) => {
-  await recuperarClave(z.object({ email: usuario.email }).parse(req.body).email);
+  await recuperarClave(recuperacion.parse(req.body).email);
   res.status(204).end();
 });
 authRouter.post("/restablecer", async (req, res) => {
-  const ref = await restablecerClave(z.object({ token: z.string().min(1).max(200), password: usuario.password }).parse(req.body));
+  const ref = await restablecerClave(restablecimiento.parse(req.body));
   await registrarActividad(ref, "CLAVE_CAMBIADA", req.get("user-agent"));
   res.status(204).end();
+});
+
+documentar(authRouter, {
+  "POST /registro/empresa": empresa,
+  "POST /registro/transportista": transportista,
+  "POST /login": login,
+  "POST /verificar-codigo": verificacion,
+  "POST /reenviar-codigo": reenvio,
+  "POST /recuperar": recuperacion,
+  "POST /restablecer": restablecimiento,
 });

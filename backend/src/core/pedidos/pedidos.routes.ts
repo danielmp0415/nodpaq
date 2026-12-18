@@ -18,6 +18,7 @@ import { planDelPedido } from "./pedidos.plan.js";
 import { posicionDelPedido } from "../../ruteo/seguimiento.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
 import { cotizarPedido, crearPedido, esquemaCotizacion, esquemaNuevoPedido, listarPedidos, obtenerPedidoVisible } from "./pedidos.service.js";
+import { documentar } from "../../http/docs.js";
 
 export const pedidosRouter = Router();
 
@@ -134,4 +135,18 @@ pedidosRouter.post("/:id/devolucion", conductor, async (req, res) => {
   await confirmarDevolucion(req.usuario, { pedidoId: id, recibidoPor }, horaConfirmacion(hechaEn));
   registrarEvento("devolucion_confirmada", { cuenta: cuentaDe(req.usuario), pedido: id });
   res.status(204).end();
+});
+
+documentar(pedidosRouter, {
+  "POST /": esquemaNuevoPedido,
+  "POST /cotizacion": esquemaCotizacion,
+  "POST /:id/cotizacion-edicion": esquemaEdicion,
+  "PATCH /:id": esquemaEdicion,
+  "POST /:id/calificacion": esquemaCalificacion,
+  "POST /:id/reclamo": esquemaReclamo,
+  "POST /:id/factura/pagar": pago,
+  "POST /:id/recogida": { esquema: esquemaRecogida, archivo: "foto" },
+  "POST /:id/entrega": { esquema: esquemaEntrega, archivo: "foto" },
+  "POST /:id/no-entrega": { esquema: esquemaNoEntrega, archivo: "foto" },
+  "POST /:id/devolucion": esquemaDevolucion,
 });

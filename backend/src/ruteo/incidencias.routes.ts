@@ -4,6 +4,7 @@ import { requireAuth } from "../http/autenticacion.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { esquemaIncidencia, listarIncidencias, reportar, resolverIncidencia, tiposIncidencia } from "./incidencias.service.js";
 import { camionesParaReasignar, reasignar } from "./reasignacion.service.js";
+import { documentar } from "../http/docs.js";
 
 export const incidenciasRouter = Router();
 export const tiposIncidenciaRouter = Router();
@@ -41,4 +42,10 @@ incidenciasRouter.post("/:id/reasignar", requireAuth("ADMIN_PLATAFORMA"), async 
 
 tiposIncidenciaRouter.get("/", requireAuth("CONDUCTOR", "ADMIN_PLATAFORMA"), async (_req, res) => {
   res.json(await tiposIncidencia());
+});
+
+documentar(incidenciasRouter, {
+  "POST /": esquemaIncidencia,
+  "PATCH /:id": resolucion,
+  "POST /:id/reasignar": reasignacion,
 });
