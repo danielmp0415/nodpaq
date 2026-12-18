@@ -41,7 +41,7 @@ export function LogoOrganizacion({ nombre, tieneLogo }: { nombre: string; tieneL
     <Tarjeta className={`${estilos.seccion} ${estilos.formulario}`}>
       <div className={estilos.cabecera}>
         <h2>Logo de la empresa</h2>
-        <p className={estilos.texto}>Sale en el menú y en los recibos. JPG o PNG de hasta 1 MB; mejor cuadrado o con fondo blanco.</p>
+        <p className={estilos.texto}>Sale en el menú y en los recibos. JPG o PNG de hasta 1 MB; mejor cuadrado.</p>
       </div>
       <div className={estilos.logoFila}>
         <span className={estilos.logoMarco}>{hay ? <LogoEmpresa nombre={nombre} version={version} respaldo={inicial} /> : inicial}</span>

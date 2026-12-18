@@ -35,10 +35,10 @@
 /* Título de tarjeta con su explicación debajo, pegados entre sí y separados del resto. */
 .cabecera { display: flex; flex-direction: column; gap: var(--space-4); }
 
-/* Logo: la vista previa en un marco fijo (o las iniciales) y, al lado, subir y quitar. */
+/* Logo: la vista previa con esquinas suaves, como sale en el menú (o las iniciales) y, al lado, subir y quitar. */
 .logoFila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-24); }
-.logoMarco { position: relative; flex: none; display: grid; place-items: center; width: 160px; height: 96px; overflow: hidden; border: 1px dashed var(--color-neutral-300); border-radius: var(--radius-card); background: var(--color-neutral-50); color: var(--color-neutral-600); font: 700 28px/1 var(--font-sans); letter-spacing: 0.02em; }
-.logoMarco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.logoMarco { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 96px; height: 96px; overflow: hidden; border: 1px dashed var(--color-neutral-300); border-radius: var(--radius-card); background: var(--color-neutral-50); color: var(--color-neutral-600); font: 700 28px/1 var(--font-sans); letter-spacing: 0.02em; }
+.logoMarco img { max-width: 100%; max-height: 100%; border-radius: var(--radius-card); }
 .logoMarco:has(img) { border: 0; background: none; }
 .logoAcciones { display: flex; flex-wrap: wrap; gap: var(--space-12); }
 .subir { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-16); border: 1px solid var(--color-neutral-700); border-radius: var(--radius-input); background: var(--color-base-blanco); color: var(--color-neutral-900); font: 600 16px/1.5 var(--font-sans); cursor: pointer; }
