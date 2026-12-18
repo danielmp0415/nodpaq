@@ -25,6 +25,7 @@
     "multer": "^2.5.0",
     "nodemailer": "^10.6.7",
     "pdfkit": "^0.21.0",
+    "swagger-ui-dist": "^5.36.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -39,6 +40,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pdfkit": "^0.17.7",
     "@types/supertest": "^7.2.1",
+    "@types/swagger-ui-dist": "^3.30.6",
     "@vitest/coverage-v8": "^5.1.1",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",

@@ -24,6 +24,7 @@ import { registrarPeticiones } from "./http/peticiones.js";
 import { erroresNavegadorRouter } from "./http/erroresNavegador.js";
 import { rechazarNulos } from "./http/validacion.js";
 import { adminRouter } from "./admin.routes.js";
+import { docsRouter } from "./http/docs.js";
 import { transportistasAdminRouter } from "./admin/transportistas.routes.js";
 import { empresasAdminRouter } from "./admin/empresas.routes.js";
 import { rutasRouter } from "./ruteo/rutas.routes.js";
@@ -85,7 +86,10 @@ export function createApp(): Express {
   app.get("/health", salud);
 
   for (const [ruta, router] of ROUTERS) app.use(ruta, router);
-  if (process.env.NODE_ENV !== "production") app.use("/admin", adminRouter);
+  if (process.env.NODE_ENV !== "production") {
+    app.use("/admin", adminRouter);
+    app.use("/docs", docsRouter(ROUTERS));
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ error: "Ruta no encontrada" });
