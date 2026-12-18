@@ -115,3 +115,7 @@ export async function resolverReclamo(u: UsuarioSesion, { id, nota }: { id: numb
 }
 
 export const reclamosAbiertos = () => prisma.reclamo.count({ where: { estado: EstadoReclamo.ABIERTO } });
+
+/** Los abiertos que ve el transportista y aún no respondió (RF-02.11). */
+export const reclamosPorResponder = (u: UsuarioSesion) =>
+  prisma.reclamo.count({ where: { AND: [visibles(u), { estado: EstadoReclamo.ABIERTO, respuesta: null }] } });

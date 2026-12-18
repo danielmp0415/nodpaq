@@ -33,7 +33,7 @@ test("E2E-25 la plataforma paga todas las pendientes de una vez", async ({ page 
 
 test("E2E-26 el transportista ve sus ganancias: lo pagado por ruta, sin la comisión", async ({ page }) => {
   await entrar(page, CUENTAS.adminTransportista);
-  await page.getByRole("link", { name: "Ganancias" }).click();
+  await page.getByRole("link", { name: "Ganancias", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ganancias" })).toBeVisible();
   // La semilla pagó R-0001 el 2026-10-10: la tabla muestra lo pagado del mes elegido.
   await page.goto("/transportista/ganancias?mes=2026-10");

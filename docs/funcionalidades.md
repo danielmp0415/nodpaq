@@ -70,7 +70,7 @@ administrador de la plataforma.
 | Funcionalidad | Dónde | RF |
 |---|---|---|
 | Aviso de cuenta pendiente: mientras no la aprueban puede registrar su flota, pero no recibe rutas | todo el menú | RF-01.2 |
-| **Panel** del transportista | `/transportista` | — |
+| **Panel**: «Requiere tu atención» (rutas atrasadas, reclamos por responder, cuenta bancaria sin registrar, transferencias fallidas, invitaciones sin aceptar, camiones y conductores no disponibles hoy), rutas activas, próxima salida, camiones, ganancia neta del mes comparada con el anterior, lo que falta cobrar, ocupación del mes, nota media de sus conductores y un gráfico de 12 meses (rutas, ganancia neta y ocupación) | `/transportista` | RF-05.2 |
 | **Rutas** asignadas y su detalle: paradas, carga, horarios y el camión en vivo | `/transportista/rutas` | RF-05.2–05.4, RF-07.5 |
 | Cambiar el conductor de una ruta que aún no empezó | detalle de ruta | RF-05.5 |
 | **Flota**: camiones con su capacidad de peso y volumen y su costo por km | `/transportista/flota` | RF-01.2 |
@@ -187,3 +187,4 @@ administrador de la plataforma.
 | 2026-12-18 | Panel de plataforma reordenado (primero lo que hay que hacer), comparación con el mes anterior y rutas con incidencia o atraso arriba | — |
 | 2026-12-18 | Panel de la empresa: el AC ve el ahorro acumulado (en vez del número de usuarios), el ahorro sale también en porcentaje y gasto, ahorro y pedidos se comparan con el mes anterior | — |
 | 2026-12-18 | Panel de plataforma: ocupación y ahorro del mes elegido y pestaña «Eficiencia» con los 12 meses | — |
+| 2026-12-18 | Panel del transportista con su propio endpoint (`GET /panel/transportista`), dinero, avisos, calidad y tendencias | — |

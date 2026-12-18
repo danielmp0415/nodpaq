@@ -6,10 +6,12 @@ import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
+import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
 import type { RutaDTO } from "../../api/rutas";
 import { codigoRuta, moneda, nombreMes, porcentaje } from "../../lib/formato";
+import { plural } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useMes } from "../../lib/useMes";
 import { useRecargarCada } from "../../lib/useRecargarCada";
@@ -25,8 +27,6 @@ import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
 const Metrica = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
   <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
 );
-
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 function MetricasDeHoy({ p }: { p: PanelPlataformaDTO }) {
   const atrasadas = p.rutasDeHoy.filter((r) => r.atrasada).length;
@@ -62,41 +62,18 @@ function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
   );
 }
 
-type Atencion = { titulo: string; detalle: ReactNode; a: string; accion: string };
-
-// Cada aviso aparece solo si su cuenta es mayor que cero.
-function pendientes(p: PanelPlataformaDTO): Atencion[] {
+function pendientes(p: PanelPlataformaDTO): Aviso[] {
   const { pendienteMasAntiguo: antiguo, ultimaIncidencia: u, ultimoErrorNavegador: e } = p;
   const ruta = u?.rutaId == null ? "Sin ruta" : <Link to={`/plataforma/rutas/${u.rutaId}`} className={comun.enlace}>{codigoRuta(u.rutaId)}</Link>;
-  const avisos: [number, Atencion][] = [
-    [p.transportistasPendientes, { titulo: `${plural(p.transportistasPendientes, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" }],
-    [p.incidenciasAbiertas, { titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? <>{ruta}{`: ${u.tipo.nombre}.`}</> : "", a: "/plataforma/incidencias", accion: "Ver incidencias" }],
-    [p.reclamosAbiertos, { titulo: plural(p.reclamosAbiertos, "reclamo de cliente sin resolver", "reclamos de clientes sin resolver"), detalle: "Faltantes o daños reportados después de la entrega.", a: "/plataforma/reclamos", accion: "Ver reclamos" }],
-    [p.liquidacionesSinCuenta, { titulo: plural(p.liquidacionesSinCuenta, "liquidación no se puede pagar", "liquidaciones no se pueden pagar"), detalle: `${moneda(p.montoSinCuenta)} a transportistas sin cuenta bancaria.`, a: "/plataforma/liquidaciones", accion: "Ver liquidaciones" }],
-    [p.transferenciasFallidas, { titulo: plural(p.transferenciasFallidas, "transferencia a transportista falló", "transferencias a transportistas fallaron"), detalle: `${moneda(p.montoFallido)} siguen pendientes; se reintentan el lunes o puedes pagarlas ya.`, a: "/plataforma/liquidaciones?vista=fallidas", accion: "Ver fallidas" }],
-    [p.cobrosRechazados, { titulo: plural(p.cobrosRechazados, "cobro rechazado", "cobros rechazados"), detalle: `${moneda(p.montoRechazado)} que los clientes aún no pagan.`, a: "/plataforma/cobros", accion: "Revisar cobros" }],
-    [p.erroresNavegador, { titulo: `${plural(p.erroresNavegador, "error", "errores")} en el navegador en las últimas 24 h`, detalle: e ? `El último, en ${e.ruta}.` : "", a: "/plataforma/errores", accion: "Ver errores" }],
+  return [
+    { n: p.transportistasPendientes, titulo: `${plural(p.transportistasPendientes, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" },
+    { n: p.incidenciasAbiertas, titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? <>{ruta}{`: ${u.tipo.nombre}.`}</> : "", a: "/plataforma/incidencias", accion: "Ver incidencias" },
+    { n: p.reclamosAbiertos, titulo: plural(p.reclamosAbiertos, "reclamo de cliente sin resolver", "reclamos de clientes sin resolver"), detalle: "Faltantes o daños reportados después de la entrega.", a: "/plataforma/reclamos", accion: "Ver reclamos" },
+    { n: p.liquidacionesSinCuenta, titulo: plural(p.liquidacionesSinCuenta, "liquidación no se puede pagar", "liquidaciones no se pueden pagar"), detalle: `${moneda(p.montoSinCuenta)} a transportistas sin cuenta bancaria.`, a: "/plataforma/liquidaciones", accion: "Ver liquidaciones" },
+    { n: p.transferenciasFallidas, titulo: plural(p.transferenciasFallidas, "transferencia a transportista falló", "transferencias a transportistas fallaron"), detalle: `${moneda(p.montoFallido)} siguen pendientes; se reintentan el lunes o puedes pagarlas ya.`, a: "/plataforma/liquidaciones?vista=fallidas", accion: "Ver fallidas" },
+    { n: p.cobrosRechazados, titulo: plural(p.cobrosRechazados, "cobro rechazado", "cobros rechazados"), detalle: `${moneda(p.montoRechazado)} que los clientes aún no pagan.`, a: "/plataforma/cobros", accion: "Revisar cobros" },
+    { n: p.erroresNavegador, titulo: `${plural(p.erroresNavegador, "error", "errores")} en el navegador en las últimas 24 h`, detalle: e ? `El último, en ${e.ruta}.` : "", a: "/plataforma/errores", accion: "Ver errores" },
   ];
-  return avisos.filter(([n]) => n > 0).map(([, a]) => a);
-}
-
-function RequiereAtencion({ p }: { p: PanelPlataformaDTO }) {
-  const items = pendientes(p);
-  return (
-    <section className={`${comun.tarjeta} ${propios.tarjeta}`}>
-      <h2>Requiere tu atención</h2>
-      {items.length === 0 ? <p className={propios.nota}>Todo al día.</p> : (
-        <ul className={propios.atencion}>
-          {items.map((a) => (
-            <li key={a.a}>
-              <div><strong>{a.titulo}</strong><span className={propios.nota}>{a.detalle}</span></div>
-              <Link to={a.a} className={comun.enlace}>{a.accion}</Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
 }
 
 function Grafico({ p, mes, elegir }: { p: PanelPlataformaDTO; mes: string; elegir: (m: string) => void }) {
@@ -147,7 +124,7 @@ export function PanelPlataforma() {
   return (
     <div className={propios.pagina} aria-busy={cargando}>
       <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión. Se actualiza cada minuto.</p></div><VolverAlMes /></header>
-      <RequiereAtencion p={panel} />
+      <RequiereAtencion avisos={pendientes(panel)} />
       <CifrasAnimadas clave="panel-plataforma">
         <Grupo titulo="Hoy"><MetricasDeHoy p={panel} /><RutasDeHoy rutas={panel.rutasDeHoy} conIncidencia={new Set(panel.rutasConIncidencia)} /></Grupo>
         <Grupo titulo="Dinero"><MetricasDinero p={panel} mes={mes} /></Grupo>

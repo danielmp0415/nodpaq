@@ -216,7 +216,7 @@ async function loginRechazado(page: Page, email: string, clave: string) {
 test("E2E-39 el admin de la empresa invita a un usuario de sucursal y luego lo desactiva", async ({ page }) => {
   const operador = { email: "rosa.e2e@districaribe.do", clave: "Clave-Operador-E2E" };
   await entrar(page, CUENTAS.adminEmpresa);
-  await page.getByRole("link", { name: "Usuarios" }).click();
+  await page.getByRole("link", { name: "Usuarios", exact: true }).click();
   await page.getByRole("button", { name: "+ Invitar usuario" }).click();
   const dialogo = page.getByRole("dialog");
   await dialogo.getByLabel("Nombre completo").fill("Rosa E2E");

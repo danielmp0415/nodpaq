@@ -1,17 +1,23 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { listarCamiones } from "../../api/camiones";
-import { listarRutas, type RutaDTO } from "../../api/rutas";
+import { obtenerPanelTransportista, type PanelTransportistaDTO } from "../../api/panel";
+import type { RutaDTO } from "../../api/rutas";
+import { Cargando } from "../../componentes/Cargando";
 import cabecera from "../../componentes/Encabezado.module.css";
-import { codigoRuta, fechaCorta, hora } from "../../lib/formato";
-import { resumenTransportista } from "../../lib/resumenes";
+import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
+import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
+import { AMARILLO } from "../../componentes/pestanasGrafico";
+import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
+import { Variacion } from "../../componentes/Variacion";
+import { VolverAlMes } from "../../componentes/VolverAlMes";
+import { codigoRuta, decimal1, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
+import { plural } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
-import { TablaRutas } from "./RutasAsignadas";
+import { useMes } from "../../lib/useMes";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
-import { Cargando } from "../../componentes/Cargando";
-import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
+import { TablaRutas } from "./RutasAsignadas";
 
 const Metrica = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
   <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
@@ -28,36 +34,86 @@ function ProximaSalida({ r }: { r: RutaDTO | null }) {
   );
 }
 
-const cargar = () => Promise.all([listarRutas(), listarCamiones()]);
+const avisosDe = (p: PanelTransportistaDTO): Aviso[] => [
+  { n: p.rutasAtrasadas, titulo: plural(p.rutasAtrasadas, "ruta atrasada", "rutas atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/transportista/rutas", accion: "Ver atrasadas" },
+  { n: p.reclamosPorResponder, titulo: plural(p.reclamosPorResponder, "reclamo por responder", "reclamos por responder"), detalle: "La plataforma lee tu respuesta antes de resolverlo.", a: "/transportista/reclamos", accion: "Responder" },
+  { n: Number(p.sinCuentaBancaria), titulo: "Falta tu cuenta bancaria", detalle: "Sin ella no te podemos pagar.", a: "/transportista/perfil", accion: "Registrarla" },
+  { n: p.transferenciasFallidas, titulo: plural(p.transferenciasFallidas, "transferencia falló", "transferencias fallaron"), detalle: `${moneda(p.montoFallido)} siguen pendientes; se reintentan el lunes. Revisa tu cuenta bancaria.`, a: "/transportista/ganancias", accion: "Ver ganancias" },
+  { n: p.conductoresInvitados, titulo: plural(p.conductoresInvitados, "conductor no ha aceptado su invitación", "conductores no han aceptado su invitación"), detalle: "No reciben rutas hasta elegir su contraseña.", a: "/transportista/conductores", accion: "Ver invitaciones" },
+  { n: p.camionesFuera, titulo: plural(p.camionesFuera, "camión no disponible hoy", "camiones no disponibles hoy"), a: "/transportista/flota", accion: "Ver camiones" },
+  { n: p.conductoresFuera, titulo: plural(p.conductoresFuera, "conductor no disponible hoy", "conductores no disponibles hoy"), a: "/transportista/conductores", accion: "Ver conductores" },
+];
 
-// RF-05.2: el transportista ve sus rutas y su flota de un vistazo.
+const Operacion = ({ p }: { p: PanelTransportistaDTO }) => (
+  <div className={estilos.metricas}>
+    <Metrica rotulo="RUTAS ASIGNADAS">
+      <p className={estilos.grande}><Cifra texto={String(p.rutas)} /></p>
+      <p className={estilos.nota}>{`${plural(p.programadas, "programada", "programadas")} · ${p.enCurso} en tránsito`}</p>
+      <Link to="/transportista/rutas" className={comun.enlace}>Ver rutas</Link>
+    </Metrica>
+    <ProximaSalida r={p.proximaSalida} />
+    <Metrica rotulo="CAMIONES">
+      <p className={estilos.grande}><Cifra texto={String(p.camiones)} /></p>
+      <p className={estilos.nota}>{`${plural(p.disponibles, "disponible", "disponibles")} · ${p.camiones - p.disponibles} con ruta`}</p>
+      <Link to="/transportista/flota" className={comun.enlace}>Ver flota</Link>
+    </Metrica>
+  </div>
+);
+
+function DineroYCalidad({ p, mes }: { p: PanelTransportistaDTO; mes: string }) {
+  const nombre = nombreMes(mes).toUpperCase();
+  return (
+    <div className={estilos.metricas}>
+      <Metrica rotulo={`GANANCIA NETA DE ${nombre}`}>
+        <p className={estilos.dato}><Cifra texto={moneda(p.netoMes)} /></p>
+        <Variacion serie={p.serie} clave="neto" mes={mes} />
+        <p className={estilos.nota}>rutas completadas que salieron ese mes</p>
+      </Metrica>
+      <Metrica rotulo="POR COBRAR (AHORA)">
+        <p className={estilos.dato}><Cifra texto={moneda(p.porCobrar)} /></p>
+        <p className={estilos.nota}>{`${moneda(p.netoEstimado)} más, estimado en rutas activas`}</p>
+        <Link to="/transportista/ganancias" className={comun.enlace}>Ir a ganancias</Link>
+      </Metrica>
+      <Metrica rotulo={`OCUPACIÓN DE ${nombre}`}>
+        <p className={estilos.grande}><Cifra texto={porcentaje(p.ocupacionMes)} /></p>
+        <p className={estilos.nota}>promedio de las rutas que ya salieron</p>
+      </Metrica>
+      <Metrica rotulo="NOTA DE TUS CONDUCTORES">
+        <p className={estilos.grande}>{p.calificacion === null ? "—" : <Cifra texto={decimal1(p.calificacion)} />}</p>
+        <p className={estilos.nota}>{p.calificacion === null ? "Sin calificaciones" : `de 5 · ${plural(p.calificaciones, "calificación", "calificaciones")}`}</p>
+      </Metrica>
+    </div>
+  );
+}
+
+const pestanas: Pestana[] = [
+  { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
+  { id: "ganancia", texto: "Ganancia neta", series: [{ clave: "neto", nombre: "Ganancia neta", color: AMARILLO }], formato: moneda },
+  { id: "ocupacion", texto: "Ocupación", series: [{ clave: "ocupacion", nombre: "Ocupación", color: AMARILLO }], formato: porcentaje, formatoEje: porcentaje },
+];
+
+// Cada respuesta trae el mes que pidió: los rótulos nunca nombran un mes con cifras de otro.
+const cargar = (mes: string) => obtenerPanelTransportista(mes).then((panel) => ({ mes, panel }));
+
+// RF-05.2: el transportista ve lo que tiene que atender, sus rutas, su flota y su dinero de un vistazo.
 export function PanelTransportista() {
-  const { datos, error, recargar } = useDatos(cargar, []);
+  const { mes: pedido, elegir } = useMes();
+  const { ultimos, error, cargando, recargar } = useDatos(() => cargar(pedido), [pedido]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
-  if (!datos) return <Cargando forma="panel" />;
-  const activas = datos[0].filter((x) => x.estadoOperativo !== "COMPLETADA");
-  const r = resumenTransportista(activas, datos[1], new Date());
+  if (!ultimos) return <Cargando forma="panel" />;
+  const { mes, panel } = ultimos;
   return (
     <CifrasAnimadas clave="panel-transportista">
-    <div className={comun.pagina}>
-      <header className={cabecera.encabezado}>
-        <div><h1>Panel</h1><p>Todas las rutas, camiones y conductores de tu empresa.</p></div>
-      </header>
-      <div className={estilos.metricas}>
-        <Metrica rotulo="RUTAS ASIGNADAS">
-          <p className={estilos.grande}><Cifra texto={String(r.rutas)} /></p>
-          <p className={estilos.nota}>{`${r.programadas} ${r.programadas === 1 ? "programada" : "programadas"} · ${r.enCurso} en tránsito`}</p>
-          <Link to="/transportista/rutas" className={comun.enlace}>Ver rutas</Link>
-        </Metrica>
-        <ProximaSalida r={r.proximaSalida} />
-        <Metrica rotulo="CAMIONES">
-          <p className={estilos.grande}><Cifra texto={String(r.camiones)} /></p>
-          <p className={estilos.nota}>{`${r.disponibles} ${r.disponibles === 1 ? "disponible" : "disponibles"} · ${r.camiones - r.disponibles} con ruta`}</p>
-          <Link to="/transportista/flota" className={comun.enlace}>Ver flota</Link>
-        </Metrica>
+      <div className={comun.pagina} aria-busy={cargando}>
+        <header className={cabecera.encabezado}>
+          <div><h1>Panel</h1><p>Todas las rutas, camiones y conductores de tu empresa.</p></div><VolverAlMes />
+        </header>
+        <RequiereAtencion avisos={avisosDe(panel)} />
+        <Operacion p={panel} />
+        <DineroYCalidad p={panel} mes={mes} />
+        <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Rutas asignadas</h2><TablaRutas rutas={panel.rutasActivas} /></div>
+        <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Actividad por mes</h2><GraficoMensual datos={panel.serie} pestanas={pestanas} mes={mes} elegir={elegir} /></div>
       </div>
-      <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Rutas asignadas</h2><TablaRutas rutas={activas} /></div>
-    </div>
     </CifrasAnimadas>
   );
 }

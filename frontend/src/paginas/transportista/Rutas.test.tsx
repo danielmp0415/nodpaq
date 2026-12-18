@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
+import type { PanelTransportistaDTO } from "../../api/panel";
+import { ultimosMeses } from "../../lib/formato";
 import { montarConApi } from "../../test/montar";
 import { cuerpos } from "../../test/fetch";
 
@@ -182,23 +184,56 @@ describe("«No puedo hacer esta ruta» (RF-05.8)", () => {
 });
 
 describe("Panel del transportista", () => {
-  it("muestra los conteos y la próxima salida", async () => {
-    montar("/transportista", [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "EN_CONSOLIDACION", fechaRecogida: dia(5) })]);
+  const meses = ultimosMeses(12);
+  const panel = (extra: Partial<PanelTransportistaDTO> = {}): PanelTransportistaDTO => ({
+    rutas: 2, programadas: 1, enCurso: 0, rutasAtrasadas: 0, proximaSalida: ruta(1, { fechaRecogida: dia(2) }), rutasActivas: [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "EN_CONSOLIDACION" })],
+    camiones: 2, disponibles: 1, netoMes: 42000, porCobrar: 9000, netoEstimado: 5400, transferenciasFallidas: 0, montoFallido: 0, reclamosPorResponder: 0, conductoresInvitados: 0,
+    camionesFuera: 0, conductoresFuera: 0, sinCuentaBancaria: false, calificacion: 4.25, calificaciones: 8, ocupacionMes: 0.72,
+    serie: meses.map((mes, i) => ({ mes, rutas: i, neto: 1000 * i, ocupacion: i / 20 })), ...extra,
+  });
+  const montarPanel = (extra: Partial<PanelTransportistaDTO> = {}, url = "/transportista") =>
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: url, api: { "GET /panel/transportista": { cuerpo: panel(extra) } } });
+
+  it("muestra los conteos, la próxima salida y sus rutas, sin descargar todas las rutas ni camiones", async () => {
+    const { fetchMock } = montarPanel();
     expect(await screen.findByText("PRÓXIMA SALIDA")).toBeTruthy();
     expect(screen.getByText("1 disponible · 1 con ruta")).toBeTruthy();
     expect(screen.getByText("1 programada · 0 en tránsito")).toBeTruthy();
-    expect(await screen.findByRole("table", { name: "Rutas asignadas" })).toBeTruthy();
+    expect(within(screen.getByRole("table", { name: "Rutas asignadas" })).getAllByRole("row")).toHaveLength(3); // cabecera + 2
     expect(screen.getByRole("link", { name: "Ver rutas" }).getAttribute("href")).toBe("/transportista/rutas");
+    expect(fetchMock.mock.calls.some(([u]) => /\/(rutas|camiones)$/.test(String(u)))).toBe(false);
+    expect(screen.getByText("Todo al día.")).toBeTruthy();
   });
 
-  it("no cuenta ni lista las rutas COMPLETADA", async () => {
-    montar("/transportista", [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "COMPLETADA", fechaRecogida: dia(-2) })]);
-    expect(await screen.findByText("1 programada · 0 en tránsito")).toBeTruthy();
-    expect(within(screen.getByRole("table", { name: "Rutas asignadas" })).getAllByRole("row")).toHaveLength(2); // cabecera + 1
+  it("muestra dinero, ocupación y nota del mes elegido, comparados con el anterior", async () => {
+    const { fetchMock } = montarPanel({}, `/transportista?mes=${meses[10] ?? ""}`);
+    const ganancia = within((await screen.findByText(/^GANANCIA NETA DE /)).parentElement!);
+    expect(ganancia.getByText("RD$ 42,000.00")).toBeTruthy();
+    expect(ganancia.getByText(/^↑ 11 % vs\. /)).toBeTruthy(); // 9000 → 10000
+    expect(screen.getByText("RD$ 9,000.00")).toBeTruthy();
+    expect(screen.getByText("RD$ 5,400.00 más, estimado en rutas activas")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Ir a ganancias" }).getAttribute("href")).toBe("/transportista/ganancias");
+    expect(screen.getByText("72 %")).toBeTruthy();
+    expect(screen.getByText("de 5 · 8 calificaciones")).toBeTruthy();
+    expect(fetchMock.mock.calls.map(([u]) => String(u)).some((u) => u.endsWith(`/panel/transportista?mes=${meses[10]}`))).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Ocupación" }));
+    expect(screen.getByRole("img", { name: /^Ocupación por mes: .* 55 %$/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Volver a este mes" }));
   });
 
-  it("sin rutas: 'Sin salidas programadas'", async () => {
-    montar("/transportista", []);
+  it("cada aviso aparece solo si hay algo que atender y lleva a su lista", async () => {
+    montarPanel({ rutasAtrasadas: 1, reclamosPorResponder: 2, sinCuentaBancaria: true, transferenciasFallidas: 1, montoFallido: 900, conductoresInvitados: 1, camionesFuera: 1, conductoresFuera: 2 });
+    expect(await screen.findByText("1 ruta atrasada")).toBeTruthy();
+    const destinos = { "Ver atrasadas": "rutas", Responder: "reclamos", Registrarla: "perfil", "Ver ganancias": "ganancias", "Ver invitaciones": "conductores", "Ver camiones": "flota", "Ver conductores": "conductores" };
+    for (const [name, destino] of Object.entries(destinos)) expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/transportista/${destino}`);
+    expect(screen.getByText("2 reclamos por responder")).toBeTruthy();
+    expect(screen.getByText(/^RD\$ 900\.00 siguen pendientes/)).toBeTruthy();
+    expect(screen.queryByText("Todo al día.")).toBeNull();
+  });
+
+  it("sin rutas ni calificaciones lo dice", async () => {
+    montarPanel({ proximaSalida: null, rutasActivas: [], calificacion: null, calificaciones: 0 });
     expect(await screen.findByText("Sin salidas programadas")).toBeTruthy();
+    expect(screen.getByText("Sin calificaciones")).toBeTruthy();
   });
 });
