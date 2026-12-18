@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { obtenerPanelEmpresa } from "../../api/panel";
-import { listarPedidos } from "../../api/pedidos";
 import type { PanelEmpresaDTO, PedidoDTO, SucursalPanel } from "../../api/tipos";
 import { Encabezado } from "../../componentes/Encabezado";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { Precio } from "../../componentes/Precio";
+import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
 import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { nombreCorto, trayecto } from "../../lib/texto";
@@ -39,7 +39,27 @@ function ProximaRecogida({ p }: { p: PedidoDTO | null }) {
   );
 }
 
-function MetricasSucursal({ panel, total, mes }: { panel: PanelEmpresaDTO; total: number | null; mes: string }) {
+const GastoDelMes = ({ panel, mes }: { panel: PanelEmpresaDTO; mes: string }) => (
+  <Metrica rotulo={`GASTO DE ${nombreMes(mes).toUpperCase()}`}>
+    <p className={estilos.dato}><Cifra texto={moneda(panel.gastoMes)} /></p>
+    <Variacion serie={panel.serie} clave="gasto" mes={mes} />
+    <p className={estilos.nota}>{`Ahorro: ${moneda(panel.ahorroMes)}`}</p>
+    <Variacion serie={panel.serie} clave="ahorro" mes={mes} prefijo="Ahorro: " />
+  </Metrica>
+);
+
+function AhorroAcumulado({ panel }: { panel: PanelEmpresaDTO }) {
+  const menos = panel.individualTotal > 0 ? panel.ahorroTotal / panel.individualTotal : 0;
+  const texto = menos > 0 ? `Pagaste ${porcentaje(menos)} menos que enviando solo` : "vs. envío individual";
+  return (
+    <Metrica rotulo="AHORRO ACUMULADO (HISTÓRICO)">
+      <p className={estilos.ahorro}><Cifra texto={moneda(panel.ahorroTotal)} /></p>
+      <p className={estilos.nota}>{`${texto} · ${plural(panel.totalPedidos, "pedido")}`}</p>
+    </Metrica>
+  );
+}
+
+function MetricasSucursal({ panel, mes }: { panel: PanelEmpresaDTO; mes: string }) {
   return (
     <div className={estilos.metricas}>
       <Metrica rotulo="PEDIDOS ACTIVOS">
@@ -47,14 +67,8 @@ function MetricasSucursal({ panel, total, mes }: { panel: PanelEmpresaDTO; total
         <p className={estilos.nota}>{`${panel.asignados} asignados a ruta · ${panel.enTransito} en tránsito`}</p>
       </Metrica>
       <ProximaRecogida p={panel.proximaRecogida} />
-      <Metrica rotulo={`GASTO DE ${nombreMes(mes).toUpperCase()}`}>
-        <p className={estilos.dato}><Cifra texto={moneda(panel.gastoMes)} /></p>
-        <p className={estilos.nota}>{`Ahorro: ${moneda(panel.ahorroMes)}`}</p>
-      </Metrica>
-      <Metrica rotulo="AHORRO ACUMULADO (HISTÓRICO)">
-        <p className={estilos.ahorro}><Cifra texto={moneda(panel.ahorroTotal)} /></p>
-        <p className={estilos.nota}>{["vs. envío individual", ...(total === null ? [] : [plural(total, "pedido")])].join(" · ")}</p>
-      </Metrica>
+      <GastoDelMes panel={panel} mes={mes} />
+      <AhorroAcumulado panel={panel} />
     </div>
   );
 }
@@ -67,15 +81,12 @@ function MetricasEmpresa({ panel, mes }: { panel: PanelEmpresaDTO; mes: string }
         <p className={estilos.grande}><Cifra texto={String(panel.pedidosActivos)} /></p>
         <p className={estilos.nota}>{`En ${plural(conActivos, "sucursal")}`}</p>
       </Metrica>
-      <Metrica rotulo={`GASTO DE ${nombreMes(mes).toUpperCase()}`}>
-        <p className={estilos.dato}><Cifra texto={moneda(panel.gastoMes)} /></p>
-        <p className={estilos.nota}>{`Ahorro: ${moneda(panel.ahorroMes)}`}</p>
-      </Metrica>
+      <GastoDelMes panel={panel} mes={mes} />
       <Metrica rotulo="OCUPACIÓN MEDIA">
         <p className={estilos.grande}><Cifra texto={porcentaje(panel.ocupacionMedia)} /></p>
         <p className={estilos.nota}>De las rutas donde viajó tu carga</p>
       </Metrica>
-      <Metrica rotulo="USUARIOS"><p className={estilos.grande}><Cifra texto={String(panel.usuarios ?? 0)} /></p></Metrica>
+      <AhorroAcumulado panel={panel} />
     </div>
   );
 }
@@ -132,16 +143,10 @@ const Recientes = ({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal
   </Seccion>
 );
 
-// El panel no trae cuántos pedidos suma el ahorro acumulado: CLIENTE lo cuenta con GET /pedidos.
-// Ese conteo es opcional: si falla, el panel se muestra igual, sin "· n pedidos".
 // Devuelve también el mes pedido: los rótulos nombran siempre el mes de las cifras que se ven.
-async function cargar({ esAdmin, mes }: { esAdmin: boolean; mes: string }): Promise<{ mes: string; panel: PanelEmpresaDTO; total: number | null }> {
-  const total = esAdmin ? Promise.resolve(null) : listarPedidos().then((p) => p.length, () => null);
-  const [panel, n] = await Promise.all([obtenerPanelEmpresa(mes), total]);
-  return { mes, panel, total: n };
-}
+const cargar = (mes: string) => obtenerPanelEmpresa(mes).then((panel) => ({ mes, panel }));
 
-type Vista = { panel: PanelEmpresaDTO; total: number | null; nombre: string; mes: string; elegir: (m: string) => void };
+type Vista = { panel: PanelEmpresaDTO; nombre: string; mes: string; elegir: (m: string) => void };
 
 function Grafico({ panel, mes, elegir }: Pick<Vista, "panel" | "mes" | "elegir">) {
   const pestanas: Pestana[] = [
@@ -168,7 +173,7 @@ const VistaEmpresa = (v: Vista) => (
 const VistaSucursal = (v: Vista) => (
   <>
     <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${v.nombre}: activos, próxima recogida y ahorro.`}><VolverAlMes /></Encabezado>
-    <MetricasSucursal panel={v.panel} total={v.total} mes={v.mes} />
+    <MetricasSucursal panel={v.panel} mes={v.mes} />
     <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
     <Recientes pedidos={v.panel.recientes} conSucursal={false} />
   </>
@@ -179,7 +184,7 @@ export function PanelEmpresa() {
   const esAdmin = usuario?.rol === "ADMIN_CLIENTE";
   const { mes, elegir } = useMes();
   // Mientras llega otro mes se sigue viendo el anterior (con aria-busy), sin vaciar la página.
-  const { ultimos, error, cargando, recargar } = useDatos(() => cargar({ esAdmin, mes }), [esAdmin, mes]);
+  const { ultimos, error, cargando, recargar } = useDatos(() => cargar(mes), [mes]);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!ultimos) return <Cargando forma="panel" />;
   const nombre = (esAdmin ? usuario?.organizacion : usuario?.sucursal) ?? "";

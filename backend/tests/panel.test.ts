@@ -20,7 +20,7 @@ type Pedido = { id: number; rutaId: number; precioCotizado: number; precioIndivi
 type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number; ahorroTotal: number };
 type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
 type SerieEmpresa = { mes: string; pedidos: number; gasto: number; ahorro: number };
-type PanelEmpresa = Montos & { serie: SerieEmpresa[]; pedidosPorEstado: { estado: string; n: number }[]; usuarios?: number; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[] };
+type PanelEmpresa = Montos & { serie: SerieEmpresa[]; pedidosPorEstado: { estado: string; n: number }[]; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[]; totalPedidos: number };
 type Serie = { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number };
 type PanelPlataforma = { serie: Serie[]; pedidosPorEstado: { estado: string; n: number }[]; ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[]; rutasConIncidencia: number[] };
 
@@ -55,7 +55,7 @@ const ids = (lista: { id: number }[]) => lista.map((p) => p.id);
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 describe("GET /panel/empresa", () => {
-  it("CLIENTE ve solo su sucursal; ADMIN_CLIENTE ve la empresa con porSucursal y usuarios (lo del AC cuenta en la principal)", async () => {
+  it("CLIENTE ve solo su sucursal; ADMIN_CLIENTE ve la empresa con porSucursal (lo del AC cuenta en la principal)", async () => {
     await conductor();
     const b = await crearSucursal(app, empresa.token, "Santiago");
     const clienteA = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: empresa.sucursalId });
@@ -67,8 +67,7 @@ describe("GET /panel/empresa", () => {
     expect(a.status).toBe(200);
     expect(a.body).toMatchObject({ pedidosActivos: 2, asignados: 2, enTransito: 0 });
     expect(a.body).not.toHaveProperty("porSucursal");
-    expect(a.body).not.toHaveProperty("usuarios");
-    expect(e.body.usuarios).toBe(3);
+    expect([(a.body as PanelEmpresa).totalPedidos, e.body.totalPedidos]).toEqual([2, 3]);
     expect(e.body.porSucursal!.map((s) => [s.id, s.usuarios, s.pedidosActivos])).toEqual([[empresa.sucursalId, 2, 2], [b.id, 1, 1]]);
     // Precio vigente: los primeros pedidos se recotizaron al entrar los siguientes.
     const vigentes = await prisma.pedido.findMany({ where: { id: { in: ids(pedidos) } } });
@@ -151,7 +150,7 @@ describe("GET /panel/empresa", () => {
     const cancelado = await crear(empresa.token, { fechaRecogida: fechaEnDias(3) });
     await prisma.pedido.update({ where: { id: cancelado.id }, data: { estado: "CANCELADO" } });
     const body = await panel(empresa.token);
-    expect(body).toMatchObject({ pedidosActivos: 1, gastoMes: vivo.precioCotizado, ahorroMes: vivo.ahorro, individualTotal: vivo.precioIndividual });
+    expect(body).toMatchObject({ pedidosActivos: 1, totalPedidos: 1, gastoMes: vivo.precioCotizado, ahorroMes: vivo.ahorro, individualTotal: vivo.precioIndividual });
     expect(body.porSucursal![0]).toMatchObject({ pedidosActivos: 1, gastoMes: vivo.precioCotizado });
     expect(body.recientes.map((p) => p.id)).toEqual([cancelado.id, vivo.id]);
   });
@@ -160,8 +159,8 @@ describe("GET /panel/empresa", () => {
     const vacia = await crearSucursal(app, empresa.token, "Vacía");
     const body = await panel(empresa.token);
     expect(body).toEqual({
-      pedidosActivos: 0, asignados: 0, enTransito: 0, proximaRecogida: null, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0, individualTotal: 0,
-      ocupacionMedia: 0, usuarios: 1, recientes: [], pedidosPorEstado: [],
+      pedidosActivos: 0, totalPedidos: 0, asignados: 0, enTransito: 0, proximaRecogida: null, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0, individualTotal: 0,
+      ocupacionMedia: 0, recientes: [], pedidosPorEstado: [],
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, gasto: 0, ahorro: 0 })),
       porSucursal: [
         { id: empresa.sucursalId, nombre: "Principal", direccion: "Av. 27 de Febrero 1", usuarios: 1, pedidosActivos: 0, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0 },

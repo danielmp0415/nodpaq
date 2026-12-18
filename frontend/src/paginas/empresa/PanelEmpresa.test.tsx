@@ -10,13 +10,12 @@ const proxima = pedidoFalso({ id: 139, origen: { direccion: "Zona Industrial de 
 
 const panel = (extra: Partial<PanelEmpresaDTO> = {}): PanelEmpresaDTO => ({
   pedidosActivos: 4, asignados: 3, enTransito: 1, proximaRecogida: proxima, gastoMes: 184320, ahorroMes: 41900,
-  ahorroTotal: 2052.87, individualTotal: 9000, ocupacionMedia: 0.77, recientes: [pedidoFalso(), proxima], ...extra,
+  ahorroTotal: 2052.87, individualTotal: 9000, totalPedidos: 3, ocupacionMedia: 0.77, recientes: [pedidoFalso(), proxima], ...extra,
   serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, gasto: 1000 * i, ahorro: 200 * i })),
   pedidosPorEstado: [{ estado: "ENTREGADO", n: 3 }, { estado: "EN_TRANSITO", n: 1 }],
 });
 
 const panelAdmin = panel({
-  usuarios: 12,
   porSucursal: [
     { id: 1, nombre: "Santo Domingo", direccion: "Av. Máximo Gómez 112", usuarios: 5, pedidosActivos: 11, gastoMes: 92410, ahorroMes: 21300, ahorroTotal: 187450.5 },
     { id: 2, nombre: "Santiago", direccion: "Av. 27 de Febrero 45", usuarios: 4, pedidosActivos: 8, gastoMes: 61780, ahorroMes: 13950, ahorroTotal: 98200 },
@@ -27,7 +26,7 @@ const panelAdmin = panel({
 const montarCliente = (ruta = "/empresa") =>
   montarConApi({
     rol: "CLIENTE", ruta, perfil: { sucursal: { id: 2, nombre: "Santiago" } },
-    api: { "GET /panel/empresa": { cuerpo: panel() }, "GET /pedidos": { cuerpo: [pedidoFalso(), proxima, pedidoFalso({ id: 150 })] } },
+    api: { "GET /panel/empresa": { cuerpo: panel() } },
   });
 
 const montarAdmin = (ruta = "/empresa") =>
@@ -39,7 +38,7 @@ const montarAdmin = (ruta = "/empresa") =>
 
 describe("Panel de la empresa (05, CA1)", () => {
   it("Panel de CLIENTE muestra activos, próxima recogida y ahorro acumulado, sin tabla por sucursal", async () => {
-    montarCliente();
+    const { fetchMock } = montarCliente();
     expect(await screen.findByText("Pedidos de la sucursal Santiago: activos, próxima recogida y ahorro.")).toBeTruthy();
     expect(screen.getByText("4")).toBeTruthy();
     expect(screen.getByText("3 asignados a ruta · 1 en tránsito")).toBeTruthy();
@@ -47,7 +46,8 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(screen.getByText("Zona Industrial de Herrera")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ver plan de ruta" }).getAttribute("href")).toBe("/empresa/pedidos/139/ruta");
     expect(screen.getByText("RD$ 2,052.87")).toBeTruthy();
-    expect(await screen.findByText("vs. envío individual · 3 pedidos")).toBeTruthy();
+    expect(screen.getByText("Pagaste 23 % menos que enviando solo · 3 pedidos")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/pedidos"))).toBe(false); // el conteo viene en el panel
     const recientes = screen.getByRole("table", { name: "Pedidos recientes" });
     expect(within(recientes).getByText("PED-0148")).toBeTruthy();
     expect(within(recientes).getByText("Calle del Sol 5 – Villa Mella")).toBeTruthy();
@@ -57,11 +57,16 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(screen.queryByText("Usuarios")).toBeNull();
   });
 
-  it("si falla el conteo de pedidos, el panel se muestra igual sin '· n pedidos'", async () => {
-    montarConApi({ rol: "CLIENTE", ruta: "/empresa", api: { "GET /panel/empresa": { cuerpo: panel() }, "GET /pedidos": { status: 500, cuerpo: { error: "Falló" } } } });
-    expect(await screen.findByText("vs. envío individual")).toBeTruthy();
-    expect(screen.getByText("RD$ 2,052.87")).toBeTruthy();
-    expect(screen.queryByText("Falló")).toBeNull();
+  it("sin ahorro no dice ningún porcentaje", async () => {
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa", api: { "GET /panel/empresa": { cuerpo: panel({ ahorroTotal: 0, individualTotal: 0, totalPedidos: 0 }) } } });
+    expect(await screen.findByText("vs. envío individual · 0 pedidos")).toBeTruthy();
+  });
+
+  it("gasto y ahorro se comparan con el mes anterior", async () => {
+    montarAdmin(`/empresa?mes=${ultimosMeses(12)[10] ?? ""}`);
+    const tarjeta = within((await screen.findByText(/^GASTO DE/)).parentElement!);
+    expect(tarjeta.getByText(/^↑ 11 % vs\. /)).toBeTruthy(); // 9000 → 10000
+    expect(tarjeta.getByText(/^Ahorro: ↑ 11 % vs\. /)).toBeTruthy();
   });
 
   it("sin próxima recogida lo dice", async () => {
@@ -70,7 +75,7 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(screen.queryByRole("link", { name: "Ver plan de ruta" })).toBeNull();
   });
 
-  it("Panel de ADMIN_CLIENTE muestra gasto y ahorro del mes, ocupación, usuarios y una fila por sucursal", async () => {
+  it("Panel de ADMIN_CLIENTE muestra gasto y ahorro del mes, ocupación, ahorro acumulado y una fila por sucursal", async () => {
     montarAdmin();
     expect(await screen.findByText("Todas las sucursales de Distribuidora Ozama en un vistazo.")).toBeTruthy();
     expect(screen.getByText("En 2 sucursales")).toBeTruthy();
@@ -78,7 +83,9 @@ describe("Panel de la empresa (05, CA1)", () => {
     expect(screen.getByText("RD$ 184,320.00")).toBeTruthy();
     expect(screen.getByText("Ahorro: RD$ 41,900.00")).toBeTruthy();
     expect(screen.getByText("77 %")).toBeTruthy();
-    expect(within(screen.getByText("USUARIOS").parentElement!).getByText("12")).toBeTruthy();
+    expect(within(screen.getByText("AHORRO ACUMULADO (HISTÓRICO)").parentElement!).getByText("Pagaste 23 % menos que enviando solo · 3 pedidos")).toBeTruthy();
+    expect(screen.queryByText("USUARIOS")).toBeNull();
+    expect(screen.getByRole("link", { name: "+ Nuevo pedido" })).toBeTruthy();
     const tabla = screen.getByRole("table", { name: "Por sucursal" });
     expect(within(tabla).getAllByRole("row")).toHaveLength(4);
     expect(within(tabla).getByText("Av. Máximo Gómez 112")).toBeTruthy();

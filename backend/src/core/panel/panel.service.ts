@@ -58,7 +58,7 @@ async function destacados(where: Prisma.PedidoWhereInput, ahora: Date): Promise<
   return { proximaRecogida: proxima[0] ?? null, recientes };
 }
 
-/** Solo AC: usuarios de la empresa y una fila por sucursal (también las que no tienen pedidos). */
+/** Solo AC: una fila por sucursal (también las que no tienen pedidos). */
 async function datosDeEmpresa(empresaId: number, a: Agregados) {
   const [usuarios, sucursales] = await Promise.all([
     prisma.usuarioCliente.findMany({ where: { empresaId }, select: { id: true, sucursalId: true } }),
@@ -74,7 +74,7 @@ async function datosDeEmpresa(empresaId: number, a: Agregados) {
       ahorroTotal: round2(suma(estados, "individual") - suma(estados, "cotizado")),
     };
   });
-  return { usuarios: usuarios.length, porSucursal };
+  return { porSucursal };
 }
 
 const rutasDe = async (where: Prisma.PedidoWhereInput) =>
@@ -102,7 +102,7 @@ export async function panelEmpresa(u: UsuarioSesion, mes?: string, ahora = new D
   const t = delMes(a);
   const individualTotal = suma(a.estados, "individual");
   return {
-    pedidosActivos: t.pedidosActivos, asignados: cuenta(a.estados, porRecoger), enTransito: cuenta(a.estados, [EstadoPedido.EN_TRANSITO]), proximaRecogida,
+    pedidosActivos: t.pedidosActivos, totalPedidos: cuenta(a.estados, [EstadoPedido.CANCELADO], false), asignados: cuenta(a.estados, porRecoger), enTransito: cuenta(a.estados, [EstadoPedido.EN_TRANSITO]), proximaRecogida,
     gastoMes: round2(t.gastoMes), ahorroMes: round2(t.ahorroMes), ahorroTotal: round2(individualTotal - suma(a.estados, "cotizado")),
     individualTotal: round2(individualTotal), ocupacionMedia: ocupacion, ...empresa, recientes, serie, pedidosPorEstado: porEstado,
   };

@@ -42,7 +42,7 @@ administrador de la plataforma.
 
 | Funcionalidad | Dónde | RF |
 |---|---|---|
-| **Panel**: pedidos activos, próxima recogida, gasto y ahorro del mes, ahorro acumulado, ocupación media y pedidos recientes. El AC ve también los usuarios y una fila por sucursal con su gasto y ahorro del mes y su ahorro acumulado | `/empresa` | RF-02.5 |
+| **Panel**: pedidos activos, próxima recogida, gasto y ahorro del mes, ahorro acumulado (y qué porcentaje pagó de menos frente a enviar solo), ocupación media y pedidos recientes; gasto, ahorro y pedidos se comparan con el mes anterior. El AC ve también una fila por sucursal con su gasto y ahorro del mes y su ahorro acumulado | `/empresa` | RF-02.5 |
 | **Campana**: arriba a la derecha, las últimas 30 notificaciones de los pedidos que el usuario ve (el AC, los de la empresa; el usuario de sucursal, los de su sucursal) con enlace al pedido: lo que llega por correo más cancelaciones, cobros rechazados y reclamos resueltos. El contador cuenta las no leídas de ese usuario; abrirla las marca como leídas. Se actualiza cada minuto mientras la pestaña está visible | todas las páginas de la empresa | RF-06.6 |
 | **Campana del transportista y del conductor**: sus avisos (ruta asignada o quitada, atrasada, pedido cancelado, incidencia, liquidación pagada); los de una ruta llevan a su detalle; el conductor nunca ve montos | todas las pantallas de AT y CO | RF-06.7 |
 | **Nuevo pedido**: origen, destino, volumen, peso, bultos, fecha y quién recibe (nombre, teléfono y correo opcional). Horario opcional con cuatro horas (recoger desde/hasta, entregar desde/hasta); lo que se deja vacío queda libre (recogida 9:00–17:00, entrega hasta las 22:00) | `/empresa/pedidos/nuevo` | RF-02.1, RF-02.8, RF-03.7 |
@@ -185,3 +185,4 @@ administrador de la plataforma.
 | 2026-12-18 | El transportista avisa que no puede hacer una ruta; toda reasignación avisa a transportistas y conductores | — |
 | 2026-12-18 | El transportista ve y responde los reclamos de sus rutas; la plataforma ve la respuesta y la evidencia antes de resolver | — |
 | 2026-12-18 | Panel de plataforma reordenado (primero lo que hay que hacer), comparación con el mes anterior y rutas con incidencia o atraso arriba | — |
+| 2026-12-18 | Panel de la empresa: el AC ve el ahorro acumulado (en vez del número de usuarios), el ahorro sale también en porcentaje y gasto, ahorro y pedidos se comparan con el mes anterior | — |
