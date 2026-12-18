@@ -98,6 +98,8 @@ async function medirPedidos(token: string): Promise<{ creacion: Stats; insercion
 
 type Pantalla = { nombre: string; ruta: string; cuenta?: keyof typeof CUENTAS; movil: boolean };
 const PANTALLAS: Pantalla[] = [
+  { nombre: "landing-escritorio", ruta: "/", movil: false },
+  { nombre: "landing-movil", ruta: "/", movil: true },
   { nombre: "login-escritorio", ruta: "/login", movil: false },
   { nombre: "login-movil", ruta: "/login", movil: true },
   { nombre: "pedidos-escritorio", ruta: "/empresa/pedidos", cuenta: "empresa", movil: false },
