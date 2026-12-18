@@ -19,8 +19,8 @@ beforeEach(async () => {
   await crearUsuario("CONDUCTOR", { transportistaId: t.transportistaId });
 });
 
-async function crear(token: string): Promise<number> {
-  const r = await request(app).post("/pedidos").set(auth(token)).send(nuevoPedido({ pesoKg: 100, volumenM3: 0.5 }));
+async function crear(token: string, pesoKg = 100): Promise<number> {
+  const r = await request(app).post("/pedidos").set(auth(token)).send(nuevoPedido({ pesoKg, volumenM3: 0.5 }));
   if (r.status !== 201) throw new Error(`POST falló (${r.status}): ${JSON.stringify(r.body)}`);
   return (r.body as { pedido: { id: number } }).pedido.id;
 }
@@ -46,10 +46,24 @@ it("cuenta a tiempo hasta 30 min después; las fallidas y las de otro mes no ent
   const transportista = await prisma.transportista.findUniqueOrThrow({ where: { id: t.transportistaId } });
   expect(await ver("plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token)).toMatchObject({
     puntualidad: { entregas: 4, puntualidad: 0.5 },
-    puntualidadPorTransportista: [{ id: t.transportistaId, nombre: transportista.nombre, entregas: 4, puntualidad: 0.5 }],
+    ranking: [{ id: t.transportistaId, nombre: transportista.nombre, entregas: 4, puntualidad: 0.5, calificacion: null, puntaje: 0.5 }],
   });
   expect(await ver("transportista", t.token)).toMatchObject({ puntualidad: { entregas: 4, puntualidad: 0.5 }, puntualidadPorConductor: [{ nombre: "Cond", entregas: 4, puntualidad: 0.5 }] });
 
   expect(await ver("empresa", empresa.token, claveMes(ahora))).toMatchObject({ puntualidad: { entregas: 0, puntualidad: null } });
   expect(await ver("transportista", (await crearTransportista(app)).token)).toMatchObject({ puntualidad: { entregas: 0, puntualidad: null }, puntualidadPorConductor: [] });
+});
+
+it("el ranking promedia calificación y puntualidad, del mejor al peor", async () => {
+  const b = await crearTransportista(app);
+  await crearCamion(app, b.token);
+  await crearUsuario("CONDUCTOR", { transportistaId: b.transportistaId });
+  const ids = [await crear(empresa.token, 6000), await crear(empresa.token, 6000)]; // no caben juntos: una ruta en cada camión
+  for (const id of ids) await entregar(id, 0);
+  const duenos = await Promise.all(ids.map(async (id) => (await prisma.pedido.findUniqueOrThrow({ where: { id }, select: { ruta: { select: { camion: true } } } })).ruta!.camion.transportistaId));
+  expect(new Set(duenos).size).toBe(2);
+  await prisma.transportista.update({ where: { id: duenos[0] }, data: { calificacion: 2 } });
+  await prisma.transportista.update({ where: { id: duenos[1] }, data: { calificacion: 4.5 } });
+  const { ranking } = await ver("plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token);
+  expect(ranking).toMatchObject([{ id: duenos[1], calificacion: 4.5, puntaje: 0.95 }, { id: duenos[0], calificacion: 2, puntaje: 0.7 }]);
 });

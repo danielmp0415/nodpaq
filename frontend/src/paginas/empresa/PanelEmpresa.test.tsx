@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PanelEmpresaDTO } from "../../api/tipos";
-import { ultimosMeses } from "../../lib/formato";
+import { hora, ultimosMeses } from "../../lib/formato";
 import { montarConApi } from "../../test/montar";
 import { pedidoFalso } from "../../test/pedido";
 
@@ -10,7 +10,7 @@ const proxima = pedidoFalso({ id: 139, origen: { direccion: "Zona Industrial de 
 
 const panel = (extra: Partial<PanelEmpresaDTO> = {}): PanelEmpresaDTO => ({
   pedidosActivos: 4, asignados: 3, enTransito: 1, proximaRecogida: proxima, gastoMes: 184320, ahorroMes: 41900,
-  ahorroTotal: 2052.87, individualTotal: 9000, totalPedidos: 3, ocupacionMedia: 0.77, puntualidad: { entregas: 18, puntualidad: 0.94 }, recientes: [pedidoFalso(), proxima],
+  ahorroTotal: 2052.87, individualTotal: 9000, totalPedidos: 3, ocupacionMedia: 0.77, puntualidad: { entregas: 18, puntualidad: 0.94 }, recientes: [pedidoFalso(), proxima], enCamino: [],
   enDevolucion: { n: 0, pedidoId: null }, conReclamo: { n: 0, pedidoId: null }, sinCalificar: { n: 0, pedidoId: null }, ...extra,
   serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, gasto: 1000 * i, ahorro: 200 * i })),
   pedidosPorEstado: [{ estado: "ENTREGADO", n: 3 }, { estado: "EN_TRANSITO", n: 1 }],
@@ -88,6 +88,20 @@ describe("Panel de la empresa (05, CA1)", () => {
     cleanup();
     montarConApi({ rol: "CLIENTE", ruta: "/empresa", api: { "GET /panel/empresa": { cuerpo: panel({ puntualidad: { entregas: 0, puntualidad: null } }) } } });
     expect(await screen.findByText("Sin entregas ese mes")).toBeTruthy();
+  });
+
+  it("En camino dice cuándo llega cada pedido y lleva al mapa", async () => {
+    const ahora = new Date().toISOString();
+    const enCamino = [{ ...pedidoFalso({ id: 31 }), horaEntregaEstimada: ahora }, { ...pedidoFalso({ id: 32 }), horaEntregaEstimada: "2026-11-20T19:40:00Z" }, { ...pedidoFalso({ id: 33 }), horaEntregaEstimada: null }];
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa", api: { "GET /panel/empresa": { cuerpo: panel({ enCamino }) } } });
+    const tabla = within(await screen.findByRole("table", { name: "En camino" }));
+    expect(tabla.getByText(`hoy ${hora(ahora)}`)).toBeTruthy();
+    expect(tabla.getByText("Vie 20 nov · 15:40")).toBeTruthy();
+    expect(tabla.getByText("Por confirmar")).toBeTruthy();
+    expect(tabla.getAllByRole("link", { name: "Ver en el mapa" })[0]?.getAttribute("href")).toBe("/empresa/pedidos/31/ruta");
+    cleanup();
+    montarCliente();
+    expect(await screen.findByText("Ningún pedido va en camino ahora.")).toBeTruthy();
   });
 
   it("CL sin nada pendiente: todo al día", async () => {

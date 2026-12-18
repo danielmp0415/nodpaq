@@ -10,7 +10,10 @@ export type PanelPlataformaDTO = {
   /** Fracción 0–1 de las rutas que ya salieron, con salida en el mes elegido. */
   ocupacionMes: number;
   puntualidad: Puntualidad;
-  puntualidadPorTransportista: FilaPuntualidad[];
+  /** Con entregas en el mes, del mejor al peor; `puntaje` 0–1 promedia calificación (sobre 5) y puntualidad. */
+  ranking: (FilaPuntualidad & { calificacion: number | null; puntaje: number })[];
+  /** Salen mañana con menos del 40 % del camión. */
+  rutasPocoOcupadas: number;
   /** De los pedidos creados en el mes elegido, sin cancelados. */
   ahorroMes: number;
   transportistasPendientes: number;

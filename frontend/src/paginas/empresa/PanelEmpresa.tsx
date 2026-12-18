@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { obtenerPanelEmpresa } from "../../api/panel";
-import type { PanelEmpresaDTO, PedidoDTO, PorAtender, SucursalPanel } from "../../api/tipos";
+import type { PanelEmpresaDTO, PedidoDTO, PedidoEnCamino, PorAtender, SucursalPanel } from "../../api/tipos";
 import { Encabezado } from "../../componentes/Encabezado";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
@@ -10,7 +10,7 @@ import { Precio } from "../../componentes/Precio";
 import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
-import { codigoPedido, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
+import { codigoPedido, diaLocal, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { nombreCorto, plural, trayecto } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
 import { useMes } from "../../lib/useMes";
@@ -142,6 +142,33 @@ function FilaReciente({ p, conSucursal }: { p: PedidoDTO; conSucursal: boolean }
   );
 }
 
+/** "hoy 15:40"; otro día, "Vie 20 nov · 15:40". */
+const llegada = (iso: string | null) => {
+  if (iso === null) return "Por confirmar";
+  return diaLocal(iso) === diaLocal(new Date().toISOString()) ? `hoy ${hora(iso)}` : `${fechaCorta(iso)} · ${hora(iso)}`;
+};
+
+const EnCamino = ({ pedidos, conSucursal }: { pedidos: PedidoEnCamino[]; conSucursal: boolean }) => (
+  <Seccion titulo="En camino" accion={null}>
+    {pedidos.length === 0 ? <p className={estilos.nota}>Ningún pedido va en camino ahora.</p> : (
+      <table className={comun.tabla} aria-label="En camino">
+        <thead><tr><th>Pedido</th>{conSucursal && <th>Sucursal</th>}<th>Trayecto</th><th>Llega</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
+        <tbody>
+          {pedidos.map((p) => (
+            <tr key={p.id}>
+              <td><Link to={`/empresa/pedidos/${p.id}`} className={comun.mono}>{codigoPedido(p.id)}</Link></td>
+              {conSucursal && <td>{p.sucursal?.nombre ?? "—"}</td>}
+              <td>{trayecto(p)}</td>
+              <td className={comun.mono}>{llegada(p.horaEntregaEstimada)}</td>
+              <td className={comun.derecha}><Link to={`/empresa/pedidos/${p.id}/ruta`} className={comun.enlace}>Ver en el mapa</Link></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </Seccion>
+);
+
 const Recientes = ({ pedidos, conSucursal }: { pedidos: PedidoDTO[]; conSucursal: boolean }) => (
   <Seccion titulo="Pedidos recientes" texto={conSucursal ? "De todas las sucursales." : undefined} accion={<Link to="/empresa/pedidos" className={comun.enlace}>Ver todos</Link>}>
     <table className={comun.tabla} aria-label="Pedidos recientes">
@@ -186,6 +213,7 @@ const VistaEmpresa = (v: Vista) => (
   <>
     <Encabezado titulo="Panel de la empresa" texto={`Todas las sucursales de ${v.nombre} en un vistazo.`}><VolverAlMes /></Encabezado>
     <RequiereAtencion avisos={avisosDe(v.panel)} />
+    <EnCamino pedidos={v.panel.enCamino} conSucursal />
     <MetricasEmpresa panel={v.panel} mes={v.mes} />
     <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
     <PorSucursal filas={v.panel.porSucursal ?? []} mes={v.mes} />
@@ -197,6 +225,7 @@ const VistaSucursal = (v: Vista) => (
   <>
     <Encabezado titulo="Panel" texto={`Pedidos de la sucursal ${v.nombre}: activos, próxima recogida y ahorro.`}><VolverAlMes /></Encabezado>
     <RequiereAtencion avisos={avisosDe(v.panel)} />
+    <EnCamino pedidos={v.panel.enCamino} conSucursal={false} />
     <MetricasSucursal panel={v.panel} mes={v.mes} />
     <Grafico panel={v.panel} mes={v.mes} elegir={v.elegir} />
     <Recientes pedidos={v.panel.recientes} conSucursal={false} />

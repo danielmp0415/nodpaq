@@ -20,7 +20,7 @@ type Pedido = { id: number; rutaId: number; precioCotizado: number; precioIndivi
 type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: number; gastoMes: number; ahorroMes: number; ahorroTotal: number };
 type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
 type SerieEmpresa = { mes: string; pedidos: number; gasto: number; ahorro: number };
-type PanelEmpresa = Montos & { serie: SerieEmpresa[]; pedidosPorEstado: { estado: string; n: number }[]; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[]; totalPedidos: number };
+type PanelEmpresa = Montos & { serie: SerieEmpresa[]; pedidosPorEstado: { estado: string; n: number }[]; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[]; totalPedidos: number; enCamino: { id: number; horaEntregaEstimada: string | null }[] };
 type Serie = { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number; ahorro: number; ocupacion: number };
 type PanelPlataforma = { serie: Serie[]; pedidosPorEstado: { estado: string; n: number }[]; ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[]; rutasConIncidencia: number[] };
 
@@ -160,7 +160,7 @@ describe("GET /panel/empresa", () => {
     const body = await panel(empresa.token);
     expect(body).toEqual({
       pedidosActivos: 0, totalPedidos: 0, asignados: 0, enTransito: 0, proximaRecogida: null, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0, individualTotal: 0,
-      ocupacionMedia: 0, puntualidad: { entregas: 0, puntualidad: null }, recientes: [], pedidosPorEstado: [],
+      ocupacionMedia: 0, puntualidad: { entregas: 0, puntualidad: null }, enCamino: [], recientes: [], pedidosPorEstado: [],
       enDevolucion: { n: 0, pedidoId: null }, conReclamo: { n: 0, pedidoId: null }, sinCalificar: { n: 0, pedidoId: null },
       cobrosRechazados: 0, montoRechazado: 0, sinTarjeta: true, usuariosInvitados: 0,
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, gasto: 0, ahorro: 0 })),
@@ -211,6 +211,24 @@ describe("GET /panel/empresa", () => {
     const delCliente = await panel(cl.token);
     expect(delCliente).toMatchObject({ enDevolucion: { n: 0, pedidoId: null }, conReclamo: { n: 0 }, sinCalificar: { n: 1, pedidoId: deSucursal.id } });
     for (const campo of ["cobrosRechazados", "montoRechazado", "sinTarjeta", "usuariosInvitados"]) expect(delCliente).not.toHaveProperty(campo);
+  });
+
+  it("en camino: los pedidos en tránsito que ve, el que llega antes primero y los sin hora al final", async () => {
+    await conductor();
+    const b = await crearSucursal(app, empresa.token, "Santiago");
+    const cl = await crearUsuario("CLIENTE", { clienteId: empresa.clienteId, sucursalId: b.id });
+    const [tarde, pronto, sinHora, quieto] = [await crear(empresa.token), await crear(empresa.token), await crear(cl.token), await crear(empresa.token)];
+    for (const p of [tarde, pronto, sinHora]) await prisma.pedido.update({ where: { id: p.id }, data: { estado: "EN_TRANSITO" } });
+    const llega = (p: Pedido, horaEstimada: Date | null) => prisma.paradaRuta.update({ where: { pedidoId_tipo: { pedidoId: p.id, tipo: "ENTREGA" } }, data: { horaEstimada } });
+    const hora = new Date(Date.now() + 3_600_000);
+    await llega(tarde, new Date(hora.getTime() + 3_600_000));
+    await llega(pronto, hora);
+    await llega(sinHora, null);
+    const { enCamino } = await panel(empresa.token);
+    expect(enCamino.map((p) => p.id)).toEqual([pronto.id, tarde.id, sinHora.id]);
+    expect(enCamino.map((p) => p.id)).not.toContain(quieto.id);
+    expect(enCamino[0].horaEntregaEstimada).toBe(hora.toISOString());
+    expect((await panel(cl.token)).enCamino.map((p) => [p.id, p.horaEntregaEstimada])).toEqual([[sinHora.id, null]]);
   });
 
   it("la próxima recogida ignora fechas pasadas", async () => {
@@ -362,6 +380,20 @@ describe("GET /panel/plataforma", () => {
     expect((await get("/panel/plataforma", token)).body).toMatchObject({ ocupacionMes: 0 });
   });
 
+  it("avisa de las rutas de mañana con menos del 40 % de ocupación", async () => {
+    for (let i = 0; i < 4; i++) { await crearCamion(app, atToken); await conductor(); }
+    const pedidos = [await crear(empresa.token, { pesoKg: 5100 }), await crear(empresa.token, { pesoKg: 5200 }), await crear(empresa.token, { pesoKg: 5300 }), await crear(empresa.token, { pesoKg: 5400 })];
+    expect(new Set(pedidos.map((p) => p.rutaId)).size).toBe(4);
+    const manana = aHoraLocal(parsearFecha(fechaEnDias(1)), 9);
+    const poner = (p: Pedido, pesoOcupadoKg: number, extra: { estado?: string; fechaSalida?: Date } = {}) =>
+      prisma.ruta.update({ where: { id: p.rutaId }, data: { pesoOcupadoKg, fechaSalida: manana, ...extra } });
+    await poner(pedidos[0], 3900);
+    await poner(pedidos[1], 4000); // justo 40 %: no avisa
+    await poner(pedidos[2], 1000, { estado: "CANCELADA" });
+    await poner(pedidos[3], 1000, { fechaSalida: aHoraLocal(parsearFecha(fechaEnDias(2)), 9) });
+    expect((await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token)).body).toMatchObject({ rutasPocoOcupadas: 1 });
+  });
+
   it("la serie tiene 12 meses con ceros", async () => {
     const body = (await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token)).body as PanelPlataforma;
     expect(body.serie).toHaveLength(12);
@@ -383,7 +415,7 @@ describe("GET /panel/plataforma", () => {
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, cobradoMes: 0, cobrosMes: 0,
       erroresNavegador: 0, ultimoErrorNavegador: null, pedidosPorEstado: [],
-      puntualidad: { entregas: 0, puntualidad: null }, puntualidadPorTransportista: [],
+      puntualidad: { entregas: 0, puntualidad: null }, ranking: [], rutasPocoOcupadas: 0,
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, ahorro: 0, rutas: 0, comision: 0, cobrado: 0, ocupacion: 0 })),
     });
   });

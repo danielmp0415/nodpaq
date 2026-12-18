@@ -7,7 +7,6 @@ import { hace } from "../../componentes/ListaIncidencias";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
-import { TablaPuntualidad } from "../../componentes/TablaPuntualidad";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
 import type { RutaDTO } from "../../api/rutas";
@@ -20,6 +19,7 @@ import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "../transportista/Rutas.module.css";
 import { TablaRutas } from "../transportista/RutasAsignadas";
+import { MetricasDeCalidad, Ranking } from "./CalidadDelMes";
 import { EvolucionCalificaciones } from "./EvolucionCalificaciones";
 import propios from "./Plataforma.module.css";
 import { Cargando } from "../../componentes/Cargando";
@@ -69,6 +69,7 @@ function pendientes(p: PanelPlataformaDTO): Aviso[] {
   const atrasadas = p.rutasDeHoy.filter((r) => r.atrasada).length;
   return [
     { n: atrasadas, titulo: plural(atrasadas, "ruta de hoy atrasada", "rutas de hoy atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/plataforma/rutas", accion: "Ver rutas" },
+    { n: p.rutasPocoOcupadas, titulo: `${plural(p.rutasPocoOcupadas, "ruta de mañana sale", "rutas de mañana salen")} con poca carga`, detalle: "Menos del 40 % del camión: todavía se puede llenar.", a: "/plataforma/rutas", accion: "Ver rutas de mañana" },
     { n: p.transportistasPendientes, titulo: `${plural(p.transportistasPendientes, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" },
     { n: p.incidenciasAbiertas, titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? <>{ruta}{`: ${u.tipo.nombre}.`}</> : "", a: "/plataforma/incidencias", accion: "Ver incidencias" },
     { n: p.reclamosAbiertos, titulo: plural(p.reclamosAbiertos, "reclamo de cliente sin resolver", "reclamos de clientes sin resolver"), detalle: "Faltantes o daños reportados después de la entrega.", a: "/plataforma/reclamos", accion: "Ver reclamos" },
@@ -134,8 +135,8 @@ export function PanelPlataforma() {
         <Grupo titulo="Tendencias"><MetricasDeEficiencia p={panel} mes={mes} /><Grafico p={panel} mes={mes} elegir={elegir} /></Grupo>
       </CifrasAnimadas>
       <Grupo titulo="Calidad">
-        <TablaPuntualidad total={panel.puntualidad} filas={panel.puntualidadPorTransportista} mes={mes} columna="Transportista"
-          nombre={(f) => <Link to={`/plataforma/aprobaciones/${f.id}`} className={comun.enlace}>{f.nombre}</Link>} />
+        <MetricasDeCalidad p={panel} mes={mes} />
+        <Ranking p={panel} mes={mes} />
         <EvolucionCalificaciones />
         <ListaCalificaciones />
       </Grupo>

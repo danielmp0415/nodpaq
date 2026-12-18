@@ -25,7 +25,8 @@ const transportista = (extra: Partial<TransportistaDTO> = {}): TransportistaDTO 
 
 const panel: PanelPlataformaDTO = {
   pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionMes: 0.76, ahorroMes: 8400,
-  puntualidad: { entregas: 20, puntualidad: 0.9 }, puntualidadPorTransportista: [{ id: 3, nombre: "Transportes Yaque", entregas: 20, puntualidad: 0.9 }],
+  puntualidad: { entregas: 20, puntualidad: 0.9 }, rutasPocoOcupadas: 0,
+  ranking: [{ id: 3, nombre: "Transportes Yaque", entregas: 20, puntualidad: 0.9, calificacion: 4.3, puntaje: 0.88 }, { id: 4, nombre: "Fletes Ozama", entregas: 2, puntualidad: 0.5, calificacion: null, puntaje: 0.5 }],
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), reclamosAbiertos: 1, incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
   rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500, transferenciasFallidas: 3, montoFallido: 7300,
   erroresNavegador: 4, ultimoErrorNavegador: { ruta: "/empresa/pedidos/7" },
@@ -180,11 +181,23 @@ describe("Panel de plataforma", () => {
     expect(tabla.getByRole("img", { name: "2 de 5" })).toBeTruthy();
   });
 
-  it("muestra la puntualidad del mes por transportista", async () => {
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: panel } } });
-    const tabla = within(await screen.findByRole("table", { name: "Puntualidad" }));
-    expect(tabla.getAllByRole("cell").map((c) => c.textContent)).toEqual(["Transportes Yaque", "20", "90 %"]);
+  it("calidad del mes: puntualidad, entregas fallidas, cancelaciones y ranking", async () => {
+    const pedidosPorEstado = [{ estado: "ENTREGADO", n: 36 }, { estado: "DEVUELTO", n: 3 }, { estado: "EN_DEVOLUCION", n: 1 }, { estado: "CANCELADO", n: 10 }];
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: { ...panel, pedidosPorEstado, rutasPocoOcupadas: 2 } } } });
+    const tarjeta = async (rotulo: RegExp) => (await screen.findByText(rotulo)).parentElement!.textContent;
+    expect(await tarjeta(/^PUNTUALIDAD DE /)).toContain("90 %20 entregas");
+    expect(await tarjeta(/^ENTREGAS FALLIDAS DE /)).toContain("10 %4 de 40 pedidos");
+    expect(await tarjeta(/^CANCELACIONES DE /)).toContain("20 %10 de 50 pedidos");
+    const tabla = within(screen.getByRole("table", { name: "Ranking de transportistas" }));
+    expect(tabla.getAllByRole("cell").map((c) => c.textContent)).toEqual(["1", "Transportes Yaque", "88", "4.3", "90 %", "20", "2", "Fletes Ozama", "50", "—", "50 %", "2"]);
     expect(tabla.getByRole("link", { name: "Transportes Yaque" }).getAttribute("href")).toBe("/plataforma/aprobaciones/3");
+    expect(screen.getByText("2 rutas de mañana salen con poca carga")).toBeTruthy();
+  });
+
+  it("calidad sin entregas ni pedidos en el mes", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: { ...panel, pedidosPorEstado: [], ranking: [], puntualidad: { entregas: 0, puntualidad: null } } } } });
+    expect((await screen.findByText(/^CANCELACIONES DE /)).parentElement!.textContent).toContain("—0 de 0");
+    expect(screen.getByText(/^Sin entregas en /)).toBeTruthy();
   });
 
   it("Panel muestra la evolución mensual de las calificaciones por transportista", async () => {

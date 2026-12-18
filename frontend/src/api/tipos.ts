@@ -186,6 +186,7 @@ export type SucursalPanel = { id: number; nombre: string; direccion: string; usu
 /** Entregas del mes elegido y qué fracción (0–1) llegó a tiempo: hasta 30 min después de la hora avisada; null sin entregas. */
 export type Puntualidad = { entregas: number; puntualidad: number | null };
 export type FilaPuntualidad = Puntualidad & { id: number; nombre: string };
+export type PedidoEnCamino = PedidoDTO & { horaEntregaEstimada: string | null };
 /** Cuántos pedidos esperan algo del cliente y el más antiguo. */
 export type PorAtender = { n: number; pedidoId: number | null };
 // `porSucursal`, los cobros, la tarjeta y las invitaciones solo llegan para ADMIN_CLIENTE; `ocupacionMedia` es una fracción 0–1; `totalPedidos` no cuenta los cancelados.
@@ -194,6 +195,8 @@ export type PanelEmpresaDTO = {
   gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number; puntualidad: Puntualidad;
   enDevolucion: PorAtender; conReclamo: PorAtender; sinCalificar: PorAtender;
   cobrosRechazados?: number; montoRechazado?: number; sinTarjeta?: boolean; usuariosInvitados?: number;
-  porSucursal?: SucursalPanel[]; recientes: PedidoDTO[];
+  porSucursal?: SucursalPanel[];
+  /** En tránsito, el que llega antes primero (hasta 10). */
+  enCamino: PedidoEnCamino[]; recientes: PedidoDTO[];
   serie: { mes: string; pedidos: number; gasto: number; ahorro: number }[]; pedidosPorEstado: { estado: string; n: number }[];
 };

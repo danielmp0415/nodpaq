@@ -7,7 +7,7 @@ import { EstadoPedido } from "../estados.js";
 const TOLERANCIA_MS = 30 * 60_000;
 
 type Quien = { id: number; nombre: string };
-type Entrega = { aTiempo: boolean; conductor: Quien; transportista: Quien };
+export type Entrega = { aTiempo: boolean; conductor: Quien; transportista: Quien };
 /** `puntualidad`: fracción 0–1 de las entregas a tiempo; null sin entregas. */
 export type Puntualidad = { entregas: number; puntualidad: number | null };
 
