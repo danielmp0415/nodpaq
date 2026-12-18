@@ -78,7 +78,7 @@ type AvisoIncidencia = { rutaId: number; tipo: string; detalle: string; ahora: D
 
 export async function avisarAdmins(correo: Omit<Correo, "para">): Promise<void> {
   for (const para of await correosAdminsPlataforma()) {
-    await enviarCorreo({ ...correo, para }).catch((e: unknown) => registrarError("No se pudo avisar la incidencia a un administrador:", mensajeDe(e)));
+    await enviarCorreo({ ...correo, para }).catch((e: unknown) => registrarError("No se pudo enviar un aviso a un administrador:", mensajeDe(e)));
   }
 }
 

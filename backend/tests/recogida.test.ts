@@ -45,6 +45,14 @@ describe("evidencia al recoger", () => {
     expect(correo?.texto).toContain("falta una caja");
   });
 
+  it("la nota llega al cliente aunque los bultos coincidan", async () => {
+    vi.mocked(enviarCorreo).mockClear();
+    await recogerCon({ bultos: "4", nota: "caja mojada" }, false).expect(204);
+    const correo = vi.mocked(enviarCorreo).mock.calls.map(([c]) => c).find((c) => c.asunto.startsWith("Recogimos"));
+    expect(correo?.texto).toContain("Nota del conductor: caja mojada");
+    expect(correo?.texto).not.toContain("Bultos recogidos");
+  });
+
   it("un conteo distinto sin nota → 400 «Explica la diferencia de bultos»", async () => {
     const r = await recogerCon({ bultos: "3" }, false);
     expect(r.status).toBe(400);

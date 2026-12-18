@@ -6,6 +6,7 @@ import { sinNulo } from "../../http/validacion.js";
 import { borrarImagen, guardarImagen, rutaImagen, type Imagen } from "../../lib/archivos.js";
 import { codigoEntrega } from "../../lib/codigoEntrega.js";
 import { avisarCreadores, pad4 } from "../../notificaciones/notificaciones.service.js";
+import { recuperarAtraso } from "../../ruteo/atrasos.service.js";
 import { completarParada } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { EstadoPedido, EstadoRuta } from "../estados.js";
@@ -42,9 +43,10 @@ async function esperados(d: Recogida): Promise<{ bultos: number; versionCodigo: 
 
 async function avisarRecogida(d: Recogida, { bultos, versionCodigo }: { bultos: number; versionCodigo: number }, ahora: Date): Promise<void> {
   const codigo = `PED-${pad4(d.pedidoId)}`;
-  const diferencia = d.bultos !== undefined && d.bultos !== bultos ? ["", `Bultos recogidos: ${d.bultos} de ${bultos}`, `Nota del conductor: ${d.nota}`] : [];
+  const diferencia = d.bultos !== undefined && d.bultos !== bultos ? [`Bultos recogidos: ${d.bultos} de ${bultos}`] : [];
+  const evidencia = [...diferencia, ...(d.nota ? [`Nota del conductor: ${d.nota}`] : [])];
   const texto = [
-    `Tu pedido ${codigo} ya va en camino.`, ...diferencia, "",
+    `Tu pedido ${codigo} ya va en camino.`, ...(evidencia.length > 0 ? ["", ...evidencia] : []), "",
     `Código de entrega: ${codigoEntrega(d.pedidoId, versionCodigo)}`,
     "Entrégale este código a quien reciba la mercancía; el conductor lo pedirá al entregar.",
   ].join("\n");
@@ -65,6 +67,7 @@ export async function confirmarRecogida(u: UsuarioSesion, d: Recogida, ahora = n
   }
   if (!guardado) throw new AppError(409, "El pedido ya fue recogido");
   await avisarRecogida(d, pedido, ahora);
+  if (ruta.estado === EstadoRuta.PROGRAMADA) await recuperarAtraso(ruta.id, ahora); // esta recogida la arrancó
 }
 
 /** Foto de la recogida de un pedido visible para el usuario. */
