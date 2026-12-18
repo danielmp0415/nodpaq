@@ -33,6 +33,18 @@ describe("Campana", () => {
     expect(router.state.location.pathname).toBe("/empresa/pedidos/148");
   });
 
+  it("se cierra con Escape (el foco vuelve a la campana) y con un clic fuera", async () => {
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa/perfil", api });
+    const boton = await screen.findByRole("button", { name: /Notificaciones/ });
+    await userEvent.click(boton);
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("list", { name: "Notificaciones" })).toBeNull();
+    expect(document.activeElement).toBe(boton);
+    await userEvent.click(boton);
+    await userEvent.click(screen.getByRole("main"));
+    expect(screen.queryByRole("list", { name: "Notificaciones" })).toBeNull();
+  });
+
   it("sin avisos lo dice y no marca nada", async () => {
     const { fetchMock } = montarConApi({ rol: "ADMIN_CLIENTE", ruta: "/empresa/perfil", api: { ...api, "GET /notificaciones": { cuerpo: { notificaciones: [], noLeidas: 0 } } } });
     await userEvent.click(await screen.findByRole("button", { name: "Notificaciones" }));
