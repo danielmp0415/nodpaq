@@ -6,6 +6,7 @@ import pedido from "../../assets/landing/pedido.webp";
 import camionFrente from "../../assets/landing/camion-frente.webp";
 import edificio from "../../assets/landing/edificio.webp";
 import tormenta from "../../assets/landing/tormenta.webp";
+import tormenta1400 from "../../assets/landing/tormenta-1400.webp";
 import { Logo } from "../../componentes/Logo";
 import { useParallax } from "../../lib/useParallax";
 import { useSeccionActiva } from "../../lib/useSeccionActiva";
@@ -207,7 +208,7 @@ function Cierre() {
   return (
     <>
       <section ref={banda} className={estilos.cta}>
-        <img ref={foto} className={`${estilos.fondo} ${estilos.fotoCierre}`} src={tormenta} alt="" loading="lazy" />
+        <img ref={foto} className={`${estilos.fondo} ${estilos.fotoCierre}`} src={tormenta} srcSet={`${tormenta1400} 1400w, ${tormenta} 2200w`} sizes="100vw" alt="" loading="lazy" />
         <h2>Tu próxima carga ya tiene con quién viajar.</h2>
         <Pastilla to="/registro" grande>Crear cuenta</Pastilla>
       </section>

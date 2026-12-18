@@ -3,13 +3,14 @@ import { Pause, Play } from "lucide-react";
 import camionFrente from "../../assets/landing/camion-frente.webp";
 import carretera from "../../assets/landing/carretera-vacia.webp";
 import hero from "../../assets/landing/hero.webp";
+import hero1400 from "../../assets/landing/hero-1400.webp";
 import estilos from "./HeroTomas.module.css";
 
-type Toma = { foto: string; rotulo: string; alt: string; movimiento: "acercar" | "avanzar" | "elevar" };
+type Toma = { foto: string; fotos?: string; rotulo: string; alt: string; movimiento: "acercar" | "avanzar" | "elevar" };
 
 // Tres tomas de la ruta; cada una con su propio movimiento de cámara lento.
 export const TOMAS: readonly Toma[] = [
-  { foto: hero, rotulo: "La carga, en camino", alt: "Camión rojo de carga en una carretera bajo un cielo despejado", movimiento: "acercar" },
+  { foto: hero, fotos: `${hero1400} 1400w, ${hero} 2400w`, rotulo: "La carga, en camino", alt: "Camión rojo de carga en una carretera bajo un cielo despejado", movimiento: "acercar" },
   { foto: carretera, rotulo: "Una sola ruta", alt: "", movimiento: "avanzar" },
   { foto: camionFrente, rotulo: "Varios clientes, un viaje", alt: "", movimiento: "elevar" },
 ];
@@ -73,7 +74,7 @@ function Miniaturas({ recorrido: r, avanza }: PropsMiniaturas) {
       {TOMAS.map((t, i) => (
         <button key={t.foto} type="button" className={estilos.miniatura} aria-current={i === r.actual ? "true" : undefined}
           aria-label={`Foto ${i + 1} de ${TOMAS.length}: ${t.rotulo}`} onClick={() => r.ir(i)}>
-          <img src={t.foto} alt="" />
+          <img src={t.foto} srcSet={t.fotos} sizes="160px" alt="" />
           {i === r.actual && avanza && <Avance key={r.actual} alTerminar={r.siguiente} />}
         </button>
       ))}
@@ -93,7 +94,7 @@ export function HeroTomas({ fase = "lista" }: { fase?: Fase }) {
       <div className={`${estilos.tomas} ${r.pausado ? estilos.pausado : ""} ${estilos[fase] ?? ""}`}>
         {TOMAS.map((t, i) => (
           <figure key={t.foto} className={claseToma(i, { actual: r.actual, saliente: r.saliente, cambio })}>
-            <img src={t.foto} alt={t.alt} fetchPriority={i === 0 ? "high" : "low"} />
+            <img src={t.foto} srcSet={t.fotos} sizes="100vw" alt={t.alt} fetchPriority={i === 0 ? "high" : "low"} />
           </figure>
         ))}
       </div>
