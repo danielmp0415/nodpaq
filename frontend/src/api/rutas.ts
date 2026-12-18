@@ -28,6 +28,8 @@ export type RutaDTO = {
   costoTotal?: number;
   /** Neto para el transportista si la ruta se completa así; null si ya está completada (ver la liquidación). No llega al conductor. */
   netoEstimado?: number | null;
+  /** PROGRAMADA que no salió 60 min después de su hora (RF-05.6). Falta en las copias sin conexión viejas. */
+  atrasada?: boolean;
   /** Instante ISO. */
   horaSalida: string;
   capacidadPesoKg: number;

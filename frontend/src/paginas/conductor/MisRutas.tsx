@@ -26,7 +26,7 @@ function Hoy({ r }: { r: RutaDTO }) {
     <div className={estilos.hoy}>
       <div className={estilos.hoyCabecera}>
         <div>
-          <h3>{`Hoy · Ruta ${codigoRuta(r.id)}`}</h3>
+          <h3>{`${r.fechaRecogida === hoy() ? "Hoy" : "Sin completar"} · Ruta ${codigoRuta(r.id)}`}</h3>
           <p>{`${fechaCorta(r.fechaRecogida)} · salida ${hora(r.horaSalida)} · camión ${r.placa} · ${r.paradas.length} paradas · ${km(r.distanciaTotalKm)}`}</p>
         </div>
         <Insignia {...estadoRuta(r)} />
@@ -96,7 +96,7 @@ function Seccion({ titulo, nota, vacio, hay, children }: { titulo: string; nota?
 function separar(rutas: RutaDTO[]) {
   const completada = (r: RutaDTO) => r.estadoOperativo === "COMPLETADA";
   return {
-    hoy: rutas.filter((r) => r.fechaRecogida === hoy() && !completada(r)),
+    hoy: rutas.filter((r) => r.fechaRecogida <= hoy() && !completada(r)), // las de días anteriores sin completar también (RF-05.6)
     proximas: rutas.filter((r) => r.fechaRecogida > hoy()),
     completadas: rutas.filter(completada).reverse(),
   };

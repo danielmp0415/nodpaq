@@ -124,6 +124,7 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-05.1, RF-05.2 | `cierre.test.ts` | — | E2E-10, E2E-32 |
 | RF-05.3, RF-05.4 | `rutas.test.ts`, `horario.test.ts` | `paginas/transportista/Rutas.test.tsx` | E2E-11, E2E-31 |
 | RF-05.5 | `camiones.test.ts`, `rutas.test.ts` | `paginas/transportista/Conductores.test.tsx` | E2E-18 |
+| RF-05.6 | `atrasos.test.ts` | `lib/rutaDelConductor.test.ts`, `componentes/Insignia.test.ts`, `paginas/conductor/MisRutas.test.tsx` | — |
 | RF-06.1 a RF-06.5 | `notificaciones.test.ts`, `correo.test.ts`, `aprobacion.test.ts`, `liquidaciones.test.ts` | — | E2E-03, E2E-10, E2E-11, E2E-13, E2E-14, E2E-24, E2E-28 |
 | RF-07.1 | `rutas.test.ts`, `progreso.test.ts` | `paginas/conductor/RutaDeHoy.test.tsx`, `paginas/conductor/MisRutas.test.tsx` | E2E-11, E2E-35 |
 | RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx` | E2E-11, E2E-12 |

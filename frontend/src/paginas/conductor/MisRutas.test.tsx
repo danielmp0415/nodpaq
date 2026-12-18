@@ -5,6 +5,15 @@ import { montarConApi } from "../../test/montar";
 import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
 
 describe("Mis rutas", () => {
+  it("junto a la ruta de hoy muestra toda ruta anterior sin completar", async () => {
+    const ayer = rutaFalsa(25, { estadoOperativo: "PROGRAMADA", fechaRecogida: dia(-1), atrasada: true });
+    montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/rutas", api: { "GET /rutas": { cuerpo: [ayer, rutaFalsa(26)] } } });
+    const secHoy = await screen.findByRole("region", { name: "Ruta de hoy" });
+    expect(within(secHoy).getByText("Sin completar · Ruta R-0025")).toBeTruthy();
+    expect(within(secHoy).getByText("ATRASADA")).toBeTruthy();
+    expect(within(secHoy).getByText("Hoy · Ruta R-0026")).toBeTruthy();
+  });
+
   it("separa hoy, próximas y todo el historial de completadas, la más reciente primero", async () => {
     const hoy = rutaFalsa(26, { progreso: { hechas: 2, total: 4 }, paradas: [
       paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }),

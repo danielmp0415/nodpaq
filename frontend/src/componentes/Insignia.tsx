@@ -41,9 +41,10 @@ function esManana(fecha: string): boolean {
   return aFechaLocal(fecha).toDateString() === manana.toDateString();
 }
 
-type RutaEstado = { estadoOperativo: string; fechaRecogida: string; incidenciaAbierta?: boolean };
+type RutaEstado = { estadoOperativo: string; fechaRecogida: string; incidenciaAbierta?: boolean; atrasada?: boolean };
 export function estadoRuta(r: RutaEstado): Estado {
   if (r.incidenciaAbierta) return { tono: "peligro", texto: "INCIDENCIA" };
+  if (r.atrasada) return { tono: "peligro", texto: "ATRASADA" };
   if (r.estadoOperativo === "PROGRAMADA" && esManana(r.fechaRecogida)) return { tono: "secundario", texto: "MAÑANA" };
   return RUTAS[r.estadoOperativo] ?? { tono: "neutro", texto: r.estadoOperativo };
 }

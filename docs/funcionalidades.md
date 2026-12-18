@@ -91,6 +91,7 @@ administrador de la plataforma.
 | Reportar una incidencia: tipo, detalle y si hace falta pasar la carga a otro camión | `/conductor/rutas/:rutaId/incidencia` | RF-07.4 |
 | **Sin señal**: ve la última copia de la ruta con su hora, y las confirmaciones quedan en cola y se reintentan solas al volver la señal | todas sus pantallas | — |
 | **Mis rutas**: historial de rutas | `/conductor/rutas` | RF-07.1 |
+| Ruta atrasada (no salió 60 min después de su hora): insignia «ATRASADA», aparece junto a la de hoy y al iniciarla se recalculan las horas | ruta de hoy, mis rutas | RF-05.6 |
 
 ## 6. Administrador de la plataforma (AP)
 
@@ -120,6 +121,7 @@ administrador de la plataforma.
 | **Precio** prorrateado por ton-km cobrables (el mayor entre el peso real y el volumétrico), recalculado y con el tope del envío individual | cada cambio de la ruta | RF-04.1, RF-04.2 |
 | Horas estimadas de cada parada (salida desde las 6:00, fin a las 22:00 como máximo) | cada cambio de la ruta | RF-05.4 |
 | Cierre de rutas llenas o vencidas, con la factura de cada pedido | job cada minuto | RF-05.1, RF-04.3 |
+| Aviso de rutas que no salieron a tiempo (una vez, por correo al transportista, al conductor, a la plataforma y a los clientes) | job cada minuto | RF-05.6 |
 | Cobro de las facturas a la tarjeta (pasarela simulada) al completar la ruta | al completar la ruta | RF-04.4 |
 | Liquidación para el transportista (bruto, comisión y neto) | al completar la ruta | RF-04.7 |
 | Pago automático de las liquidaciones pendientes | lunes a las 8:00 | RF-08.6 |
@@ -171,3 +173,4 @@ administrador de la plataforma.
 | 2026-12-15 | Suspensión y reactivación de transportistas aprobados | #182 |
 | 2026-12-18 | Ganancia estimada de la ruta para el transportista, en su detalle y en Ganancias | — |
 | 2026-12-18 | Entrega fallida: el conductor registra por qué no pudo entregar y devuelve la carga al origen al final de la ruta; el cliente ve el motivo y la foto | — |
+| 2026-12-18 | Rutas atrasadas: aviso único a los cuatro actores, insignia ATRASADA y horas recalculadas al iniciar | — |

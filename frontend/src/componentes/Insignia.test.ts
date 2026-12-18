@@ -35,3 +35,10 @@ describe("estados", () => {
     expect(estadoParada({ hecha: true, porEnviar: true }, false)).toEqual({ tono: "primario", texto: "POR ENVIAR" });
   });
 });
+
+describe("estado de una ruta atrasada", () => {
+  it("estadoRuta atrasada → ATRASADA en peligro; la incidencia gana", () => {
+    expect(estadoRuta({ estadoOperativo: "PROGRAMADA", fechaRecogida: "2026-11-19", atrasada: true })).toEqual({ tono: "peligro", texto: "ATRASADA" });
+    expect(estadoRuta({ estadoOperativo: "PROGRAMADA", fechaRecogida: "2026-11-19", atrasada: true, incidenciaAbierta: true }).texto).toBe("INCIDENCIA");
+  });
+});
