@@ -12,7 +12,7 @@ import { useDatos } from "../../lib/useDatos";
 import { useMes } from "../../lib/useMes";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
-import panel from "../empresa/PanelEmpresa.module.css";
+import panel from "./Rutas.module.css";
 import propios from "../plataforma/Plataforma.module.css";
 import { Cargando } from "../../componentes/Cargando";
 import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
