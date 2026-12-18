@@ -75,11 +75,10 @@ export async function listarIndisponibilidades(transportistaId: number, hoy = ne
   return filas.map(aDTO);
 }
 
-/** Cuántos camiones y conductores del transportista no reciben rutas hoy (uno con dos registros cuenta una vez). */
-export async function noDisponiblesHoy(transportistaId: number, hoy: Date): Promise<{ camiones: number; conductores: number }> {
+/** Camiones (placas) y conductores del transportista que no reciben rutas hoy. */
+export async function noDisponiblesHoy(transportistaId: number, hoy: Date): Promise<{ camiones: Set<string>; conductores: Set<number> }> {
   const filas = await prisma.indisponibilidad.findMany({ where: { AND: [delTransportista(transportistaId), fueraDeServicio(hoy)] }, select: { placa: true, conductorId: true } });
-  const distintos = (valores: unknown[]) => new Set(valores.filter((v) => v !== null)).size;
-  return { camiones: distintos(filas.map((f) => f.placa)), conductores: distintos(filas.map((f) => f.conductorId)) };
+  return { camiones: new Set(filas.flatMap((f) => f.placa ?? [])), conductores: new Set(filas.flatMap((f) => f.conductorId ?? [])) };
 }
 
 export async function borrarIndisponibilidad(transportistaId: number, id: number): Promise<void> {

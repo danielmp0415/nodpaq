@@ -9,7 +9,7 @@ import {
 import { AppError } from "../http/errores.js";
 import { repartir } from "../pagos/comision.js";
 import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
-import { claveMes, rangoDeMes } from "../lib/meses.js";
+import { claveMes, rangoDeMeses } from "../lib/meses.js";
 import { tipoParada, type TipoParada } from "./insercion.js";
 import { estadoOperativo, type Progreso } from "./progreso.js";
 import { olvidarPosicion } from "./seguimiento.js";
@@ -210,7 +210,6 @@ export const ocupacionMedia = async (where: Prisma.RutaWhereInput): Promise<numb
 
 /** Ocupación promedio de cada mes de `meses`, por fecha de salida; 0 en los meses sin rutas. */
 export async function ocupacionPorMes(where: Prisma.RutaWhereInput, meses: string[]): Promise<number[]> {
-  const fechaSalida = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[meses.length - 1]).lt };
-  const rutas = await ocupaciones({ AND: [where, { fechaSalida }] });
+  const rutas = await ocupaciones({ AND: [where, { fechaSalida: rangoDeMeses(meses) }] });
   return meses.map((m) => media(rutas.filter((r) => claveMes(r.fechaSalida) === m)));
 }

@@ -12,3 +12,5 @@ export const pestanaPedidos = (p: DatosPedidos, mes: string): Pestana => ({
   id: "pedidos", texto: "Pedidos", series: [{ clave: "pedidos", nombre: "Pedidos", color: AMARILLO }], formato: String,
   lateral: <><GraficoPedidos porEstado={p.pedidosPorEstado} activos={p.pedidosActivos} mes={mes} /><Variacion serie={p.serie} clave="pedidos" mes={mes} prefijo="Pedidos: " /></>,
 });
+
+export const pestanaRutas: Pestana = { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String };

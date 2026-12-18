@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../db.js";
 import { fechaLocal } from "../../lib/fechas.js";
-import { claveMes, porMes, rangoDeMes, ultimos12 } from "../../lib/meses.js";
+import { claveMes, porMes, rangoDeMes, rangoDeMeses, ultimos12 } from "../../lib/meses.js";
 import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupacionMedia, ocupacionPorMes, yaSalieron, type RutaDTO } from "../../ruteo/rutas.consultas.js";
 import { rutasVisibles } from "../alcance.js";
@@ -11,11 +11,12 @@ import { EstadoLiquidacion, EstadoRuta, EstadoUsuario, rutaVigente } from "../es
 import { entregasDelMes, puntualidadPor, resumirPuntualidad } from "./puntualidad.js";
 import { reclamosPorResponder } from "../reclamos/reclamos.service.js";
 
-/** Rutas sin completar (en orden de salida) y camiones; disponible es el que no tiene ruta de hoy en adelante. */
+/** Rutas sin completar (en orden de salida) y camiones; disponible es el que no tiene ruta de hoy en adelante ni está fuera de servicio hoy. */
 async function operacion(u: UsuarioSesion, transportistaId: number, ahora: Date) {
-  const [rutas, camiones] = await Promise.all([
+  const [rutas, camiones, fuera] = await Promise.all([
     listarRutas({ AND: [rutasVisibles(u), { estado: { not: EstadoRuta.COMPLETADA } }] }),
     prisma.camion.findMany({ where: { transportistaId }, select: { placa: true } }),
+    noDisponiblesHoy(transportistaId, ahora),
   ]);
   const futuras = rutas.filter((r) => r.fechaRecogida >= fechaLocal(ahora));
   const ocupados = new Set(futuras.map((r) => r.placa));
@@ -23,7 +24,8 @@ async function operacion(u: UsuarioSesion, transportistaId: number, ahora: Date)
   return {
     rutas: rutas.length, programadas: contar("PROGRAMADA"), enCurso: contar("EN_CURSO"), rutasAtrasadas: rutas.filter((r) => r.atrasada).length,
     proximaSalida: futuras.find((r) => r.estadoOperativo !== "EN_CURSO") ?? null,
-    camiones: camiones.length, disponibles: camiones.filter((c) => !ocupados.has(c.placa)).length,
+    camiones: camiones.length, disponibles: camiones.filter((c) => !ocupados.has(c.placa) && !fuera.camiones.has(c.placa)).length,
+    camionesFuera: fuera.camiones.size, conductoresFuera: fuera.conductores.size,
     netoEstimado: round2(rutas.reduce((s, r) => s + (r.netoEstimado ?? 0), 0)), rutasActivas: rutas,
   };
 }
@@ -41,17 +43,13 @@ async function dinero(transportistaId: number, mes: string) {
   return { netoMes: delMes.monto, porCobrar: porCobrar.monto, transferenciasFallidas: fallidas.n, montoFallido: fallidas.monto };
 }
 
-async function pendientes(u: UsuarioSesion, transportistaId: number, ahora: Date) {
-  const [reclamos, conductoresInvitados, fuera, transportista] = await Promise.all([
+async function pendientes(u: UsuarioSesion, transportistaId: number) {
+  const [reclamos, conductoresInvitados, transportista] = await Promise.all([
     reclamosPorResponder(u),
     prisma.usuarioTransportista.count({ where: { transportistaId, conductorId: { not: null }, estado: EstadoUsuario.INVITADO } }),
-    noDisponiblesHoy(transportistaId, ahora),
     prisma.transportista.findUnique({ where: { id: transportistaId }, select: { cuentaBancaria: true } }),
   ]);
-  return {
-    reclamosPorResponder: reclamos, conductoresInvitados, camionesFuera: fuera.camiones, conductoresFuera: fuera.conductores,
-    sinCuentaBancaria: !transportista?.cuentaBancaria,
-  };
+  return { reclamosPorResponder: reclamos, conductoresInvitados, sinCuentaBancaria: !transportista?.cuentaBancaria };
 }
 
 async function calidad(u: UsuarioSesion, transportistaId: number, mes: string) {
@@ -70,7 +68,7 @@ async function calidad(u: UsuarioSesion, transportistaId: number, mes: string) {
 /** Rutas, ganancia neta y ocupación de los últimos 12 meses, por fecha de salida. */
 async function serie(u: UsuarioSesion, transportistaId: number, ahora: Date) {
   const meses = ultimos12(ahora);
-  const fechaSalida = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[11]).lt };
+  const fechaSalida = rangoDeMeses(meses);
   const [rutas, liquidaciones, ocupacion] = await Promise.all([
     prisma.ruta.findMany({ where: { AND: [rutasVisibles(u), rutaVigente, { fechaSalida }] }, select: { fechaSalida: true } }),
     prisma.liquidacion.findMany({ where: { transportistaId, ruta: { fechaSalida } }, select: { montoNeto: true, ruta: { select: { fechaSalida: true } } } }),
@@ -85,7 +83,7 @@ export async function panelTransportista(u: UsuarioSesion, mes?: string, ahora =
   const id = u.transportistaId ?? -1;
   const elegido = mes ?? claveMes(ahora);
   const [o, d, p, c, s] = await Promise.all([
-    operacion(u, id, ahora), dinero(id, elegido), pendientes(u, id, ahora), calidad(u, id, elegido), serie(u, id, ahora),
+    operacion(u, id, ahora), dinero(id, elegido), pendientes(u, id), calidad(u, id, elegido), serie(u, id, ahora),
   ]);
   return { ...o, ...d, ...p, ...c, serie: s };
 }

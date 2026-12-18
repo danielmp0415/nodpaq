@@ -7,7 +7,7 @@ import { EstadoPedido } from "../estados.js";
 const TOLERANCIA_MS = 30 * 60_000;
 
 type Quien = { id: number; nombre: string };
-export type Entrega = { aTiempo: boolean; conductor: Quien; transportista: Quien };
+export type Entrega = { aTiempo: boolean; conductor: Quien; transportista: Quien & { calificacion: number | null } };
 /** `puntualidad`: fracción 0–1 de las entregas a tiempo; null sin entregas. */
 export type Puntualidad = { entregas: number; puntualidad: number | null };
 
@@ -17,22 +17,27 @@ export async function entregasDelMes(where: Prisma.PedidoWhereInput, mes: string
   const quien = { id: true, nombre: true } as const;
   const filas = await prisma.paradaRuta.findMany({
     where: { tipo: "ENTREGA", horaEstimada: { not: null }, horaReal: rangoDeMes(mes), pedido: { AND: [where, { estado: EstadoPedido.ENTREGADO, rutaId: { not: null } }] } },
-    select: { horaEstimada: true, horaReal: true, pedido: { select: { ruta: { select: { conductor: { select: { ...quien, transportista: { select: quien } } } } } } } },
+    select: { horaEstimada: true, horaReal: true, pedido: { select: { ruta: { select: { conductor: { select: { ...quien, transportista: { select: { ...quien, calificacion: true } } } } } } } } },
   });
   return filas.map(({ horaEstimada, horaReal, pedido }) => {
     const { transportista, ...conductor } = pedido.ruta!.conductor;
-    return { aTiempo: horaReal!.getTime() - horaEstimada!.getTime() <= TOLERANCIA_MS, conductor, transportista };
+    return { aTiempo: horaReal!.getTime() - horaEstimada!.getTime() <= TOLERANCIA_MS, conductor, transportista: { ...transportista, calificacion: transportista.calificacion?.toNumber() ?? null } };
   });
 }
 
-export const resumirPuntualidad = (entregas: Entrega[]): Puntualidad => ({
-  entregas: entregas.length,
-  puntualidad: entregas.length === 0 ? null : Math.round((entregas.filter((e) => e.aTiempo).length / entregas.length) * 10_000) / 10_000,
-});
+const fraccionATiempo = (entregas: Entrega[]) => Math.round((entregas.filter((e) => e.aTiempo).length / entregas.length) * 10_000) / 10_000;
+
+export const resumirPuntualidad = (entregas: Entrega[]): Puntualidad =>
+  ({ entregas: entregas.length, puntualidad: entregas.length === 0 ? null : fraccionATiempo(entregas) });
 
 /** Una fila por conductor o por transportista con entregas, en orden alfabético. */
-export function puntualidadPor(entregas: Entrega[], clave: "conductor" | "transportista"): (Quien & Puntualidad)[] {
+export function puntualidadPor<C extends "conductor" | "transportista">(entregas: Entrega[], clave: C) {
   const grupos = new Map<number, Entrega[]>();
-  for (const e of entregas) grupos.set(e[clave].id, [...(grupos.get(e[clave].id) ?? []), e]);
-  return [...grupos.values()].map((g) => ({ ...g[0][clave], ...resumirPuntualidad(g) })).sort((a, b) => a.nombre.localeCompare(b.nombre));
+  for (const e of entregas) {
+    const grupo = grupos.get(e[clave].id);
+    if (grupo) grupo.push(e);
+    else grupos.set(e[clave].id, [e]);
+  }
+  const quien = (e: Entrega): Entrega[C] => e[clave];
+  return [...grupos.values()].map((g) => ({ ...quien(g[0]), entregas: g.length, puntualidad: fraccionATiempo(g) })).sort((x, y) => x.nombre.localeCompare(y.nombre));
 }

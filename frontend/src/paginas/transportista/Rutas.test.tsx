@@ -198,7 +198,7 @@ describe("Panel del transportista", () => {
   it("muestra los conteos, la próxima salida y sus rutas, sin descargar todas las rutas ni camiones", async () => {
     const { fetchMock } = montarPanel();
     expect(await screen.findByText("PRÓXIMA SALIDA")).toBeTruthy();
-    expect(screen.getByText("1 disponible · 1 con ruta")).toBeTruthy();
+    expect(screen.getByText("1 disponible · 1 con ruta o fuera de servicio")).toBeTruthy();
     expect(screen.getByText("1 programada · 0 en tránsito")).toBeTruthy();
     expect(within(screen.getByRole("table", { name: "Rutas asignadas" })).getAllByRole("row")).toHaveLength(3); // cabecera + 2
     expect(screen.getByRole("link", { name: "Ver rutas" }).getAttribute("href")).toBe("/transportista/rutas");

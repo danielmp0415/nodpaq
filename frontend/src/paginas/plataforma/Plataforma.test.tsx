@@ -24,7 +24,7 @@ const transportista = (extra: Partial<TransportistaDTO> = {}): TransportistaDTO 
 });
 
 const panel: PanelPlataformaDTO = {
-  pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionMes: 0.76, ahorroMes: 8400,
+  pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, atrasadasHoy: 0, ocupacionMes: 0.76, ahorroMes: 8400,
   puntualidad: { entregas: 20, puntualidad: 0.9 }, rutasPocoOcupadas: 0,
   ranking: [{ id: 3, nombre: "Transportes Yaque", entregas: 20, puntualidad: 0.9, calificacion: 4.3, puntaje: 0.88 }, { id: 4, nombre: "Fletes Ozama", entregas: 2, puntualidad: 0.5, calificacion: null, puntaje: 0.5 }],
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), reclamosAbiertos: 1, incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
@@ -86,7 +86,7 @@ describe("Panel de plataforma", () => {
 
   it("las rutas de hoy con incidencia o atraso van arriba y las atrasadas se cuentan", async () => {
     const rutasDeHoy = [rutaFalsa(1), rutaFalsa(2, { atrasada: true }), rutaFalsa(3), rutaFalsa(26)];
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: { ...panel, rutasDeHoy } } } });
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: { ...panel, rutasDeHoy, atrasadasHoy: 1 } } } });
     const filas = within(await screen.findByRole("table", { name: "Rutas de hoy" })).getAllByRole("row").slice(1);
     expect(filas.map((f) => f.querySelector("td")?.textContent)).toEqual(["R-0002", "R-0026", "R-0001", "R-0003"]);
     expect(screen.getByText("9 en curso · 3 programadas · 1 atrasada")).toBeTruthy();

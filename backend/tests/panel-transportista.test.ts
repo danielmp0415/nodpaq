@@ -94,6 +94,11 @@ describe("GET /panel/transportista", () => {
     await prisma.transportista.update({ where: { id: t.transportistaId }, data: { cuentaBancaria: "123456789" } });
 
     const avisos = { reclamosPorResponder: 1, rutasAtrasadas: 1, conductoresInvitados: 1, camionesFuera: 1, conductoresFuera: 1, transferenciasFallidas: 1, montoFallido: 90 };
+    const { camiones, disponibles } = await panel(t.token);
+    await prisma.indisponibilidad.deleteMany({ where: { placa } });
+    expect(camiones).toBe(3);
+    expect((await panel(t.token)).disponibles).toBe(disponibles + 1); // el de fuera de servicio no contaba como disponible
+    await prisma.indisponibilidad.create({ data: { placa, desde: hoy, hasta: null } });
     expect(await panel(t.token)).toMatchObject({ ...avisos, sinCuentaBancaria: false, calificacion: 4, calificaciones: 1 });
     expect(await panel((await crearTransportista(app)).token)).toMatchObject({ ...Object.fromEntries(Object.keys(avisos).map((k) => [k, 0])), calificacion: null });
   });

@@ -5,7 +5,7 @@ import { listarRutas, type RutaDTO } from "../../api/rutas";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { TablaLiquidaciones } from "../../componentes/TablaLiquidaciones";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
-import { AMARILLO } from "../../componentes/pestanasGrafico";
+import { AMARILLO, pestanaRutas } from "../../componentes/pestanasGrafico";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
 import { diaLocal, moneda, nombreMes, ultimosMeses } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
@@ -29,7 +29,7 @@ export function serieGanancias(lista: LiquidacionDTO[]) {
 }
 
 const pestanas: Pestana[] = [
-  { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
+  pestanaRutas,
   { id: "ingresos", texto: "Ingresos", series: [{ clave: "ingresos", nombre: "Ingresos", color: AMARILLO }], formato: moneda },
 ];
 

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { obtenerPanelTransportista, type PanelTransportistaDTO } from "../../api/panel";
 import type { RutaDTO } from "../../api/rutas";
@@ -6,7 +5,8 @@ import { Cargando } from "../../componentes/Cargando";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
-import { AMARILLO } from "../../componentes/pestanasGrafico";
+import { AMARILLO, pestanaRutas } from "../../componentes/pestanasGrafico";
+import { Metrica } from "../../componentes/Metrica";
 import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
@@ -19,10 +19,6 @@ import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
 import { TablaPuntualidad } from "./TablaPuntualidad";
 import { TablaRutas } from "./RutasAsignadas";
-
-const Metrica = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
-  <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
-);
 
 function ProximaSalida({ r }: { r: RutaDTO | null }) {
   if (!r) return <Metrica rotulo="PRÓXIMA SALIDA"><p className={estilos.nota}>Sin salidas programadas</p></Metrica>;
@@ -55,7 +51,7 @@ const Operacion = ({ p }: { p: PanelTransportistaDTO }) => (
     <ProximaSalida r={p.proximaSalida} />
     <Metrica rotulo="CAMIONES">
       <p className={estilos.grande}><Cifra texto={String(p.camiones)} /></p>
-      <p className={estilos.nota}>{`${plural(p.disponibles, "disponible", "disponibles")} · ${p.camiones - p.disponibles} con ruta`}</p>
+      <p className={estilos.nota}>{`${plural(p.disponibles, "disponible", "disponibles")} · ${p.camiones - p.disponibles} con ruta o fuera de servicio`}</p>
       <Link to="/transportista/flota" className={comun.enlace}>Ver flota</Link>
     </Metrica>
   </div>
@@ -88,7 +84,7 @@ function DineroYCalidad({ p, mes }: { p: PanelTransportistaDTO; mes: string }) {
 }
 
 const pestanas: Pestana[] = [
-  { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
+  pestanaRutas,
   { id: "ganancia", texto: "Ganancia neta", series: [{ clave: "neto", nombre: "Ganancia neta", color: AMARILLO }], formato: moneda },
   { id: "ocupacion", texto: "Ocupación", series: [{ clave: "ocupacion", nombre: "Ocupación", color: AMARILLO }], formato: porcentaje, formatoEje: porcentaje },
 ];

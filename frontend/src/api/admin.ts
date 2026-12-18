@@ -6,7 +6,7 @@ import type { Camion, FilaPuntualidad, Puntualidad, Sucursal } from "./tipos";
 // Copiado de backend/src/core/panel/panel.service.ts (panelPlataforma).
 export type PanelPlataformaDTO = {
   pedidosActivos: number; enRuta: number;
-  rutasHoy: number; enCursoHoy: number; programadasHoy: number;
+  rutasHoy: number; enCursoHoy: number; programadasHoy: number; atrasadasHoy: number;
   /** Fracción 0–1 de las rutas que ya salieron, con salida en el mes elegido. */
   ocupacionMes: number;
   puntualidad: Puntualidad;

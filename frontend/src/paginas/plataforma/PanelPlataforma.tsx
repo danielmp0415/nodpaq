@@ -5,7 +5,8 @@ import cabecera from "../../componentes/Encabezado.module.css";
 import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
-import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
+import { AMARILLO, NEUTRO, pestanaPedidos, pestanaRutas } from "../../componentes/pestanasGrafico";
+import { Metrica } from "../../componentes/Metrica";
 import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
@@ -25,16 +26,11 @@ import propios from "./Plataforma.module.css";
 import { Cargando } from "../../componentes/Cargando";
 import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
 
-const Metrica = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
-  <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
-);
-
 function MetricasDeHoy({ p }: { p: PanelPlataformaDTO }) {
-  const atrasadas = p.rutasDeHoy.filter((r) => r.atrasada).length;
   return (
     <div className={estilos.metricas}>
       <Metrica rotulo="PEDIDOS ACTIVOS"><p className={estilos.grande}><Cifra texto={String(p.pedidosActivos)} /></p><p className={estilos.nota}>{`${p.enRuta} en ruta`}</p></Metrica>
-      <Metrica rotulo="RUTAS DE HOY"><p className={estilos.grande}><Cifra texto={String(p.rutasHoy)} /></p><p className={estilos.nota}>{`${p.enCursoHoy} en curso · ${p.programadasHoy} programadas · ${plural(atrasadas, "atrasada", "atrasadas")}`}</p></Metrica>
+      <Metrica rotulo="RUTAS DE HOY"><p className={estilos.grande}><Cifra texto={String(p.rutasHoy)} /></p><p className={estilos.nota}>{`${p.enCursoHoy} en curso · ${p.programadasHoy} programadas · ${plural(p.atrasadasHoy, "atrasada", "atrasadas")}`}</p></Metrica>
     </div>
   );
 }
@@ -66,9 +62,8 @@ function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
 function pendientes(p: PanelPlataformaDTO): Aviso[] {
   const { pendienteMasAntiguo: antiguo, ultimaIncidencia: u, ultimoErrorNavegador: e } = p;
   const ruta = u?.rutaId == null ? "Sin ruta" : <Link to={`/plataforma/rutas/${u.rutaId}`} className={comun.enlace}>{codigoRuta(u.rutaId)}</Link>;
-  const atrasadas = p.rutasDeHoy.filter((r) => r.atrasada).length;
   return [
-    { n: atrasadas, titulo: plural(atrasadas, "ruta de hoy atrasada", "rutas de hoy atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/plataforma/rutas", accion: "Ver rutas" },
+    { n: p.atrasadasHoy, titulo: plural(p.atrasadasHoy, "ruta de hoy atrasada", "rutas de hoy atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/plataforma/rutas", accion: "Ver rutas" },
     { n: p.rutasPocoOcupadas, titulo: `${plural(p.rutasPocoOcupadas, "ruta de mañana sale", "rutas de mañana salen")} con poca carga`, detalle: "Menos del 40 % del camión: todavía se puede llenar.", a: "/plataforma/rutas", accion: "Ver rutas de mañana" },
     { n: p.transportistasPendientes, titulo: `${plural(p.transportistasPendientes, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" },
     { n: p.incidenciasAbiertas, titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? <>{ruta}{`: ${u.tipo.nombre}.`}</> : "", a: "/plataforma/incidencias", accion: "Ver incidencias" },
@@ -83,7 +78,7 @@ function pendientes(p: PanelPlataformaDTO): Aviso[] {
 function Grafico({ p, mes, elegir }: { p: PanelPlataformaDTO; mes: string; elegir: (m: string) => void }) {
   const pestanas: Pestana[] = [
     pestanaPedidos(p, mes),
-    { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
+    pestanaRutas,
     { id: "ingresos", texto: "Ingresos", series: [{ clave: "comision", nombre: "Comisión", color: AMARILLO }, { clave: "cobrado", nombre: "Cobrado", color: NEUTRO }], formato: moneda },
     { id: "eficiencia", texto: "Eficiencia", medidas: [
       { texto: "Ocupación", series: [{ clave: "ocupacion", nombre: "Ocupación", color: AMARILLO }], formato: porcentaje, formatoEje: porcentaje },

@@ -15,6 +15,9 @@ export function rangoDeMes(mes: string): { gte: Date; lt: Date } {
   return { gte: new Date(y, m - 1, 1), lt: new Date(y, m, 1) };
 }
 
+/** Del inicio del primer mes al final del último (`meses` en orden). */
+export const rangoDeMeses = (meses: string[]) => ({ gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[meses.length - 1]).lt });
+
 /** 12 claves, la más vieja primero; la última es el mes de `ahora`. */
 export const ultimos12 = (ahora: Date): string[] =>
   Array.from({ length: 12 }, (_, i) => claveMes(new Date(ahora.getFullYear(), ahora.getMonth() - 11 + i, 1)));

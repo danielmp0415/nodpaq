@@ -20,7 +20,7 @@ export const TablaPuntualidad = ({ total, filas, mes }: Props) => (
       <table className={comun.tabla} aria-label="Puntualidad" tabIndex={0}>
         <thead><tr><th>Conductor</th><th>Entregas</th><th>A tiempo</th></tr></thead>
         <tbody>
-          {filas.map((f) => <tr key={f.id}><td>{f.nombre}</td><td className={comun.mono}>{f.entregas}</td><td className={comun.mono}>{f.puntualidad === null ? "—" : porcentaje(f.puntualidad)}</td></tr>)}
+          {filas.map((f) => <tr key={f.id}><td>{f.nombre}</td><td className={comun.mono}>{f.entregas}</td><td className={comun.mono}>{porcentaje(f.puntualidad)}</td></tr>)}
         </tbody>
       </table>
     )}

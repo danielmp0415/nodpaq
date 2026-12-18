@@ -9,7 +9,7 @@ export type PanelTransportistaDTO = {
   /** Sin completar. */
   rutas: number; programadas: number; enCurso: number; rutasAtrasadas: number;
   proximaSalida: RutaDTO | null; rutasActivas: RutaDTO[];
-  /** Disponible: sin ruta de hoy en adelante. */
+  /** Disponible: sin ruta de hoy en adelante y en servicio hoy. */
   camiones: number; disponibles: number;
   /** Neto de las rutas que salieron en el mes elegido. */
   netoMes: number;

@@ -1,7 +1,7 @@
 import { prisma } from "../../db.js";
 import type { Prisma } from "@prisma/client";
 import { diaLocal, fechaLocal, parsearFecha } from "../../lib/fechas.js";
-import { claveMes, porMes, rangoDeMes, ultimos12 } from "../../lib/meses.js";
+import { claveMes, porMes, rangoDeMes, rangoDeMeses, ultimos12 } from "../../lib/meses.js";
 import { erroresRecientes } from "../../http/erroresNavegador.js";
 import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
 import { round2 } from "../../ruteo/pricing.js";
@@ -61,9 +61,10 @@ async function destacados(where: Prisma.PedidoWhereInput, ahora: Date): Promise<
 
 /** Solo AC: sus avisos y una fila por sucursal (también las que no tienen pedidos). */
 async function datosDeEmpresa(empresaId: number, a: Agregados) {
-  const [usuarios, sucursales] = await Promise.all([
+  const [usuarios, sucursales, pendientes] = await Promise.all([
     prisma.usuarioCliente.findMany({ where: { empresaId }, select: { id: true, sucursalId: true } }),
     prisma.sucursal.findMany({ where: { empresaId }, include: { _count: { select: { usuarios: true } } }, orderBy: { id: "asc" } }),
+    pendientesDeEmpresa(empresaId),
   ]);
   const sucursalDe = new Map(usuarios.map((x) => [x.id, x.sucursalId]));
   const porSucursal = sucursales.map((s) => {
@@ -75,7 +76,7 @@ async function datosDeEmpresa(empresaId: number, a: Agregados) {
       ahorroTotal: round2(suma(estados, "individual") - suma(estados, "cotizado")),
     };
   });
-  return { porSucursal, ...(await pendientesDeEmpresa(empresaId)) };
+  return { porSucursal, ...pendientes };
 }
 
 /** Cuántos pedidos cumplen la condición y el más antiguo, para enlazarlo. */
@@ -117,13 +118,10 @@ async function enCamino(where: Prisma.PedidoWhereInput) {
   });
 }
 
-const rutasDe = async (where: Prisma.PedidoWhereInput) =>
-  (await prisma.pedido.findMany({ where: { AND: [where, { rutaId: { not: null } }] }, distinct: ["rutaId"], select: { rutaId: true } })).map((p) => p.rutaId!);
-
 /** Pedidos, gasto y ahorro de los últimos 12 meses (sin cancelados en gasto/ahorro). shortcut: agrupa en JS; con decenas de miles de pedidos, agrupar en SQL. */
 async function seriePedidos(where: Prisma.PedidoWhereInput, ahora: Date) {
   const meses = ultimos12(ahora);
-  const creadoEn = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[11]).lt };
+  const creadoEn = rangoDeMeses(meses);
   const filas = await prisma.pedido.findMany({ where: { AND: [where, { creadoEn }] }, select: { creadoEn: true, estado: true, precioCotizado: true, precioIndividual: true } });
   const sinCancelados = filas.filter((f) => f.estado !== EstadoPedido.CANCELADO);
   const pedidos = porMes(filas, { fecha: (f) => f.creadoEn, valor: () => 1 }, meses);
@@ -134,10 +132,11 @@ async function seriePedidos(where: Prisma.PedidoWhereInput, ahora: Date) {
 
 export async function panelEmpresa(u: UsuarioSesion, mes?: string, ahora = new Date()) {
   const where = filtroPedidos(u);
-  const a = await agregados(where, rangoDeMes(mes ?? claveMes(ahora)));
+  const elegido = mes ?? claveMes(ahora);
+  const a = await agregados(where, rangoDeMes(elegido));
   const [{ proximaRecogida, recientes }, ocupacion, empresa, serie, porEstado, pendientes, entregas, camino] = await Promise.all([
-    destacados(where, ahora), rutasDe(where).then((ids) => ocupacionMedia({ id: { in: ids } })), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, a) : {},
-    seriePedidos(where, ahora), pedidosPorEstado(mes ?? claveMes(ahora), where), pendientesDeCliente(where), entregasDelMes(where, mes ?? claveMes(ahora)), enCamino(where),
+    destacados(where, ahora), ocupacionMedia({ pedidos: { some: where } }), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, a) : {},
+    seriePedidos(where, ahora), pedidosPorEstado(elegido, where), pendientesDeCliente(where), entregasDelMes(where, elegido), enCamino(where),
   ]);
   const t = delMes(a);
   const individualTotal = suma(a.estados, "individual");
@@ -201,10 +200,10 @@ async function finanzasDePlataforma(mes: string) {
 /** Una consulta por fuente con los 12 meses; shortcut: agrupa en JS las filas de 12 meses; con decenas de miles, agrupar en SQL (date_trunc). */
 async function seriePlataforma(ahora: Date) {
   const meses = ultimos12(ahora);
-  const rango = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[11]).lt };
+  const rango = rangoDeMeses(meses);
   const [pedidos, rutas, liquidaciones, pagos, ocupacion] = await Promise.all([
     seriePedidos({}, ahora),
-    prisma.ruta.findMany({ where: { fechaSalida: rango }, select: { fechaSalida: true } }),
+    prisma.ruta.findMany({ where: { AND: [rutaVigente, { fechaSalida: rango }] }, select: { fechaSalida: true } }),
     prisma.liquidacion.findMany({ where: { ruta: { fechaSalida: rango } }, select: { comision: true, ruta: { select: { fechaSalida: true } } } }),
     prisma.pago.findMany({ where: { estado: "APROBADO", fecha: rango }, select: { fecha: true, monto: true } }),
     ocupacionPorMes(yaSalieron, meses),
@@ -226,21 +225,14 @@ async function pedidosPorEstado(mes: string, donde: Prisma.PedidoWhereInput = {}
 const POCA_OCUPACION = 0.4;
 /** Rutas de mañana que saldrían con menos del 40 % del camión: aún se está a tiempo de llenarlas. */
 async function pocoOcupadasManana(ahora: Date): Promise<number> {
-  const manana = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1);
-  const rutas = await ocupaciones({ AND: [rutaVigente, { fechaSalida: diaLocal(manana) }] });
+  const rutas = await ocupaciones({ AND: [rutaVigente, { fechaSalida: diaLocal(diaLocal(ahora).lt) }] });
   return rutas.filter((r) => r.fraccion < POCA_OCUPACION).length;
 }
 
 /** Transportistas con entregas en el mes, del mejor al peor. Puntaje (0–1): promedio de su calificación (sobre 5) y su puntualidad; sin calificación, solo la puntualidad. */
-async function rankingTransportistas(entregas: Entrega[]) {
-  const filas = puntualidadPor(entregas, "transportista");
-  const notas = new Map((await prisma.transportista.findMany({ where: { id: { in: filas.map((f) => f.id) } }, select: { id: true, calificacion: true } })).map((t) => [t.id, t.calificacion?.toNumber() ?? null]));
-  return filas.map((f) => {
-    const calificacion = notas.get(f.id) ?? null;
-    const puntual = f.puntualidad ?? 0;
-    return { ...f, calificacion, puntaje: round2(calificacion === null ? puntual : (calificacion / 5 + puntual) / 2) };
-  }).sort((a, b) => b.puntaje - a.puntaje);
-}
+const rankingTransportistas = (entregas: Entrega[]) => puntualidadPor(entregas, "transportista")
+  .map((t) => ({ ...t, puntaje: round2(t.calificacion === null ? t.puntualidad : (t.calificacion / 5 + t.puntualidad) / 2) }))
+  .sort((a, b) => b.puntaje - a.puntaje);
 
 export async function panelPlataforma(mes?: string, ahora = new Date()) {
   const elegido = mes ?? claveMes(ahora);
@@ -251,9 +243,9 @@ export async function panelPlataforma(mes?: string, ahora = new Date()) {
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
     ...pedidos,
-    rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionMes,
+    rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), atrasadasHoy: rutasDeHoy.filter((r) => r.atrasada).length, ocupacionMes,
     ...pendientes, ...incidencias, ...finanzas, ...errores, rutasDeHoy,
     serie, pedidosPorEstado: porEstado, reclamosAbiertos: reclamos,
-    puntualidad: resumirPuntualidad(entregas), ranking: await rankingTransportistas(entregas), rutasPocoOcupadas,
+    puntualidad: resumirPuntualidad(entregas), ranking: rankingTransportistas(entregas), rutasPocoOcupadas,
   };
 }

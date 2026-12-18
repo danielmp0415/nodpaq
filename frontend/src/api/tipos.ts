@@ -185,7 +185,7 @@ export type SucursalPanel = { id: number; nombre: string; direccion: string; usu
 
 /** Entregas del mes elegido y qué fracción (0–1) llegó a tiempo: hasta 30 min después de la hora avisada; null sin entregas. */
 export type Puntualidad = { entregas: number; puntualidad: number | null };
-export type FilaPuntualidad = Puntualidad & { id: number; nombre: string };
+export type FilaPuntualidad = { id: number; nombre: string; entregas: number; puntualidad: number };
 export type PedidoEnCamino = PedidoDTO & { horaEntregaEstimada: string | null };
 /** Cuántos pedidos esperan algo del cliente y el más antiguo. */
 export type PorAtender = { n: number; pedidoId: number | null };

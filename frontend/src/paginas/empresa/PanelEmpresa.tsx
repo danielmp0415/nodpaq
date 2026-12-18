@@ -7,6 +7,7 @@ import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { estadoPedido, Insignia } from "../../componentes/Insignia";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { Precio } from "../../componentes/Precio";
+import { Metrica } from "../../componentes/Metrica";
 import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
@@ -20,11 +21,6 @@ import comun from "./Pedidos.module.css";
 import estilos from "./PanelEmpresa.module.css";
 import { Cargando } from "../../componentes/Cargando";
 import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
-
-type PropsMetrica = { rotulo: string; children: ReactNode };
-const Metrica = ({ rotulo, children }: PropsMetrica) => (
-  <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
-);
 
 function ProximaRecogida({ p }: { p: PedidoDTO | null }) {
   if (!p) return <Metrica rotulo="PRÓXIMA RECOGIDA"><p className={estilos.nota}>Sin recogidas programadas</p></Metrica>;
