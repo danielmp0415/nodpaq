@@ -1,13 +1,13 @@
 import { ErrorApi } from "../api/cliente";
 import type { ParadaRutaDTO } from "../api/rutas";
-import { cola, type Pendiente } from "./colaOffline";
+import { cola, type PendienteSin } from "./colaOffline";
 import { codigoPedido } from "./formato";
 import { marcarPendiente } from "./rutasConCopia";
 
 export const AVISO_ENCOLADA = "Guardada sin conexión: se enviará al volver la señal";
 export const etiquetaParada = (p: ParadaRutaDTO) => `${codigoPedido(p.pedidoId)} · ${p.contacto.empresa}`;
 
-type Confirmacion = Omit<Pendiente, "id" | "usuarioId" | "hechaEn">;
+type Confirmacion = PendienteSin<"id" | "usuarioId" | "hechaEn">;
 
 /** Envía la confirmación; si no hay señal, la guarda en la cola con la hora del toque y marca la parada en la copia. */
 export async function enviarOEncolar(usuarioId: number, c: Confirmacion, enviar: () => Promise<void>): Promise<"enviada" | "encolada"> {

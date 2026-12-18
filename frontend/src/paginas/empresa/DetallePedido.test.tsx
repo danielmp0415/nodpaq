@@ -146,6 +146,25 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.queryByText("No encontrado")).toBeNull();
   });
 
+  it("EN_DEVOLUCION muestra el intento con su motivo y la foto, sin código de entrega", async () => {
+    const intento = { motivo: "RECHAZADO" as const, nota: "No quiso firmar", en: "2026-11-20T15:25:00Z", tieneFoto: true, devueltoEn: null, devueltoA: null };
+    montar("/empresa/pedidos/148", { pedido: { estado: "EN_DEVOLUCION", intento }, api: { "GET /pedidos/148/foto-intento": { cuerpo: "jpeg" } } });
+    expect((await screen.findAllByText("EN DEVOLUCIÓN")).length).toBeGreaterThan(0);
+    expect(screen.getByText("Rechazó la carga")).toBeTruthy();
+    expect(screen.getByText("No quiso firmar")).toBeTruthy();
+    expect(screen.getByText("La carga vuelve al punto de recogida al final de la ruta.")).toBeTruthy();
+    expect(screen.queryByText("123456")).toBeNull();
+    await waitFor(() => expect(screen.getByRole("img", { name: "Foto del intento de entrega" })).toBeTruthy());
+  });
+
+  it("DEVUELTO muestra quién recibió la carga de vuelta", async () => {
+    const intento = { motivo: "AUSENTE" as const, nota: null, en: "2026-11-20T15:25:00Z", tieneFoto: false, devueltoEn: "2026-11-20T18:00:00Z", devueltoA: "Almacén" };
+    montar("/empresa/pedidos/148", { pedido: { estado: "DEVUELTO", intento } });
+    expect((await screen.findAllByText("DEVUELTO")).length).toBeGreaterThan(0);
+    expect(screen.getByText("No estaba el destinatario")).toBeTruthy();
+    expect(screen.getByText("Almacén")).toBeTruthy();
+  });
+
   it("EN_TRANSITO muestra la hora de recogida", async () => {
     montar("/empresa/pedidos/148", { pedido: { estado: "EN_TRANSITO", recogidoEn: "2026-11-20T11:55:00Z" } });
     expect(await screen.findByText("Recogido a las 07:55")).toBeTruthy();

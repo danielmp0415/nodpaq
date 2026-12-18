@@ -25,6 +25,8 @@ const ESTADOS: { valor: EstadoPedido; texto: string }[] = [
   { valor: "PROGRAMADO", texto: "Programado" },
   { valor: "EN_TRANSITO", texto: "En tránsito" },
   { valor: "ENTREGADO", texto: "Entregado" },
+  { valor: "EN_DEVOLUCION", texto: "En devolución" },
+  { valor: "DEVUELTO", texto: "Devuelto" },
 ];
 
 type Filtros = { estados: EstadoPedido[]; texto: string };

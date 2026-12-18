@@ -10,6 +10,7 @@ import estilos from "./Marcos.module.css";
 const SIN_PARADAS: never[] = []; // las direcciones no se muestran aquí; estable para que el mapa no se reencuadre
 
 function Detalle({ s }: { s: SeguimientoPublico }) {
+  if (s.estado === "EN_DEVOLUCION" || s.estado === "DEVUELTO") return <Fallida s={s} />;
   const [rotulo, valor] = s.entregadoEn ? ["Entregado a las", s.entregadoEn] : ["Entrega estimada", s.horaEstimadaEntrega];
   return (
     <>
@@ -19,6 +20,16 @@ function Detalle({ s }: { s: SeguimientoPublico }) {
       {valor && <p className={estilos.texto}>{rotulo} <strong>{hora(valor)}</strong></p>}
       {!s.entregadoEn && s.ventanaEntrega && <p className={estilos.texto}>Ventana de entrega <strong>{ventana(s.ventanaEntrega)}</strong></p>}
       {s.posicion && <MapaRuta paradas={SIN_PARADAS} camion={s.posicion} />}
+    </>
+  );
+}
+
+function Fallida({ s }: { s: SeguimientoPublico }) {
+  return (
+    <>
+      <h1 className={estilos.titulo}>{`Pedido ${s.codigo}`}</h1>
+      <Insignia {...estadoPedido(s.estado)} />
+      <p className={estilos.texto}>{`No pudimos entregarlo. La carga vuelve a ${s.empresa}; comunícate con ellos para coordinar otro envío.`}</p>
     </>
   );
 }

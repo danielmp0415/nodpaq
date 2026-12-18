@@ -6,7 +6,7 @@ type Hitos = Pick<PedidoDTO, "estado" | "creadoEn" | "recogidoEn" | "horaRecogid
 const cuando = (iso: string) => `${fechaCorta(iso)} ${hora(iso)}`;
 
 /** Paso de la línea temporal donde va el pedido (ENTREGADO: el último ya está hecho; CANCELADO: ninguno). */
-export const PASO_ACTUAL: Record<PedidoDTO["estado"], number> = { ASIGNADO: 0, PROGRAMADO: 0, EN_TRANSITO: 1, ENTREGADO: 3, CANCELADO: -1 };
+export const PASO_ACTUAL: Record<PedidoDTO["estado"], number> = { ASIGNADO: 0, PROGRAMADO: 0, EN_TRANSITO: 1, ENTREGADO: 3, EN_DEVOLUCION: 1, DEVUELTO: -1, CANCELADO: -1 };
 
 /** Pasos de la línea temporal: en un pedido cancelado no se promete la hora prevista. */
 export function pasosPedido(p: Hitos) {

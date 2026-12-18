@@ -1,9 +1,9 @@
-import { useRef, useState, type ChangeEvent } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { confirmarEntrega } from "../../api/operacion";
 import { ErrorApi } from "../../api/cliente";
 import { type ParadaRutaDTO } from "../../api/rutas";
-import { rutasConCopia } from "../../lib/rutasConCopia";
+import { buscarParada, rutasConCopia } from "../../lib/rutasConCopia";
 import { AvisoCopia } from "./AvisoCopia";
 import { AVISO_ENCOLADA, enviarOEncolar, etiquetaParada } from "../../lib/confirmarOffline";
 import { useSesion } from "../../sesion/sesion";
@@ -12,11 +12,11 @@ import { Campo } from "../../componentes/Campo";
 import { CampoCodigo } from "../../componentes/CampoCodigo";
 import { useToast } from "../../componentes/Toast";
 import { codigoPedido, hora } from "../../lib/formato";
-import { reducirFoto } from "../../lib/reducirFoto";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import { carga } from "./RutaDeHoy";
+import { CampoFoto, useFoto, type Foto } from "./CampoFoto";
 import estilos from "./Formulario.module.css";
 import { Cargando } from "../../componentes/Cargando";
 
@@ -39,26 +39,6 @@ async function entregar({ p, rutaId, usuarioId }: Destino, v: Valores, foto: str
   }
 }
 
-// La foto se reduce al elegirla; si falla, la entrega sigue pudiendo confirmarse sin foto.
-function useFoto() {
-  const [foto, setFoto] = useState<string | null>(null);
-  const [errorFoto, setErrorFoto] = useState("");
-  const [reduciendo, setReduciendo] = useState(false);
-  const ultima = useRef(0); // solo cuenta la última foto elegida
-  const elegir = (e: ChangeEvent<HTMLInputElement>) => {
-    const archivo = e.target.files?.[0];
-    if (!archivo) return;
-    const n = ++ultima.current;
-    const vigente = () => n === ultima.current;
-    setErrorFoto("");
-    setReduciendo(true);
-    reducirFoto(archivo)
-      .then((url) => vigente() && setFoto(url), () => vigente() && (setFoto(null), setErrorFoto("No se pudo procesar la foto, intenta con otra")))
-      .finally(() => vigente() && setReduciendo(false));
-  };
-  return { foto, errorFoto, reduciendo, elegir };
-}
-
 function Resumen({ p }: { p: ParadaRutaDTO }) {
   return (
     <aside className={estilos.resumen} aria-label="Resumen de la parada">
@@ -76,18 +56,7 @@ function Resumen({ p }: { p: ParadaRutaDTO }) {
   );
 }
 
-function CampoFoto({ f }: { f: ReturnType<typeof useFoto> }) {
-  return (
-    <div className={estilos.grupo}>
-      <label htmlFor="foto">Agregar foto del recibido (opcional)</label>
-      <input id="foto" type="file" accept="image/jpeg,image/png" capture="environment" onChange={f.elegir} />
-      {f.errorFoto && <p role="alert" className={estilos.error}>{f.errorFoto}</p>}
-      {f.foto && <img className={estilos.vista} src={f.foto} alt="Vista previa de la foto" />}
-    </div>
-  );
-}
-
-function Campos({ v, cambiar, f }: { v: Valores; cambiar: (c: Partial<Valores>) => void; f: ReturnType<typeof useFoto> }) {
+function Campos({ v, cambiar, f }: { v: Valores; cambiar: (c: Partial<Valores>) => void; f: Foto }) {
   return (
     <>
       <Campo etiqueta="Recibido por" value={v.recibidoPor} maxLength={100} autoComplete="off" onChange={(e) => cambiar({ recibidoPor: e.target.value })} />
@@ -99,7 +68,7 @@ function Campos({ v, cambiar, f }: { v: Valores; cambiar: (c: Partial<Valores>) 
         <input type="checkbox" checked={v.bultos} onChange={(e) => cambiar({ bultos: e.target.checked })} />
         Se entregaron los bultos completos
       </label>
-      <CampoFoto f={f} />
+      <CampoFoto f={f} etiqueta="Agregar foto del recibido (opcional)" />
       <div className={estilos.grupo}>
         <label htmlFor="nota">Nota para el cliente (opcional)</label>
         <textarea id="nota" value={v.nota} maxLength={255} rows={3} onChange={(e) => cambiar({ nota: e.target.value })} />
@@ -137,7 +106,7 @@ export function ConfirmarEntrega() {
   const { datos, error, recargar } = useDatos(() => rutasConCopia(), []);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <Cargando />;
-  const parada = datos.rutas.find((r) => String(r.id) === rutaId)?.paradas.find((p) => p.tipo === "ENTREGA" && String(p.pedidoId) === pedidoId);
+  const parada = buscarParada(datos.rutas, { rutaId, pedidoId, tipo: "ENTREGA" });
   if (!parada) return <p>Parada no encontrada</p>;
   return (
     <div className={estilos.pagina}>

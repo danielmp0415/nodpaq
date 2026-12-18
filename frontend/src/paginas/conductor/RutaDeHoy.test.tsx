@@ -103,6 +103,25 @@ describe("Ruta de hoy", () => {
     expect(screen.queryByRole("button", { name: "Confirmar recogida" })).toBeNull();
   });
 
+  it("en una entrega ofrece «No se pudo entregar» debajo de «Confirmar entrega»", async () => {
+    const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }), paradaFalsa(1, ["ENTREGA", 140])];
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] } });
+    const enlace = await screen.findByRole("link", { name: "No se pudo entregar" });
+    expect(enlace.getAttribute("href")).toBe("/conductor/rutas/26/paradas/140/no-entrega");
+  });
+
+  it("la devolución pendiente lleva a «Confirmar devolución» y la entrega fallida dice NO ENTREGADA", async () => {
+    const paradas = [
+      paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" }),
+      paradaFalsa(1, ["ENTREGA", 140], { completadaEn: "2026-11-12T14:00:00Z" }), paradaFalsa(2, ["DEVOLUCION", 140], { horaEstimada: null }),
+    ];
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] } });
+    expect(await screen.findByRole("heading", { name: "Parada 3 de 3 · Devolución en Empresa 140" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Confirmar devolución" }).getAttribute("href")).toBe("/conductor/rutas/26/paradas/140/devolucion");
+    expect(screen.getByText("NO ENTREGADA")).toBeTruthy();
+    expect(screen.getAllByText("HECHA")).toHaveLength(1);
+  });
+
   it("con todas las paradas hechas no hay botón de confirmar", async () => {
     const paradas = [paradaFalsa(0, ["RECOGIDA", 140], { completadaEn: "2026-11-12T12:30:00Z" })];
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "COMPLETADA", paradas })] } });

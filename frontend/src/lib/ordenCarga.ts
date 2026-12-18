@@ -1,4 +1,6 @@
-type Parada = { tipo: "RECOGIDA" | "ENTREGA"; pedidoId?: number };
+import type { TipoParada } from "../api/tipos";
+
+type Parada = { tipo: TipoParada; pedidoId?: number };
 
 /** Posición de cada pedido entre las recogidas (se carga) y entre las entregas (sale), desde 1. */
 export function ordenCarga(paradas: Parada[]): { pedidoId: number; seCarga: number; sale: number }[] {

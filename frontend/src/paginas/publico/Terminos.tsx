@@ -50,6 +50,7 @@ const SECCIONES: Seccion[] = [
     parrafos: [
       "El Cliente puede cancelar un pedido mientras la carga no haya sido recogida. El cargo se calcula sobre el precio vigente, según el tiempo que falte para la hora estimada de recogida: más de 72 h, sin cargo; de 72 a 48 h, 10 %; de 48 a 24 h, 20 %; de 24 a 12 h, 30 %; menos de 12 h con la ruta sin iniciar, 40 %; con la ruta iniciada, 85 %.",
       "Una vez recogida la carga, el pedido no se puede cancelar. El cargo por cancelación se cobra en el momento de cancelar.",
+      "Si el destinatario no está, rechaza la carga o la dirección es incorrecta, la carga vuelve al punto de recogida y el envío se cobra completo.",
     ],
   },
   {

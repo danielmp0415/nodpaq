@@ -86,7 +86,11 @@ export type Horario = { recogidaDesde?: string; recogidaHasta?: string; entregaD
 /** Vista previa de POST /pedidos/cotizacion: no guarda nada. */
 export type Cotizacion = { precio: number; precioIndividual: number; rutaNueva: boolean; horaRecogida: string; ventana: Ventana; ventanaEntrega: Ventana | null };
 
-export type EstadoPedido = "ASIGNADO" | "PROGRAMADO" | "EN_TRANSITO" | "ENTREGADO" | "CANCELADO";
+export type EstadoPedido = "ASIGNADO" | "PROGRAMADO" | "EN_TRANSITO" | "ENTREGADO" | "EN_DEVOLUCION" | "DEVUELTO" | "CANCELADO";
+/** DEVOLUCION: tras una entrega fallida, la vuelta al punto de recogida al final de la ruta. */
+export type TipoParada = "RECOGIDA" | "ENTREGA" | "DEVOLUCION";
+export type MotivoNoEntrega = "AUSENTE" | "RECHAZADO" | "DIRECCION" | "OTRO";
+export type Intento = { motivo: MotivoNoEntrega; nota: string | null; en: string; tieneFoto: boolean; devueltoEn: string | null; devueltoA: string | null };
 
 export type PedidoDTO = {
   id: number;
@@ -116,6 +120,7 @@ export type PedidoDTO = {
   codigoEntrega?: string;
   recogidoEn: string | null;
   entrega: { en: string; recibidoPor: string; bultosCompletos: boolean; nota: string | null; tieneFoto: boolean } | null;
+  intento?: Intento | null; // entrega fallida (RF-07.6)
   creadoEn: string;
   calificacion: Calificacion | null; // solo en pedidos entregados y ya calificados
   incidencias: IncidenciaPedido[]; // del pedido y de su ruta, sin el detalle del conductor
@@ -140,7 +145,7 @@ export type Ocupacion = {
 };
 
 export type ParadaPlan = {
-  orden: number; tipo: "RECOGIDA" | "ENTREGA"; lat: number; lng: number; horaEstimada: string | null; completadaEn: string | null;
+  orden: number; tipo: TipoParada; lat: number; lng: number; horaEstimada: string | null; completadaEn: string | null;
   propia: boolean; direccion?: string; pedidoId?: number;
 };
 

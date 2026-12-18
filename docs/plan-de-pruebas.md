@@ -129,6 +129,7 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx` | E2E-11, E2E-12 |
 | RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` | E2E-13 |
 | RF-07.5 | `seguimiento.test.ts` | `paginas/conductor/AvisoUbicacion.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/usePosicionCamion.test.tsx`, `componentes/MapaRuta.test.tsx`, `paginas/empresa/DetallePedido.test.tsx`, `paginas/transportista/Rutas.test.tsx` | E2E-45 |
+| RF-07.6 | `devolucion.test.ts`, `reasignacion.test.ts` | `paginas/conductor/NoEntregado.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/rutasConCopia.test.ts`, `paginas/empresa/DetallePedido.test.tsx` | E2E-47 |
 | RF-08.1 | `aprobacion.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-03, E2E-28 |
 | RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-19, E2E-36 |
 | RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` | E2E-14 |
@@ -219,6 +220,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-44 | Conductor (teléfono) | Cerrar sesión sin señal y recuperarla; volver a entrar con un cierre pendiente | Sale al instante; el cierre se completa al volver la señal y no borra la sesión nueva | RF-01.3, RNF-07 | Alta | Pasa |
 | E2E-45 | Conductor (teléfono) y cliente | Con una ubicación simulada (geolocation y setGeolocation), abrir la ruta del día y tocar «Iniciar ruta»; el cliente abre el plan de su pedido y el camión avanza | La app enfoca la primera recogida y el conductor ve que comparte su ubicación; el cliente ve «Camión: última ubicación hace N s»; la API devuelve la posición nueva | RF-07.5 | Media | Pasa |
 | E2E-46 | Público | Provocar un error de JavaScript sin capturar en la página de login (abierta con `?token=…`) | El navegador lo manda a `POST /errores-cliente`, que responde 204 y lo deja en el log como error; el reporte lleva la ruta sin la parte de «?» | RNF-01 | Media | Pasa |
+| E2E-47 | Conductor (teléfono) y cliente | Recoger, tocar «No se pudo entregar» con el motivo y luego confirmar la devolución en el origen | El pedido queda DEVUELTO con el motivo y quién recibió; la ruta se completa y la factura queda pagada | RF-07.6 | Alta | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 

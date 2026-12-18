@@ -22,3 +22,4 @@ export const obtenerFactura = (id: number) => api<FacturaDTO>(`/pedidos/${id}/fa
 export const pagarFactura = (id: number, simularFallo: boolean) =>
   api<FacturaDTO>(`/pedidos/${id}/factura/pagar`, { metodo: "POST", cuerpo: { simularFallo } });
 export const obtenerFotoEntrega = (id: number) => api<Blob>(`/pedidos/${id}/foto-entrega`, { blob: true });
+export const obtenerFotoIntento = (id: number) => api<Blob>(`/pedidos/${id}/foto-intento`, { blob: true });

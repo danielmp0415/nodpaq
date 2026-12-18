@@ -7,7 +7,7 @@ import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { MapaRuta } from "../../componentes/MapaRuta";
 import { codigoPedido, codigoRuta, fechaLarga, hora, km, kg, m3, moneda, porcentaje } from "../../lib/formato";
-import { paradaActual } from "../../lib/paradaActual";
+import { entregaFallida, nombreTipo, paradaActual } from "../../lib/paradaActual";
 import { ordenCarga } from "../../lib/ordenCarga";
 import { useBases } from "../../lib/bases";
 import { cargarRutas } from "../../lib/rutasConIncidencia";
@@ -50,7 +50,7 @@ function Hecha({ p }: { p: ParadaRutaDTO }) {
   return <span className={comun.tenue}>{`${hora(p.completadaEn)}${p.recibidoPor ? ` · recibió ${p.recibidoPor}` : ""}`}</span>;
 }
 
-type PropsFila = { p: ParadaRutaDTO; conEstado: boolean; ahora: boolean };
+type PropsFila = { p: ParadaRutaDTO; conEstado: boolean; ahora: boolean; fallida: boolean };
 
 /** La plataforma navega a la empresa y al pedido; los demás roles solo los ven. */
 function PedidoYEmpresa({ p }: { p: ParadaRutaDTO }) {
@@ -68,16 +68,16 @@ function PedidoYEmpresa({ p }: { p: ParadaRutaDTO }) {
   );
 }
 
-function FilaParada({ p, conEstado, ahora }: PropsFila) {
+function FilaParada({ p, conEstado, ahora, fallida }: PropsFila) {
   return (
     <tr>
       <td className={comun.mono}>{p.orden + 1}</td>
-      <td>{p.tipo === "RECOGIDA" ? "Recogida" : "Entrega"}</td>
+      <td>{nombreTipo(p.tipo)}</td>
       <PedidoYEmpresa p={p} />
       <td className={comun.mono}>{kg(p.pesoKg)}</td>
       <td className={comun.mono}>{m3(p.volumenM3)}</td>
       <td className={comun.mono}>{p.horaEstimada ? hora(p.horaEstimada) : "—"}</td>
-      {conEstado && <td><Insignia {...estadoParada({ hecha: p.completadaEn !== null }, ahora)} /><Hecha p={p} /></td>}
+      {conEstado && <td><Insignia {...estadoParada({ hecha: p.completadaEn !== null, fallida }, ahora)} /><Hecha p={p} /></td>}
     </tr>
   );
 }
@@ -88,7 +88,7 @@ function Paradas({ r }: { r: RutaDTO }) {
   return (
     <table className={comun.tabla} aria-label="Paradas" tabIndex={0}>
       <thead><tr><th>#</th><th>Tipo</th><th>Pedido</th><th>Empresa</th><th>Peso</th><th>Volumen</th><th>Hora</th>{conEstado && <th>Estado</th>}</tr></thead>
-      <tbody>{r.paradas.map((p, i) => <FilaParada key={p.orden} p={p} conEstado={conEstado} ahora={i === actual} />)}</tbody>
+      <tbody>{r.paradas.map((p, i) => <FilaParada key={p.orden} p={p} conEstado={conEstado} ahora={i === actual} fallida={entregaFallida(p, r.paradas)} />)}</tbody>
     </table>
   );
 }

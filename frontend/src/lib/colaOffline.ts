@@ -1,15 +1,24 @@
 import { ErrorApi } from "../api/cliente";
-import { confirmarEntrega, confirmarRecogida, type Entrega } from "../api/operacion";
+import { confirmarDevolucion, confirmarEntrega, confirmarRecogida, registrarNoEntrega, type Devolucion, type Entrega, type NoEntrega } from "../api/operacion";
 import { almacenIndexedDB } from "./almacenCola";
 
 /** Confirmación del conductor hecha sin señal, a la espera de enviarse. */
-export type Pendiente = { id: string; usuarioId: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; rutaId: number; etiqueta: string; hechaEn: string; cuerpo?: Entrega };
+type Base = { id: string; usuarioId: number; pedidoId: number; rutaId: number; etiqueta: string; hechaEn: string };
+export type Pendiente = Base & (
+  | { tipo: "RECOGIDA"; cuerpo?: undefined } | { tipo: "ENTREGA"; cuerpo: Entrega } | { tipo: "NO_ENTREGA"; cuerpo: NoEntrega } | { tipo: "DEVOLUCION"; cuerpo: Devolucion }
+);
+/** Omit que respeta cada variante de Pendiente (el Omit común las junta en una sola y pierde el tipo de cuerpo). */
+export type PendienteSin<K extends keyof Base> = Pendiente extends infer P ? (P extends Pendiente ? Omit<P, K> : never) : never;
 export type Aviso = { id: string; usuarioId: number; texto: string };
 type Datos = { pendientes: Pendiente[]; avisos: Aviso[] };
 export interface Almacen { leer(): Promise<Datos>; guardar(d: Datos): Promise<void> }
 
-const enviarReal = (p: Pendiente) =>
-  p.tipo === "RECOGIDA" ? confirmarRecogida(p.pedidoId, p.hechaEn) : confirmarEntrega(p.pedidoId, { ...p.cuerpo!, hechaEn: p.hechaEn });
+function enviarReal(p: Pendiente): Promise<void> {
+  if (p.tipo === "RECOGIDA") return confirmarRecogida(p.pedidoId, p.hechaEn);
+  if (p.tipo === "NO_ENTREGA") return registrarNoEntrega(p.pedidoId, { ...p.cuerpo, hechaEn: p.hechaEn });
+  if (p.tipo === "DEVOLUCION") return confirmarDevolucion(p.pedidoId, { ...p.cuerpo, hechaEn: p.hechaEn });
+  return confirmarEntrega(p.pedidoId, { ...p.cuerpo, hechaEn: p.hechaEn });
+}
 
 const AVISOS: Record<number, string> = {
   422: "código incorrecto, vuelve a confirmar la entrega",
@@ -67,7 +76,7 @@ export function crearCola(almacen: Almacen, enviar: (p: Pendiente) => Promise<vo
   };
   const c: Contexto = { enviar, cambiar, leer: () => almacen.leer() };
   return {
-    encolar: (p: Omit<Pendiente, "id">) => cambiar((d) => ({ ...d, pendientes: [...d.pendientes, { ...p, id: crypto.randomUUID() }] })),
+    encolar: (p: PendienteSin<"id">) => cambiar((d) => ({ ...d, pendientes: [...d.pendientes, { ...p, id: crypto.randomUUID() }] })),
     sincronizar(usuarioId: number) {
       enCurso ??= vuelta(c, usuarioId).finally(() => { enCurso = null; });
       return enCurso;

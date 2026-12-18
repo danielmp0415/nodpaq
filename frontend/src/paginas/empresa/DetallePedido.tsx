@@ -19,7 +19,7 @@ import { Cargando } from "../../componentes/Cargando";
 export const usePedido = () => useOutletContext<PedidoDTO>();
 
 /** Se pegan antes de la recogida o en el camino: un pedido entregado o cancelado ya no las necesita. */
-export const admiteEtiquetas = (p: PedidoDTO) => p.estado !== "ENTREGADO" && p.estado !== "CANCELADO";
+export const admiteEtiquetas = (p: PedidoDTO) => !["ENTREGADO", "EN_DEVOLUCION", "DEVUELTO", "CANCELADO"].includes(p.estado);
 
 const editable = (p: PedidoDTO) => p.estado === "ASIGNADO" || p.estado === "PROGRAMADO";
 

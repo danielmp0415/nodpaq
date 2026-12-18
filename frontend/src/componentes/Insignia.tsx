@@ -22,6 +22,8 @@ const PEDIDOS: Record<string, Estado> = {
   PROGRAMADO: { tono: "primario", texto: "PROGRAMADO" },
   EN_TRANSITO: { tono: "secundario", texto: "EN TRÁNSITO" },
   ENTREGADO: { tono: "exito", texto: "ENTREGADO" },
+  EN_DEVOLUCION: { tono: "peligro", texto: "EN DEVOLUCIÓN" },
+  DEVUELTO: { tono: "neutro", texto: "DEVUELTO" },
   CANCELADO: { tono: "neutro", texto: "CANCELADO" },
 };
 export const estadoPedido = (e: string): Estado => PEDIDOS[e] ?? { tono: "neutro", texto: e };
@@ -46,8 +48,10 @@ export function estadoRuta(r: RutaEstado): Estado {
   return RUTAS[r.estadoOperativo] ?? { tono: "neutro", texto: r.estadoOperativo };
 }
 
-export function estadoParada(p: { hecha: boolean; porEnviar?: boolean }, esLaSiguiente: boolean): Estado {
+/** `fallida`: entrega que no se pudo hacer (la carga vuelve al origen). */
+export function estadoParada(p: { hecha: boolean; porEnviar?: boolean; fallida?: boolean }, esLaSiguiente: boolean): Estado {
   if (p.porEnviar) return { tono: "primario", texto: "POR ENVIAR" }; // confirmada sin señal, aún no llega al servidor
+  if (p.hecha && p.fallida) return { tono: "peligro", texto: "NO ENTREGADA" };
   if (p.hecha) return { tono: "exito", texto: "HECHA" };
   return esLaSiguiente ? { tono: "secundario", texto: "AHORA" } : { tono: "neutro", texto: "PENDIENTE" };
 }

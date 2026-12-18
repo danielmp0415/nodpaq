@@ -49,3 +49,19 @@ describe("rutas del conductor: errores y paradas pendientes", () => {
     expect(rutas[0].paradas[0].porEnviar).toBe(true);
   });
 });
+
+describe("rutas del conductor: entrega fallida sin señal", () => {
+  it("una no entrega sin señal deja la entrega hecha y agrega la devolución al final", async () => {
+    const ruta = rutaFalsa(5);
+    responder([ruta]);
+    await rutasConCopia();
+    const en = "2026-12-08T10:00:00.000Z";
+    marcarPendiente(140, "NO_ENTREGA", en);
+    sinRed();
+    const { paradas } = (await rutasConCopia()).rutas[0];
+    expect(paradas.find((p) => p.tipo === "ENTREGA" && p.pedidoId === 140)).toMatchObject({ completadaEn: en, porEnviar: true });
+    expect(paradas.at(-1)).toMatchObject({ tipo: "DEVOLUCION", pedidoId: 140, completadaEn: null, orden: 4, direccion: ruta.paradas[0].direccion });
+    marcarPendiente(140, "DEVOLUCION", en);
+    expect((await rutasConCopia()).rutas[0].paradas.at(-1)).toMatchObject({ completadaEn: en, porEnviar: true });
+  });
+});

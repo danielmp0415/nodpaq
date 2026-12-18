@@ -1,8 +1,9 @@
 import { api } from "./cliente";
+import type { TipoParada } from "./tipos";
 
 // Copiado de backend/src/ruteo/rutas.consultas.ts (costoPorKm/costoTotal/netoEstimado no llegan al conductor).
 export type ParadaRutaDTO = {
-  orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string;
+  orden: number; tipo: TipoParada; pedidoId: number; lat: number; lng: number; direccion: string;
   horaEstimada: string | null; completadaEn: string | null; pesoKg: number; volumenM3: number; estadoPedido: string;
   bultos?: number; // falta en las copias sin conexión guardadas antes de que existiera
   // En la recogida, la sucursal y quien creó el pedido; en la entrega, quien recibe (sucursal null).

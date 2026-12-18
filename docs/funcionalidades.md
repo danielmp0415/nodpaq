@@ -50,6 +50,7 @@ administrador de la plataforma.
 | Confirmación del pedido asignado | `/empresa/pedidos/:id/asignado` | RF-03.4 |
 | **Pedidos**: el CL ve los de su sucursal y el AC los de todas, con su estado | `/empresa/pedidos` | RF-02.2, RF-02.3 |
 | Detalle del pedido: resumen, precio estimado o final, estado, incidencias de la ruta y **reclamo** (hasta 72 h después de la entrega) | `/empresa/pedidos/:id` | RF-02.2, RF-02.9, RF-04.2 |
+| Entrega fallida: estado «En devolución» o «Devuelto», motivo, nota y foto del intento; el envío se cobra completo | detalle del pedido | RF-07.6 |
 | **Editar pedido**: con la ruta abierta cambia medidas, fecha, horarios y quién recibe (precio nuevo antes de guardar); cerrada, solo quién recibe y la descripción | `/empresa/pedidos/:id/editar` | RF-02.10 |
 | Plan de ruta en un mapa, por las calles, sin las direcciones de otras empresas; se ve el camión en vivo (última posición) hasta la entrega | `…/:id/ruta` | RF-02.4, RF-07.5 |
 | Recibo o factura con el desglose, el ITBIS y el NCF (B01); se descarga en PDF. Un cancelado sin cargo no tiene recibo | `…/:id/recibo` | RF-04.3 |
@@ -86,6 +87,7 @@ administrador de la plataforma.
 | Envía su ubicación cada 10 s mientras tiene la app abierta, con un aviso en pantalla; la pantalla no se apaga (Wake Lock) | ruta de hoy | RF-07.5 |
 | Confirmar la recogida (el pedido pasa a en tránsito) | ruta de hoy | RF-07.2 |
 | Confirmar la entrega: código del cliente, quién recibe, si llegaron todos los bultos, nota y foto opcionales | `/conductor/rutas/:rutaId/paradas/:pedidoId/entrega` | RF-07.3 |
+| «No se pudo entregar»: motivo, nota y foto opcional; la carga vuelve al origen al final de la ruta, donde confirma quién la recibe (también sin señal) | `…/paradas/:pedidoId/no-entrega`, `…/devolucion` | RF-07.6 |
 | Reportar una incidencia: tipo, detalle y si hace falta pasar la carga a otro camión | `/conductor/rutas/:rutaId/incidencia` | RF-07.4 |
 | **Sin señal**: ve la última copia de la ruta con su hora, y las confirmaciones quedan en cola y se reintentan solas al volver la señal | todas sus pantallas | — |
 | **Mis rutas**: historial de rutas | `/conductor/rutas` | RF-07.1 |
@@ -168,3 +170,4 @@ administrador de la plataforma.
 | 2026-12-15 | Búsqueda en Aprobaciones, Liquidaciones y Cobros; errores del navegador guardados con su página y aviso en el panel; página Empresas para suspender empresas y bloquear usuarios; Dependabot a diario; e2e sin el job automático (E2E-40 estable) | #177–#181 |
 | 2026-12-15 | Suspensión y reactivación de transportistas aprobados | #182 |
 | 2026-12-18 | Ganancia estimada de la ruta para el transportista, en su detalle y en Ganancias | — |
+| 2026-12-18 | Entrega fallida: el conductor registra por qué no pudo entregar y devuelve la carga al origen al final de la ruta; el cliente ve el motivo y la foto | — |

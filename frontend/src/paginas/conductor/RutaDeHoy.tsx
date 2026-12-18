@@ -13,7 +13,7 @@ import { MapaRuta } from "../../componentes/MapaRuta";
 import { useToast } from "../../componentes/Toast";
 import { bultos, codigoPedido, codigoRuta, diaLocal, fechaCorta, hora, km, kg, m3 } from "../../lib/formato";
 import { urlRutaEnMaps } from "../../lib/mapaRuta";
-import { paradaActual } from "../../lib/paradaActual";
+import { entregaFallida, nombreTipo, paradaActual } from "../../lib/paradaActual";
 import { rutaDelConductor } from "../../lib/rutaDelConductor";
 import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
@@ -22,7 +22,7 @@ import estilos from "./RutaDeHoy.module.css";
 import { Cargando } from "../../componentes/Cargando";
 
 export const hoy = () => diaLocal(new Date().toISOString());
-export const tipoParada = (p: ParadaRutaDTO) => (p.tipo === "RECOGIDA" ? "Recogida" : "Entrega");
+export const tipoParada = (p: ParadaRutaDTO) => nombreTipo(p.tipo);
 export const carga = (p: ParadaRutaDTO) => [kg(p.pesoKg), m3(p.volumenM3), ...(p.bultos ? [bultos(p.bultos)] : [])].join(" · ");
 
 function Recoger({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
@@ -59,6 +59,18 @@ function Contacto({ p }: { p: ParadaRutaDTO }) {
   );
 }
 
+function Accion({ r, p, alConfirmar }: Omit<PropsTarjeta, "ref">) {
+  const base = `/conductor/rutas/${r.id}/paradas/${p.pedidoId}`;
+  if (p.tipo === "RECOGIDA") return <Recogida r={r} p={p} alConfirmar={alConfirmar} />;
+  if (p.tipo === "DEVOLUCION") return <Link className={estilos.principal} to={`${base}/devolucion`}>Confirmar devolución</Link>;
+  return (
+    <>
+      <Link className={estilos.principal} to={`${base}/entrega`}>Confirmar entrega</Link>
+      <Link className={estilos.secundaria} to={`${base}/no-entrega`}>No se pudo entregar</Link>
+    </>
+  );
+}
+
 type PropsTarjeta = { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void; ref?: Ref<HTMLElement> };
 
 function TarjetaActual({ r, p, alConfirmar, ref }: PropsTarjeta) {
@@ -78,9 +90,7 @@ function TarjetaActual({ r, p, alConfirmar, ref }: PropsTarjeta) {
       <Contacto p={p} />
       <div className={estilos.acciones}>
         <a className={estilos.secundaria} target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}>Cómo llegar</a>
-        {p.tipo === "RECOGIDA"
-          ? <Recogida r={r} p={p} alConfirmar={alConfirmar} />
-          : <Link className={estilos.principal} to={`/conductor/rutas/${r.id}/paradas/${p.pedidoId}/entrega`}>Confirmar entrega</Link>}
+        <Accion r={r} p={p} alConfirmar={alConfirmar} />
       </div>
     </section>
   );
@@ -106,7 +116,7 @@ function ListaParadas({ paradas, actual }: { paradas: ParadaRutaDTO[]; actual: n
   return (
     <ol className={estilos.lista} aria-label="Paradas">
       {paradas.map((p, i) => {
-        const e = estadoParada({ hecha: p.completadaEn !== null, porEnviar: p.porEnviar }, i === actual);
+        const e = estadoParada({ hecha: p.completadaEn !== null, porEnviar: p.porEnviar, fallida: entregaFallida(p, paradas) }, i === actual);
         return (
           <li key={p.orden}>
             <span className={estilos.numero}>{i + 1}</span>

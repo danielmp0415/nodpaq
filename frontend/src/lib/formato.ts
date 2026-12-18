@@ -1,3 +1,6 @@
+import type { MotivoNoEntrega } from "../api/tipos";
+
+
 const ZONA = "America/Santo_Domingo";
 const num = new Intl.NumberFormat("en-US");
 const dinero = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -59,3 +62,8 @@ export function ultimosMeses(n: number, hasta = mesActual()): string[] {
     return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`;
   });
 }
+
+/** Por qué no se pudo entregar (RF-07.6), como lo elige el conductor y lo lee el cliente. */
+export const MOTIVOS_NO_ENTREGA: Record<MotivoNoEntrega, string> = {
+  AUSENTE: "No estaba el destinatario", RECHAZADO: "Rechazó la carga", DIRECCION: "La dirección es incorrecta", OTRO: "Otro motivo",
+};

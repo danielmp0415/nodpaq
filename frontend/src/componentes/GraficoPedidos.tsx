@@ -13,6 +13,8 @@ const COLOR: Record<string, string> = {
   ASIGNADO: "var(--color-secondary-200)",
   EN_TRANSITO: "var(--color-secondary-500)",
   ENTREGADO: "var(--color-neutral-700)",
+  EN_DEVOLUCION: "var(--color-secondary-700)",
+  DEVUELTO: "var(--color-neutral-500)",
   CANCELADO: "var(--color-marca-rojo-600)",
 };
 // "EN TRÁNSITO" → "En tránsito", los mismos textos del filtro de Pedidos.

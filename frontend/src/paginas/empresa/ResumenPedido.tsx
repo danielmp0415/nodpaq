@@ -1,12 +1,12 @@
 import { useCallback } from "react";
 import { Link } from "react-router";
-import { obtenerFotoEntrega, obtenerRuta } from "../../api/pedidos";
+import { obtenerFotoEntrega, obtenerFotoIntento, obtenerRuta } from "../../api/pedidos";
 import { nuloSi } from "../../api/cliente";
-import type { IncidenciaPedido, Ocupacion, PedidoDTO } from "../../api/tipos";
+import type { IncidenciaPedido, Intento, Ocupacion, PedidoDTO } from "../../api/tipos";
 import { Insignia } from "../../componentes/Insignia";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import {
-  codigoRuta, decimal1, fechaLarga, hora, kg, m3, moneda, porcentaje, porcentaje2, ventana,
+  codigoRuta, decimal1, fechaLarga, hora, kg, m3, moneda, MOTIVOS_NO_ENTREGA, porcentaje, porcentaje2, ventana,
 } from "../../lib/formato";
 import { useBases } from "../../lib/bases";
 import { PASO_ACTUAL, pasosPedido } from "../../lib/pasosPedido";
@@ -46,8 +46,9 @@ const CodigoEntrega = ({ codigo }: { codigo: string }) => (
 );
 
 // Llega por la API (con la sesión) como Blob; la URL temporal se libera al desmontar la imagen.
-function FotoEntrega({ id }: { id: number }) {
-  const { datos: foto, error } = useDatos(() => nuloSi(404, obtenerFotoEntrega(id)), [id]);
+type PropsFoto = { id: number; obtener: (id: number) => Promise<Blob>; alt: string };
+function Foto({ id, obtener, alt }: PropsFoto) {
+  const { datos: foto, error } = useDatos(() => nuloSi(404, obtener(id)), [id, obtener]);
   const mostrar = useCallback((img: HTMLImageElement | null) => {
     if (!img || !foto) return;
     const url = URL.createObjectURL(foto);
@@ -55,7 +56,7 @@ function FotoEntrega({ id }: { id: number }) {
     return () => URL.revokeObjectURL(url);
   }, [foto]);
   if (error) return <p role="alert" className={estilos.ayuda}>{error}</p>;
-  return foto ? <img ref={mostrar} className={estilos.foto} alt="Foto de la entrega" /> : null;
+  return foto ? <img ref={mostrar} className={estilos.foto} alt={alt} /> : null;
 }
 
 function Entrega({ id, entrega }: { id: number; entrega: NonNullable<PedidoDTO["entrega"]> }) {
@@ -66,7 +67,23 @@ function Entrega({ id, entrega }: { id: number; entrega: NonNullable<PedidoDTO["
       <Fila rotulo="Recibió">{entrega.recibidoPor}</Fila>
       <Fila rotulo="Bultos">{entrega.bultosCompletos ? "Completos" : "Incompletos"}</Fila>
       {entrega.nota && <Fila rotulo="Nota">{entrega.nota}</Fila>}
-      {entrega.tieneFoto && <FotoEntrega id={id} />}
+      {entrega.tieneFoto && <Foto id={id} obtener={obtenerFotoEntrega} alt="Foto de la entrega" />}
+    </section>
+  );
+}
+
+// RF-07.6: no se pudo entregar; la carga vuelve (o ya volvió) al punto de recogida y el envío se cobra completo.
+function Intento({ id, intento: i }: { id: number; intento: Intento }) {
+  return (
+    <section className={estilos.tarjeta}>
+      <p className={estilos.rotulo}>NO SE PUDO ENTREGAR</p>
+      <Fila rotulo="Intento">{`${fechaLarga(i.en)} · ${hora(i.en)}`}</Fila>
+      <Fila rotulo="Motivo">{MOTIVOS_NO_ENTREGA[i.motivo]}</Fila>
+      {i.nota && <Fila rotulo="Nota">{i.nota}</Fila>}
+      {i.devueltoEn ? (
+        <><Fila rotulo="Devuelto">{`${fechaLarga(i.devueltoEn)} · ${hora(i.devueltoEn)}`}</Fila><Fila rotulo="Recibió">{i.devueltoA ?? ""}</Fila></>
+      ) : <p className={estilos.ayuda}>La carga vuelve al punto de recogida al final de la ruta.</p>}
+      {i.tieneFoto && <Foto id={id} obtener={obtenerFotoIntento} alt="Foto del intento de entrega" />}
     </section>
   );
 }
@@ -154,7 +171,8 @@ export function ResumenPedido() {
   return (
     <>
       <Estado p={p} />
-      {p.entrega ? <Entrega id={p.id} entrega={p.entrega} /> : p.estado !== "ENTREGADO" && p.codigoEntrega && <CodigoEntrega codigo={p.codigoEntrega} />}
+      {p.intento && <Intento id={p.id} intento={p.intento} />}
+      {p.entrega ? <Entrega id={p.id} entrega={p.entrega} /> : !p.intento && p.estado !== "ENTREGADO" && p.codigoEntrega && <CodigoEntrega codigo={p.codigoEntrega} />}
       {p.incidencias.length > 0 && <Incidencias lista={p.incidencias} />}
       <CalificarPedido pedido={p} />
       <ReclamoPedido pedido={p} />

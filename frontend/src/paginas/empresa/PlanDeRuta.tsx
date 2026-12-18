@@ -12,7 +12,7 @@ import { usePedido } from "./DetallePedido";
 import estilos from "./DetallePedido.module.css";
 import { Cargando } from "../../componentes/Cargando";
 
-const sinSeguimiento: string[] = ["ENTREGADO", "CANCELADO"];
+const sinSeguimiento: string[] = ["ENTREGADO", "DEVUELTO", "CANCELADO"];
 
 // 09b: mapa y paradas con hora estimada; con la ruta en curso, la última ubicación conocida del camión
 // hasta que el pedido se entrega (no es un rastreo continuo).

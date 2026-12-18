@@ -1,10 +1,10 @@
 import type { ParadaPlan } from "../api/tipos";
 import { hora } from "../lib/formato";
+import { entregaFallida, nombreTipo } from "../lib/paradaActual";
 import { estadoParada, Insignia } from "./Insignia";
 import estilos from "./ListaParadas.module.css";
 
-const titulo = (p: ParadaPlan) =>
-  p.tipo === "RECOGIDA" ? (p.propia ? "Recogida de tu pedido" : "Recogida · otra empresa") : p.propia ? "Entrega de tu pedido" : "Entrega · otra empresa";
+const titulo = (p: ParadaPlan) => `${nombreTipo(p.tipo)}${p.propia ? " de tu pedido" : " · otra empresa"}`;
 
 // Las paradas ajenas llegan sin dirección (y con coordenadas aproximadas): no se muestra nada de ellas.
 // `enCurso`: la ruta ya salió (EN_CURSO o COMPLETADA); antes no hay HECHA/AHORA/PENDIENTE.
@@ -14,7 +14,7 @@ export function ListaParadas({ paradas, enCurso }: { paradas: ParadaPlan[]; enCu
     <>
       <ol className={estilos.lista} aria-label="Paradas">
         {paradas.map((p, i) => {
-          const estado = estadoParada({ hecha: p.completadaEn !== null }, i === siguiente);
+          const estado = estadoParada({ hecha: p.completadaEn !== null, fallida: entregaFallida(p, paradas) }, i === siguiente);
           return (
             <li key={p.orden} className={p.propia ? estilos.propia : undefined}>
               <span className={estilos.numero}>{i + 1}</span>

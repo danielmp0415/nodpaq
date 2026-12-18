@@ -1,5 +1,6 @@
 import type { ParadaPlan } from "../api/tipos";
 import { hora } from "./formato";
+import { nombreTipo } from "./paradaActual";
 
 // Copias de tokens.css (--color-primary-600, --color-secondary-500, --color-primary-700): Google pide strings en JS.
 export const COLOR_RECORRIDO = "#0d7482";
@@ -15,7 +16,7 @@ export function estiloParada(p: ParadaPlan, i: number, actual: number | null): E
 /** Líneas del detalle de una parada. Las ajenas nunca muestran dirección (privacidad entre empresas). */
 export function detalleParada(p: ParadaPlan, i: number): string[] {
   const lineas = [
-    `Parada ${i + 1} · ${p.tipo === "RECOGIDA" ? "Recogida" : "Entrega"}`,
+    `Parada ${i + 1} · ${nombreTipo(p.tipo)}`,
     p.propia ? (p.direccion ?? "") : "Parada de otra empresa",
     `Hora estimada: ${p.horaEstimada ? hora(p.horaEstimada) : "—"}`,
   ];

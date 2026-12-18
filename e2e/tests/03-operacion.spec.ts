@@ -128,3 +128,28 @@ test("E2E-21 sin señal la entrega se guarda en el teléfono y se envía al volv
   expect(Math.abs(new Date(entregado.entrega.en).getTime() - toque)).toBeLessThan(5_000);
   await movil.context().close();
 });
+
+test("E2E-47 el conductor no puede entregar, devuelve la carga al origen y la ruta se completa y se cobra", async ({ browser }) => {
+  const fecha = diaHabil(43); // fecha propia: la ruta solo lleva este pedido
+  const { pedido } = await crearPedidoApi(CUENTAS.cliente, { destino: "zonaFranca", pesoKg: 200, volumenM3: 1, fecha });
+  await cerrarRutasDe(fecha);
+  const conductor = await conductorDeRuta(pedido.rutaId ?? 0);
+  const recogida = await fetch(`${API}/pedidos/${pedido.id}/recogida`, { method: "POST", headers: { Authorization: `Bearer ${await token(conductor)}` } });
+  expect(recogida.status).toBe(204);
+
+  const movil = await paginaMovil(browser);
+  await entrar(movil, conductor);
+  await movil.goto(`/conductor/rutas/${pedido.rutaId}/paradas/${pedido.id}/no-entrega`);
+  await movil.getByLabel("No estaba el destinatario").check();
+  await movil.getByRole("button", { name: "Registrar no entrega" }).click();
+  await expect(movil.getByText(`${codigoPedido(pedido.id)}: la carga vuelve al origen al final de la ruta`)).toBeVisible();
+  await movil.goto(`/conductor/rutas/${pedido.rutaId}/paradas/${pedido.id}/devolucion`); // la ruta es de otro día: no sale en Ruta de hoy
+  await movil.getByLabel("Recibido por").fill("Encargado de almacén");
+  await movil.getByRole("button", { name: "Confirmar devolución" }).click();
+  await expect(movil.getByText(`Devolución de ${codigoPedido(pedido.id)} confirmada`)).toBeVisible();
+  await movil.context().close();
+
+  const devuelto = await apiGet<{ estado: string; intento: { motivo: string; devueltoA: string } }>(CUENTAS.cliente, `/pedidos/${pedido.id}`);
+  expect(devuelto).toMatchObject({ estado: "DEVUELTO", intento: { motivo: "AUSENTE", devueltoA: "Encargado de almacén" } });
+  expect((await apiGet<{ estado: string }>(CUENTAS.cliente, `/pedidos/${pedido.id}/factura`)).estado).toBe("PAGADA");
+});
