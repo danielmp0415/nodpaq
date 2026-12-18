@@ -47,9 +47,36 @@ describe("Campana", () => {
     expect(screen.queryByRole("button", { name: /Notificaciones/ })).toBeNull();
   });
 
-  it("los roles de transporte no la tienen", async () => {
-    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/perfil", api });
+  it("la plataforma no la tiene", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/reclamos", api: { ...api, "GET /reclamos": { cuerpo: [] } } });
     expect(await screen.findByText("Cerrar sesión")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Notificaciones/ })).toBeNull();
+  });
+});
+
+describe("Campana del transportista y del conductor", () => {
+  const avisos = {
+    notificaciones: [
+      { id: 3, tipo: "LIQUIDACION", mensaje: "Te pagamos RD$ 100.00 (ref. X)", pedidoId: null, rutaId: null, enviadaEn: "2026-11-20T15:00:00Z" },
+      { id: 2, tipo: "RUTA_ASIGNADA", mensaje: "Ruta R-0026 asignada", pedidoId: null, rutaId: 26, enviadaEn: "2026-11-20T14:00:00Z" },
+    ],
+    noLeidas: 1,
+  };
+  const conAvisos = { ...api, "GET /notificaciones": { cuerpo: avisos } };
+
+  it("el transportista la ve; un aviso de ruta lleva a la ruta y uno sin ruta queda como texto", async () => {
+    const { router } = montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/perfil", api: conAvisos });
+    await userEvent.click(await screen.findByRole("button", { name: "Notificaciones, 1 sin leer" }));
+    const lista = screen.getByRole("list", { name: "Notificaciones" });
+    expect(within(lista).queryByRole("link", { name: /Te pagamos/ })).toBeNull();
+    await userEvent.click(within(lista).getByRole("link", { name: /Ruta R-0026 asignada/ }));
+    expect(router.state.location.pathname).toBe("/transportista/rutas/26");
+  });
+
+  it("el conductor la ve y el enlace va a su detalle de ruta", async () => {
+    const { router } = montarConApi({ rol: "CONDUCTOR", ruta: "/conductor/perfil", api: conAvisos });
+    await userEvent.click(await screen.findByRole("button", { name: "Notificaciones, 1 sin leer" }));
+    await userEvent.click(within(screen.getByRole("list", { name: "Notificaciones" })).getByRole("link", { name: /Ruta R-0026/ }));
+    expect(router.state.location.pathname).toBe("/conductor/rutas/26");
   });
 });

@@ -126,7 +126,7 @@ export function Layout() {
       <main className={estilos.contenido}>
         {pendiente && <div role="status" className={estilos.franja}>{AVISO}</div>}
         {usuario.rol === "CONDUCTOR" && <EstadoCola />}
-        {(usuario.rol === "CLIENTE" || usuario.rol === "ADMIN_CLIENTE") && <Campana />}
+        {usuario.rol !== "ADMIN_PLATAFORMA" && <Campana />}
         <Outlet />
       </main>
     </div>

@@ -44,6 +44,7 @@ administrador de la plataforma.
 |---|---|---|
 | **Panel**: pedidos activos, próxima recogida, gasto y ahorro del mes, ahorro acumulado, ocupación media y pedidos recientes. El AC ve también los usuarios y una fila por sucursal con su gasto y ahorro del mes y su ahorro acumulado | `/empresa` | RF-02.5 |
 | **Campana**: arriba a la derecha, las últimas 30 notificaciones de los pedidos que el usuario ve (el AC, los de la empresa; el usuario de sucursal, los de su sucursal) con enlace al pedido: lo que llega por correo más cancelaciones, cobros rechazados y reclamos resueltos. El contador cuenta las no leídas de ese usuario; abrirla las marca como leídas. Se actualiza cada minuto mientras la pestaña está visible | todas las páginas de la empresa | RF-06.6 |
+| **Campana del transportista y del conductor**: sus avisos (ruta asignada o quitada, atrasada, pedido cancelado, incidencia, liquidación pagada); los de una ruta llevan a su detalle; el conductor nunca ve montos | todas las pantallas de AT y CO | RF-06.7 |
 | **Nuevo pedido**: origen, destino, volumen, peso, bultos, fecha y quién recibe (nombre, teléfono y correo opcional). Horario opcional con cuatro horas (recoger desde/hasta, entregar desde/hasta); lo que se deja vacío queda libre (recogida 9:00–17:00, entrega hasta las 22:00) | `/empresa/pedidos/nuevo` | RF-02.1, RF-02.8, RF-03.7 |
 | **Seguimiento para quien recibe**: enlace del correo con el estado, la hora estimada de entrega y el camión en el mapa mientras va en camino; vence 24 h después de la entrega | `/seguimiento/:token` | RF-02.8 |
 | Evaluación de rutas: antes de confirmar se ve en qué ruta entraría y a qué precio, y se avisa si irá solo en una ruta nueva al precio individual | `/empresa/pedidos/:id/evaluacion` | RF-03.1–03.7 |
@@ -174,3 +175,4 @@ administrador de la plataforma.
 | 2026-12-18 | Ganancia estimada de la ruta para el transportista, en su detalle y en Ganancias | — |
 | 2026-12-18 | Entrega fallida: el conductor registra por qué no pudo entregar y devuelve la carga al origen al final de la ruta; el cliente ve el motivo y la foto | — |
 | 2026-12-18 | Rutas atrasadas: aviso único a los cuatro actores, insignia ATRASADA y horas recalculadas al iniciar | — |
+| 2026-12-18 | Campana del transportista y del conductor: avisos propios por usuario | — |
