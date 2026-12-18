@@ -12,6 +12,7 @@ import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js
 import { tipoParada, type TipoParada } from "./insercion.js";
 import { estadoOperativo, type Progreso } from "./progreso.js";
 import { olvidarPosicion } from "./seguimiento.js";
+import { rutasConRechazo } from "./rechazo.service.js";
 import { estaAtrasada } from "./atrasos.service.js";
 
 export type ParadaPlan = {
@@ -87,12 +88,13 @@ export type ParadaRutaDTO = ParadaPlan & {
 };
 export type RutaDTO = Progreso & {
   id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null; transportista: { id: number; nombre: string };
-  distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; netoEstimado?: number | null; atrasada: boolean; horaSalida: string;
+  distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; netoEstimado?: number | null; atrasada: boolean; rechazoPendiente: boolean; horaSalida: string;
   capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
 };
 type Extras = {
   contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string>; transportistas: Map<string, string>;
   brutos: Map<number, number>;
+  rechazos: Set<number>;
 };
 const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? { nombre: c.nombre, telefono: c.telefono } : null);
 
@@ -113,7 +115,7 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
     id: ruta.id, estado: plan.estado, estadoOperativo: plan.estadoOperativo, progreso: plan.progreso, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
     conductor: sinCorreo(extras.conductores.get(ruta.conductorId)),
     transportista: { id: camion.transportistaId, nombre: extras.transportistas.get(ruta.camionPlaca) ?? "" }, distanciaTotalKm: plan.distanciaTotalKm,
-    costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), netoEstimado: netoEstimado(ruta, extras.brutos), atrasada: estaAtrasada(ruta), horaSalida: ruta.fechaSalida.toISOString(),
+    costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), netoEstimado: netoEstimado(ruta, extras.brutos), atrasada: estaAtrasada(ruta), rechazoPendiente: extras.rechazos.has(ruta.id), horaSalida: ruta.fechaSalida.toISOString(),
     capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, paradas,
   };
 }
@@ -121,11 +123,11 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
 export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
   const planes = await cargarPlanes(rutas);
   const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
-  const [contactos, conductores, recibidos, transportistas, brutos] = await Promise.all([
+  const [contactos, conductores, recibidos, transportistas, brutos, rechazos] = await Promise.all([
     contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)), recibidosDePedidos(ids),
-    transportistasDeCamiones(rutas.map((r) => r.camionPlaca)), preciosDeRutas(rutas.map((r) => r.id)),
+    transportistasDeCamiones(rutas.map((r) => r.camionPlaca)), preciosDeRutas(rutas.map((r) => r.id)), rutasConRechazo(rutas.map((r) => r.id)),
   ]);
-  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas, brutos }));
+  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas, brutos, rechazos }));
 }
 
 /** Rutas que deja ver `filtro` (de `rutasVisibles`), opcionalmente solo las del día local `fecha` (YYYY-MM-DD). */

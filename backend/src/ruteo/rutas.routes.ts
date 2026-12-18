@@ -17,6 +17,7 @@ import { dejarAviso } from "../notificaciones/transportista.service.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { recuperarAtraso } from "./atrasos.service.js";
 import { listarRutas, rutasDTO, type RutaDTO } from "./rutas.consultas.js";
+import { esquemaRechazo, rechazarRuta } from "./rechazo.service.js";
 import { esquemaPosicion, guardarPosicion, posicionDeRuta } from "./seguimiento.js";
 
 export const rutasRouter = Router();
@@ -72,6 +73,13 @@ async function iniciarRuta(u: UsuarioSesion, rutaId: number): Promise<void> {
   if (!ruta) throw new AppError(404, "Ruta no encontrada");
   if (ruta.estado !== EstadoRuta.EN_CURSO) throw new AppError(409, "La ruta no está lista para iniciar");
 }
+
+// RF-05.8: «No puedo hacer esta ruta».
+rutasRouter.post("/:id/rechazo", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) => {
+  const { id } = z.object({ id: entero }).parse(req.params);
+  await rechazarRuta(req.usuario, { rutaId: id, motivo: esquemaRechazo.parse(req.body).motivo });
+  res.status(204).end();
+});
 
 rutasRouter.post("/:id/iniciar", requireAuth("CONDUCTOR"), async (req, res) => {
   const { id } = z.object({ id: entero }).parse(req.params);

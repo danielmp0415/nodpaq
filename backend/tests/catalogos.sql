@@ -10,4 +10,5 @@ INSERT INTO tipo_incidencia (id_tipo_incidencia, nombre_tipo_incidencia, descrip
 (2, 'Avería del vehículo','Falla mecánica que impide continuar la ruta'),
 (3, 'Carga dañada',       'Bultos con daños visibles al momento de la entrega'),
 (4, 'Dirección incorrecta','La dirección de entrega no coincide o no existe'),
-(5, 'Destinatario ausente','No hay nadie para recibir la carga');
+(5, 'Destinatario ausente','No hay nadie para recibir la carga'),
+(6, 'Transportista no disponible', 'El transportista avisó que no puede hacer la ruta; hay que reasignarla');

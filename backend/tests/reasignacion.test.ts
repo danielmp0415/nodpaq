@@ -151,7 +151,8 @@ describe("POST /incidencias/:id/reasignar", () => {
     }
     expect(ruta.llegadaEstimada.getTime()).toBeGreaterThan(Math.max(...despues.filter((p) => p.pedidoId !== a.id).map((p) => p.horaEstimada!.getTime())));
 
-    const llamadas = vi.mocked(enviarCorreo).mock.calls.map((x) => x[0]);
+    // A los clientes; los avisos al transportista y a los conductores (RF-05.8) se prueban en rechazo.test.ts.
+    const llamadas = vi.mocked(enviarCorreo).mock.calls.map((x) => x[0]).filter((x) => x.asunto.startsWith("Cambio de camión"));
     const pad = (id: number) => String(id).padStart(4, "0");
     expect(llamadas.map((x) => x.asunto).sort()).toEqual([`Cambio de camión en tu pedido PED-${pad(b.id)}`, `Cambio de camión en tu pedido PED-${pad(c.id)}`].sort());
     const creadorB = (await prisma.pedido.findUniqueOrThrow({ where: { id: b.id }, include: { creadoPor: true } })).creadoPor.correo;
@@ -226,7 +227,7 @@ describe("POST /incidencias/:id/reasignar", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(enviarCorreo).mockRejectedValue(new Error("SMTP down"));
     expect((await reasignar(f.justo.placa)).status).toBe(200);
-    expect(log).toHaveBeenCalledTimes(2);
+    expect(log.mock.calls.filter((c) => String(c[0]).includes("cambio de camión"))).toHaveLength(2);
     expect(JSON.stringify(log.mock.calls)).not.toContain("@");
     expect(await prisma.notificacion.count({ where: { tipo: "CAMBIO_CAMION" } })).toBe(0);
     expect((await prisma.ruta.findUniqueOrThrow({ where: { id: rutaId } })).camionPlaca).toBe(f.justo.placa);

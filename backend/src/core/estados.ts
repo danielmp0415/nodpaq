@@ -38,6 +38,8 @@ export const EstadoIncidencia = {
   RESUELTA: "RESUELTA",
 } as const;
 export type EstadoIncidencia = (typeof EstadoIncidencia)[keyof typeof EstadoIncidencia];
+/** Tipo de incidencia que solo crea el transportista con «No puedo hacer esta ruta» (RF-05.8); el cliente y el conductor no lo ven. */
+export const TIPO_RECHAZO = "Transportista no disponible";
 
 export const EstadoLiquidacion = {
   PENDIENTE: "PENDIENTE", // la ruta se completó; falta transferir al transportista

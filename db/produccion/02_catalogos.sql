@@ -11,3 +11,4 @@ INSERT INTO public.tipo_incidencia (id_tipo_incidencia, nombre_tipo_incidencia, 
 INSERT INTO public.tipo_incidencia (id_tipo_incidencia, nombre_tipo_incidencia, descripcion_tipo_incidencia) VALUES (3, 'Carga dañada', 'Bultos con daños visibles al momento de la entrega');
 INSERT INTO public.tipo_incidencia (id_tipo_incidencia, nombre_tipo_incidencia, descripcion_tipo_incidencia) VALUES (4, 'Dirección incorrecta', 'La dirección de entrega no coincide o no existe');
 INSERT INTO public.tipo_incidencia (id_tipo_incidencia, nombre_tipo_incidencia, descripcion_tipo_incidencia) VALUES (5, 'Destinatario ausente', 'No hay nadie para recibir la carga');
+INSERT INTO public.tipo_incidencia (id_tipo_incidencia, nombre_tipo_incidencia, descripcion_tipo_incidencia) VALUES (6, 'Transportista no disponible', 'El transportista avisó que no puede hacer la ruta; hay que reasignarla');

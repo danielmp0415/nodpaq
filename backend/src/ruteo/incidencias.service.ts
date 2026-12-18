@@ -6,12 +6,13 @@ import type { UsuarioSesion } from "../core/auth/sesion.js";
 import { correosAdminsPlataforma } from "../core/auth/usuarios.js";
 import { transportistasDeCamiones } from "../core/camiones/camiones.service.js";
 import { conductoresPorId } from "../core/camiones/conductores.service.js";
-import { EstadoIncidencia, TERMINADOS } from "../core/estados.js";
+import { EstadoIncidencia, TERMINADOS, TIPO_RECHAZO } from "../core/estados.js";
 import { contactosDePedidos, pedidosDeRuta, pedidosDeRutas, rutasDePedidos, type ContactoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { enviarCorreo, type Correo } from "../lib/correo.js";
 import { avisarCreadores, mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
-import { dejarAvisoDeRuta } from "../notificaciones/transportista.service.js";
+import { avisarTransportista, dejarAvisoDeRuta } from "../notificaciones/transportista.service.js";
+import { camionesPorPlaca } from "../core/camiones/camiones.service.js";
 import { rutaDePedidoVisible } from "./rutas.consultas.js";
 import { registrarError } from "../lib/registro.js";
 
@@ -75,7 +76,7 @@ async function aDTOs(filas: Fila[]): Promise<IncidenciaDTO[]> {
 
 type AvisoIncidencia = { rutaId: number; tipo: string; detalle: string; ahora: Date };
 
-async function avisarAdmins(correo: Omit<Correo, "para">): Promise<void> {
+export async function avisarAdmins(correo: Omit<Correo, "para">): Promise<void> {
   for (const para of await correosAdminsPlataforma()) {
     await enviarCorreo({ ...correo, para }).catch((e: unknown) => registrarError("No se pudo avisar la incidencia a un administrador:", mensajeDe(e)));
   }
@@ -99,7 +100,7 @@ export async function reportar(u: UsuarioSesion, input: NuevaIncidencia, ahora =
   const ruta = await rutaDePedidoVisible(input.pedidoId, rutasVisibles(u));
   if (!ruta) throw new AppError(404, "Pedido no encontrado");
   const tipo = await prisma.tipoIncidencia.findUnique({ where: { id: input.tipoId } });
-  if (!tipo) throw new AppError(400, "Tipo de incidencia inválido");
+  if (!tipo || tipo.nombre === TIPO_RECHAZO) throw new AppError(400, "Tipo de incidencia inválido"); // el rechazo es del transportista
   const fila = await prisma.incidencia.create({ data: { ...input, estado: EstadoIncidencia.ABIERTA, reportadaEn: ahora }, include: { tipo: true } });
   await avisarIncidencia({ rutaId: ruta.id, tipo: tipo.nombre, detalle: input.detalle, ahora });
   await dejarAvisoDeRuta(ruta, { tipo: "INCIDENCIA", asunto: `Incidencia en la ruta R-${pad4(ruta.id)}: ${tipo.nombre}` }, false);
@@ -135,15 +136,28 @@ export async function listarIncidencias(u: UsuarioSesion, soloAbiertas: boolean)
   return aDTOs(filas);
 }
 
+type Previa = { estado: string; pedidoId: number | null; tipo: { nombre: string } };
+
+/** RF-05.8: un rechazo resuelto sin reasignar (seguía ABIERTA) deja la ruta con el mismo transportista: se le avisa con la nota. */
+async function avisarRechazoResuelto(previa: Previa, nota: string | undefined): Promise<void> {
+  if (previa.tipo.nombre !== TIPO_RECHAZO || previa.estado !== EstadoIncidencia.ABIERTA || previa.pedidoId === null) return;
+  const ruta = await rutaDePedidoVisible(previa.pedidoId, {});
+  const camion = ruta && (await camionesPorPlaca([ruta.camionPlaca])).get(ruta.camionPlaca);
+  if (!ruta || !camion) return;
+  const asunto = `La ruta R-${pad4(ruta.id)} sigue a tu cargo`;
+  await avisarTransportista(camion.transportistaId, { tipo: "RECHAZO", rutaId: ruta.id, asunto, texto: nota || "La plataforma no encontró otro camión para esta ruta." });
+}
+
 /** El AP la marca resuelta. Idempotente: si ya lo estaba, la devuelve sin cambios. */
 export async function resolverIncidencia(u: UsuarioSesion, { id, nota }: { id: number; nota?: string }, ahora = new Date()): Promise<IncidenciaDTO> {
   // Se conserva la nota previa (p. ej. la de la reasignación, único registro del camión anterior).
-  const previa = await prisma.incidencia.findUnique({ where: { id }, select: { notaResolucion: true } });
+  const previa = await prisma.incidencia.findUnique({ where: { id }, select: { notaResolucion: true, estado: true, pedidoId: true, tipo: { select: { nombre: true } } } });
   const notaResolucion = [previa?.notaResolucion, nota].filter(Boolean).join(" · ").slice(0, 255) || null;
-  await prisma.incidencia.updateMany({
+  const { count } = await prisma.incidencia.updateMany({
     where: { id, estado: { not: EstadoIncidencia.RESUELTA } },
     data: { estado: EstadoIncidencia.RESUELTA, resueltaEn: ahora, notaResolucion, adminId: u.id },
   });
+  if (count === 1 && previa) await avisarRechazoResuelto(previa, nota);
   return obtenerIncidencia(id);
 }
 
@@ -154,5 +168,5 @@ export async function obtenerIncidencia(id: number): Promise<IncidenciaDTO> {
 }
 
 export async function tiposIncidencia() {
-  return prisma.tipoIncidencia.findMany({ select: { id: true, nombre: true, descripcion: true }, orderBy: { id: "asc" } });
+  return prisma.tipoIncidencia.findMany({ where: { nombre: { not: TIPO_RECHAZO } }, select: { id: true, nombre: true, descripcion: true }, orderBy: { id: "asc" } });
 }

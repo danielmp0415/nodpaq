@@ -7,7 +7,7 @@ import { mensajeDe } from "./notificaciones.service.js";
 
 // Avisos al transportista y al conductor (no a los clientes): a la campana y, con avisar*, también por correo.
 // Nunca lanzan: la operación que los dispara ya ocurrió. Al conductor nunca se le mandan montos.
-export type TipoAviso = "RUTA_ASIGNADA" | "RUTA_QUITADA" | "RUTA_ATRASADA" | "PEDIDO_CANCELADO" | "INCIDENCIA" | "LIQUIDACION";
+export type TipoAviso = "RUTA_ASIGNADA" | "RUTA_QUITADA" | "RUTA_ATRASADA" | "PEDIDO_CANCELADO" | "INCIDENCIA" | "LIQUIDACION" | "RECHAZO";
 export type Aviso = { tipo: TipoAviso; asunto: string; texto: string; rutaId?: number };
 export type Para = { transportistaId: number } | { conductorId: number };
 

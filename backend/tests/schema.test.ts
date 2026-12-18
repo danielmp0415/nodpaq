@@ -54,7 +54,7 @@ describe("esquema 3FN", () => {
       "ADMIN_TRANSPORTISTA",
       "CONDUCTOR",
     ]);
-    expect(await prisma.tipoIncidencia.count()).toBe(5);
+    expect(await prisma.tipoIncidencia.count()).toBe(6);
     expect(() => rolDeTipo("Otro")).toThrow();
     expect(() => rolDeTipo("toString")).toThrow();
   });
@@ -87,6 +87,6 @@ describe("esquema 3FN", () => {
     await limpiarBD();
     expect(await prisma.transportista.count()).toBe(0);
     expect(await prisma.tipoUsuario.count()).toBe(5);
-    expect(await prisma.tipoIncidencia.count()).toBe(5);
+    expect(await prisma.tipoIncidencia.count()).toBe(6);
   });
 });

@@ -14,7 +14,7 @@ import { round2 } from "../../ruteo/pricing.js";
 import { horasDeRecogida } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { filtroPedidos } from "../alcance.js";
-import { EstadoPedido, EstadoRuta } from "../estados.js";
+import { EstadoPedido, EstadoRuta, TIPO_RECHAZO } from "../estados.js";
 import { cargoCancelacion } from "./cancelacion.js";
 import { resumenesDePedidos, type ResumenPedido } from "./pedidos.consultas.js";
 import { registrarError } from "../../lib/registro.js";
@@ -206,7 +206,7 @@ export async function crearPedido(u: UsuarioSesion, input: NuevoPedido, ahora = 
 async function incidenciasDe(filas: Fila[]): Promise<(f: Fila) => IncidenciaCliente[]> {
   const rutaIds = filas.flatMap((f) => (f.rutaId === null ? [] : [f.rutaId]));
   const lista = await prisma.incidencia.findMany({
-    where: { OR: [{ pedidoId: { in: filas.map((f) => f.id) } }, { pedido: { rutaId: { in: rutaIds } } }] },
+    where: { OR: [{ pedidoId: { in: filas.map((f) => f.id) } }, { pedido: { rutaId: { in: rutaIds } } }], tipo: { nombre: { not: TIPO_RECHAZO } } }, // RF-05.8: es entre transportista y plataforma
     select: { pedidoId: true, estado: true, reportadaEn: true, resueltaEn: true, notaResolucion: true, tipo: { select: { nombre: true } }, pedido: { select: { rutaId: true } } },
     orderBy: [{ reportadaEn: "asc" }, { id: "asc" }],
   });

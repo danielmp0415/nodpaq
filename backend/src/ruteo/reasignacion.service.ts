@@ -2,7 +2,7 @@ import type { Incidencia, ParadaRuta, Prisma, Ruta } from "@prisma/client";
 import { config } from "../config.js";
 import { prisma } from "../db.js";
 import type { UsuarioSesion } from "../core/auth/sesion.js";
-import { camionesDisponibles, type CamionDisponible } from "../core/camiones/camiones.service.js";
+import { camionesDisponibles, camionesPorPlaca, type CamionDisponible, type CamionRuteo } from "../core/camiones/camiones.service.js";
 import { EstadoIncidencia, EstadoPedido, EstadoRuta, TERMINADOS } from "../core/estados.js";
 import { contactosDePedidos, correosDeCreadores, datosRuteo, pedidosDeRuta, rutasDePedidos, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
@@ -15,6 +15,8 @@ import { obtenerIncidencia, type IncidenciaDTO } from "./incidencias.service.js"
 import { tipoParada, type Parada } from "./insercion.js";
 import { olvidarPosicion } from "./seguimiento.js";
 import { registrarError } from "../lib/registro.js";
+import { fechaLocal } from "../lib/fechas.js";
+import { avisarConductor, avisarTransportista, type Aviso } from "../notificaciones/transportista.service.js";
 
 const REASIGNABLES: string[] = [EstadoRuta.PROGRAMADA, EstadoRuta.EN_CURSO];
 
@@ -95,9 +97,9 @@ async function guardar(tx: Prisma.TransactionClient, { caso, camion, horario, ad
   await olvidarPosicion(tx, caso.ruta.id); // era la del camión anterior
 }
 
-type Aviso = { pedido: PedidoRuta; para: string; placa: string; hora: Date | undefined; ahora: Date };
+type AvisoPedido = { pedido: PedidoRuta; para: string; placa: string; hora: Date | undefined; ahora: Date };
 
-async function avisarPedido({ pedido, para, placa, hora, ahora }: Aviso): Promise<void> {
+async function avisarPedido({ pedido, para, placa, hora, ahora }: AvisoPedido): Promise<void> {
   const asunto = `Cambio de camión en tu pedido PED-${pad4(pedido.id)}`;
   const parada = pedido.estado === EstadoPedido.EN_TRANSITO ? "entrega" : "recogida";
   const texto = [`Tu pedido ahora va en el camión ${placa}.`, `Nueva hora estimada de ${parada}: ${hora ? horaLocal(hora) : "por confirmar"}`].join("\n");
@@ -126,6 +128,21 @@ async function avisarCambio({ caso, camion, horario }: Omit<Cambio, "adminId">, 
   }
 }
 
+/** RF-05.8: toda reasignación avisa a los dos transportistas y a los dos conductores (correo y campana). Nunca lanza. */
+async function avisarTransporte({ caso, camion }: Omit<Cambio, "adminId" | "horario">): Promise<void> {
+  const codigo = `R-${pad4(caso.ruta.id)}`;
+  const quitada: Aviso = { tipo: "RUTA_QUITADA", rutaId: caso.ruta.id, asunto: `La ruta ${codigo} pasó a otro camión`, texto: `La plataforma reasignó la ruta ${codigo} al camión ${camion.camion.placa}. Ya no está a tu cargo.` };
+  const asignada: Aviso = {
+    tipo: "RUTA_ASIGNADA", rutaId: caso.ruta.id, asunto: `Te asignaron la ruta ${codigo}`,
+    texto: `La plataforma te asignó la ruta ${codigo} (camión ${camion.camion.placa}), que sale el ${fechaLocal(caso.ruta.fechaSalida)}.`,
+  };
+  const anterior = (await camionesPorPlaca([caso.ruta.camionPlaca]).catch(() => new Map<string, CamionRuteo>())).get(caso.ruta.camionPlaca);
+  if (anterior) await avisarTransportista(anterior.transportistaId, quitada);
+  await avisarConductor(caso.ruta.conductorId, quitada);
+  await avisarTransportista(camion.camion.transportistaId, asignada);
+  await avisarConductor(camion.conductor.id, asignada);
+}
+
 /** Pasa toda la ruta a otro camión (y a un conductor libre de su transportista); el precio de los pedidos no cambia (RF-04.2). */
 export async function reasignar(u: UsuarioSesion, { id, placa }: { id: number; placa: string }, ahora = new Date()): Promise<IncidenciaDTO> {
   const cambio = await serializar(async () => {
@@ -139,5 +156,6 @@ export async function reasignar(u: UsuarioSesion, { id, placa }: { id: number; p
     return { caso, camion, horario };
   });
   await avisarCambio(cambio, ahora);
+  await avisarTransporte(cambio);
   return obtenerIncidencia(id);
 }
