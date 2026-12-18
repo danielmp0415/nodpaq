@@ -17,12 +17,13 @@ import { AvisoCopia } from "./AvisoCopia";
 import { CampoFoto, useFoto } from "./CampoFoto";
 import estilos from "./Formulario.module.css";
 
-/** Valida el conteo y arma lo que se envía (la nota solo si los bultos no coinciden). */
+/** Valida el conteo y arma lo que se envía (la nota es obligatoria si los bultos no coinciden). */
 function cuerpoRecogida(esperados: number, { conteo, nota, foto }: { conteo: string; nota: string; foto: string | null }) {
   const bultos = Number(conteo);
   if (conteo.trim() === "" || !Number.isInteger(bultos) || bultos < 0) throw new Error("Indica cuántos bultos recogiste");
-  if (bultos !== esperados && !nota.trim()) throw new Error("Explica la diferencia de bultos");
-  return { bultos, ...(bultos !== esperados && { nota: nota.trim() }), ...(foto && { foto }) };
+  const texto = nota.trim();
+  if (bultos !== esperados && !texto) throw new Error("Explica la diferencia de bultos");
+  return { bultos, ...(texto && { nota: texto }), ...(foto && { foto }) };
 }
 
 function Formulario({ p, rutaId }: { p: ParadaRutaDTO; rutaId: number }) {

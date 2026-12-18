@@ -42,6 +42,14 @@ describe("Confirmar recogida", () => {
     await waitFor(() => expect(cuerpos(fetchMock, "/pedidos/140/recogida")).toEqual([{ bultos: "11", nota: "Falta una caja" }]));
   });
 
+  it("la nota opcional se envía aunque los bultos coincidan", async () => {
+    const { fetchMock } = montar({ "POST /pedidos/140/recogida": { status: 204 } });
+    await bultos();
+    await userEvent.type(screen.getByLabelText("Nota (opcional)"), " Caja mojada ");
+    await userEvent.click(screen.getByRole("button", { name: "Confirmar recogida" }));
+    await waitFor(() => expect(cuerpos(fetchMock, "/pedidos/140/recogida")).toEqual([{ bultos: "12", nota: "Caja mojada" }]));
+  });
+
   it("sin señal se encola con el conteo y la foto", async () => {
     const { router } = montar({ "POST /pedidos/140/recogida": { sinRed: true } });
     await userEvent.upload(await screen.findByLabelText("Foto de la carga (opcional)"), new File(["x"], "f", { type: "image/jpeg" }));
