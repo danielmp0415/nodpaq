@@ -8,7 +8,7 @@ export default defineConfig({
   build: {
     sourcemap: "hidden",
     // React y el router en su propio archivo: cambian poco, así que el navegador lo guarda entre versiones de la app.
-    rollupOptions: { output: { manualChunks: { react: ["react", "react-dom", "react-router"] } } },
+    rollupOptions: { output: { manualChunks: { react: ["react", "react-dom", "react-dom/client", "react-router"] } } },
     // El único archivo de más de 500 kB es el diccionario de contraseñas, que se baja aparte al escribir una clave (lib/fuerzaClave.ts).
     chunkSizeWarningLimit: 900,
   },

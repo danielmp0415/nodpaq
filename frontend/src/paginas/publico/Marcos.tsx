@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import camion from "../../assets/landing/camion-estacionado.webp";
+import camion700 from "../../assets/landing/camion-estacionado-700.webp";
 import { Logo } from "../../componentes/Logo";
 import estilos from "./Marcos.module.css";
 
@@ -18,7 +19,9 @@ export function MarcoDividido({ children }: { children: ReactNode }) {
     <div className={estilos.dividido}>
       <aside className={estilos.panel}>
         <Marca />
-        <img className={estilos.foto} src={camion} fetchPriority="high" alt="" />
+        {/* Cubre el panel: en escritorio lo que manda suele ser el alto (foto 3:4), en el teléfono el ancho. */}
+        <img className={estilos.foto} src={camion} srcSet={`${camion700} 700w, ${camion} 1050w`}
+          sizes="(max-width: 767px) 100vw, max(44.5vw, 75vh)" fetchPriority="high" alt="" />
         <div className={estilos.lema}>
           <h2>Comparte el camión. Paga solo tu parte.</h2>
         </div>
