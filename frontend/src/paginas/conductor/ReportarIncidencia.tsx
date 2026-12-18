@@ -89,7 +89,7 @@ function Formulario({ tipos, pendientes, todas }: { tipos: Tipo[]; pendientes: P
 const PASOS = [
   "El administrador recibe tu reporte al momento.",
   "Los clientes afectados reciben un correo con la nueva hora estimada.",
-  "Si pediste mover la carga, te avisamos por correo qué camión pasa a buscarla.",
+  "Si la plataforma pasa la ruta a otro camión, te avisamos por correo y en la campana.",
 ];
 
 // 13d: reporta un problema de la ruta; la parada actual viene elegida.

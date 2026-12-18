@@ -95,6 +95,7 @@ administrador de la plataforma.
 | **Mis rutas**: historial de rutas | `/conductor/rutas` | RF-07.1 |
 | Ruta atrasada (no salió 60 min después de su hora): insignia «ATRASADA», aparece junto a la de hoy y al iniciarla se recalculan las horas | ruta de hoy, mis rutas | RF-05.6 |
 | Días no disponibles de camiones y conductores: alta, lista y «Quitar»; insignia «NO DISPONIBLE» hoy; no reciben rutas esos días | flota, conductores | RF-05.7 |
+| «No puedo hacer esta ruta»: el transportista avisa con motivo; la plataforma la reasigna o la resuelve desde Incidencias; avisos a transportistas y conductores al reasignar | detalle de ruta, incidencias | RF-05.8 |
 
 ## 6. Administrador de la plataforma (AP)
 
@@ -180,3 +181,4 @@ administrador de la plataforma.
 | 2026-12-18 | Campana del transportista y del conductor: avisos propios por usuario | — |
 | 2026-12-18 | Evidencia al recoger: conteo de bultos, nota y foto | — |
 | 2026-12-18 | Días no disponibles de camiones y conductores | — |
+| 2026-12-18 | El transportista avisa que no puede hacer una ruta; toda reasignación avisa a transportistas y conductores | — |

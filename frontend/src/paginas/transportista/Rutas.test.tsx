@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ParadaRutaDTO, RutaDTO } from "../../api/rutas";
 import { montarConApi } from "../../test/montar";
+import { cuerpos } from "../../test/fetch";
 
 const dia = (d: number) => {
   const f = new Date();
@@ -147,6 +148,36 @@ describe("Detalle de ruta", () => {
   it("sin conductor", async () => {
     montar("/transportista/rutas/5", [ruta(5, { conductor: null })]);
     expect(await screen.findByText("Sin conductor")).toBeTruthy();
+  });
+});
+
+describe("«No puedo hacer esta ruta» (RF-05.8)", () => {
+  it("en una ruta programada el transportista avisa con el motivo y queda el aviso, sin el botón", async () => {
+    const { fetchMock } = montarConApi({
+      rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/rutas/5",
+      api: { "GET /rutas": { cuerpo: [ruta(5)] }, "GET /camiones": { cuerpo: camiones }, "POST /rutas/5/rechazo": { status: 204 } },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "No puedo hacer esta ruta" }));
+    const modal = screen.getByRole("dialog");
+    await userEvent.click(within(modal).getByRole("button", { name: "Avisar a la plataforma" }));
+    expect((await within(modal).findByRole("alert")).textContent).toBe("Explica por qué no puedes hacerla");
+    await userEvent.type(within(modal).getByLabelText("Motivo"), "El camión entra al taller");
+    await userEvent.click(within(modal).getByRole("button", { name: "Avisar a la plataforma" }));
+    expect(await screen.findByText("Avisaste que no puedes hacerla. Sigue a tu cargo hasta que la plataforma la reasigne")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/rutas/5/rechazo")).toEqual([{ motivo: "El camión entra al taller" }]);
+    expect(screen.queryByRole("button", { name: "No puedo hacer esta ruta" })).toBeNull();
+  });
+
+  it("con rechazoPendiente muestra el aviso y no el botón; en curso tampoco hay botón", async () => {
+    montar("/transportista/rutas/5", [ruta(5, { rechazoPendiente: true }), ruta(6, { estadoOperativo: "EN_CURSO" })]);
+    expect(await screen.findByText("Avisaste que no puedes hacerla. Sigue a tu cargo hasta que la plataforma la reasigne")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "No puedo hacer esta ruta" })).toBeNull();
+  });
+
+  it("la plataforma no ve el botón", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/rutas/5", api: { "GET /rutas": { cuerpo: [ruta(5)] }, "GET /incidencias": { cuerpo: [] } } });
+    await screen.findByText("Pedro Gómez");
+    expect(screen.queryByRole("button", { name: "No puedo hacer esta ruta" })).toBeNull();
   });
 });
 

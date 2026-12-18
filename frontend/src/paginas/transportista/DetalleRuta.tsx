@@ -18,6 +18,7 @@ import { useSesion } from "../../sesion/sesion";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
+import { RechazarRuta } from "./RechazarRuta";
 import { Cargando } from "../../componentes/Cargando";
 
 const Dato = ({ rotulo, children }: { rotulo: string; children: ReactNode }) => (
@@ -155,6 +156,7 @@ function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
         <Link to={base} className={comun.enlace}>Volver a rutas</Link>
       </header>
       <Resumen r={r} incidencia={incidencia} />
+      <RechazarRuta r={r} />
       {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
         <MapaRuta paradas={paradasMapa} camion={camion} />

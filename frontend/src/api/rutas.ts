@@ -30,6 +30,8 @@ export type RutaDTO = {
   netoEstimado?: number | null;
   /** PROGRAMADA que no salió 60 min después de su hora (RF-05.6). Falta en las copias sin conexión viejas. */
   atrasada?: boolean;
+  /** El transportista avisó que no puede hacerla y la plataforma aún no la atiende (RF-05.8). */
+  rechazoPendiente?: boolean;
   /** Instante ISO. */
   horaSalida: string;
   capacidadPesoKg: number;
@@ -37,4 +39,5 @@ export type RutaDTO = {
   paradas: ParadaRutaDTO[];
 };
 
+export const rechazarRuta = (rutaId: number, motivo: string) => api<void>(`/rutas/${rutaId}/rechazo`, { metodo: "POST", cuerpo: { motivo } });
 export const listarRutas = (fecha?: string) => api<RutaDTO[]>(`/rutas${fecha ? `?fecha=${fecha}` : ""}`);
