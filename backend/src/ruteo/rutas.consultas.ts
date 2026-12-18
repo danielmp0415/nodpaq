@@ -4,7 +4,7 @@ import { camionesPorPlaca, transportistasDeCamiones, type CamionRuteo } from "..
 import { conductoresPorId, type ConductorRuta } from "../core/camiones/conductores.service.js";
 import { EstadoRuta, rutaVigente, type EstadoPedido } from "../core/estados.js";
 import {
-  contactosDePedidos, datosRuteo, pedidosDeRuta, pedidosDeRutas, recibidosDePedidos, rutasDePedidos, type ContactoPedido, type DatosRuteoPedido,
+  contactosDePedidos, datosRuteo, preciosDeRutas, pedidosDeRuta, pedidosDeRutas, recibidosDePedidos, rutasDePedidos, type ContactoPedido, type DatosRuteoPedido,
 } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { repartir } from "../pagos/comision.js";
@@ -98,12 +98,6 @@ const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? {
 const netoEstimado = (ruta: Ruta, brutos: Map<number, number>) =>
   ruta.estado === EstadoRuta.COMPLETADA ? null : repartir(brutos.get(ruta.id) ?? 0).neto;
 
-/** Suma de los precios cotizados de los pedidos de cada ruta: el subtotal de sus facturas al cerrar. */
-async function brutosDeRutas(rutaIds: number[]): Promise<Map<number, number>> {
-  const filas = await prisma.pedido.groupBy({ by: ["rutaId"], where: { rutaId: { in: rutaIds } }, _sum: { precioCotizado: true } });
-  return new Map(filas.map((f) => [f.rutaId!, f._sum.precioCotizado?.toNumber() ?? 0]));
-}
-
 function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
   const cargas = new Map(plan.ocupacion.cargas.map((c) => [c.pedidoId, c]));
   const paradas = plan.paradas.map((p): ParadaRutaDTO => {
@@ -127,7 +121,7 @@ export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
   const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
   const [contactos, conductores, recibidos, transportistas, brutos] = await Promise.all([
     contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)), recibidosDePedidos(ids),
-    transportistasDeCamiones(rutas.map((r) => r.camionPlaca)), brutosDeRutas(rutas.map((r) => r.id)),
+    transportistasDeCamiones(rutas.map((r) => r.camionPlaca)), preciosDeRutas(rutas.map((r) => r.id)),
   ]);
   return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas, brutos }));
 }

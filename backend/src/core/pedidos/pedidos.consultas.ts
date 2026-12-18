@@ -101,6 +101,12 @@ export async function datosRuteo(ids: number[]): Promise<DatosRuteoPedido[]> {
   }));
 }
 
+/** Suma de los precios cotizados de los pedidos de cada ruta: el subtotal de sus facturas al cerrar. */
+export async function preciosDeRutas(rutaIds: number[]): Promise<Map<number, number>> {
+  const filas = await prisma.pedido.groupBy({ by: ["rutaId"], where: { rutaId: { in: rutaIds } }, _sum: { precioCotizado: true } });
+  return new Map(filas.map((f) => [f.rutaId!, f._sum.precioCotizado?.toNumber() ?? 0]));
+}
+
 export type ResumenPedido = { precioCotizado: number; precioIndividual: number; tonKm: number; participacion: number };
 
 type CargaFila = { pesoKg: Prisma.Decimal; volumenM3: Prisma.Decimal; distanciaCompartidaKm: Prisma.Decimal | null };
