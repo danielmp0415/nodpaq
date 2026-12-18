@@ -54,6 +54,7 @@ const incluir = {
   calificacion: true,
   reclamo: true,
   intento: true,
+  recogida: true,
 } satisfies Prisma.PedidoInclude;
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
@@ -108,7 +109,8 @@ function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
     tonKm: r.tonKm, participacion: r.participacion, ...horasDTO(recogida),
     ventanaRecogida: ventanaDTO(p.ventanaInicio, p.ventanaFin), ventanaEntrega: ventanaDTO(p.entregaInicio, p.entregaFin), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
     codigoEntrega: codigoEntrega(p.id, p.versionCodigo),
-    entrega: entrega ? entregaDTO(entrega) : null, intento: p.intento && intentoDTO(p.intento), creadoEn: p.creadoEn, incidencias,
+    entrega: entrega ? entregaDTO(entrega) : null, intento: p.intento && intentoDTO(p.intento),
+    recogida: p.recogida && { bultos: p.recogida.bultos, nota: p.recogida.nota, tieneFoto: p.recogida.foto !== null }, creadoEn: p.creadoEn, incidencias,
     reclamo: p.reclamo && reclamoDTO(p.reclamo),
     calificacion: p.calificacion && calificacionDTO(p.calificacion),
   };

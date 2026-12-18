@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ErrorApi } from "../api/cliente";
 import { almacenEnMemoria } from "../test/colaFalsa";
+import { cuerpos, simularApi } from "../test/fetch";
 import { crearCola, type Pendiente } from "./colaOffline";
 
 const base = { rutaId: 3, etiqueta: "PED-0148 · Distribuidora Ozama", hechaEn: "2026-12-08T10:00:00-04:00" };
@@ -130,5 +131,17 @@ describe("cola: textos de aviso", () => {
     await cola.encolar(entrega());
     await cola.sincronizar(1);
     expect((await cola.estado(1)).avisos[0].texto).toBe("PED-0148 · Distribuidora Ozama: no se pudo registrar (Error 400), avisa a tu transportista");
+  });
+});
+
+describe("cola: envío real de la recogida (RF-07.7)", () => {
+  it("manda el conteo y la hora; una recogida de una versión anterior (sin cuerpo) sale solo con la hora", async () => {
+    const mock = simularApi({ "POST /pedidos/148/recogida": { status: 204 }, "POST /pedidos/149/recogida": { status: 204 } });
+    const cola = crearCola(almacenEnMemoria());
+    await cola.encolar({ ...recogida(1, 148), cuerpo: { bultos: 3, nota: "Falta una" } });
+    await cola.encolar(recogida(1, 149));
+    expect(await cola.sincronizar(1)).toBe("listo");
+    expect(cuerpos(mock, "/pedidos/148/recogida")).toEqual([{ bultos: "3", nota: "Falta una", hechaEn: base.hechaEn }]);
+    expect(cuerpos(mock, "/pedidos/149/recogida")).toEqual([{ hechaEn: base.hechaEn }]);
   });
 });

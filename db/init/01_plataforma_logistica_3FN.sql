@@ -291,6 +291,17 @@ CREATE TABLE intento_entrega (
         FOREIGN KEY (id_solicitud_intento) REFERENCES solicitud (id_solicitud)
 );
 
+-- Evidencia al recoger (RF-07.7): bultos contados, nota y foto. Solicitud 1 : 0..1 (las recogidas de antes no la tienen).
+CREATE TABLE confirmacion_recogida (
+    id_solicitud_recogida       INT          PRIMARY KEY,   -- Solicitud 1 : 0..1
+    bultos_recogida             INT          NOT NULL,
+    nota_recogida               VARCHAR(255) NULL,          -- obligatoria si los bultos no coinciden con los del pedido
+    foto_recogida               VARCHAR(255) NULL,          -- nombre del archivo en el volumen de fotos
+    fecha_recogida_confirmada   TIMESTAMP    NOT NULL,
+    CONSTRAINT fk_recogida_solicitud
+        FOREIGN KEY (id_solicitud_recogida) REFERENCES solicitud (id_solicitud)
+);
+
 -- Calificación del cliente al pedido entregado (RF-02.6): una por pedido, no editable.
 -- Guarda el conductor que lo entregó, porque el de la ruta puede cambiar después.
 CREATE TABLE calificacion (

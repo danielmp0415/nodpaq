@@ -132,6 +132,7 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` | E2E-13 |
 | RF-07.5 | `seguimiento.test.ts` | `paginas/conductor/AvisoUbicacion.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/usePosicionCamion.test.tsx`, `componentes/MapaRuta.test.tsx`, `paginas/empresa/DetallePedido.test.tsx`, `paginas/transportista/Rutas.test.tsx` | E2E-45 |
 | RF-07.6 | `devolucion.test.ts`, `reasignacion.test.ts` | `paginas/conductor/NoEntregado.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/rutasConCopia.test.ts`, `paginas/empresa/DetallePedido.test.tsx` | E2E-47 |
+| RF-07.7 | `recogida.test.ts` | `ConfirmarRecogida.test.tsx`, `RutaDeHoy.test.tsx`, `colaOffline.test.ts`, `DetallePedido.test.tsx` | E2E-11 |
 | RF-08.1 | `aprobacion.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-03, E2E-28 |
 | RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-19, E2E-36 |
 | RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` | E2E-14 |

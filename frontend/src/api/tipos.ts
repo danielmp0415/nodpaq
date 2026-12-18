@@ -92,6 +92,9 @@ export type TipoParada = "RECOGIDA" | "ENTREGA" | "DEVOLUCION";
 export type MotivoNoEntrega = "AUSENTE" | "RECHAZADO" | "DIRECCION" | "OTRO";
 export type Intento = { motivo: MotivoNoEntrega; nota: string | null; en: string; tieneFoto: boolean; devueltoEn: string | null; devueltoA: string | null };
 
+/** Evidencia al recoger (RF-07.7); null en las recogidas de antes. */
+export type Recogida = { bultos: number; nota: string | null; tieneFoto: boolean };
+
 export type PedidoDTO = {
   id: number;
   estado: EstadoPedido;
@@ -121,6 +124,7 @@ export type PedidoDTO = {
   recogidoEn: string | null;
   entrega: { en: string; recibidoPor: string; bultosCompletos: boolean; nota: string | null; tieneFoto: boolean } | null;
   intento?: Intento | null; // entrega fallida (RF-07.6)
+  recogida?: Recogida | null;
   creadoEn: string;
   calificacion: Calificacion | null; // solo en pedidos entregados y ya calificados
   incidencias: IncidenciaPedido[]; // del pedido y de su ruta, sin el detalle del conductor

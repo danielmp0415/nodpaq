@@ -52,6 +52,7 @@ administrador de la plataforma.
 | **Pedidos**: el CL ve los de su sucursal y el AC los de todas, con su estado | `/empresa/pedidos` | RF-02.2, RF-02.3 |
 | Detalle del pedido: resumen, precio estimado o final, estado, incidencias de la ruta y **reclamo** (hasta 72 h después de la entrega) | `/empresa/pedidos/:id` | RF-02.2, RF-02.9, RF-04.2 |
 | Entrega fallida: estado «En devolución» o «Devuelto», motivo, nota y foto del intento; el envío se cobra completo | detalle del pedido | RF-07.6 |
+| Evidencia al recoger: bultos contados (nota si no coinciden) y foto opcional; funciona sin señal; el cliente la ve en el pedido y en el correo | confirmar recogida, detalle del pedido | RF-07.7 |
 | **Editar pedido**: con la ruta abierta cambia medidas, fecha, horarios y quién recibe (precio nuevo antes de guardar); cerrada, solo quién recibe y la descripción | `/empresa/pedidos/:id/editar` | RF-02.10 |
 | Plan de ruta en un mapa, por las calles, sin las direcciones de otras empresas; se ve el camión en vivo (última posición) hasta la entrega | `…/:id/ruta` | RF-02.4, RF-07.5 |
 | Recibo o factura con el desglose, el ITBIS y el NCF (B01); se descarga en PDF. Un cancelado sin cargo no tiene recibo | `…/:id/recibo` | RF-04.3 |
@@ -176,3 +177,4 @@ administrador de la plataforma.
 | 2026-12-18 | Entrega fallida: el conductor registra por qué no pudo entregar y devuelve la carga al origen al final de la ruta; el cliente ve el motivo y la foto | — |
 | 2026-12-18 | Rutas atrasadas: aviso único a los cuatro actores, insignia ATRASADA y horas recalculadas al iniciar | — |
 | 2026-12-18 | Campana del transportista y del conductor: avisos propios por usuario | — |
+| 2026-12-18 | Evidencia al recoger: conteo de bultos, nota y foto | — |

@@ -6,7 +6,6 @@ import { urlRutaEnMaps } from "../../lib/mapaRuta";
 import { hora } from "../../lib/formato";
 import { dia, paradaFalsa, rutaFalsa } from "../../test/ruta";
 import { almacenCompartido } from "../../test/colaFalsa";
-import { cola } from "../../lib/colaOffline";
 
 vi.mock("../../lib/colaOffline", async () => (await import("../../test/colaFalsa")).colaEnMemoria(() => vi.importActual("../../lib/colaOffline")));
 beforeEach(() => almacenCompartido.vaciar());
@@ -52,16 +51,11 @@ describe("Ruta de hoy", () => {
     expect(await screen.findByText("1,200 kg · 4.5 m³")).toBeTruthy();
   });
 
-  it("en una recogida el botón es 'Confirmar recogida' y llama a POST /pedidos/:id/recogida", async () => {
-    const { fetchMock } = montar({ "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "POST /pedidos/140/recogida": { status: 204 } });
-    await userEvent.click(await screen.findByRole("button", { name: "Confirmar recogida" }));
-    expect(await screen.findByText("Recogida de PED-0140 confirmada")).toBeTruthy();
-    expect(fetchMock.mock.calls.filter(([u, i]) => u.endsWith("/pedidos/140/recogida") && i?.method === "POST")).toHaveLength(1);
+  it("en una recogida 'Confirmar recogida' abre la pantalla de recogida (RF-07.7)", async () => {
+    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26)] } });
+    const enlace = await screen.findByRole("link", { name: "Confirmar recogida" });
+    expect(enlace.getAttribute("href")).toBe("/conductor/rutas/26/paradas/140/recogida");
     expect(screen.queryByRole("link", { name: "Confirmar entrega" })).toBeNull();
-    const boton = screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar recogida" });
-    expect(boton.disabled).toBe(true); // hasta que llegue la ruta recargada
-    await userEvent.click(boton);
-    expect(fetchMock.mock.calls.filter(([u, i]) => u.endsWith("/pedidos/140/recogida") && i?.method === "POST")).toHaveLength(1);
   });
 
   it("con la ruta programada, 'Iniciar ruta' la inicia y lleva a la tarjeta de la primera recogida", async () => {
@@ -78,7 +72,7 @@ describe("Ruta de hoy", () => {
 
   it("en curso no muestra 'Iniciar ruta'", async () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(27)] } });
-    await screen.findByRole("button", { name: "Confirmar recogida" });
+    await screen.findByRole("link", { name: "Confirmar recogida" });
     expect(screen.queryByRole("button", { name: "Iniciar ruta" })).toBeNull();
   });
 
@@ -86,13 +80,7 @@ describe("Ruta de hoy", () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "PROGRAMADA" })] }, "POST /rutas/26/iniciar": { sinRed: true } });
     await userEvent.click(await screen.findByRole("button", { name: "Iniciar ruta" }));
     expect(await screen.findByText("No se pudo conectar con el servidor")).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar recogida" }).disabled).toBe(false);
-  });
-
-  it("si la recogida falla muestra el mensaje del backend", async () => {
-    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "POST /pedidos/140/recogida": { status: 409, cuerpo: { error: "La ruta aún no está cerrada" } } });
-    await userEvent.click(await screen.findByRole("button", { name: "Confirmar recogida" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("La ruta aún no está cerrada");
+    expect(screen.getByRole("link", { name: "Confirmar recogida" })).toBeTruthy();
   });
 
   it("en una entrega 'Confirmar entrega' abre la pantalla de entrega", async () => {
@@ -100,7 +88,7 @@ describe("Ruta de hoy", () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { paradas })] } });
     const enlace = await screen.findByRole("link", { name: "Confirmar entrega" });
     expect(enlace.getAttribute("href")).toBe("/conductor/rutas/26/paradas/140/entrega");
-    expect(screen.queryByRole("button", { name: "Confirmar recogida" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Confirmar recogida" })).toBeNull();
   });
 
   it("en una entrega ofrece «No se pudo entregar» debajo de «Confirmar entrega»", async () => {
@@ -149,7 +137,7 @@ describe("Ruta de hoy", () => {
   it("en consolidación no hay botón de recogida, solo el aviso", async () => {
     montar({ "GET /rutas": { cuerpo: [rutaFalsa(26, { estadoOperativo: "EN_CONSOLIDACION" })] } });
     expect(await screen.findByText("La ruta aún no está cerrada; podrás confirmar cuando salga la hora de recogida.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Confirmar recogida" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Confirmar recogida" })).toBeNull();
   });
 
   it("sin rutas hoy muestra el estado vacío", async () => {
@@ -189,13 +177,5 @@ describe("Ruta de hoy: ruta completa en Maps", () => {
     localStorage.setItem("rutas-conductor", JSON.stringify({ guardadoEn: "2026-12-08T13:15:00.000Z", rutas: [ruta] }));
     montar({ "GET /rutas": { sinRed: true } });
     expect(await screen.findByText("POR ENVIAR")).toBeTruthy();
-  });
-
-  it("sin señal la recogida se guarda en el teléfono y el botón queda desactivado", async () => {
-    montar({ "GET /rutas": { cuerpo: [rutaFalsa(26)] }, "POST /pedidos/140/recogida": { sinRed: true } });
-    await userEvent.click(await screen.findByRole("button", { name: "Confirmar recogida" }));
-    expect(await screen.findByText("Guardada sin conexión: se enviará al volver la señal")).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Confirmar recogida" }).disabled).toBe(true);
-    expect((await cola.estado(1)).pendientes).toMatchObject([{ tipo: "RECOGIDA", pedidoId: 140, rutaId: 26 }]);
   });
 });

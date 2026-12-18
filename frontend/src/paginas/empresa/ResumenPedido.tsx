@@ -1,8 +1,8 @@
 import { useCallback } from "react";
 import { Link } from "react-router";
-import { obtenerFotoEntrega, obtenerFotoIntento, obtenerRuta } from "../../api/pedidos";
+import { obtenerFotoEntrega, obtenerFotoIntento, obtenerFotoRecogida, obtenerRuta } from "../../api/pedidos";
 import { nuloSi } from "../../api/cliente";
-import type { IncidenciaPedido, Intento, Ocupacion, PedidoDTO } from "../../api/tipos";
+import type { IncidenciaPedido, Intento, Ocupacion, PedidoDTO, Recogida } from "../../api/tipos";
 import { Insignia } from "../../componentes/Insignia";
 import { CamionCarga } from "../../componentes/CamionCarga";
 import {
@@ -68,6 +68,18 @@ function Entrega({ id, entrega }: { id: number; entrega: NonNullable<PedidoDTO["
       <Fila rotulo="Bultos">{entrega.bultosCompletos ? "Completos" : "Incompletos"}</Fila>
       {entrega.nota && <Fila rotulo="Nota">{entrega.nota}</Fila>}
       {entrega.tieneFoto && <Foto id={id} obtener={obtenerFotoEntrega} alt="Foto de la entrega" />}
+    </section>
+  );
+}
+
+// RF-07.7: lo que contó el conductor al recoger; la nota explica una diferencia con los bultos del pedido.
+function Recogida({ p, r }: { p: PedidoDTO; r: Recogida }) {
+  return (
+    <section className={estilos.tarjeta}>
+      <p className={estilos.rotulo}>RECOGIDA</p>
+      <Fila rotulo="Bultos">{`${r.bultos} de ${p.bultos}`}</Fila>
+      {r.nota && <Fila rotulo="Nota">{r.nota}</Fila>}
+      {r.tieneFoto && <Foto id={p.id} obtener={obtenerFotoRecogida} alt="Foto de la recogida" />}
     </section>
   );
 }
@@ -171,6 +183,7 @@ export function ResumenPedido() {
   return (
     <>
       <Estado p={p} />
+      {p.recogida && <Recogida p={p} r={p.recogida} />}
       {p.intento && <Intento id={p.id} intento={p.intento} />}
       {p.entrega ? <Entrega id={p.id} entrega={p.entrega} /> : !p.intento && p.estado !== "ENTREGADO" && p.codigoEntrega && <CodigoEntrega codigo={p.codigoEntrega} />}
       {p.incidencias.length > 0 && <Incidencias lista={p.incidencias} />}

@@ -127,9 +127,14 @@ test("E2E-11 y E2E-12 el conductor, desde el teléfono, recoge y entrega con có
   while (await actual.isVisible()) {
     const titulo = (await actual.getByRole("heading").textContent()) ?? "";
     const pedidoId = Number(/PED-(\d+)/.exec((await actual.textContent()) ?? "")?.[1]);
-    const recoger = actual.getByRole("button", { name: "Confirmar recogida" });
+    const recoger = actual.getByRole("link", { name: "Confirmar recogida" });
     if (await recoger.isVisible()) {
       await recoger.click();
+      if (pedidoId === s.a) { // RF-07.7: un conteo distinto exige nota y el cliente lo ve
+        await movil.getByLabel("Bultos recogidos").fill("1");
+        await movil.getByLabel("Nota").fill("Una caja se quedó en el almacén");
+      }
+      await movil.getByRole("button", { name: "Confirmar recogida" }).click();
       await expect(movil.getByText(`Recogida de ${codigoPedido(pedidoId)} confirmada`)).toBeVisible();
     } else {
       await confirmarEntrega(movil, pedidoId, entregados.length === 0); // E2E-12: la primera entrega con doble toque
@@ -138,6 +143,7 @@ test("E2E-11 y E2E-12 el conductor, desde el teléfono, recoge y entrega con có
     await expect(fin.or(actual.getByRole("heading").filter({ hasNotText: titulo }))).toBeVisible(); // pasó a la siguiente parada
   }
   expect(entregados.sort()).toEqual([s.a, s.b].sort());
+  expect((await apiGet<{ recogida: unknown }>(CUENTAS.cliente, `/pedidos/${s.a}`)).recogida).toEqual({ bultos: 1, nota: "Una caja se quedó en el almacén", tieneFoto: false });
   await expect(fin).toBeVisible();
 
   // RNF-07: una sola entrega registrada → un solo correo de entrega aunque se tocó dos veces.

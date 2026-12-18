@@ -353,6 +353,18 @@ Foto tomada por el conductor como evidencia de la entrega.
 | `tamano_bytes_foto` | INTEGER | Sí |  |  | Tamaño del archivo, en bytes |
 | `fecha_subida_foto` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de subida |
 
+### `confirmacion_recogida`
+
+Evidencia que deja el conductor al recoger (RF-07.7). Solicitud 1 : 0..1: las recogidas confirmadas antes de esta versión no la tienen.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_solicitud_recogida` | INTEGER | No |  | PK, FK → solicitud | Pedido recogido |
+| `bultos_recogida` | INTEGER | No |  |  | Bultos que contó el conductor |
+| `nota_recogida` | VARCHAR(255) | Sí |  |  | Obligatoria si los bultos no coinciden con los del pedido |
+| `foto_recogida` | VARCHAR(255) | Sí |  |  | Nombre del archivo de la foto en el volumen de fotos |
+| `fecha_recogida_confirmada` | TIMESTAMP | No |  |  | Hora de la recogida (la del teléfono si se confirmó sin señal) |
+
 ### `intento_entrega`
 
 Entrega fallida (RF-07.6): por qué no se pudo entregar y la devolución de la carga al punto de recogida.

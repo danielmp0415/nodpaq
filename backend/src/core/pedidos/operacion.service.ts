@@ -13,14 +13,13 @@ import { cobrarYLiquidarRuta } from "../../pagos/liquidaciones.service.js";
 import { completarParada, rutaDePedidoVisible } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { rutasVisibles } from "../alcance.js";
-import { EstadoPedido, EstadoRuta } from "../estados.js";
+import { EstadoPedido } from "../estados.js";
 import { moneda } from "./factura.pdf.js";
 import { facturaAdjunta } from "./pedidos.factura.js";
 import { CATEGORIA_FOTO, obtenerPedidoVisible } from "./pedidos.service.js";
 
 // Confirmaciones hechas sin señal: el teléfono manda la hora real del toque (ISO con zona).
 export const hechaEn = z.iso.datetime({ offset: true }).optional();
-export const esquemaRecogida = z.object({ hechaEn }).optional();
 export const esquemaEntrega = z.object({
   hechaEn,
   codigo: z.string(),
@@ -54,26 +53,6 @@ export async function rutaDelConductor(u: UsuarioSesion, pedidoId: number): Prom
   const ruta = await rutaDePedidoVisible(pedidoId, rutasVisibles(u));
   if (!ruta) throw new AppError(404, "Pedido no encontrado");
   return ruta;
-}
-
-/** El conductor recoge el pedido: pasa a EN_TRANSITO y su parada de recogida queda hecha; luego se avisa al cliente. */
-export async function confirmarRecogida(u: UsuarioSesion, pedidoId: number, ahora = new Date()): Promise<void> {
-  const ruta = await rutaDelConductor(u, pedidoId);
-  if (ruta.estado === EstadoRuta.ABIERTA) throw new AppError(409, "La ruta aún no está cerrada");
-  const recogido = await prisma.$transaction(async (tx) => {
-    const { count } = await tx.pedido.updateMany({ where: { id: pedidoId, estado: EstadoPedido.PROGRAMADO }, data: { estado: EstadoPedido.EN_TRANSITO } });
-    if (count === 1) await completarParada(tx, { rutaId: ruta.id, pedidoId, tipo: "RECOGIDA" }, ahora);
-    return count === 1;
-  });
-  if (!recogido) throw new AppError(409, "El pedido ya fue recogido");
-  const { versionCodigo } = await prisma.pedido.findUniqueOrThrow({ where: { id: pedidoId }, select: { versionCodigo: true } });
-  const codigo = `PED-${pad4(pedidoId)}`;
-  const texto = [
-    `Tu pedido ${codigo} ya va en camino.`, "",
-    `Código de entrega: ${codigoEntrega(pedidoId, versionCodigo)}`,
-    "Entrégale este código a quien reciba la mercancía; el conductor lo pedirá al entregar.",
-  ].join("\n");
-  await avisarCreadores({ pedidoIds: [pedidoId], tipo: "RECOGIDA", correo: { asunto: `Recogimos tu pedido ${codigo}`, texto }, ahora });
 }
 
 const intentosVigentes = (pedidoId: number) => {

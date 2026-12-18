@@ -3,6 +3,7 @@ import type { RouteObject } from "react-router";
 import { Layout } from "./componentes/Layout";
 import { RutaProtegida } from "./componentes/RutaProtegida";
 import { ConfirmarDevolucion } from "./paginas/conductor/ConfirmarDevolucion";
+import { ConfirmarRecogida } from "./paginas/conductor/ConfirmarRecogida";
 import { ConfirmarEntrega } from "./paginas/conductor/ConfirmarEntrega";
 import { NoEntregado } from "./paginas/conductor/NoEntregado";
 import { MisRutas } from "./paginas/conductor/MisRutas";
@@ -91,6 +92,7 @@ export const rutas: RouteObject[] = [
           { path: "/conductor", element: <RutaDeHoy /> },
           { path: "/conductor/rutas", element: <MisRutas /> },
           { path: "/conductor/rutas/:id", element: <DetalleRuta /> },
+          { path: "/conductor/rutas/:rutaId/paradas/:pedidoId/recogida", element: <ConfirmarRecogida /> },
           { path: "/conductor/rutas/:rutaId/paradas/:pedidoId/entrega", element: <ConfirmarEntrega /> },
           { path: "/conductor/rutas/:rutaId/paradas/:pedidoId/no-entrega", element: <NoEntregado /> },
           { path: "/conductor/rutas/:rutaId/paradas/:pedidoId/devolucion", element: <ConfirmarDevolucion /> },

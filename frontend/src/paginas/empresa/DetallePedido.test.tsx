@@ -146,6 +146,14 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.queryByText("No encontrado")).toBeNull();
   });
 
+  it("muestra la recogida: bultos contados de los del pedido, la nota y la foto (RF-07.7)", async () => {
+    const recogida = { bultos: 11, nota: "Falta una caja", tieneFoto: true };
+    montar("/empresa/pedidos/148", { pedido: { estado: "EN_TRANSITO", bultos: 12, recogida }, api: { "GET /pedidos/148/foto-recogida": { cuerpo: "jpeg" } } });
+    expect(await screen.findByText("11 de 12")).toBeTruthy();
+    expect(screen.getByText("Falta una caja")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("img", { name: "Foto de la recogida" })).toBeTruthy());
+  });
+
   it("EN_DEVOLUCION muestra el intento con su motivo y la foto, sin código de entrega", async () => {
     const intento = { motivo: "RECHAZADO" as const, nota: "No quiso firmar", en: "2026-11-20T15:25:00Z", tieneFoto: true, devueltoEn: null, devueltoA: null };
     montar("/empresa/pedidos/148", { pedido: { estado: "EN_DEVOLUCION", intento }, api: { "GET /pedidos/148/foto-intento": { cuerpo: "jpeg" } } });

@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type Ref } from "react";
+import { useEffect, useMemo, useRef, type Ref } from "react";
 import { Link } from "react-router";
-import { confirmarRecogida, iniciarRuta } from "../../api/operacion";
+import { iniciarRuta } from "../../api/operacion";
 import { type ParadaRutaDTO, type RutaDTO } from "../../api/rutas";
 import { rutasConCopia } from "../../lib/rutasConCopia";
 import { AvisoCopia } from "./AvisoCopia";
 import { AvisoUbicacion } from "./AvisoUbicacion";
-import { AVISO_ENCOLADA, enviarOEncolar, etiquetaParada } from "../../lib/confirmarOffline";
-import { useSesion } from "../../sesion/sesion";
 import { Boton } from "../../componentes/Boton";
 import { estadoParada, estadoRuta, Insignia } from "../../componentes/Insignia";
 import { MapaRuta } from "../../componentes/MapaRuta";
@@ -25,28 +23,9 @@ export const hoy = () => diaLocal(new Date().toISOString());
 export const tipoParada = (p: ParadaRutaDTO) => nombreTipo(p.tipo);
 export const carga = (p: ParadaRutaDTO) => [kg(p.pesoKg), m3(p.volumenM3), ...(p.bultos ? [bultos(p.bultos)] : [])].join(" · ");
 
-function Recoger({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
-  const toast = useToast();
-  const { usuario } = useSesion();
-  const [hecha, setHecha] = useState(false); // sigue desactivado hasta que llegue la ruta recargada
-  const { error, cargando, enviar } = useEnvio(async () => {
-    const datos = { tipo: "RECOGIDA" as const, pedidoId: p.pedidoId, rutaId: r.id, etiqueta: etiquetaParada(p) };
-    const resultado = await enviarOEncolar(usuario!.id, datos, () => confirmarRecogida(p.pedidoId));
-    setHecha(true);
-    toast(resultado === "encolada" ? AVISO_ENCOLADA : `Recogida de ${codigoPedido(p.pedidoId)} confirmada`);
-    alConfirmar();
-  });
-  return (
-    <form onSubmit={enviar} className={estilos.confirmar}>
-      {error && <p role="alert" className={estilos.error}>{error}</p>}
-      <Boton type="submit" cargando={cargando} disabled={hecha}>Confirmar recogida</Boton>
-    </form>
-  );
-}
-
-function Recogida({ r, p, alConfirmar }: { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void }) {
+function Recogida({ r, p }: { r: RutaDTO; p: ParadaRutaDTO }) {
   if (r.estadoOperativo === "EN_CONSOLIDACION") return <p className={estilos.aviso}>La ruta aún no está cerrada; podrás confirmar cuando salga la hora de recogida.</p>;
-  return <Recoger key={p.orden} r={r} p={p} alConfirmar={alConfirmar} />;
+  return <Link className={estilos.principal} to={`/conductor/rutas/${r.id}/paradas/${p.pedidoId}/recogida`}>Confirmar recogida</Link>;
 }
 
 function Contacto({ p }: { p: ParadaRutaDTO }) {
@@ -59,9 +38,9 @@ function Contacto({ p }: { p: ParadaRutaDTO }) {
   );
 }
 
-function Accion({ r, p, alConfirmar }: Omit<PropsTarjeta, "ref">) {
+function Accion({ r, p }: Omit<PropsTarjeta, "ref">) {
   const base = `/conductor/rutas/${r.id}/paradas/${p.pedidoId}`;
-  if (p.tipo === "RECOGIDA") return <Recogida r={r} p={p} alConfirmar={alConfirmar} />;
+  if (p.tipo === "RECOGIDA") return <Recogida r={r} p={p} />;
   if (p.tipo === "DEVOLUCION") return <Link className={estilos.principal} to={`${base}/devolucion`}>Confirmar devolución</Link>;
   return (
     <>
@@ -71,9 +50,9 @@ function Accion({ r, p, alConfirmar }: Omit<PropsTarjeta, "ref">) {
   );
 }
 
-type PropsTarjeta = { r: RutaDTO; p: ParadaRutaDTO; alConfirmar: () => void; ref?: Ref<HTMLElement> };
+type PropsTarjeta = { r: RutaDTO; p: ParadaRutaDTO; ref?: Ref<HTMLElement> };
 
-function TarjetaActual({ r, p, alConfirmar, ref }: PropsTarjeta) {
+function TarjetaActual({ r, p, ref }: PropsTarjeta) {
   const n = r.paradas.indexOf(p) + 1;
   return (
     <section ref={ref} tabIndex={-1} aria-label="Parada actual" className={estilos.actual}>
@@ -90,7 +69,7 @@ function TarjetaActual({ r, p, alConfirmar, ref }: PropsTarjeta) {
       <Contacto p={p} />
       <div className={estilos.acciones}>
         <a className={estilos.secundaria} target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`}>Cómo llegar</a>
-        <Accion r={r} p={p} alConfirmar={alConfirmar} />
+        <Accion r={r} p={p} />
       </div>
     </section>
   );
@@ -159,7 +138,7 @@ function Vista({ r, recargar }: { r: RutaDTO; recargar: () => void }) {
       <Encabezado r={r} />
       {r.estadoOperativo === "PROGRAMADA" && <IniciarRuta r={r} alIniciar={alIniciar} />}
       <AvisoUbicacion rutaId={r.id} enCurso={r.estadoOperativo === "EN_CURSO"} />
-      {parada ? <TarjetaActual ref={tarjeta} r={r} p={parada} alConfirmar={recargar} /> : <p className={estilos.aviso}>Todas las paradas de la ruta están hechas</p>}
+      {parada ? <TarjetaActual ref={tarjeta} r={r} p={parada} /> : <p className={estilos.aviso}>Todas las paradas de la ruta están hechas</p>}
       <div className={estilos.paradasYMapa}>
         <div className={estilos.tarjeta}><h2>Paradas</h2><p className={estilos.conteo}>{`${r.progreso.hechas} hechas · ${r.progreso.total - r.progreso.hechas} por hacer`}</p><ListaParadas paradas={r.paradas} actual={actual} /></div>
         <div className={estilos.mapaYEnlace}>

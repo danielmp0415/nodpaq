@@ -273,6 +273,7 @@ model Pedido {
   paradas               ParadaRuta[]
   entrega               Entrega?
   intento               IntentoEntrega?
+  recogida              ConfirmacionRecogida?
   calificacion          Calificacion?
   notificaciones        Notificacion[]
   factura               Factura?
@@ -320,6 +321,17 @@ model IntentoEntrega {
   pedido       Pedido    @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_intento_solicitud")
 
   @@map("intento_entrega")
+}
+
+model ConfirmacionRecogida {
+  pedidoId Int      @id @map("id_solicitud_recogida")
+  bultos   Int      @map("bultos_recogida")
+  nota     String?  @map("nota_recogida") @db.VarChar(255)
+  foto     String?  @map("foto_recogida") @db.VarChar(255)
+  fecha    DateTime @map("fecha_recogida_confirmada") @db.Timestamp(6)
+  pedido   Pedido   @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_recogida_solicitud")
+
+  @@map("confirmacion_recogida")
 }
 
 model Calificacion {
