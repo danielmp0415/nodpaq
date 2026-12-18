@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { rastrearPedido, type Rastreo } from "../../api/publico";
 import { codigoPedido, ventana } from "../../lib/formato";
-import { PASO_ACTUAL, pasosPedido } from "../../lib/pasosPedido";
+import { pasoActual, pasosPedido } from "../../lib/pasosPedido";
 import { useEnvio } from "../../lib/useEnvio";
 import { LineaEstado } from "../empresa/LineaEstado";
 import estilos from "./Pruebalo.module.css";
@@ -10,7 +10,7 @@ function Seguimiento({ r }: { r: Rastreo }) {
   return (
     <div className={estilos.resultado} aria-live="polite">
       <p className={estilos.cabecera}><b>{codigoPedido(r.id)}</b>{`${r.origen} → ${r.destino}`}</p>
-      <LineaEstado pasos={pasosPedido(r)} actual={PASO_ACTUAL[r.estado]} />
+      <LineaEstado pasos={pasosPedido(r)} actual={pasoActual(r)} />
       {r.estado === "CANCELADO" && <p className={estilos.nota}>Este pedido se canceló.</p>}
       {!r.recogidoEn && r.ventanaRecogida && r.estado !== "CANCELADO" && <p className={estilos.nota}>{`Ventana de recogida: ${ventana(r.ventanaRecogida)}`}</p>}
     </div>

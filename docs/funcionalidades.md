@@ -51,7 +51,7 @@ administrador de la plataforma.
 | Confirmación del pedido asignado | `/empresa/pedidos/:id/asignado` | RF-03.4 |
 | **Pedidos**: el CL ve los de su sucursal y el AC los de todas, con su estado | `/empresa/pedidos` | RF-02.2, RF-02.3 |
 | Detalle del pedido: resumen, precio estimado o final, estado, incidencias de la ruta y **reclamo** (hasta 72 h después de la entrega) | `/empresa/pedidos/:id` | RF-02.2, RF-02.9, RF-04.2 |
-| Entrega fallida: estado «En devolución» o «Devuelto», motivo, nota y foto del intento; el envío se cobra completo | detalle del pedido | RF-07.6 |
+| Entrega fallida: estado «En devolución» o «Devuelto», motivo, nota y foto del intento, y en la línea de tiempo cuándo falló y cuándo volvió la carga; el envío se cobra completo | detalle del pedido | RF-07.6 |
 | Evidencia al recoger: bultos contados (nota si no coinciden) y foto opcional; funciona sin señal; el cliente la ve en el pedido y en el correo | confirmar recogida, detalle del pedido | RF-07.7 |
 | **Editar pedido**: con la ruta abierta cambia medidas, fecha, horarios y quién recibe (precio nuevo antes de guardar); cerrada, solo quién recibe y la descripción | `/empresa/pedidos/:id/editar` | RF-02.10 |
 | Plan de ruta en un mapa, por las calles, sin las direcciones de otras empresas; se ve el camión en vivo (última posición) hasta la entrega | `…/:id/ruta` | RF-02.4, RF-07.5 |
@@ -92,6 +92,7 @@ administrador de la plataforma.
 | «No se pudo entregar»: motivo, nota y foto opcional; la carga vuelve al origen al final de la ruta, donde confirma quién la recibe (también sin señal) | `…/paradas/:pedidoId/no-entrega`, `…/devolucion` | RF-07.6 |
 | Reportar una incidencia: tipo, detalle y si hace falta pasar la carga a otro camión | `/conductor/rutas/:rutaId/incidencia` | RF-07.4 |
 | **Sin señal**: ve la última copia de la ruta con su hora, y las confirmaciones quedan en cola y se reintentan solas al volver la señal | todas sus pantallas | — |
+| **Instalable**: se añade a la pantalla de inicio del teléfono y abre como una app, en la ruta de hoy | navegador del teléfono | — |
 | **Mis rutas**: historial de rutas | `/conductor/rutas` | RF-07.1 |
 | Ruta atrasada (no salió 60 min después de su hora): insignia «ATRASADA», aparece junto a la de hoy y al iniciarla se recalculan las horas | ruta de hoy, mis rutas | RF-05.6 |
 | Días no disponibles de camiones y conductores: alta, lista y «Quitar»; insignia «NO DISPONIBLE» hoy; no reciben rutas esos días | flota, conductores | RF-05.7 |
@@ -191,3 +192,4 @@ administrador de la plataforma.
 | 2026-12-18 | «Requiere tu atención» también en el panel de la empresa; el de la plataforma avisa de las rutas de hoy atrasadas | — |
 | 2026-12-18 | Puntualidad de las entregas del mes en los tres paneles (por conductor y por transportista) | — |
 | 2026-12-18 | «En camino» en el panel de la empresa; en el de la plataforma, ranking de transportistas, entregas fallidas, cancelaciones y aviso de rutas de mañana con poca carga | — |
+| 2026-12-18 | App instalable en el teléfono; la línea de tiempo del pedido muestra la entrega fallida y la devolución | — |

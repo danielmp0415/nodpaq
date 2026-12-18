@@ -9,7 +9,7 @@ import {
   codigoRuta, decimal1, fechaLarga, hora, kg, m3, moneda, MOTIVOS_NO_ENTREGA, porcentaje, porcentaje2, ventana,
 } from "../../lib/formato";
 import { useBases } from "../../lib/bases";
-import { PASO_ACTUAL, pasosPedido } from "../../lib/pasosPedido";
+import { pasoActual, pasosPedido } from "../../lib/pasosPedido";
 import { useDatos } from "../../lib/useDatos";
 import { CalificarPedido } from "./CalificarPedido";
 import { ReclamoPedido } from "./ReclamoPedido";
@@ -29,7 +29,7 @@ function Estado({ p }: { p: PedidoDTO }) {
   return (
     <section className={estilos.tarjeta}>
       <p className={estilos.rotulo}>ESTADO DEL PEDIDO</p>
-      <LineaEstado pasos={pasosPedido({ ...p, entregadoEn: p.entrega?.en ?? null })} actual={PASO_ACTUAL[p.estado]} />
+      <LineaEstado pasos={pasosPedido({ ...p, entregadoEn: p.entrega?.en ?? null })} actual={pasoActual(p)} />
       {p.estado === "EN_TRANSITO" && p.recogidoEn && <p className={estilos.ayuda}>{`Recogido a las ${hora(p.recogidoEn)}`}</p>}
       {cancelado && <p className={estilos.ayuda}>Este pedido se canceló.</p>}
       {!cancelado && <Ventanas p={p} />}

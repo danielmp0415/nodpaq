@@ -162,6 +162,10 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect(screen.getByText("No quiso firmar")).toBeTruthy();
     expect(screen.getByText("La carga vuelve al punto de recogida al final de la ruta.")).toBeTruthy();
     expect(screen.queryByText("123456")).toBeNull();
+    const paso = screen.getByText("No se pudo entregar").closest("li");
+    expect(paso?.getAttribute("aria-current")).toBe("step");
+    expect(paso?.textContent).toContain("11:25");
+    expect(screen.queryByText("Entregado")).toBeNull();
     await waitFor(() => expect(screen.getByRole("img", { name: "Foto del intento de entrega" })).toBeTruthy());
   });
 
@@ -171,6 +175,9 @@ describe("Detalle del pedido (09a–09c)", () => {
     expect((await screen.findAllByText("DEVUELTO")).length).toBeGreaterThan(0);
     expect(screen.getByText("No estaba el destinatario")).toBeTruthy();
     expect(screen.getByText("Almacén")).toBeTruthy();
+    const ultimo = screen.getByText("KM 4").closest("li");
+    expect(ultimo?.className).toMatch(/hecho/);
+    expect(ultimo?.textContent).toContain("14:00");
   });
 
   it("EN_TRANSITO muestra la hora de recogida", async () => {
