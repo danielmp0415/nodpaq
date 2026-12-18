@@ -10,6 +10,7 @@ import { AppError } from "../http/errores.js";
 import { limitar } from "../http/limite.js";
 import { diaLocal, esquemaFecha } from "../lib/fechas.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
+import { recuperarAtraso } from "./atrasos.service.js";
 import { listarRutas, rutasDTO, type RutaDTO } from "./rutas.consultas.js";
 import { esquemaPosicion, guardarPosicion, posicionDeRuta } from "./seguimiento.js";
 
@@ -52,7 +53,7 @@ rutasRouter.patch("/:id", requireAuth("ADMIN_TRANSPORTISTA"), async (req, res) =
 async function iniciarRuta(u: UsuarioSesion, rutaId: number): Promise<void> {
   const propia = { id: rutaId, conductorId: u.conductorId ?? -1 };
   const { count } = await prisma.ruta.updateMany({ where: { ...propia, estado: EstadoRuta.PROGRAMADA }, data: { estado: EstadoRuta.EN_CURSO } });
-  if (count === 1) return;
+  if (count === 1) return recuperarAtraso(rutaId, new Date());
   const ruta = await prisma.ruta.findFirst({ where: propia, select: { estado: true } });
   if (!ruta) throw new AppError(404, "Ruta no encontrada");
   if (ruta.estado !== EstadoRuta.EN_CURSO) throw new AppError(409, "La ruta no está lista para iniciar");

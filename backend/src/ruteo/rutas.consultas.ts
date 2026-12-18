@@ -12,6 +12,7 @@ import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js
 import { tipoParada, type TipoParada } from "./insercion.js";
 import { estadoOperativo, type Progreso } from "./progreso.js";
 import { olvidarPosicion } from "./seguimiento.js";
+import { estaAtrasada } from "./atrasos.service.js";
 
 export type ParadaPlan = {
   orden: number; tipo: TipoParada; pedidoId: number; lat: number; lng: number; direccion: string; horaEstimada: Date | null;
@@ -86,7 +87,7 @@ export type ParadaRutaDTO = ParadaPlan & {
 };
 export type RutaDTO = Progreso & {
   id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null; transportista: { id: number; nombre: string };
-  distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; netoEstimado?: number | null; horaSalida: string;
+  distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; netoEstimado?: number | null; atrasada: boolean; horaSalida: string;
   capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
 };
 type Extras = {
@@ -112,7 +113,7 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
     id: ruta.id, estado: plan.estado, estadoOperativo: plan.estadoOperativo, progreso: plan.progreso, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
     conductor: sinCorreo(extras.conductores.get(ruta.conductorId)),
     transportista: { id: camion.transportistaId, nombre: extras.transportistas.get(ruta.camionPlaca) ?? "" }, distanciaTotalKm: plan.distanciaTotalKm,
-    costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), netoEstimado: netoEstimado(ruta, extras.brutos), horaSalida: ruta.fechaSalida.toISOString(),
+    costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), netoEstimado: netoEstimado(ruta, extras.brutos), atrasada: estaAtrasada(ruta), horaSalida: ruta.fechaSalida.toISOString(),
     capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, paradas,
   };
 }

@@ -191,6 +191,7 @@ CREATE TABLE ruta (
     distancia_km_ruta            DECIMAL(10,2),
     costo_total_ruta             DECIMAL(12,2) NOT NULL DEFAULT 0,
     estado_ruta                  VARCHAR(20)   NOT NULL,   -- ABIERTA, PROGRAMADA, EN_CURSO, COMPLETADA
+    aviso_atraso_ruta            TIMESTAMP     NULL,       -- cuándo se avisó que no salió a tiempo (RF-05.6): una sola vez
     CONSTRAINT fk_ruta_vehiculo
         FOREIGN KEY (placa_vehiculo_ruta) REFERENCES vehiculo (placa_vehiculo),
     CONSTRAINT fk_ruta_conductor

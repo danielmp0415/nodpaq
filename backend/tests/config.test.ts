@@ -22,6 +22,7 @@ describe("cargarConfig", () => {
       jornadaFin: 17,
       minutosPorParada: 20,
       minutosTrasbordo: 60,
+      minutosAtrasoRuta: 60,
       factorVolumetrico: 250,
     });
   });

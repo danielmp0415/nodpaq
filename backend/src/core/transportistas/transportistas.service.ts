@@ -1,4 +1,5 @@
 import { prisma } from "../../db.js";
+import { destinatarios } from "../../notificaciones/transportista.service.js";
 import { config } from "../../config.js";
 import { AppError } from "../../http/errores.js";
 import { enviarCorreo } from "../../lib/correo.js";
@@ -34,14 +35,6 @@ const correoDe = (estado: Revision) =>
   estado === EstadoTransportista.APROBADO
     ? { asunto: "Tu cuenta de transportista fue aprobada", texto: "Ya puedes recibir rutas: tus camiones entran a la consolidación de pedidos." }
     : { asunto: "Tu cuenta de transportista no fue aprobada", texto: `Revisamos tu solicitud y no pudimos aprobarla. Para más información escribe a ${config.smtp.from}.` };
-
-async function destinatarios(id: number): Promise<string[]> {
-  const t = await prisma.transportista.findUniqueOrThrow({
-    where: { id },
-    select: { correo: true, usuarios: { where: { tipoUsuario: { nombre: "Transportista Admin" } }, select: { correo: true } } },
-  });
-  return [...new Set([t.correo, ...t.usuarios.map((u) => u.correo)].filter((c): c is string => !!c))];
-}
 
 async function avisar(id: number, contenido: { asunto: string; texto: string }): Promise<void> {
   for (const para of await destinatarios(id)) {

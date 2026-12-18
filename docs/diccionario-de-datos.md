@@ -257,6 +257,7 @@ Viaje de un camión con un conductor en una fecha. Agrupa los pedidos consolidad
 | `distancia_km_ruta` | DECIMAL(10,2) | Sí |  |  | Distancia total del recorrido, en km |
 | `costo_total_ruta` | DECIMAL(12,2) | No | 0 |  | Distancia × costo por km del camión (RD$) |
 | `estado_ruta` | VARCHAR(20) | No |  |  | ABIERTA (consolidando), PROGRAMADA, EN_CURSO, COMPLETADA o CANCELADA |
+| `aviso_atraso_ruta` | TIMESTAMP | Sí |  |  | Cuándo se avisó que la ruta seguía sin salir 60 min después de su hora (RF-05.6); se avisa una sola vez |
 
 ### `posicion_ruta`
 

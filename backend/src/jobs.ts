@@ -1,3 +1,4 @@
+import { avisarRutasAtrasadas } from "./ruteo/atrasos.service.js";
 import { cerrarRutasVencidas } from "./ruteo/cierre.service.js";
 import { enviarNotificacionesPendientes } from "./notificaciones/notificaciones.service.js";
 import { limpiarErroresNavegador } from "./http/erroresNavegador.js";
@@ -6,7 +7,7 @@ import { limpiarActividad } from "./core/auth/actividad.js";
 import { pagarLiquidaciones } from "./pagos/liquidaciones.service.js";
 import { registrarError, registrarInfo } from "./lib/registro.js";
 
-export type ResultadoJobs = { rutasCerradas: number; enviadas: number; fallidas: number; liquidacionesPagadas: number };
+export type ResultadoJobs = { rutasCerradas: number; rutasAtrasadas: number; enviadas: number; fallidas: number; liquidacionesPagadas: number };
 
 const LUNES = 1;
 const HORA_PAGO = 8;
@@ -16,6 +17,7 @@ let ultimoPago = ""; // una vez por lunes; lo que falle o quede sin cuenta lo pa
 /** Cierra las rutas vencidas (cada cierre ya se serializa con las consolidaciones), avisa de las recogidas de mañana y los lunes a las 8:00 paga las liquidaciones. */
 export async function ejecutarJobs(ahora: Date = new Date()): Promise<ResultadoJobs> {
   const rutasCerradas = await cerrarRutasVencidas(ahora);
+  const rutasAtrasadas = await avisarRutasAtrasadas(ahora);
   const avisos = await enviarNotificacionesPendientes(ahora);
   await limpiarLimites(ahora);
   await limpiarErroresNavegador(ahora);
@@ -23,7 +25,7 @@ export async function ejecutarJobs(ahora: Date = new Date()): Promise<ResultadoJ
   const toca = esHoraDePagar(ahora) && ultimoPago !== ahora.toDateString();
   if (toca) ultimoPago = ahora.toDateString();
   const liquidacionesPagadas = toca ? (await pagarLiquidaciones()).pagadas : 0;
-  const r = { rutasCerradas, ...avisos, liquidacionesPagadas };
+  const r = { rutasCerradas, rutasAtrasadas, ...avisos, liquidacionesPagadas };
   // Cuando hizo algo, y en el minuto :00 aunque no, para ver en Grafana que sigue corriendo; una línea por minuto taparía el resto.
   if (ahora.getMinutes() === 0 || Object.values(r).some((n) => n > 0)) registrarInfo("Jobs", r);
   return r;

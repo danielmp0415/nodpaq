@@ -203,6 +203,7 @@ model Ruta {
   distanciaTotalKm Decimal?      @map("distancia_km_ruta") @db.Decimal(10, 2)
   costoTotal       Decimal       @default(0) @map("costo_total_ruta") @db.Decimal(12, 2)
   estado           String        @map("estado_ruta") @db.VarChar(20)
+  avisoAtraso      DateTime?     @map("aviso_atraso_ruta") @db.Timestamp(6)
   camion           Camion        @relation(fields: [camionPlaca], references: [placa], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_vehiculo")
   conductor        Conductor     @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_ruta_conductor")
   pedidos          Pedido[]

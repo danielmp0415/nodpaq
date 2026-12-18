@@ -21,6 +21,7 @@ const esquema = z.object({
   JORNADA_FIN: z.coerce.number().int().min(1).max(24).default(17),
   MINUTOS_POR_PARADA: z.coerce.number().default(20),
   MINUTOS_TRASBORDO: z.coerce.number().default(60),
+  MINUTOS_ATRASO_RUTA: z.coerce.number().default(60), // una PROGRAMADA que sigue sin salir este tiempo después está atrasada
   FACTOR_VOLUMETRICO: z.coerce.number().positive().default(250),
   ITBIS: z.coerce.number().min(0).max(1).default(0.18),
   COMISION_PLATAFORMA: z.coerce.number().min(0).max(1).default(0.1),
@@ -59,6 +60,7 @@ export function cargarConfig(env: NodeJS.ProcessEnv) {
       jornadaFin: e.JORNADA_FIN,
       minutosPorParada: e.MINUTOS_POR_PARADA,
       minutosTrasbordo: e.MINUTOS_TRASBORDO,
+      minutosAtrasoRuta: e.MINUTOS_ATRASO_RUTA,
       factorVolumetrico: e.FACTOR_VOLUMETRICO,
     },
   };
