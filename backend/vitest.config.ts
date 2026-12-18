@@ -13,7 +13,8 @@ function urlPruebas(mode: string): string {
     return url.toString();
   }
   const cred = `${encodeURIComponent(e.POSTGRES_USER ?? "")}:${encodeURIComponent(e.POSTGRES_PASSWORD ?? "")}`;
-  return `postgresql://${cred}@localhost:5432/${nombre}`;
+  // 127.0.0.1 y no localhost: en Windows localhost prueba antes ::1, donde Docker no escucha, y cada conexión tardaba ~2 s.
+  return `postgresql://${cred}@127.0.0.1:5432/${nombre}`;
 }
 
 // Hora de República Dominicana en las pruebas. Va aquí y no en el script de npm («TZ=… vitest» no corre en Windows);
