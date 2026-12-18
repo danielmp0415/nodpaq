@@ -11,6 +11,7 @@ import { contactosDePedidos, pedidosDeRuta, pedidosDeRutas, rutasDePedidos, type
 import { AppError } from "../http/errores.js";
 import { enviarCorreo, type Correo } from "../lib/correo.js";
 import { avisarCreadores, mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
+import { dejarAvisoDeRuta } from "../notificaciones/transportista.service.js";
 import { rutaDePedidoVisible } from "./rutas.consultas.js";
 import { registrarError } from "../lib/registro.js";
 
@@ -101,6 +102,7 @@ export async function reportar(u: UsuarioSesion, input: NuevaIncidencia, ahora =
   if (!tipo) throw new AppError(400, "Tipo de incidencia inválido");
   const fila = await prisma.incidencia.create({ data: { ...input, estado: EstadoIncidencia.ABIERTA, reportadaEn: ahora }, include: { tipo: true } });
   await avisarIncidencia({ rutaId: ruta.id, tipo: tipo.nombre, detalle: input.detalle, ahora });
+  await dejarAvisoDeRuta(ruta, { tipo: "INCIDENCIA", asunto: `Incidencia en la ruta R-${pad4(ruta.id)}: ${tipo.nombre}` }, false);
   return (await aDTOs([fila]))[0];
 }
 

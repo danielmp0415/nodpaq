@@ -159,12 +159,28 @@ model UsuarioTransportista {
   dosPasos        Boolean       @default(false) @map("dos_pasos_activo_usuario_transportista")
   versionSesion   Int           @default(0) @map("version_sesion_usuario_transportista")
   conductorId     Int?          @unique @map("id_conductor_transportista")
+  leidasHasta     DateTime?     @map("notificaciones_leidas_hasta") @db.Timestamp(6)
+  avisos          AvisoTransportista[]
   conductor       Conductor?    @relation(fields: [conductorId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_conductor")
   tipoUsuario     TipoUsuario   @relation(fields: [tipoUsuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_tipo")
   transportista   Transportista @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_usuario_conductor_transportista")
   codigos         Codigo[]
 
   @@map("usuario_conductor")
+}
+
+model AvisoTransportista {
+  id        Int                  @id @default(autoincrement()) @map("id_aviso")
+  usuarioId Int                  @map("id_usuario_transportista_aviso")
+  tipo      String               @map("tipo_aviso") @db.VarChar(30)
+  mensaje   String               @map("mensaje_aviso") @db.VarChar(255)
+  rutaId    Int?                 @map("id_ruta_aviso")
+  fecha     DateTime             @default(now()) @map("fecha_aviso") @db.Timestamp(6)
+  usuario   UsuarioTransportista @relation(fields: [usuarioId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_aviso_usuario")
+  ruta      Ruta?                @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_aviso_ruta")
+
+  @@index([usuarioId, fecha], map: "ix_aviso_usuario_fecha")
+  @@map("aviso_transportista")
 }
 
 model UsuarioAdmin {
@@ -209,6 +225,7 @@ model Ruta {
   pedidos          Pedido[]
   liquidacion      Liquidacion?
   posicion         PosicionRuta?
+  avisos           AvisoTransportista[]
 
   @@index([conductorId], map: "ix_ruta_conductor")
   @@index([estado, fechaSalida], map: "ix_ruta_estado_salida")

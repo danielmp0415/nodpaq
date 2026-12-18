@@ -17,6 +17,7 @@ import { datosRuteo, pedidosDeRuta } from "./pedidos.consultas.js";
 import { obtenerPedidoVisible, type PedidoDTO } from "./pedidos.service.js";
 import { registrarError } from "../../lib/registro.js";
 import { avisarEnCampana, pad4 } from "../../notificaciones/notificaciones.service.js";
+import { dejarAvisoDeRuta } from "../../notificaciones/transportista.service.js";
 
 /** Cómo queda la ruta sin el pedido; `null` en `abierta`/`horario` = no le quedan pedidos. */
 type Ajuste = { ruta: Ruta; abierta?: RutaArmada | null; horario?: HorarioPendiente | null };
@@ -69,7 +70,7 @@ async function cargoActual(pedidoId: number, ahora: Date): Promise<{ cargo: Carg
   return { cargo, ruta: p.ruta };
 }
 
-async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; facturaId: number | null; rutaId: number | null }> {
+async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; facturaId: number | null; ruta: Ruta | null }> {
   const { cargo, ruta } = await cargoActual(pedidoId, ahora);
   const ajuste = ruta ? await prepararRuta(ruta, pedidoId) : null;
   return prisma.$transaction(async (tx) => {
@@ -80,15 +81,21 @@ async function cancelar(pedidoId: number, ahora: Date): Promise<{ cargo: Cargo; 
     if (count !== 1) throw new AppError(409, "La carga ya fue recogida: el pedido no se puede cancelar");
     await tx.paradaRuta.deleteMany({ where: { pedidoId } });
     if (ajuste) await ajustarRuta(tx, ajuste, ahora);
-    return { cargo, rutaId: ruta?.id ?? null, facturaId: await facturarCargo(tx, { pedidoId, cargo, ahora }) };
+    return { cargo, ruta, facturaId: await facturarCargo(tx, { pedidoId, cargo, ahora }) };
   });
+}
+
+/** RF-06.7: una ruta abierta aún no tiene a nadie asignado a quien avisar. */
+async function avisarSalida(ruta: Ruta, pedidoId: number): Promise<void> {
+  if (ruta.estado === EstadoRuta.ABIERTA) return;
+  await dejarAvisoDeRuta(ruta, { tipo: "PEDIDO_CANCELADO", asunto: `Pedido PED-${pad4(pedidoId)} cancelado: sale de la ruta R-${pad4(ruta.id)}` });
 }
 
 /** El cliente cancela su pedido (mientras no se haya recogido). El cargo se cobra en el momento; si la pasarela
  * lo rechaza, la factura queda PENDIENTE_PAGO y se reintenta desde el recibo. */
 export async function cancelarPedido(u: UsuarioSesion, pedidoId: number, ahora = new Date()): Promise<{ pedido: PedidoDTO; cargo: Cargo }> {
   await obtenerPedidoVisible(u, pedidoId);
-  const { cargo, facturaId, rutaId } = await serializar(() => cancelar(pedidoId, ahora));
+  const { cargo, facturaId, ruta } = await serializar(() => cancelar(pedidoId, ahora));
   const conCargo = cargo.monto > 0 ? ` con un cargo de RD$ ${cargo.monto.toFixed(2)}` : " sin cargo";
   await avisarEnCampana({ pedidoId, tipo: "CANCELACION", mensaje: `Pedido PED-${pad4(pedidoId)} cancelado${conCargo}`, ahora });
   if (facturaId !== null) {
@@ -98,6 +105,7 @@ export async function cancelarPedido(u: UsuarioSesion, pedidoId: number, ahora =
       registrarError(`No se pudo cobrar el cargo de cancelación del pedido ${pedidoId}:`, e instanceof Error ? e.message : e);
     }
   }
-  if (rutaId !== null) await cobrarYLiquidarRuta(rutaId);
+  if (ruta) await avisarSalida(ruta, pedidoId);
+  if (ruta) await cobrarYLiquidarRuta(ruta.id);
   return { pedido: await obtenerPedidoVisible(u, pedidoId), cargo };
 }

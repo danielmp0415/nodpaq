@@ -160,6 +160,7 @@ Cuenta del lado transportista: su administrador o un conductor (vinculado a `con
 | `dos_pasos_activo_usuario_transportista` | BOOLEAN | No | false |  | Si el inicio de sesión pide un código por correo |
 | `version_sesion_usuario_transportista` | INTEGER | No | 0 |  | Sube al cerrar todas las sesiones o cambiar la clave; invalida los tokens anteriores |
 | `id_conductor_transportista` | INTEGER | Sí |  | FK → conductor, UQ | Conductor vinculado; nulo para el administrador del transportista (relación 1 : 0..1) |
+| `notificaciones_leidas_hasta` | TIMESTAMP | Sí |  |  | Hasta cuándo leyó la campana; no leídas = los avisos posteriores (NULL: todos sin leer) |
 
 ### `usuario_admin`
 
@@ -379,6 +380,20 @@ Evaluación del cliente a un pedido entregado (conductor y servicio, de 1 a 5). 
 | `nota_servicio_calificacion` | SMALLINT | No |  |  | Nota al servicio, de 1 a 5 |
 | `comentario_calificacion` | VARCHAR(500) | Sí |  |  | Comentario |
 | `fecha_calificacion` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha |
+
+### `aviso_transportista`
+
+Campana del transportista y del conductor (RF-06.7): un aviso por usuario. Va aparte de `notificacion`, que exige un pedido
+y se filtra por empresa cliente; así quien pierde una ruta conserva el aviso.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_aviso` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_usuario_transportista_aviso` | INTEGER | No |  | FK → usuario_conductor | Usuario (admin del transportista o conductor) que lo recibe |
+| `tipo_aviso` | VARCHAR(30) | No |  |  | RUTA_ASIGNADA, RUTA_QUITADA, RUTA_ATRASADA, PEDIDO_CANCELADO, INCIDENCIA, LIQUIDACION, RECHAZO o RECLAMO |
+| `mensaje_aviso` | VARCHAR(255) | No |  |  | Texto que se muestra; al conductor nunca lleva montos |
+| `id_ruta_aviso` | INTEGER | Sí |  | FK → ruta | Ruta a la que se refiere |
+| `fecha_aviso` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha; índice con el usuario |
 
 ### `notificacion`
 

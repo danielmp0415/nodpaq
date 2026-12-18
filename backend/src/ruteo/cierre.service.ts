@@ -11,6 +11,8 @@ import { cargarRuta, horarioDe, medir } from "./consolidacion.service.js";
 import type { Parada } from "./insercion.js";
 import { round2 } from "./pricing.js";
 import { registrarError, registrarEvento } from "../lib/registro.js";
+import { horaLocal, pad4 } from "../notificaciones/notificaciones.service.js";
+import { dejarAvisoDeRuta } from "../notificaciones/transportista.service.js";
 
 type Precio = { precioCotizado: number; precioIndividual: number };
 /** Lo que cambia en la ruta y en sus pedidos al pasar a un camión más barato. */
@@ -60,6 +62,13 @@ async function guardarCierre(tx: Prisma.TransactionClient, c: Cierre): Promise<b
 
 /** Cierra la ruta (RF-04.3, RF-05.1–05.4): camión más barato donde cabe la carga, horas de parada, llegada final, facturas y pedidos PROGRAMADO.
  * Devuelve si la cerró: no hace nada si no está ABIERTA o no tiene pedidos. */
+/** RF-06.7: la ruta cerrada ya tiene camión y conductor fijos (pudo cambiar de camión): se avisa con la fila final. */
+async function avisarAsignacion(rutaId: number): Promise<void> {
+  const r = await prisma.ruta.findUniqueOrThrow({ where: { id: rutaId } });
+  const asunto = `Ruta R-${pad4(r.id)} asignada: sale el ${fechaLocal(r.fechaSalida)} a las ${horaLocal(r.fechaSalida)}`;
+  await dejarAvisoDeRuta(r, { tipo: "RUTA_ASIGNADA", asunto });
+}
+
 export async function cerrarRuta(rutaId: number, ahora: Date): Promise<boolean> {
   const ruta = await prisma.ruta.findUnique({ where: { id: rutaId } });
   if (ruta?.estado !== EstadoRuta.ABIERTA) return false;
@@ -69,8 +78,10 @@ export async function cerrarRuta(rutaId: number, ahora: Date): Promise<boolean> 
   const { horas, llegada } = horarioDe({ secuencia, pedidos, minutos: dist.minutos });
   const cambio = await cambiarCamion(ruta, camion, resumenes);
   const cerrada = await prisma.$transaction((tx) => guardarCierre(tx, { ruta, secuencia, horas, llegada, precios: cambio?.precios ?? resumenes, cambioRuta: cambio?.ruta, ahora }));
-  if (cerrada) registrarEvento("ruta_cerrada", { ruta: rutaId, pedidos: pedidos.length, placa: cambio?.ruta?.camionPlaca ?? ruta.camionPlaca });
-  return cerrada;
+  if (!cerrada) return false;
+  registrarEvento("ruta_cerrada", { ruta: rutaId, pedidos: pedidos.length, placa: cambio?.ruta?.camionPlaca ?? ruta.camionPlaca });
+  await avisarAsignacion(rutaId).catch((e: unknown) => registrarError(`No se pudo avisar la ruta ${rutaId}:`, e));
+  return true;
 }
 
 /** Cierra las rutas ABIERTA cuyo corte ya pasó, empezando por la del camión más barato: al cambiar lo deja libre para las

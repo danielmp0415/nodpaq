@@ -4,6 +4,7 @@ import { prisma } from "../db.js";
 import { enviarCorreo } from "../lib/correo.js";
 import { crearCola } from "../lib/serializar.js";
 import { mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
+import { dejarAviso } from "../notificaciones/transportista.service.js";
 import { round2 } from "../ruteo/pricing.js";
 import { cobrarRutaCompletada } from "./cobros.service.js";
 import { repartir } from "./comision.js";
@@ -62,6 +63,7 @@ type Pagos = { r: ResultadoPago; avisos: Aviso[] };
 
 async function avisar({ filas, monto, referencia }: Aviso): Promise<void> {
   const t = filas[0].transportista;
+  await dejarAviso({ transportistaId: t.id }, { tipo: "LIQUIDACION", asunto: `Te pagamos RD$ ${monto.toFixed(2)} (ref. ${referencia})` });
   if (!t.correo) return;
   const detalle = filas.map((l) => `Ruta R-${pad4(l.rutaId)}: RD$ ${l.montoNeto.toFixed(2)}`).join("\n");
   const texto = `Transferimos RD$ ${monto.toFixed(2)} a tu cuenta terminada en ${t.cuentaBancaria?.slice(-4) ?? ""} (ref. ${referencia}).\n\n${detalle}`;

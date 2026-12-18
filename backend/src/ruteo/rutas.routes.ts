@@ -1,3 +1,4 @@
+import type { Ruta } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
@@ -8,7 +9,9 @@ import { EstadoRuta, rutaVigente } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
 import { AppError } from "../http/errores.js";
 import { limitar } from "../http/limite.js";
-import { diaLocal, esquemaFecha } from "../lib/fechas.js";
+import { diaLocal, esquemaFecha, fechaLocal } from "../lib/fechas.js";
+import { horaLocal, pad4 } from "../notificaciones/notificaciones.service.js";
+import { dejarAviso } from "../notificaciones/transportista.service.js";
 import { cuentaDe, registrarEvento } from "../lib/registro.js";
 import { recuperarAtraso } from "./atrasos.service.js";
 import { listarRutas, rutasDTO, type RutaDTO } from "./rutas.consultas.js";
@@ -21,6 +24,12 @@ const consulta = z.object({ fecha: esquemaFecha.optional() });
 const cambio = z.object({ conductorId: entero });
 const iniciadas: string[] = [EstadoRuta.EN_CURSO, EstadoRuta.COMPLETADA];
 
+async function avisarCambioConductor(ruta: Ruta, conductorId: number): Promise<void> {
+  const codigo = `R-${pad4(ruta.id)}`;
+  await dejarAviso({ conductorId: ruta.conductorId }, { tipo: "RUTA_QUITADA", asunto: `Ya no tienes la ruta ${codigo}`, rutaId: ruta.id });
+  await dejarAviso({ conductorId }, { tipo: "RUTA_ASIGNADA", asunto: `Te asignaron la ruta ${codigo}: sale el ${fechaLocal(ruta.fechaSalida)} a las ${horaLocal(ruta.fechaSalida)}`, rutaId: ruta.id });
+}
+
 async function reasignarConductor(u: UsuarioSesion, rutaId: number, conductorId: number): Promise<RutaDTO> {
   const ruta = await prisma.ruta.findFirst({ where: { AND: [{ id: rutaId }, rutasVisibles(u)] } });
   if (!ruta) throw new AppError(404, "Ruta no encontrada");
@@ -29,6 +38,7 @@ async function reasignarConductor(u: UsuarioSesion, rutaId: number, conductorId:
   const ocupado = await prisma.ruta.count({ where: { conductorId, id: { not: rutaId }, fechaSalida: diaLocal(ruta.fechaSalida), ...rutaVigente } });
   if (ocupado > 0) throw new AppError(409, "El conductor ya tiene otra ruta ese día");
   const actualizada = await prisma.ruta.update({ where: { id: rutaId }, data: { conductorId } });
+  if (ruta.conductorId !== conductorId) await avisarCambioConductor(ruta, conductorId);
   return (await rutasDTO([actualizada]))[0];
 }
 

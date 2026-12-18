@@ -48,7 +48,7 @@ describe("GET /notificaciones", () => {
     await registrarNotificacion({ pedidoId: pedidoAc.id, tipo: "ENTREGA", mensaje: "Entregamos A", ahora: new Date(Date.now() + 1000) });
     expect((await bandeja(ac.token)).noLeidas).toBe(1);
     const t = await crearTransportista(app);
-    expect((await request(app).get("/notificaciones").set(auth(t.token))).status).toBe(403);
+    expect((await bandeja(t.token)).notificaciones).toEqual([]); // el transportista tiene su propia campana: no ve las de los clientes
   });
 });
 
