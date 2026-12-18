@@ -1,3 +1,5 @@
+import type { Para } from "../../api/indisponibilidad";
+import { useNoDisponible } from "./ModalNoDisponible";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Info } from "lucide-react";
@@ -100,30 +102,38 @@ function Promedio({ c }: { c: Conductor["calificacion"] }) {
   return <><Estrellas valor={c.conductor} /><span className={tablas.tenue}>{`${c.conductor.toFixed(1)} · ${c.total} ${c.total === 1 ? "calificación" : "calificaciones"}`}</span></>;
 }
 
-function Fila({ c, asignar, alternar }: PropsAccion) {
+type Manejadores = { asignar: (c: Conductor) => void; alternar: (c: Conductor) => void; marcar: (c: Conductor) => void };
+
+function Fila({ c, fueraHoy, m }: { c: Conductor; fueraHoy: boolean; m: Manejadores }) {
   const e = estado(c);
   return (
     <tr>
-      <td><strong>{c.nombre}</strong>{c.usuario && <span className={tablas.tenue}>{c.usuario.email}</span>}</td>
+      <td>
+        <strong>{c.nombre}</strong>{c.usuario && <span className={tablas.tenue}>{c.usuario.email}</span>}
+        {fueraHoy && <Insignia tono="neutro" texto="NO DISPONIBLE" />}
+      </td>
       <td className={tablas.mono}>{c.cedula}</td>
       <td className={tablas.mono}>{c.licencia}</td>
       <td className={tablas.mono}>{c.rutaActual ? textoRuta(c.rutaActual) : "—"}</td>
       <td className={tablas.mono}>{c.rutaActual?.placa ?? "—"}</td>
       <td><Promedio c={c.calificacion} /></td>
       <td><Insignia {...e} /></td>
-      <td className={tablas.derecha}><Accion c={c} asignar={asignar} alternar={alternar} /></td>
+      <td className={tablas.derecha}>
+        <Accion c={c} asignar={() => m.asignar(c)} alternar={() => m.alternar(c)} />{" · "}
+        <button type="button" className={estilos.accion} aria-label={`Días no disponibles de ${c.nombre}`} onClick={() => m.marcar(c)}>Días no disponibles</button>
+      </td>
     </tr>
   );
 }
 
-type PropsTabla = { conductores: Conductor[]; asignar: (c: Conductor) => void; alternar: (c: Conductor) => void };
+type PropsTabla = { conductores: Conductor[]; fueraHoy: (p: Para) => boolean; m: Manejadores };
 
-function Tabla({ conductores, asignar, alternar }: PropsTabla) {
+function Tabla({ conductores, fueraHoy, m }: PropsTabla) {
   return (
     <div className={tablas.tarjeta}>
       <table className={tablas.tabla}>
         <thead><tr><th>Conductor</th><th>Cédula</th><th>Licencia</th><th>Ruta actual</th><th>Camión</th><th>Calificación</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
-        <tbody>{conductores.map((c) => <Fila key={c.id} c={c} asignar={() => asignar(c)} alternar={() => alternar(c)} />)}</tbody>
+        <tbody>{conductores.map((c) => <Fila key={c.id} c={c} fueraHoy={fueraHoy({ conductorId: c.id })} m={m} />)}</tbody>
       </table>
     </div>
   );
@@ -155,6 +165,7 @@ export function Conductores() {
   const { datos, error, recargar } = useDatos(listarConductores, []);
   const [elegido, setElegido] = useState<Conductor | null>(null);
   const [agregando, setAgregando] = useState(false);
+  const noDisponible = useNoDisponible();
   const toast = useToast();
   const { alternar, confirmacion } = useAlternar(recargar);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
@@ -171,10 +182,10 @@ export function Conductores() {
         <div><h1>Conductores</h1><p>Quién maneja cada ruta y cuál tiene asignada.</p></div>
         <Boton onClick={() => setAgregando(true)}>+ Agregar conductor</Boton>
       </header>
-      <Tabla conductores={datos} asignar={setElegido} alternar={alternar} />
+      <Tabla conductores={datos} fueraHoy={noDisponible.fueraHoy} m={{ asignar: setElegido, alternar, marcar: (c) => noDisponible.marcar({ conductorId: c.id, nombre: c.nombre }) }} />
       {NOTA}
       <ListaCalificaciones />
-      {confirmacion}
+      {confirmacion}{noDisponible.modal}
       {elegido && <ModalAsignar conductor={elegido} alAsignar={listo("Conductor asignado")} alCerrar={() => setElegido(null)} />}
       {agregando && <ModalConductor alCrear={listo("Invitación enviada")} alCerrar={() => setAgregando(false)} />}
     </div>

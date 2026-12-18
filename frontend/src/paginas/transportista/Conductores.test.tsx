@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Conductor } from "../../api/conductores";
 import { cuerpos } from "../../test/fetch";
 import { montarConApi } from "../../test/montar";
+import { diaLocal } from "../../lib/formato";
 
 const ahora = "2026-11-20T15:00:00.000Z"; // mediodía en Santo Domingo: "hoy" no depende de la hora real
 const conductor = (extra: Partial<Conductor>): Conductor => ({
@@ -180,5 +181,22 @@ describe("Conductores: invitación pendiente (Tarea 9)", () => {
     await userEvent.click(f.getByRole("button", { name: "Reenviar invitación" }));
     expect(await screen.findByText("Invitación reenviada a pedro@cibao.do")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url, init]) => url.endsWith("/conductores/5/invitacion") && init?.method === "POST")).toBe(true);
+  });
+});
+
+describe("Conductores: días no disponibles (RF-05.7)", () => {
+  it("el conductor no disponible hoy dice NO DISPONIBLE y su modal manda conductorId", async () => {
+    const hoy = diaLocal(new Date().toISOString());
+    const { fetchMock } = montar({
+      "GET /indisponibilidades": { cuerpo: [{ id: 1, placa: null, conductorId: 3, desde: hoy, hasta: hoy, motivo: "Vacaciones" }] },
+      "POST /indisponibilidades": { status: 201, cuerpo: {} },
+    });
+    expect(within(await fila("Luis Mercedes")).getByText("NO DISPONIBLE")).toBeTruthy();
+    expect(within(await fila("Pedro Báez")).queryByText("NO DISPONIBLE")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Días no disponibles de Pedro Báez" }));
+    const modal = screen.getByRole("dialog");
+    fireEvent.change(within(modal).getByLabelText("Desde"), { target: { value: "2030-02-01" } });
+    await userEvent.click(within(modal).getByRole("button", { name: "Agregar" }));
+    await waitFor(() => expect(cuerpos(fetchMock, "/indisponibilidades")).toEqual([{ conductorId: 2, desde: "2030-02-01" }]));
   });
 });

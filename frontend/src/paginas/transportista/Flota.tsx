@@ -4,6 +4,7 @@ import type { Apariencia, Camion } from "../../api/tipos";
 import { Boton } from "../../componentes/Boton";
 import { Campo } from "../../componentes/Campo";
 import { IlustracionCamion } from "../../componentes/IlustracionCamion";
+import { Insignia } from "../../componentes/Insignia";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { Modal } from "../../componentes/Modal";
 import { Tarjeta } from "../../componentes/Tarjeta";
@@ -16,6 +17,7 @@ import { useEnvio } from "../../lib/useEnvio";
 import estilos from "./Flota.module.css";
 import { COLORES, SelectorApariencia } from "./SelectorApariencia";
 import { Cargando } from "../../componentes/Cargando";
+import { useNoDisponible } from "./ModalNoDisponible";
 
 type Texto = TextoCamion;
 type Errores = ErroresCamion;
@@ -76,18 +78,22 @@ function ModalCamion({ camion, alGuardar, alCerrar }: PropsModal) {
   );
 }
 
-/** Sin `editar` es solo lectura (la plataforma la usa en el detalle del transportista). */
-export function TarjetaCamion({ camion, editar }: { camion: Camion; editar?: () => void }) {
+type Acciones = { editar: () => void; noDisponible: () => void; fueraHoy: boolean };
+
+/** Sin `acciones` es solo lectura (la plataforma la usa en el detalle del transportista). */
+export function TarjetaCamion({ camion, acciones }: { camion: Camion; acciones?: Acciones }) {
   return (
     <Tarjeta className={estilos.camion}>
       <IlustracionCamion modelo={camion.modelo} color={camion.color} />
       <h2 className={estilos.placa}>{camion.placa}</h2>
+      {acciones?.fueraHoy && <Insignia tono="neutro" texto="NO DISPONIBLE" />}
       <dl>
         <div className={estilos.dato}><dt>Capacidad de peso</dt><dd>{kg(camion.capacidadPesoKg)}</dd></div>
         <div className={estilos.dato}><dt>Capacidad de volumen</dt><dd>{m3(camion.capacidadVolumenM3)}</dd></div>
         <div className={estilos.dato}><dt>Costo por km</dt><dd>{`${moneda(camion.costoPorKm)}/km`}</dd></div>
       </dl>
-      {editar && <Boton variante="secundario" aria-label={`Editar ${camion.placa}`} onClick={editar}>Editar</Boton>}
+      {acciones && <Boton variante="secundario" aria-label={`Editar ${camion.placa}`} onClick={acciones.editar}>Editar</Boton>}
+      {acciones && <Boton variante="secundario" aria-label={`Días no disponibles de ${camion.placa}`} onClick={acciones.noDisponible}>Días no disponibles</Boton>}
     </Tarjeta>
   );
 }
@@ -98,12 +104,14 @@ const reemplazar = (lista: Camion[], c: Camion) =>
 // RF-01.2. Lo guardado se aplica a la lista local, sin volver a pedirla.
 export function Flota() {
   const { datos, error, recargar } = useDatos(listarCamiones, []);
+  const noDisponible = useNoDisponible();
   const [propios, setPropios] = useState<Camion[] | null>(null);
   const [editando, setEditando] = useState<Camion | null | undefined>(undefined); // null = nuevo
   const toast = useToast();
   const lista = propios ?? datos;
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!lista) return <Cargando />;
+  const acciones = (c: Camion) => ({ editar: () => setEditando(c), noDisponible: () => noDisponible.marcar({ placa: c.placa, nombre: c.placa }), fueraHoy: noDisponible.fueraHoy(c) });
   const guardado = (c: Camion) => {
     setPropios(reemplazar(lista, c));
     toast(editando ? "Camión actualizado" : "Camión registrado");
@@ -116,8 +124,9 @@ export function Flota() {
         <Boton onClick={() => setEditando(null)}>Registrar camión</Boton>
       </header>
       <div className={estilos.rejilla}>
-        {lista.map((c) => <TarjetaCamion key={c.placa} camion={c} editar={() => setEditando(c)} />)}
+        {lista.map((c) => <TarjetaCamion key={c.placa} camion={c} acciones={acciones(c)} />)}
       </div>
+      {noDisponible.modal}
       {editando !== undefined && <ModalCamion camion={editando} alGuardar={guardado} alCerrar={() => setEditando(undefined)} />}
     </div>
   );
