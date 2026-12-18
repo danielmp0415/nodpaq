@@ -64,7 +64,7 @@ function pendientes(p: PanelPlataformaDTO): Aviso[] {
   const ruta = u?.rutaId == null ? "Sin ruta" : <Link to={`/plataforma/rutas/${u.rutaId}`} className={comun.enlace}>{codigoRuta(u.rutaId)}</Link>;
   return [
     { n: p.atrasadasHoy, titulo: plural(p.atrasadasHoy, "ruta de hoy atrasada", "rutas de hoy atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/plataforma/rutas", accion: "Ver rutas" },
-    { n: p.rutasPocoOcupadas, titulo: `${plural(p.rutasPocoOcupadas, "ruta de mañana sale", "rutas de mañana salen")} con poca carga`, detalle: "Menos del 40 % del camión: todavía se puede llenar.", a: "/plataforma/rutas", accion: "Ver rutas de mañana" },
+    { n: p.rutasPocoOcupadas, titulo: `${plural(p.rutasPocoOcupadas, "ruta de mañana sale", "rutas de mañana salen")} con poca carga`, detalle: "Menos del 40 % del camión ocupado.", a: "/plataforma/rutas", accion: "Ver rutas" },
     { n: p.transportistasPendientes, titulo: `${plural(p.transportistasPendientes, "transportista espera", "transportistas esperan")} aprobación`, detalle: antiguo ? `El más antiguo se registró ${hace(antiguo)}.` : "", a: "/plataforma/aprobaciones", accion: "Revisar" },
     { n: p.incidenciasAbiertas, titulo: plural(p.incidenciasAbiertas, "incidencia abierta", "incidencias abiertas"), detalle: u ? <>{ruta}{`: ${u.tipo.nombre}.`}</> : "", a: "/plataforma/incidencias", accion: "Ver incidencias" },
     { n: p.reclamosAbiertos, titulo: plural(p.reclamosAbiertos, "reclamo de cliente sin resolver", "reclamos de clientes sin resolver"), detalle: "Faltantes o daños reportados después de la entrega.", a: "/plataforma/reclamos", accion: "Ver reclamos" },

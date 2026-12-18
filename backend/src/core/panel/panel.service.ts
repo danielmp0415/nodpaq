@@ -223,7 +223,7 @@ async function pedidosPorEstado(mes: string, donde: Prisma.PedidoWhereInput = {}
 }
 
 const POCA_OCUPACION = 0.4;
-/** Rutas de mañana que saldrían con menos del 40 % del camión: aún se está a tiempo de llenarlas. */
+/** Rutas de mañana que saldrían con menos del 40 % del camión. */
 async function pocoOcupadasManana(ahora: Date): Promise<number> {
   const rutas = await ocupaciones({ AND: [rutaVigente, { fechaSalida: diaLocal(diaLocal(ahora).lt) }] });
   return rutas.filter((r) => r.fraccion < POCA_OCUPACION).length;
