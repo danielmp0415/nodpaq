@@ -118,7 +118,7 @@ export function Layout() {
         <Marca plegable={plegable} abierto={abierto} alternar={() => setAbierto(!abierto)} />
         <nav className={estilos.menu}>
           {MENUS[usuario.rol].map((m) => (
-            <Link key={m.a} to={m.a} onClick={() => setAbierto(false)} aria-current={m.a === activo ? "page" : undefined}><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</Link>
+            <Link key={m.a} to={m.a} viewTransition onClick={() => setAbierto(false)} aria-current={m.a === activo ? "page" : undefined}><m.icono size={16} strokeWidth={1.5} aria-hidden="true" />{m.texto}</Link>
           ))}
         </nav>
         <PieUsuario />

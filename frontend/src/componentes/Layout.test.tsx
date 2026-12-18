@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Rol } from "../api/tipos";
@@ -77,5 +77,22 @@ describe("Layout", () => {
   it("sin estado pendiente no hay franja", async () => {
     await montarConSesion("ADMIN_TRANSPORTISTA", "/transportista");
     expect(screen.queryByText(/pendiente de aprobación/)).toBeNull();
+  });
+
+  it("ir a otra pantalla desde el menú usa una transición de vista (solo cambia el contenido)", async () => {
+    const transicion = vi.fn((cambiar: () => void) => {
+      cambiar();
+      const listo = Promise.resolve();
+      return { finished: listo, ready: listo, updateCallbackDone: listo, skipTransition: () => undefined };
+    });
+    Object.defineProperty(document, "startViewTransition", { value: transicion, configurable: true });
+    try {
+      await montarConSesion("ADMIN_TRANSPORTISTA", "/transportista");
+      await userEvent.click(within(screen.getByRole("navigation")).getByRole("link", { name: "Flota" }));
+      await waitFor(() => expect(transicion).toHaveBeenCalled());
+      await waitFor(() => expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Flota" }).getAttribute("aria-current")).toBe("page"));
+    } finally {
+      delete (document as { startViewTransition?: unknown }).startViewTransition;
+    }
   });
 });
