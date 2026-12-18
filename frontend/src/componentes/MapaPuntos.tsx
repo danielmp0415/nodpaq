@@ -46,7 +46,7 @@ export function MapaPuntos({ puntos, ayuda }: { puntos: PuntoMapa[]; ayuda: stri
   return (
     <div className={propios.ubicacion}>
       <div role="region" aria-label="Mapa de origen y destino" className={`${estilos.mapa} ${propios.mapa}`}><div ref={div} className={estilos.lienzo} /></div>
-      {estado !== "cargando" && <p className={propios.ayuda}>{ayuda}</p>}
+      <p className={propios.ayuda}>{ayuda}</p>
     </div>
   );
 }

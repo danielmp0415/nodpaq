@@ -23,14 +23,15 @@ function Lista({ bandeja, cerrar }: { bandeja: Bandeja; cerrar: () => void }) {
   );
 }
 
-/** Lo que llega por correo, también en la app (solo clientes). Un fallo al cargar deja la campana oculta. */
+/** Lo que llega por correo, también en la app (solo clientes). Un fallo al cargar deja la campana oculta, pero con su lugar guardado. */
 export function Campana() {
   const [bandeja, setBandeja] = useState<Bandeja | null>(null);
   const [abierta, setAbierta] = useState(false);
   const cargar = useCallback(() => void obtenerBandeja().then(setBandeja, () => undefined), []);
   useEffect(cargar, [cargar]);
   useRecargarCada(cargar, CADA_MS);
-  if (!bandeja) return null;
+  // El hueco existe desde el primer pintado: si la campana apareciera después, toda la pantalla bajaría 44 px (CLS).
+  if (!bandeja) return <div className={estilos.campana} aria-hidden="true" />;
   const { noLeidas } = bandeja;
   const alternar = () => {
     setAbierta(!abierta);

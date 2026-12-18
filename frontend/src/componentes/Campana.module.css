@@ -1,4 +1,4 @@
-.campana { position: relative; display: flex; justify-content: flex-end; }
+.campana { position: relative; display: flex; justify-content: flex-end; min-height: 44px; }
 .boton { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1px solid var(--color-neutral-200); border-radius: var(--radius-input); background: var(--color-base-blanco); color: var(--color-neutral-900); cursor: pointer; }
 .boton:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
 .contador { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--color-marca-rojo-700); color: var(--color-base-blanco); font: 700 12px/20px var(--font-mono); }

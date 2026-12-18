@@ -51,6 +51,13 @@ describe("MapaPuntos", () => {
     expect(creados.marcadores).toHaveLength(1);
   });
 
+  it("mientras Google carga ya ocupa su lugar con el mapa y la ayuda (la pantalla no salta)", () => {
+    cargar.mockReturnValue(new Promise(() => undefined));
+    render(<MapaPuntos ayuda="Arrastra el pin" puntos={[]} />);
+    expect(screen.getByRole("region", { name: "Mapa de origen y destino" })).toBeTruthy();
+    expect(screen.getByText("Arrastra el pin")).toBeTruthy();
+  });
+
   it("si Google no carga no muestra nada", async () => {
     cargar.mockResolvedValue(null);
     const { container } = render(<MapaPuntos ayuda="Arrastra el pin" puntos={[{ texto: "A", punto: origen, alMover: vi.fn() }]} />);

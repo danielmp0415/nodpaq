@@ -40,6 +40,13 @@ describe("Campana", () => {
     expect(marcadas(fetchMock)).toHaveLength(0);
   });
 
+  it("guarda su lugar mientras carga o si falla, para que la pantalla no salte", async () => {
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa/perfil", api: { ...api, "GET /notificaciones": { status: 500 } } });
+    const primero = (await screen.findByRole("main")).firstElementChild;
+    expect(primero?.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.queryByRole("button", { name: /Notificaciones/ })).toBeNull();
+  });
+
   it("los roles de transporte no la tienen", async () => {
     montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/perfil", api });
     expect(await screen.findByText("Cerrar sesión")).toBeTruthy();

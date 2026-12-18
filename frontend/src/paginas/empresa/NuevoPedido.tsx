@@ -213,8 +213,11 @@ function Ubicacion({ formulario: { f, setOrigen, setDestino } }: { formulario: R
     ...(f.origen ? [{ texto: "A", punto: f.origen, alMover: setOrigen }] : []),
     ...(f.destino ? [{ texto: "B", punto: f.destino, alMover: setDestino }] : []),
   ];
-  if (puntos.length === 0) return null;
-  return <MapaPuntos puntos={puntos} ayuda="Revisa los pines A (recogida) y B (entrega). Si no están en el lugar exacto, arrástralos: la ruta se arma con esas coordenadas." />;
+  // Siempre ocupa su lugar (sin puntos muestra el país): si apareciera al llegar la sucursal, empujaría el formulario (CLS).
+  const ayuda = puntos.length
+    ? "Revisa los pines A (recogida) y B (entrega). Si no están en el lugar exacto, arrástralos: la ruta se arma con esas coordenadas."
+    : "Busca el origen y el destino: sus pines aparecerán en el mapa.";
+  return <MapaPuntos puntos={puntos} ayuda={ayuda} />;
 }
 
 type PropsCampos = { formulario: ReturnType<typeof useFormulario>; errores: Errores };
@@ -224,7 +227,7 @@ function Campos({ formulario, errores }: PropsCampos) {
   return (
     <>
       {sucursal.error && <p role="alert" className={estilos.error}>{sucursal.error}</p>}
-      {sucursal.datos && <p className={estilos.sucursal}>Sucursal {sucursal.datos.nombre}</p>}
+      {(sucursal.datos || sucursal.cargando) && <p className={estilos.sucursal}>Sucursal {sucursal.datos?.nombre ?? "…"}</p>}
       <CampoDireccion etiqueta="Origen (recogida)" valor={f.origen} alCambiar={setOrigen} error={errores.origen} />
       <CampoDireccion etiqueta="Destino (entrega)" valor={f.destino} alCambiar={setDestino} error={errores.destino} />
       <Ubicacion formulario={formulario} />
