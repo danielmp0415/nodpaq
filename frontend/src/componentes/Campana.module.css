@@ -1,12 +1,18 @@
-.campana { position: relative; display: flex; justify-content: flex-end; min-height: 44px; }
-.boton { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1px solid var(--color-neutral-200); border-radius: var(--radius-input); background: var(--color-base-blanco); color: var(--color-neutral-900); cursor: pointer; }
-.boton:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; }
-.contador { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--color-marca-rojo-700); color: var(--color-base-blanco); font: 700 12px/20px var(--font-mono); }
-.lista { position: absolute; top: 52px; right: 0; z-index: 10; width: min(360px, 90vw); max-height: 60vh; overflow-y: auto; margin: 0; padding: var(--space-8); list-style: none; background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.campana { display: flex; min-width: 44px; min-height: 44px; }
+.boton { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; border: 1px solid color-mix(in srgb, var(--color-base-blanco) 24%, transparent); border-radius: var(--radius-input); background: none; color: var(--color-base-blanco); cursor: pointer; transition: background-color 0.15s; }
+.boton:hover, .boton[aria-expanded="true"] { background: color-mix(in srgb, var(--color-base-blanco) 12%, transparent); }
+.boton:focus-visible { outline: 2px solid var(--color-base-blanco); outline-offset: 2px; }
+.contador { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--color-secondary-400); color: var(--color-neutral-900); font: 700 12px/20px var(--font-mono); }
+/* Fija: el menú lateral recorta lo que sobresale de él (overflow). Se abre junto a la barra, arriba. */
+.lista { position: fixed; top: var(--space-16); left: 252px; z-index: 10; width: min(360px, 90vw); max-height: 60vh; overflow-y: auto; margin: 0; padding: var(--space-8); list-style: none; background: var(--color-base-blanco); border: 1px solid var(--color-neutral-200); border-radius: var(--radius-card); box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
 .lista a, .texto { display: flex; margin: 0; flex-direction: column; gap: var(--space-4); padding: var(--space-8); border-radius: var(--radius-input); color: var(--color-neutral-900); text-decoration: none; font: 400 14px/1.4 var(--font-sans); }
 .lista a:hover, .lista a:focus-visible { background: var(--color-neutral-50); outline: none; }
 .fecha { font: 400 12px/1.4 var(--font-mono); color: var(--color-neutral-600); }
 .vacia { padding: var(--space-8); font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-600); }
+
+@media screen and (max-width: 1023px) {
+  .lista { top: 64px; right: var(--space-16); left: auto; width: min(360px, calc(100vw - 2 * var(--space-16))); }
+}
 
 @media print {
   .campana { display: none; } /* no sale en recibos ni etiquetas impresas */

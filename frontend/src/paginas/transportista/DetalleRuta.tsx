@@ -153,10 +153,12 @@ function Vista({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
           <h1>{codigoRuta(r.id)}</h1>
           <p>{`${fechaLarga(r.fechaRecogida)} · salida ${hora(r.horaSalida)} · ${r.placa} · ${r.paradas.length} paradas · ${km(r.distanciaTotalKm)}`}</p>
         </div>
-        <Link to={base} className={comun.enlace}>Volver a rutas</Link>
+        <div className={cabecera.acciones}>
+          <RechazarRuta r={r} />
+          <Link to={base} className={comun.enlace}>Volver a rutas</Link>
+        </div>
       </header>
       <Resumen r={r} incidencia={incidencia} />
-      <RechazarRuta r={r} />
       {r.estadoOperativo === "EN_CONSOLIDACION" && <p className={estilos.aviso}>Las horas se calculan al cerrar la ruta</p>}
       <div className={`${comun.tarjeta} ${estilos.seccion}`}>
         <MapaRuta paradas={paradasMapa} camion={camion} />

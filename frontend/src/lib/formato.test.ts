@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { aFechaLocal, codigoIncidencia, codigoPedido, codigoRuta, decimal1, diaLocal, fechaCorta, fechaLarga, hora, kg, m3, mesActual, mesCorto, moneda, nombreMes, porcentaje2, ultimosMeses } from "./formato";
+import { aFechaLocal, codigoIncidencia, iniciales, codigoPedido, codigoRuta, decimal1, diaLocal, fechaCorta, fechaLarga, hora, kg, m3, mesActual, mesCorto, moneda, nombreMes, porcentaje2, ultimosMeses } from "./formato";
 
 describe("formato", () => {
   it("formatea como en Figma", () => {
@@ -64,5 +64,13 @@ describe("meses", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2027-01-10T12:00:00Z"));
     expect(ultimosMeses(2)).toEqual(["2026-12", "2027-01"]);
+  });
+});
+
+describe("iniciales", () => {
+  it("toma las dos primeras palabras con mayúscula", () => {
+    expect(iniciales("Distribuidora Caribe SRL")).toBe("DC");
+    expect(iniciales("Transportes de Duarte SRL")).toBe("TD");
+    expect(iniciales("Ángela")).toBe("Á");
   });
 });

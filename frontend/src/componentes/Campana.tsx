@@ -35,7 +35,7 @@ export function Campana() {
   const cargar = useCallback(() => void obtenerBandeja().then(setBandeja, () => undefined), []);
   useEffect(cargar, [cargar]);
   useRecargarCada(cargar, CADA_MS);
-  // El hueco existe desde el primer pintado: si la campana apareciera después, toda la pantalla bajaría 44 px (CLS).
+  // El hueco existe desde el primer pintado: si la campana apareciera después, la marca se movería (CLS).
   if (!bandeja) return <div className={estilos.campana} aria-hidden="true" />;
   const { noLeidas } = bandeja;
   const alternar = () => {

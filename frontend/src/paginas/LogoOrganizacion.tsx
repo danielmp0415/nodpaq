@@ -4,6 +4,7 @@ import { Boton } from "../componentes/Boton";
 import { LogoEmpresa } from "../componentes/LogoEmpresa";
 import { Tarjeta } from "../componentes/Tarjeta";
 import { useToast } from "../componentes/Toast";
+import { iniciales } from "../lib/formato";
 import { useEnvio } from "../lib/useEnvio";
 import estilos from "./Perfil.module.css";
 
@@ -35,18 +36,25 @@ function useLogo(tieneLogo: boolean) {
 /** Solo ADMIN_CLIENTE: el logo sale en el menú y en los recibos de su empresa. */
 export function LogoOrganizacion({ nombre, tieneLogo }: { nombre: string; tieneLogo: boolean }) {
   const { version, hay, invalido, quitar, elegir } = useLogo(tieneLogo);
+  const inicial = <span aria-hidden="true">{iniciales(nombre)}</span>;
   return (
-    <Tarjeta className={estilos.seccion}>
-      <h2>Logo de la empresa</h2>
-      <p className={estilos.texto}>Sale en el menú y en los recibos. JPG o PNG de hasta 1 MB.</p>
-      {hay && <LogoEmpresa nombre={nombre} className={estilos.logo} version={version} />}
-      <label className={estilos.texto}>Subir logo<input type="file" accept="image/png,image/jpeg" onChange={elegir} /></label>
+    <Tarjeta className={`${estilos.seccion} ${estilos.formulario}`}>
+      <div className={estilos.cabecera}>
+        <h2>Logo de la empresa</h2>
+        <p className={estilos.texto}>Sale en el menú y en los recibos. JPG o PNG de hasta 1 MB; mejor cuadrado o con fondo blanco.</p>
+      </div>
+      <div className={estilos.logoFila}>
+        <span className={estilos.logoMarco}>{hay ? <LogoEmpresa nombre={nombre} version={version} respaldo={inicial} /> : inicial}</span>
+        <div className={estilos.logoAcciones}>
+          <label className={estilos.subir}>Subir logo<input type="file" className="solo-lector" accept="image/png,image/jpeg" onChange={elegir} /></label>
+          {hay && (
+            <form onSubmit={quitar.enviar}>
+              <Boton type="submit" variante="secundario" cargando={quitar.cargando}>Quitar logo</Boton>
+            </form>
+          )}
+        </div>
+      </div>
       {invalido && <p role="alert" className={estilos.error}>{INVALIDO}</p>}
-      {hay && (
-        <form className={estilos.acciones} onSubmit={quitar.enviar}>
-          <Boton type="submit" variante="secundario" cargando={quitar.cargando}>Quitar logo</Boton>
-        </form>
-      )}
     </Tarjeta>
   );
 }

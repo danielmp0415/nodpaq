@@ -92,8 +92,12 @@ export function TarjetaCamion({ camion, acciones }: { camion: Camion; acciones?:
         <div className={estilos.dato}><dt>Capacidad de volumen</dt><dd>{m3(camion.capacidadVolumenM3)}</dd></div>
         <div className={estilos.dato}><dt>Costo por km</dt><dd>{`${moneda(camion.costoPorKm)}/km`}</dd></div>
       </dl>
-      {acciones && <Boton variante="secundario" aria-label={`Editar ${camion.placa}`} onClick={acciones.editar}>Editar</Boton>}
-      {acciones && <Boton variante="secundario" aria-label={`Días no disponibles de ${camion.placa}`} onClick={acciones.noDisponible}>Días no disponibles</Boton>}
+      {acciones && (
+        <div className={estilos.botones}>
+          <Boton variante="secundario" aria-label={`Editar ${camion.placa}`} onClick={acciones.editar}>Editar</Boton>
+          <Boton variante="secundario" aria-label={`Días no disponibles de ${camion.placa}`} onClick={acciones.noDisponible}>Días no disponibles</Boton>
+        </div>
+      )}
     </Tarjeta>
   );
 }

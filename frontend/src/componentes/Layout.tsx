@@ -1,8 +1,9 @@
-import { Banknote, Bug, Building2, Map, Menu, MessageSquareWarning, Navigation, X, Package, PackagePlus, Receipt, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
+import { Banknote, Bug, Building2, LogOut, Map, Menu, MessageSquareWarning, Navigation, X, Package, PackagePlus, Receipt, Route, Truck, TriangleAlert, User, Users, LayoutDashboard, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import type { Rol } from "../api/tipos";
 import { useSesion } from "../sesion/sesion";
+import { iniciales } from "../lib/formato";
 import { EstadoCola } from "../paginas/conductor/EstadoCola";
 import { Campana } from "./Campana";
 import { Logo } from "./Logo";
@@ -79,22 +80,31 @@ function PieUsuario() {
   if (!usuario) return null;
   const donde = [usuario.organizacion, usuario.rol === "CLIENTE" ? usuario.sucursal : null].filter(Boolean).join(" · ");
   const cliente = usuario.rol === "CLIENTE" || usuario.rol === "ADMIN_CLIENTE";
+  const quien = usuario.organizacion ?? usuario.nombre;
+  const inicial = <span aria-hidden="true">{iniciales(quien)}</span>;
   return (
     <div className={estilos.pie}>
-      {cliente && <LogoEmpresa nombre={usuario.organizacion ?? "la empresa"} className={estilos.logoEmpresa} />}
-      <strong>{usuario.nombre}</strong>
-      {donde && <span>{donde}</span>}
-      <span className={estilos.rol}>{ROLES[usuario.rol]}</span>
-      <button type="button" onClick={cerrar}>Cerrar sesión</button>
+      <div className={estilos.identidad}>
+        <span className={estilos.avatar}>{cliente ? <LogoEmpresa nombre={quien} respaldo={inicial} /> : inicial}</span>
+        <div className={estilos.quien}>
+          <strong>{usuario.nombre}</strong>
+          {donde && <span>{donde}</span>}
+          <span className={estilos.rol}>{ROLES[usuario.rol]}</span>
+        </div>
+      </div>
+      <button type="button" className={estilos.salir} onClick={cerrar}><LogOut size={16} aria-hidden="true" />Cerrar sesión</button>
     </div>
   );
 }
 
-// En el teléfono el botón despliega el menú (salvo al conductor, que lo ve siempre).
+// En el teléfono el botón despliega el menú (salvo al conductor, que lo ve siempre). La campana va junto a la marca
+// (la plataforma no tiene): así el título de cada página empieza a la misma altura para los cinco roles.
 function Marca({ plegable, abierto, alternar }: { plegable: boolean; abierto: boolean; alternar: () => void }) {
+  const conCampana = useSesion().usuario?.rol !== "ADMIN_PLATAFORMA";
   return (
     <div className={estilos.marca}>
       <Logo className={estilos.logo} />
+      {conCampana && <Campana />}
       {plegable && (
         <button type="button" className={estilos.alternar} aria-expanded={abierto} aria-label="Menú" onClick={alternar}>
           {abierto ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
@@ -127,7 +137,6 @@ export function Layout() {
       <main className={estilos.contenido}>
         {pendiente && <div role="status" className={estilos.franja}>{AVISO}</div>}
         {usuario.rol === "CONDUCTOR" && <EstadoCola />}
-        {usuario.rol !== "ADMIN_PLATAFORMA" && <Campana />}
         <Outlet />
       </main>
     </div>

@@ -6,12 +6,22 @@
 .menu a { display: flex; align-items: center; gap: var(--space-12); padding: var(--space-8) var(--space-12); border-radius: var(--radius-input); color: color-mix(in srgb, var(--color-base-blanco) 80%, transparent); font: 500 14px/1.5 var(--font-sans); text-decoration: none; }
 .menu a:focus-visible, .pie button:focus-visible { outline: 2px solid var(--color-marca-rojo-600); outline-offset: 2px; background: var(--color-base-blanco); color: var(--color-marca-rojo-600); }
 .menu a[aria-current="page"] { background: var(--color-base-blanco); color: var(--color-marca-rojo-600); }
-.pie { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-4); padding-top: var(--space-16); border-top: 1px solid color-mix(in srgb, var(--color-base-blanco) 24%, transparent); font: 400 12px/1.5 var(--font-sans); }
-.pie strong { font-weight: 600; }
-.pie button { padding: 0; background: none; border: 0; color: inherit; font: 600 12px/1.5 var(--font-sans); cursor: pointer; }
+/* Pie: el logo de la empresa (o sus iniciales) en una ficha blanca, quién es y, aparte, el botón de salir. */
+.pie { display: flex; flex-direction: column; gap: var(--space-12); padding-top: var(--space-16); border-top: 1px solid color-mix(in srgb, var(--color-base-blanco) 24%, transparent); }
+.identidad { display: flex; align-items: center; gap: var(--space-12); min-width: 0; }
+.avatar { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: var(--radius-input); background: var(--color-base-blanco); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-base-blanco) 16%, transparent); color: var(--color-marca-rojo-700); font: 700 15px/1 var(--font-sans); letter-spacing: 0.02em; }
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; padding: var(--space-4); object-fit: contain; }
+/* Con logo real: una franja blanca a todo el ancho (los logos suelen ser anchos y en 44 px no se leen); el nombre debajo. */
+.identidad:has(img) { flex-direction: column; align-items: stretch; gap: var(--space-8); }
+.avatar:has(img) { width: auto; height: 56px; }
+.avatar:has(img) img { padding: var(--space-8) var(--space-12); }
+.quien { display: flex; flex-direction: column; gap: 2px; min-width: 0; font: 400 12px/1.4 var(--font-sans); overflow-wrap: anywhere; }
+.quien strong { font: 600 14px/1.3 var(--font-sans); }
+.salir { display: flex; align-items: center; gap: var(--space-8); min-height: 40px; padding: var(--space-8) var(--space-12); border: 1px solid color-mix(in srgb, var(--color-base-blanco) 24%, transparent); border-radius: var(--radius-input); background: none; color: inherit; font: 600 14px/1.5 var(--font-sans); cursor: pointer; transition: background-color 0.15s; }
+.salir:hover { background: color-mix(in srgb, var(--color-base-blanco) 10%, transparent); }
 .contenido { flex: 1; min-width: 0; padding: var(--space-32) var(--space-32) var(--space-48); view-transition-name: contenido; }
 .franja { margin: calc(-1 * var(--space-32)) calc(-1 * var(--space-32)) var(--space-24); padding: var(--space-12) var(--space-32); background: var(--color-secondary-100); color: var(--color-secondary-700); font: 500 14px/1.5 var(--font-sans); }
-.rol { font: 400 12px/1.4 var(--font-mono); opacity: 0.8; }
+.rol { opacity: 0.75; }
 
 .alternar { display: none; }
 
@@ -21,12 +31,16 @@
   .barra { position: static; height: auto; width: auto; padding: var(--space-12) var(--space-16); gap: var(--space-8); }
   .plegable .barra { position: sticky; z-index: 5; max-height: 100dvh; }
   .marca { margin-bottom: 0; }
-  .alternar { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; border-radius: var(--radius-input); background: none; color: inherit; cursor: pointer; }
+  .alternar { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-input); background: none; color: inherit; cursor: pointer; }
   .alternar:focus-visible { outline: 2px solid var(--color-base-blanco); }
   .plegable:not(.abierto) .menu, .plegable:not(.abierto) .pie { display: none; }
   .menu { flex: none; }
   .layout:not(.plegable) .menu { flex-direction: row; flex-wrap: wrap; }
-  .pie { padding-top: var(--space-8); }
+  /* En el teléfono, quién es a la izquierda y salir a la derecha: una sola fila. */
+  .pie { flex-direction: row; align-items: center; justify-content: space-between; padding-top: var(--space-12); }
+  .avatar { width: 40px; height: 40px; }
+  .avatar:has(img) { width: 112px; height: 44px; }
+  .salir { flex: none; min-height: 44px; }
   .contenido { padding: var(--space-16) var(--space-16) var(--space-32); }
   .franja { margin: calc(-1 * var(--space-16)) calc(-1 * var(--space-16)) var(--space-16); padding: var(--space-12) var(--space-16); }
 }
@@ -35,4 +49,3 @@
 @media print {
   .barra { display: none; }
 }
-.logoEmpresa { max-width: 120px; max-height: 40px; object-fit: contain; padding: var(--space-4); border-radius: var(--radius-input); background: var(--color-base-blanco); }

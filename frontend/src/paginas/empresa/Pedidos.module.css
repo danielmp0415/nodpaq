@@ -25,8 +25,9 @@
 .vacioFiltros { text-align: center; color: var(--color-neutral-600); }
 
 /* Filtros */
-.filtros { display: flex; gap: var(--space-24); align-items: flex-end; }
-.filtros > div { width: 300px; }
+/* Sucursal y búsqueda con ancho fijo; las casillas de estado pasan a la línea de abajo cuando no caben. */
+.filtros { display: flex; flex-wrap: wrap; gap: var(--space-16) var(--space-24); align-items: flex-end; }
+.filtros > div { flex: 0 0 280px; }
 .estados { display: flex; gap: var(--space-16); margin: 0; padding: 0; border: 0; }
 .estados legend { padding: 0 0 var(--space-8); font: 600 14px/1.5 var(--font-sans); color: var(--color-neutral-700); }
 .estados label { display: inline-flex; white-space: nowrap; gap: var(--space-8); align-items: center; min-height: 44px; font: 400 16px/1.5 var(--font-sans); color: var(--color-neutral-900); }
@@ -48,7 +49,7 @@
 
 @media screen and (max-width: 1023px) {
   .filtros { flex-direction: column; align-items: stretch; gap: var(--space-16); }
-  .filtros > div { width: auto; }
+  .filtros > div { flex: none; }
   .estados { flex-wrap: wrap; column-gap: var(--space-16); row-gap: 0; }
   .tarjeta { padding: var(--space-16); }
 }

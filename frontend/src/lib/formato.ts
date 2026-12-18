@@ -67,3 +67,6 @@ export function ultimosMeses(n: number, hasta = mesActual()): string[] {
 export const MOTIVOS_NO_ENTREGA: Record<MotivoNoEntrega, string> = {
   AUSENTE: "No estaba el destinatario", RECHAZADO: "Rechazó la carga", DIRECCION: "La dirección es incorrecta", OTRO: "Otro motivo",
 };
+
+/** "Distribuidora Caribe SRL" → "DC": la inicial de las dos primeras palabras con mayúscula (el logo de quien no subió uno). */
+export const iniciales = (nombre: string) => nombre.split(/\s+/).filter((p) => /^\p{Lu}/u.test(p)).slice(0, 2).map((p) => p[0]).join("");

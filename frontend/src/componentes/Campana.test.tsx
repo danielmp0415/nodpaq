@@ -40,10 +40,10 @@ describe("Campana", () => {
     expect(marcadas(fetchMock)).toHaveLength(0);
   });
 
-  it("guarda su lugar mientras carga o si falla, para que la pantalla no salte", async () => {
+  it("guarda su lugar junto a la marca mientras carga o si falla, para que la barra no salte", async () => {
     montarConApi({ rol: "CLIENTE", ruta: "/empresa/perfil", api: { ...api, "GET /notificaciones": { status: 500 } } });
-    const primero = (await screen.findByRole("main")).firstElementChild;
-    expect(primero?.getAttribute("aria-hidden")).toBe("true");
+    const marca = (await screen.findByRole("complementary", { name: "Menú lateral" })).firstElementChild;
+    expect(marca?.querySelector(":scope > div[aria-hidden='true']")).not.toBeNull();
     expect(screen.queryByRole("button", { name: /Notificaciones/ })).toBeNull();
   });
 

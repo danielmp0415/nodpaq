@@ -63,9 +63,11 @@ export function ActividadCuenta() {
     if (hecho) recargar();
   };
   return (
-    <Tarjeta className={estilos.seccion}>
-      <h2>Actividad de la cuenta</h2>
-      <p className={estilos.texto}>Los últimos accesos y cambios de seguridad. Si ves algo que no reconoces, cambia la contraseña.</p>
+    <Tarjeta className={`${estilos.seccion} ${estilos.formulario}`}>
+      <div className={estilos.cabecera}>
+        <h2>Actividad de la cuenta</h2>
+        <p className={estilos.texto}>Los últimos accesos y cambios de seguridad. Si ves algo que no reconoces, cambia la contraseña.</p>
+      </div>
       {error && <p className={estilos.texto}>No se pudo cargar la actividad.</p>}
       {datos?.length === 0 && <p className={estilos.texto}>Todavía no hay actividad.</p>}
       {!!datos?.length && <Lista filas={datos} />}

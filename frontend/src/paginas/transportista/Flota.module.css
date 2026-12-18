@@ -13,3 +13,4 @@
 .error { margin: 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-semantic-error); }
 .nota { margin: 0; font: 400 12px/1.5 var(--font-sans); color: var(--color-neutral-600); }
 .camion > div:first-child { width: 160px; align-self: center; }
+.botones { display: flex; flex-wrap: wrap; gap: var(--space-12); }
