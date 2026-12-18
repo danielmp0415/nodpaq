@@ -12,6 +12,7 @@ import { useDatos } from "../../lib/useDatos";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
+import { EvidenciaReclamo } from "../transportista/EvidenciaReclamo";
 import { FiltroEstado } from "./FiltroEstado";
 import propios from "./Plataforma.module.css";
 
@@ -28,6 +29,8 @@ function Resolver({ r, alCerrar, alResolver }: { r: ReclamoListado; alCerrar: ()
     <Modal titulo={`Resolver el reclamo de ${r.codigo}`} abierto alCerrar={alCerrar}>
       <form className={propios.formulario} onSubmit={enviar}>
         <p className={propios.mensaje}>{r.detalle}</p>
+        <EvidenciaReclamo r={r} />
+        <p className={propios.nota}>{r.respuesta ? `Transportista: ${r.respuesta.texto}` : "El transportista aún no responde"}</p>
         <label htmlFor="nota-reclamo">Nota para el cliente</label>
         <textarea id="nota-reclamo" value={nota} maxLength={255} rows={3} onChange={(e) => setNota(e.target.value)} />
         {error && <p role="alert" className={propios.error}>{error}</p>}

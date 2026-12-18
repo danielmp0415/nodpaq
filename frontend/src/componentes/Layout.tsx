@@ -32,6 +32,7 @@ export const MENUS: Record<Rol, { texto: string; a: string; icono: LucideIcon }[
     { texto: "Flota", a: "/transportista/flota", icono: Truck },
     { texto: "Conductores", a: "/transportista/conductores", icono: Users },
     { texto: "Ganancias", a: "/transportista/ganancias", icono: Banknote },
+    { texto: "Reclamos", a: "/transportista/reclamos", icono: MessageSquareWarning },
     { texto: "Perfil y empresa", a: "/transportista/perfil", icono: User },
   ],
   CONDUCTOR: [

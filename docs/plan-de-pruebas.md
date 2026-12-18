@@ -113,6 +113,7 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-02.7 | `rutas.test.ts` | `paginas/empresa/Etiquetas.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx` | E2E-41 |
 | RF-02.8 | `pedidos-crear.test.ts`, `seguimiento-publico.test.ts` | `paginas/empresa/NuevoPedido.test.tsx`, `paginas/publico/Seguimiento.test.tsx` | E2E-07 |
 | RF-02.9 | `reclamos.test.ts`, `pedidos-consultar.test.ts` | `paginas/empresa/DetallePedido.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | — |
+| RF-02.11 | `reclamos.test.ts` | `paginas/transportista/ReclamosTransportista.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | — |
 | RF-02.10 | `edicion.test.ts` | `paginas/empresa/EditarPedido.test.tsx` | — |
 | RF-03.1 a RF-03.6 | `insercion.test.ts`, `distancias.test.ts`, `rutas.test.ts` | `paginas/empresa/EvaluacionRutas.test.tsx`, `paginas/empresa/PedidoAsignado.test.tsx` | E2E-07, E2E-08, E2E-31, E2E-32 |
 | RF-03.7 | `horario.test.ts`, `fechas.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-30 |

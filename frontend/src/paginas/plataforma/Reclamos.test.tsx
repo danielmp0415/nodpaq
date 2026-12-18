@@ -30,4 +30,26 @@ describe("Reclamos (plataforma)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Todos (2)" }));
     expect(screen.getByText("PED-0150")).toBeTruthy();
   });
+
+  it("antes de resolver ve la respuesta del transportista y las dos evidencias", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/reclamos", api: {
+      "GET /reclamos": { cuerpo: [reclamo({
+        respuesta: { texto: "Recogimos tres", en: "2026-12-11T10:00:00Z" },
+        recogida: { bultos: 3, nota: null, tieneFoto: false }, entrega: { bultosCompletos: true, nota: "Firmó María", tieneFoto: true },
+      })] },
+      "GET /reclamos/3/foto/entrega": { cuerpo: "jpeg" },
+    } });
+    await userEvent.click(await screen.findByRole("button", { name: "Resolver" }));
+    const modal = screen.getByRole("dialog");
+    expect(within(modal).getByText("Transportista: Recogimos tres")).toBeTruthy();
+    expect(within(modal).getByText("3 bultos")).toBeTruthy();
+    expect(within(modal).getByText("Bultos completos · Firmó María")).toBeTruthy();
+    expect(await within(modal).findByAltText("Foto de la entrega")).toBeTruthy();
+  });
+
+  it("sin respuesta del transportista lo dice", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/reclamos", api: { "GET /reclamos": { cuerpo: [reclamo({ respuesta: null })] } } });
+    await userEvent.click(await screen.findByRole("button", { name: "Resolver" }));
+    expect(within(screen.getByRole("dialog")).getByText("El transportista aún no responde")).toBeTruthy();
+  });
 });

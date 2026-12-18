@@ -1,0 +1,4 @@
+.evidencia { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-16); margin: 0; }
+.evidencia dt { font: 600 12px/1.4 var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--color-neutral-500); }
+.evidencia dd { margin: var(--space-4) 0 0; font: 400 14px/1.5 var(--font-sans); color: var(--color-neutral-900); }
+.evidencia img { max-width: 100%; border-radius: var(--radius-input); }

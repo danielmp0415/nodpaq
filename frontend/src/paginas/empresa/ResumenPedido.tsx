@@ -47,7 +47,7 @@ const CodigoEntrega = ({ codigo }: { codigo: string }) => (
 
 // Llega por la API (con la sesión) como Blob; la URL temporal se libera al desmontar la imagen.
 type PropsFoto = { id: number; obtener: (id: number) => Promise<Blob>; alt: string };
-function Foto({ id, obtener, alt }: PropsFoto) {
+export function Foto({ id, obtener, alt }: PropsFoto) {
   const { datos: foto, error } = useDatos(() => nuloSi(404, obtener(id)), [id, obtener]);
   const mostrar = useCallback((img: HTMLImageElement | null) => {
     if (!img || !foto) return;

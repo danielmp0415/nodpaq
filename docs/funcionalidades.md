@@ -111,6 +111,7 @@ administrador de la plataforma.
 | **Rutas**: todas las rutas con su detalle y el camión en vivo | `/plataforma/rutas` | RF-08.2, RF-07.5 |
 | **Incidencias**: consultarlas, resolverlas con una nota y **reasignar** la ruta a otro camión con capacidad (recalcula las horas sin cambiar los precios) | `/plataforma/incidencias` | RF-08.3, RF-08.4 |
 | **Reclamos** de los clientes (faltante, daño u otro): listarlos y resolverlos con una nota; el panel cuenta los abiertos | `/plataforma/reclamos` | RF-02.9 |
+| **Reclamos del transportista**: los de sus rutas con la evidencia de recogida y entrega; responde una vez; la plataforma ve la respuesta y las fotos antes de resolver | reclamos (transportista y plataforma) | RF-02.11 |
 | **Liquidaciones**: pendientes, fallidas y pagadas, con un contador en cada pestaña y búsqueda por transportista o placa; pagar todas o solo las elegidas, con una transferencia por transportista y confirmación previa | `/plataforma/liquidaciones` | RF-08.6 |
 | **Transferencias fallidas**: si la pasarela rechaza o falla una transferencia, la liquidación sigue pendiente y queda marcada «TRANSFERENCIA FALLIDA» con la fecha y el motivo; la pestaña «Fallidas» deja reintentarla. Al pagarse, la marca se borra. El transportista también la ve en Ganancias. En la demo, la pasarela simulada rechaza las cuentas que terminan en 0000 | `/plataforma/liquidaciones?vista=fallidas` | RF-08.6 |
 | **Cobros**: lo que los clientes aún deben, con el total arriba (el mismo que el panel). Una pestaña para los rechazados (la pasarela rechazó el cobro o la empresa no tiene tarjeta; el cliente puede reintentar) y otra para los que se cobran al completar la ruta. Cada fila enlaza al recibo del pedido; búsqueda por empresa o pedido | `/plataforma/cobros` | RF-04.4 |
@@ -182,3 +183,4 @@ administrador de la plataforma.
 | 2026-12-18 | Evidencia al recoger: conteo de bultos, nota y foto | — |
 | 2026-12-18 | Días no disponibles de camiones y conductores | — |
 | 2026-12-18 | El transportista avisa que no puede hacer una ruta; toda reasignación avisa a transportistas y conductores | — |
+| 2026-12-18 | El transportista ve y responde los reclamos de sus rutas; la plataforma ve la respuesta y la evidencia antes de resolver | — |
