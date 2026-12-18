@@ -6,7 +6,9 @@ import { ListaCalificaciones } from "../../componentes/ListaCalificaciones";
 import { hace } from "../../componentes/ListaIncidencias";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
+import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
+import type { RutaDTO } from "../../api/rutas";
 import { codigoRuta, moneda, nombreMes, porcentaje } from "../../lib/formato";
 import { useDatos } from "../../lib/useDatos";
 import { useMes } from "../../lib/useMes";
@@ -24,24 +26,32 @@ const Metrica = ({ rotulo, children }: { rotulo: string; children: ReactNode }) 
   <div className={`${comun.tarjeta} ${estilos.metrica}`}><p className={estilos.rotulo}>{rotulo}</p>{children}</div>
 );
 
-function Metricas({ p }: { p: PanelPlataformaDTO }) {
+const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+function MetricasDeHoy({ p }: { p: PanelPlataformaDTO }) {
+  const atrasadas = p.rutasDeHoy.filter((r) => r.atrasada).length;
   return (
     <div className={estilos.metricas}>
       <Metrica rotulo="PEDIDOS ACTIVOS"><p className={estilos.grande}><Cifra texto={String(p.pedidosActivos)} /></p><p className={estilos.nota}>{`${p.enRuta} en ruta`}</p></Metrica>
-      <Metrica rotulo="RUTAS DE HOY"><p className={estilos.grande}><Cifra texto={String(p.rutasHoy)} /></p><p className={estilos.nota}>{`${p.enCursoHoy} en curso · ${p.programadasHoy} programadas`}</p></Metrica>
-      <Metrica rotulo="OCUPACIÓN PROMEDIO"><p className={estilos.grande}><Cifra texto={porcentaje(p.ocupacionPromedio)} /></p></Metrica>
-      <Metrica rotulo="AHORRO GENERADO (HISTÓRICO)"><p className={estilos.dato}><Cifra texto={moneda(p.ahorroTotal)} /></p><p className={estilos.nota}>vs. envíos individuales</p></Metrica>
+      <Metrica rotulo="RUTAS DE HOY"><p className={estilos.grande}><Cifra texto={String(p.rutasHoy)} /></p><p className={estilos.nota}>{`${p.enCursoHoy} en curso · ${p.programadasHoy} programadas · ${plural(atrasadas, "atrasada", "atrasadas")}`}</p></Metrica>
     </div>
   );
 }
+
+const MetricasHistoricas = ({ p }: { p: PanelPlataformaDTO }) => (
+  <div className={estilos.metricas}>
+    <Metrica rotulo="OCUPACIÓN PROMEDIO"><p className={estilos.grande}><Cifra texto={porcentaje(p.ocupacionPromedio)} /></p></Metrica>
+    <Metrica rotulo="AHORRO GENERADO (HISTÓRICO)"><p className={estilos.dato}><Cifra texto={moneda(p.ahorroTotal)} /></p><p className={estilos.nota}>vs. envíos individuales</p></Metrica>
+  </div>
+);
 
 // Cada enlace lleva a la lista que explica el número.
 function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
   const nombre = nombreMes(mes).toUpperCase();
   return (
     <div className={estilos.metricas}>
-      <Metrica rotulo={`COMISIÓN DE ${nombre}`}><p className={estilos.dato}><Cifra texto={moneda(p.comisionMes)} /></p><p className={estilos.nota}>rutas que salieron ese mes</p></Metrica>
-      <Metrica rotulo={`COBRADO EN ${nombre}`}><p className={estilos.dato}><Cifra texto={moneda(p.cobradoMes)} /></p><Link to="/plataforma/cobros?vista=pagados" className={comun.enlace}>{`${p.cobrosMes} pago(s) procesado(s)`}</Link></Metrica>
+      <Metrica rotulo={`COMISIÓN DE ${nombre}`}><p className={estilos.dato}><Cifra texto={moneda(p.comisionMes)} /></p><Variacion serie={p.serie} clave="comision" mes={mes} /><p className={estilos.nota}>rutas que salieron ese mes</p></Metrica>
+      <Metrica rotulo={`COBRADO EN ${nombre}`}><p className={estilos.dato}><Cifra texto={moneda(p.cobradoMes)} /></p><Variacion serie={p.serie} clave="cobrado" mes={mes} /><Link to="/plataforma/cobros?vista=pagados" className={comun.enlace}>{`${p.cobrosMes} pago(s) procesado(s)`}</Link></Metrica>
       <Metrica rotulo="POR COBRAR A CLIENTES (AHORA)"><p className={estilos.dato}><Cifra texto={moneda(p.porCobrar)} /></p><Link to="/plataforma/cobros" className={comun.enlace}>Ir a cobros</Link></Metrica>
       <Metrica rotulo="POR PAGAR A TRANSPORTISTAS (AHORA)"><p className={estilos.dato}><Cifra texto={moneda(p.porPagarTransportistas)} /></p><Link to="/plataforma/liquidaciones" className={comun.enlace}>Ir a liquidaciones</Link></Metrica>
     </div>
@@ -49,8 +59,6 @@ function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
 }
 
 type Atencion = { titulo: string; detalle: ReactNode; a: string; accion: string };
-
-const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 // Cada aviso aparece solo si su cuenta es mayor que cero.
 function pendientes(p: PanelPlataformaDTO): Atencion[] {
@@ -101,6 +109,21 @@ function Grafico({ p, mes, elegir }: { p: PanelPlataformaDTO; mes: string; elegi
   );
 }
 
+const Grupo = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+  <section className={propios.pagina}><h2 className={propios.grupo}>{titulo}</h2>{children}</section>
+);
+
+/** Las rutas con incidencia o atraso, arriba; las demás conservan su orden de salida. */
+function RutasDeHoy({ rutas, conIncidencia }: { rutas: RutaDTO[]; conIncidencia: Set<number> }) {
+  const conProblema = (r: RutaDTO) => Number(conIncidencia.has(r.id) || !!r.atrasada);
+  return (
+    <div className={`${comun.tarjeta} ${estilos.seccion}`}>
+      <h2>Rutas de hoy</h2>
+      <TablaRutas rutas={[...rutas].sort((a, b) => conProblema(b) - conProblema(a))} conIncidencia={conIncidencia} vacio="No hay rutas hoy." rotulo="Rutas de hoy" />
+    </div>
+  );
+}
+
 // Cada respuesta trae el mes que pidió: los rótulos nunca nombran un mes con cifras de otro.
 const cargarMes = (mes: string) => obtenerPanelPlataforma(mes).then((panel) => ({ mes, panel }));
 
@@ -113,19 +136,16 @@ export function PanelPlataforma() {
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!ultimos) return <Cargando forma="panel" />;
   const { mes, panel } = ultimos;
-  const conIncidencia = new Set(panel.rutasConIncidencia);
   return (
     <div className={propios.pagina} aria-busy={cargando}>
       <header className={cabecera.encabezado}><div><h1>Panel</h1><p>Lo que pasa hoy en la plataforma y lo que necesita tu revisión. Se actualiza cada minuto.</p></div><VolverAlMes /></header>
-      <CifrasAnimadas clave="panel-plataforma"><Metricas p={panel} /><MetricasDinero p={panel} mes={mes} /></CifrasAnimadas>
-      <Grafico p={panel} mes={mes} elegir={elegir} />
       <RequiereAtencion p={panel} />
-      <div className={`${comun.tarjeta} ${estilos.seccion}`}>
-        <h2>Rutas de hoy</h2>
-        <TablaRutas rutas={panel.rutasDeHoy} conIncidencia={conIncidencia} vacio="No hay rutas hoy." rotulo="Rutas de hoy" />
-      </div>
-      <EvolucionCalificaciones />
-      <ListaCalificaciones />
+      <CifrasAnimadas clave="panel-plataforma">
+        <Grupo titulo="Hoy"><MetricasDeHoy p={panel} /><RutasDeHoy rutas={panel.rutasDeHoy} conIncidencia={new Set(panel.rutasConIncidencia)} /></Grupo>
+        <Grupo titulo="Dinero"><MetricasDinero p={panel} mes={mes} /></Grupo>
+        <Grupo titulo="Tendencias"><MetricasHistoricas p={panel} /><Grafico p={panel} mes={mes} elegir={elegir} /></Grupo>
+      </CifrasAnimadas>
+      <Grupo titulo="Calidad"><EvolucionCalificaciones /><ListaCalificaciones /></Grupo>
     </div>
   );
 }

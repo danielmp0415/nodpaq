@@ -1,5 +1,6 @@
 /* Páginas del administrador de plataforma (A1–A6); tablas y tarjetas vienen de Pedidos.module.css. */
 .pagina { display: flex; flex-direction: column; gap: var(--space-24); }
+.grupo { margin: var(--space-8) 0 0; font: 700 25px/1.2 var(--font-sans); color: var(--color-neutral-900); }
 .columnas { display: flex; flex-wrap: wrap; gap: var(--space-24); align-items: flex-start; }
 .principal { flex: 2 1 420px; min-width: 0; }
 /* El detalle sigue a la vista al bajar por la lista. */

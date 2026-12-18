@@ -67,11 +67,35 @@ describe("Panel de plataforma", () => {
     expect(screen.getByText("RD$ 87,000.00")).toBeTruthy();
     expect(screen.getByText("RD$ 148,800.00")).toBeTruthy();
     expect(screen.getByText("76 %")).toBeTruthy();
-    expect(screen.getByText("9 en curso · 3 programadas")).toBeTruthy();
+    expect(screen.getByText("9 en curso · 3 programadas · 0 atrasadas")).toBeTruthy();
     expect(screen.getByText("INCIDENCIA")).toBeTruthy();
     expect(screen.getByRole("table", { name: "Rutas de hoy" })).toBeTruthy();
     expect(screen.getByText("L-301772")).toBeTruthy();
     expect(screen.queryByText(/Actividad reciente/)).toBeNull();
+  });
+
+  it("primero lo que hay que hacer; luego hoy, dinero, tendencias y calidad", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: panel } } });
+    await screen.findByText("Requiere tu atención");
+    const titulos = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    const orden = ["Requiere tu atención", "Hoy", "Rutas de hoy", "Dinero", "Tendencias", "Actividad por mes", "Calidad"];
+    expect(titulos.filter((t) => orden.includes(t ?? ""))).toEqual(orden);
+  });
+
+  it("las rutas de hoy con incidencia o atraso van arriba y las atrasadas se cuentan", async () => {
+    const rutasDeHoy = [rutaFalsa(1), rutaFalsa(2, { atrasada: true }), rutaFalsa(3), rutaFalsa(26)];
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: { ...panel, rutasDeHoy } } } });
+    const filas = within(await screen.findByRole("table", { name: "Rutas de hoy" })).getAllByRole("row").slice(1);
+    expect(filas.map((f) => f.querySelector("td")?.textContent)).toEqual(["R-0002", "R-0026", "R-0001", "R-0003"]);
+    expect(screen.getByText("9 en curso · 3 programadas · 1 atrasada")).toBeTruthy();
+  });
+
+  it("compara comisión, cobrado y pedidos con el mes anterior", async () => {
+    const elegido = ultimosMeses(12)[10] ?? "";
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: `/plataforma?mes=${elegido}`, api: { "GET /panel/plataforma": { cuerpo: panel } } });
+    const tarjeta = (await screen.findByText(/^COMISIÓN DE/)).parentElement!;
+    expect(within(tarjeta).getByText(/^↑ 11 % vs\. /)).toBeTruthy(); // 9000 → 10000
+    expect(screen.getByText(/^Pedidos: ↑ 10 % vs\. /)).toBeTruthy(); // 10 → 11
   });
 
   it("el mes de la url se pide al backend, rotula las cifras y se puede cambiar y volver", async () => {
