@@ -318,7 +318,7 @@ Recogida o entrega de un pedido dentro de su ruta, con su orden y sus horas esti
 | Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
 |---|---|---|---|---|---|
 | `id_solicitud_parada` | INTEGER | No |  | FK → solicitud, PK | Pedido de la parada (parte de la clave primaria) |
-| `tipo_parada` | VARCHAR(10) | No |  | PK | RECOGIDA o ENTREGA (parte de la clave primaria) |
+| `tipo_parada` | VARCHAR(10) | No |  | PK | RECOGIDA, ENTREGA o DEVOLUCION (vuelta al origen tras una entrega fallida; parte de la clave primaria) |
 | `orden_parada` | SMALLINT | No |  |  | Posición de la parada en el recorrido de la ruta |
 | `hora_estimada_parada` | TIMESTAMP | Sí |  |  | Hora estimada; se calcula al cerrar la ruta |
 | `hora_real_parada` | TIMESTAMP | Sí |  |  | Hora en que el conductor marcó la parada |
@@ -350,6 +350,20 @@ Foto tomada por el conductor como evidencia de la entrega.
 | `tipo_foto` | VARCHAR(30) | Sí |  |  | Tipo MIME de la imagen |
 | `tamano_bytes_foto` | INTEGER | Sí |  |  | Tamaño del archivo, en bytes |
 | `fecha_subida_foto` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de subida |
+
+### `intento_entrega`
+
+Entrega fallida (RF-07.6): por qué no se pudo entregar y la devolución de la carga al punto de recogida.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_solicitud_intento` | INTEGER | No |  | PK, FK → solicitud | Pedido (relación 1 : 0..1) |
+| `motivo_intento` | VARCHAR(20) | No |  |  | AUSENTE, RECHAZADO, DIRECCION u OTRO |
+| `nota_intento` | VARCHAR(255) | Sí |  |  | Nota del conductor (obligatoria con OTRO) |
+| `foto_intento` | VARCHAR(255) | Sí |  |  | Nombre del archivo de la foto en el volumen de fotos |
+| `fecha_intento` | TIMESTAMP | No |  |  | Cuándo se intentó entregar |
+| `recibido_devolucion_intento` | VARCHAR(100) | Sí |  |  | Quién recibió la carga de vuelta en el origen |
+| `fecha_devolucion_intento` | TIMESTAMP | Sí |  |  | Cuándo se devolvió |
 
 ### `calificacion`
 

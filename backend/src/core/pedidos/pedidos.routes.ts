@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request, type RequestHandler } from "express";
 import multer from "multer";
 import { config } from "../../config.js";
 import { AppError } from "../../http/errores.js";
@@ -8,6 +8,7 @@ import { limitar } from "../../http/limite.js";
 import { MAX_BYTES_FOTO } from "../../lib/archivos.js";
 import { confirmarEntrega, confirmarRecogida, esquemaEntrega, esquemaRecogida, fotoDeEntrega, horaConfirmacion } from "./operacion.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
+import { confirmarDevolucion, esquemaDevolucion, esquemaNoEntrega, fotoDeIntento, registrarNoEntrega } from "./devolucion.service.js";
 import { cotizarEdicion, editarPedido, esquemaEdicion } from "./edicion.service.js";
 import { calificarPedido, esquemaCalificacion } from "../calificaciones/calificaciones.service.js";
 import { abrirReclamo, esquemaReclamo } from "../reclamos/reclamos.service.js";
@@ -93,14 +94,17 @@ pedidosRouter.post("/:id/factura/pagar", clientes, async (req, res) => {
   res.json(await pagarFactura(req.usuario, parametros.parse(req.params).id, pago.parse(req.body).simularFallo && config.simulaciones));
 });
 
-pedidosRouter.get("/:id/foto-entrega", lectores, async (req, res, next) => {
-  const { ruta, tipo } = await fotoDeEntrega(req.usuario, parametros.parse(req.params).id);
-  // Si la fila existe pero el archivo no, es la misma respuesta que sin foto.
+type BuscarFoto = (u: Request["usuario"], pedidoId: number) => Promise<{ ruta: string; tipo: string }>;
+/** Envía la foto que da `buscar`. Si la fila existe pero el archivo no, es la misma respuesta que sin foto. */
+const enviarFoto = (buscar: BuscarFoto, sinFoto: string): RequestHandler => async (req, res, next) => {
+  const { ruta, tipo } = await buscar(req.usuario, parametros.parse(req.params).id);
   const headers = { "Content-Type": tipo, "X-Content-Type-Options": "nosniff" }; // solo si el archivo se envía
   res.sendFile(ruta, { headers }, (e?: Error & { status?: number }) => {
-    if (e) next(e.status === 404 ? new AppError(404, "El pedido no tiene foto de entrega") : e);
+    if (e) next(e.status === 404 ? new AppError(404, sinFoto) : e);
   });
-});
+};
+pedidosRouter.get("/:id/foto-entrega", lectores, enviarFoto(fotoDeEntrega, "El pedido no tiene foto de entrega"));
+pedidosRouter.get("/:id/foto-intento", lectores, enviarFoto(fotoDeIntento, "El pedido no tiene foto del intento"));
 
 pedidosRouter.post("/:id/recogida", conductor, async (req, res) => {
   const { id } = parametros.parse(req.params);
@@ -116,5 +120,21 @@ pedidosRouter.post("/:id/entrega", conductor, subida, async (req, res) => {
   const { hechaEn, ...datos } = esquemaEntrega.parse(req.body);
   await confirmarEntrega(req.usuario, { ...datos, foto: req.file?.buffer, pedidoId: id }, horaConfirmacion(hechaEn));
   registrarEvento("entrega_confirmada", { cuenta: cuentaDe(req.usuario), pedido: id, foto: req.file !== undefined });
+  res.status(204).end();
+});
+
+pedidosRouter.post("/:id/no-entrega", conductor, subida, async (req, res) => {
+  const { id } = parametros.parse(req.params);
+  const { hechaEn, ...datos } = esquemaNoEntrega.parse(req.body);
+  await registrarNoEntrega(req.usuario, { ...datos, foto: req.file?.buffer, pedidoId: id }, horaConfirmacion(hechaEn));
+  registrarEvento("entrega_fallida", { cuenta: cuentaDe(req.usuario), pedido: id, motivo: datos.motivo });
+  res.status(204).end();
+});
+
+pedidosRouter.post("/:id/devolucion", conductor, async (req, res) => {
+  const { id } = parametros.parse(req.params);
+  const { hechaEn, recibidoPor } = esquemaDevolucion.parse(req.body);
+  await confirmarDevolucion(req.usuario, { pedidoId: id, recibidoPor }, horaConfirmacion(hechaEn));
+  registrarEvento("devolucion_confirmada", { cuenta: cuentaDe(req.usuario), pedido: id });
   res.status(204).end();
 });

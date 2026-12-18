@@ -53,6 +53,7 @@ const incluir = {
   },
   calificacion: true,
   reclamo: true,
+  intento: true,
 } satisfies Prisma.PedidoInclude;
 type Fila = Prisma.PedidoGetPayload<{ include: typeof incluir }>;
 const num = (d: Prisma.Decimal | null) => (d ? d.toNumber() : null);
@@ -85,6 +86,11 @@ const reclamoDTO = ({ tipo, detalle, estado, creadoEn, resueltoEn, notaResolucio
   tipo, detalle, estado, creadoEn: creadoEn.toISOString(), resueltoEn: resueltoEn?.toISOString() ?? null, notaResolucion,
 });
 
+// La foto sale por GET /pedidos/:id/foto-intento; aquí solo si la hay.
+const intentoDTO = ({ motivo, nota, fecha, foto, devueltoEn, devueltoA }: NonNullable<Fila["intento"]>) => ({
+  motivo, nota, en: fecha.toISOString(), tieneFoto: foto !== null, devueltoEn: devueltoEn?.toISOString() ?? null, devueltoA,
+});
+
 const ventanaDTO = (inicio: Date | null, fin: Date | null) => (inicio && fin ? { inicio: inicio.toISOString(), fin: fin.toISOString() } : null);
 
 // La sucursal de un pedido es la de quien lo creó (un AC: su sucursal principal); el panel agrupa por la misma.
@@ -102,7 +108,7 @@ function aDTO(p: Fila, { r, recogida, entrega, incidencias }: Extras) {
     tonKm: r.tonKm, participacion: r.participacion, ...horasDTO(recogida),
     ventanaRecogida: ventanaDTO(p.ventanaInicio, p.ventanaFin), ventanaEntrega: ventanaDTO(p.entregaInicio, p.entregaFin), destinatario: destinatarioDTO(p), cargoCancelacion: cargoDe(p, { r, recogida }),
     codigoEntrega: codigoEntrega(p.id, p.versionCodigo),
-    entrega: entrega ? entregaDTO(entrega) : null, creadoEn: p.creadoEn, incidencias,
+    entrega: entrega ? entregaDTO(entrega) : null, intento: p.intento && intentoDTO(p.intento), creadoEn: p.creadoEn, incidencias,
     reclamo: p.reclamo && reclamoDTO(p.reclamo),
     calificacion: p.calificacion && calificacionDTO(p.calificacion),
   };

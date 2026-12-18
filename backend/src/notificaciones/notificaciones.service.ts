@@ -8,7 +8,7 @@ import { horasDeParadas, horasDeRecogida, planDeRuta } from "../ruteo/rutas.cons
 import { registrarError } from "../lib/registro.js";
 
 export type TipoNotificacion =
-  | "RECORDATORIO_RECOGIDA" | "RECOGIDA" | "ENTREGA" | "INCIDENCIA" | "CAMBIO_CAMION"
+  | "RECORDATORIO_RECOGIDA" | "RECOGIDA" | "ENTREGA" | "NO_ENTREGADO" | "DEVUELTO" | "INCIDENCIA" | "CAMBIO_CAMION"
   | "CANCELACION" | "COBRO_RECHAZADO" | "RECLAMO_RESUELTO"; // estos tres solo van a la campana
 type Registro = { pedidoId: number; tipo: TipoNotificacion; mensaje: string; ahora: Date };
 

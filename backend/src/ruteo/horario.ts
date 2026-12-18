@@ -15,7 +15,7 @@ const HORA = 60 * MINUTO;
 /** Desde cuándo se puede hacer la parada (0 = sin espera) y hasta cuándo (Infinity = sin límite). */
 function limites(p: Parada, e: Entrada): { desde: number; hasta: number } {
   const v = e.ventanas?.get(p.pedidoId);
-  const w = p.tipo === "RECOGIDA" ? v?.recogida : v?.entrega;
+  const w = p.tipo === "RECOGIDA" ? v?.recogida : p.tipo === "ENTREGA" ? v?.entrega : null;
   return w ? { desde: w.inicio.getTime(), hasta: w.fin.getTime() } : { desde: 0, hasta: Infinity };
 }
 

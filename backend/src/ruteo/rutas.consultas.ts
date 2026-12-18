@@ -9,22 +9,23 @@ import {
 import { AppError } from "../http/errores.js";
 import { repartir } from "../pagos/comision.js";
 import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
+import { tipoParada, type TipoParada } from "./insercion.js";
 import { estadoOperativo, type Progreso } from "./progreso.js";
 import { olvidarPosicion } from "./seguimiento.js";
 
 export type ParadaPlan = {
-  orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string; horaEstimada: Date | null;
+  orden: number; tipo: TipoParada; pedidoId: number; lat: number; lng: number; direccion: string; horaEstimada: Date | null;
   completadaEn: string | null;
 };
 // `cargas` lleva el pedidoId solo dentro del servidor: la capa HTTP lo cambia por una etiqueta.
 export type Ocupacion = {
   capacidadPesoKg: number; capacidadVolumenM3: number; cargas: { pedidoId: number; pesoKg: number; volumenM3: number }[];
 };
+export type { TipoParada };
 export type PlanDeRuta = Progreso & { rutaId: number; estado: EstadoRuta; distanciaTotalKm: number; paradas: ParadaPlan[]; ocupacion: Ocupacion };
-export type TipoParada = ParadaPlan["tipo"];
 
 /** Hora estimada de recogida (null si aún no se calcula) y hora real (null si aún no se recoge) de cada pedido. */
-export async function horasDeParadas(ids: number[], tipo: "RECOGIDA" | "ENTREGA"): Promise<Map<number, { estimada: Date | null; real: Date | null }>> {
+export async function horasDeParadas(ids: number[], tipo: TipoParada): Promise<Map<number, { estimada: Date | null; real: Date | null }>> {
   const filas = await prisma.paradaRuta.findMany({ where: { pedidoId: { in: ids }, tipo } });
   return new Map(filas.map((f) => [f.pedidoId, { estimada: f.horaEstimada, real: f.horaReal }]));
 }
@@ -38,8 +39,8 @@ function armarPlan(ruta: Ruta, lote: Lote): PlanYCamion {
   const camion = lote.camiones.get(ruta.camionPlaca)!;
   const paradas = (lote.paradas.get(ruta.id) ?? []).map((f): ParadaPlan => {
     const d = lote.porId.get(f.pedidoId)!;
-    const tipo = f.tipo === "ENTREGA" ? "ENTREGA" : "RECOGIDA";
-    const punto = tipo === "ENTREGA" ? d.destino : d.origen;
+    const tipo = tipoParada(f.tipo);
+    const punto = tipo === "ENTREGA" ? d.destino : d.origen; // la devolución vuelve al origen
     return { orden: f.orden, tipo, pedidoId: f.pedidoId, lat: punto.lat, lng: punto.lng, direccion: punto.direccion, horaEstimada: f.horaEstimada,
       completadaEn: f.horaReal?.toISOString() ?? null };
   });

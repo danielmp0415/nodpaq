@@ -4,9 +4,13 @@ export const EstadoPedido = {
   PROGRAMADO: "PROGRAMADO",
   EN_TRANSITO: "EN_TRANSITO",
   ENTREGADO: "ENTREGADO",
+  EN_DEVOLUCION: "EN_DEVOLUCION", // no se pudo entregar: la carga sigue en el camión y vuelve al origen al final de la ruta
+  DEVUELTO: "DEVUELTO", // la carga volvió al origen; se cobra completo
   CANCELADO: "CANCELADO", // sale de su ruta (rutaId = null); su factura, si la hay, es el cargo por cancelar
 } as const;
 export type EstadoPedido = (typeof EstadoPedido)[keyof typeof EstadoPedido];
+/** Pedidos que ya no ocupan el camión ni esperan nada de la ruta. EN_DEVOLUCION no: la carga sigue a bordo. */
+export const TERMINADOS: string[] = [EstadoPedido.ENTREGADO, EstadoPedido.DEVUELTO, EstadoPedido.CANCELADO];
 
 export const EstadoRuta = {
   ABIERTA: "ABIERTA",

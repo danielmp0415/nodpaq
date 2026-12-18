@@ -3,7 +3,7 @@ import { config } from "../config.js";
 import { prisma } from "../db.js";
 import type { UsuarioSesion } from "../core/auth/sesion.js";
 import { camionesDisponibles, type CamionDisponible } from "../core/camiones/camiones.service.js";
-import { EstadoIncidencia, EstadoPedido, EstadoRuta } from "../core/estados.js";
+import { EstadoIncidencia, EstadoPedido, EstadoRuta, TERMINADOS } from "../core/estados.js";
 import { contactosDePedidos, correosDeCreadores, datosRuteo, pedidosDeRuta, rutasDePedidos, type DatosRuteoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { enviarCorreo } from "../lib/correo.js";
@@ -12,7 +12,7 @@ import { horaLocal, mensajeDe, pad4, registrarNotificacion } from "../notificaci
 import { medir } from "./consolidacion.service.js";
 import { simularHorario, ventanasDe } from "./horario.js";
 import { obtenerIncidencia, type IncidenciaDTO } from "./incidencias.service.js";
-import type { Parada } from "./insercion.js";
+import { tipoParada, type Parada } from "./insercion.js";
 import { olvidarPosicion } from "./seguimiento.js";
 import { registrarError } from "../lib/registro.js";
 
@@ -38,7 +38,7 @@ async function cargar(id: number, abierta = false): Promise<RutaIncidencia> {
   const ids = await pedidosDeRuta(ruta.id);
   const [datos, contactos] = await Promise.all([datosRuteo(ids), contactosDePedidos(ids)]);
   const pedidos = datos.map((p) => ({ ...p, estado: contactos.get(p.id)?.estado ?? EstadoPedido.ENTREGADO }));
-  return { incidencia, ruta, pedidos, sinEntregar: pedidos.filter((p) => p.estado !== EstadoPedido.ENTREGADO) };
+  return { incidencia, ruta, pedidos, sinEntregar: pedidos.filter((p) => !TERMINADOS.includes(p.estado)) };
 }
 
 /** Candidatos con capacidad solo para lo que falta entregar. */
@@ -57,7 +57,7 @@ export async function camionesParaReasignar(id: number) {
 }
 
 export type HorarioPendiente = { pendientes: Parada[]; horas: Date[]; llegada: Date };
-const aParada = (p: ParadaRuta): Parada => ({ pedidoId: p.pedidoId, tipo: p.tipo === "ENTREGA" ? "ENTREGA" : "RECOGIDA" });
+const aParada = (p: ParadaRuta): Parada => ({ pedidoId: p.pedidoId, tipo: tipoParada(p.tipo) });
 
 /** RF-05.4 desde la última parada hecha (o la primera pendiente) a la hora `salida`; las hechas no cambian. */
 export async function nuevoHorario(pedidos: DatosRuteoPedido[], salida: Date): Promise<HorarioPendiente> {

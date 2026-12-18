@@ -254,6 +254,7 @@ model Pedido {
   ruta                  Ruta?          @relation(fields: [rutaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_solicitud_ruta")
   paradas               ParadaRuta[]
   entrega               Entrega?
+  intento               IntentoEntrega?
   calificacion          Calificacion?
   notificaciones        Notificacion[]
   factura               Factura?
@@ -288,6 +289,19 @@ model Entrega {
   fotos           FotoEntrega[]
 
   @@map("confirmacion_entrega")
+}
+
+model IntentoEntrega {
+  pedidoId     Int       @id @map("id_solicitud_intento")
+  motivo       String    @map("motivo_intento") @db.VarChar(20)
+  nota         String?   @map("nota_intento") @db.VarChar(255)
+  foto         String?   @map("foto_intento") @db.VarChar(255)
+  fecha        DateTime  @map("fecha_intento") @db.Timestamp(6)
+  devueltoA    String?   @map("recibido_devolucion_intento") @db.VarChar(100)
+  devueltoEn   DateTime? @map("fecha_devolucion_intento") @db.Timestamp(6)
+  pedido       Pedido    @relation(fields: [pedidoId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_intento_solicitud")
+
+  @@map("intento_entrega")
 }
 
 model Calificacion {

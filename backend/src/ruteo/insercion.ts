@@ -1,4 +1,9 @@
-export type Parada = { pedidoId: number; tipo: "RECOGIDA" | "ENTREGA" };
+export type TipoParada = "RECOGIDA" | "ENTREGA" | "DEVOLUCION";
+/** DEVOLUCION: tras una entrega fallida, vuelta al punto de recogida al final de la ruta (sin ventana ni carga nueva). */
+export type Parada = { pedidoId: number; tipo: TipoParada };
+const TIPOS: string[] = ["RECOGIDA", "ENTREGA", "DEVOLUCION"];
+/** El tipo guardado en `parada.tipo_parada`; lo desconocido se toma como RECOGIDA, como antes. */
+export const tipoParada = (t: string): TipoParada => (TIPOS.includes(t) ? (t as TipoParada) : "RECOGIDA");
 export type FnDistancia = (a: Parada, b: Parada) => number;
 /** `factible` agrega reglas a la de recoger antes de entregar (p. ej. ventanas horarias). */
 export type Contexto = { km: FnDistancia; factible?: (sec: Parada[]) => boolean };

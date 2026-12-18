@@ -8,12 +8,11 @@ import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupacionMedia } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { filtroPedidos } from "../alcance.js";
-import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista } from "../estados.js";
+import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista, TERMINADOS } from "../estados.js";
 import { COBRABLES } from "../../pagos/cobros.service.js";
 import { buscarPedidos, type PedidoDTO } from "../pedidos/pedidos.service.js";
 import { reclamosAbiertos } from "../reclamos/reclamos.service.js";
 
-const terminados: string[] = [EstadoPedido.ENTREGADO, EstadoPedido.CANCELADO];
 const porRecoger: string[] = [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO];
 
 type Montos = { cotizado: number; individual: number };
@@ -46,7 +45,7 @@ const cuenta = (gs: Grupo[], estados: string[], dentro = true) => gs.filter((g) 
 /** Activos y montos del mes (sin redondear). */
 function delMes(a: Agregados) {
   const gastoMes = suma(a.mes, "cotizado");
-  return { pedidosActivos: cuenta(a.estados, terminados, false), gastoMes, ahorroMes: suma(a.mes, "individual") - gastoMes };
+  return { pedidosActivos: cuenta(a.estados, TERMINADOS, false), gastoMes, ahorroMes: suma(a.mes, "individual") - gastoMes };
 }
 
 /** La próxima recogida (desde hoy) y los 4 pedidos más nuevos. */
@@ -111,7 +110,7 @@ export async function panelEmpresa(u: UsuarioSesion, mes?: string, ahora = new D
 
 async function pedidosDePlataforma() {
   const [pedidosActivos, enRuta, precios] = await Promise.all([
-    prisma.pedido.count({ where: { estado: { notIn: terminados } } }),
+    prisma.pedido.count({ where: { estado: { notIn: TERMINADOS } } }),
     prisma.pedido.count({ where: { estado: EstadoPedido.EN_TRANSITO } }),
     prisma.pedido.aggregate({ where: { estado: { not: EstadoPedido.CANCELADO } }, _sum: { precioCotizado: true, precioIndividual: true } }),
   ]);

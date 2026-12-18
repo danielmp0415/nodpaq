@@ -106,6 +106,15 @@ describe("GET /incidencias/:id/camiones", () => {
     ]);
   });
 
+  it("al reasignar, un EN_DEVOLUCION cuenta como carga y un DEVUELTO no", async () => {
+    const f = await flota();
+    const placas = async () => ((await get(`/incidencias/${incId}/camiones`)).body as { placa: string }[]).map((o) => o.placa);
+    await prisma.pedido.update({ where: { id: a.id }, data: { estado: "EN_DEVOLUCION" } });
+    expect(await placas()).toEqual([f.grande.placa]); // 3000 kg: ya no cabe en el justo
+    await prisma.pedido.update({ where: { id: a.id }, data: { estado: "DEVUELTO" } });
+    expect(await placas()).toEqual([f.grande.placa, f.justo.placa]);
+  });
+
   it("inexistente → 404; id inválido → 400; otro rol → 403", async () => {
     const r = await get("/incidencias/9999/camiones");
     expect(r.status).toBe(404);
@@ -156,6 +165,16 @@ describe("POST /incidencias/:id/reasignar", () => {
     const ids = async (token: string) => ((await get("/rutas", token)).body as { id: number }[]).map((x) => x.id);
     expect(await ids(f.cond.token)).toEqual([rutaId]);
     expect(await ids(conductorViejo.token)).toEqual([]);
+  });
+
+  it("la parada de devolución pendiente recibe hora nueva al reasignar", async () => {
+    const f = await flota();
+    await prisma.pedido.update({ where: { id: a.id }, data: { estado: "EN_DEVOLUCION" } });
+    const orden = Math.max(...(await paradas()).map((p) => p.orden)) + 1;
+    await prisma.paradaRuta.create({ data: { pedidoId: a.id, tipo: "DEVOLUCION", orden } });
+    expect((await reasignar(f.grande.placa)).status).toBe(200);
+    const devolucion = (await paradas()).find((p) => p.tipo === "DEVOLUCION")!;
+    expect(devolucion.horaEstimada).not.toBeNull();
   });
 
   it("una ruta que aún no sale conserva su día: las horas pendientes parten de la salida programada", async () => {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { rutasVisibles } from "../core/alcance.js";
 import type { UsuarioSesion } from "../core/auth/sesion.js";
-import { EstadoPedido, EstadoRuta } from "../core/estados.js";
+import { EstadoRuta, TERMINADOS } from "../core/estados.js";
 import { obtenerPedidoVisible } from "../core/pedidos/pedidos.service.js";
 import { AppError } from "../http/errores.js";
 
@@ -33,12 +33,10 @@ export async function posicionEnCurso(rutaId: number): Promise<PosicionDTO | nul
   return p && { lat: p.lat.toNumber(), lng: p.lng.toNumber(), actualizada: p.fecha };
 }
 
-const sinVer: string[] = [EstadoPedido.ENTREGADO, EstadoPedido.CANCELADO];
-
 /** El cliente la ve desde que sale la ruta hasta que su pedido se entrega. Pedido ajeno: 404. */
 export async function posicionDelPedido(u: UsuarioSesion, pedidoId: number): Promise<PosicionDTO | null> {
   const pedido = await obtenerPedidoVisible(u, pedidoId); // 404 si es ajeno
-  if (pedido.rutaId === null || sinVer.includes(pedido.estado)) return null;
+  if (pedido.rutaId === null || TERMINADOS.includes(pedido.estado)) return null;
   return posicionEnCurso(pedido.rutaId);
 }
 

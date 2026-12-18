@@ -25,11 +25,15 @@ const noEncontrado = () => new AppError(404, "Este enlace de seguimiento no exis
 
 const seleccion = {
   id: true, estado: true, rutaId: true, entregaInicio: true, entregaFin: true, creadoPor: { select: { empresa: { select: { nombre: true } } } },
-  entrega: { select: { confirmadaEn: true } }, paradas: { where: { tipo: "ENTREGA" }, select: { horaEstimada: true } },
+  entrega: { select: { confirmadaEn: true } }, intento: { select: { fecha: true } }, paradas: { where: { tipo: "ENTREGA" }, select: { horaEstimada: true } },
 } satisfies Prisma.PedidoSelect;
 type Fila = Prisma.PedidoGetPayload<{ select: typeof seleccion }>;
 
-const vencido = (f: Fila, ahora: Date) => f.entrega !== null && ahora.getTime() - f.entrega.confirmadaEn.getTime() > VIGENCIA_TRAS_ENTREGA_MS;
+/** Vence 24 h después de la entrega o del intento fallido: a quien recibe ya no le queda nada que esperar. */
+function vencido(f: Fila, ahora: Date): boolean {
+  const fin = f.entrega?.confirmadaEn ?? f.intento?.fecha;
+  return fin !== undefined && ahora.getTime() - fin.getTime() > VIGENCIA_TRAS_ENTREGA_MS;
+}
 const ventanaEntrega = ({ entregaInicio: i, entregaFin: f }: Fila) => (i && f ? { inicio: i.toISOString(), fin: f.toISOString() } : null);
 const posicionSiEnCamino = ({ estado, rutaId }: Fila) => (estado === EstadoPedido.EN_TRANSITO && rutaId !== null ? posicionEnCurso(rutaId) : null);
 

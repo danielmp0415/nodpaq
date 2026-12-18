@@ -6,7 +6,7 @@ import type { UsuarioSesion } from "../core/auth/sesion.js";
 import { correosAdminsPlataforma } from "../core/auth/usuarios.js";
 import { transportistasDeCamiones } from "../core/camiones/camiones.service.js";
 import { conductoresPorId } from "../core/camiones/conductores.service.js";
-import { EstadoIncidencia, EstadoPedido } from "../core/estados.js";
+import { EstadoIncidencia, TERMINADOS } from "../core/estados.js";
 import { contactosDePedidos, pedidosDeRuta, pedidosDeRutas, rutasDePedidos, type ContactoPedido } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
 import { enviarCorreo, type Correo } from "../lib/correo.js";
@@ -48,7 +48,7 @@ function datosDeRuta(pedidoId: number | null, lote: Contexto) {
   const ruta = rutaId === undefined ? undefined : lote.rutas.get(rutaId);
   if (!ruta) return sinRuta;
   const pedidos = lote.porRuta.get(ruta.id) ?? [];
-  const sinEntregar = pedidos.flatMap((p) => lote.contactos.get(p) ?? []).filter((c) => c.estado !== EstadoPedido.ENTREGADO);
+  const sinEntregar = pedidos.flatMap((p) => lote.contactos.get(p) ?? []).filter((c) => !TERMINADOS.includes(c.estado));
   const c = lote.conductores.get(ruta.conductorId);
   return {
     rutaId: ruta.id, placa: ruta.camionPlaca, transportista: lote.transportistas.get(ruta.camionPlaca) ?? null,
@@ -86,7 +86,7 @@ async function avisarIncidencia({ rutaId, tipo, detalle, ahora }: AvisoIncidenci
   try {
     await avisarAdmins(correo);
     const contactos = await contactosDePedidos(await pedidosDeRuta(rutaId));
-    const pedidoIds = [...contactos].filter(([, c]) => c.estado !== EstadoPedido.ENTREGADO).map(([p]) => p);
+    const pedidoIds = [...contactos].filter(([, c]) => !TERMINADOS.includes(c.estado)).map(([p]) => p);
     await avisarCreadores({ pedidoIds, tipo: "INCIDENCIA", correo, ahora });
   } catch (e) {
     registrarError(`No se pudo avisar la incidencia de la ruta ${rutaId}:`, mensajeDe(e));

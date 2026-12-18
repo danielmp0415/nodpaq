@@ -2,7 +2,7 @@ import { prisma } from "../../db.js";
 import { AppError } from "../../http/errores.js";
 import { EstadoPedido, EstadoSucursal, EstadoUsuario } from "../estados.js";
 
-const EN_CURSO = [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO, EstadoPedido.EN_TRANSITO];
+const EN_CURSO = [EstadoPedido.ASIGNADO, EstadoPedido.PROGRAMADO, EstadoPedido.EN_TRANSITO, EstadoPedido.EN_DEVOLUCION];
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 
 /** El encargado es un usuario ACTIVO de esa misma sucursal (null lo quita). */

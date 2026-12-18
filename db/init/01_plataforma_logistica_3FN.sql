@@ -242,7 +242,7 @@ CREATE TABLE solicitud (
 -- PK compuesta: (id_solicitud_parada, tipo_parada)
 CREATE TABLE parada (
     id_solicitud_parada   INT         NOT NULL,
-    tipo_parada           VARCHAR(10) NOT NULL,   -- p. ej. 'RECOGIDA' / 'ENTREGA'
+    tipo_parada           VARCHAR(10) NOT NULL,   -- 'RECOGIDA', 'ENTREGA' o 'DEVOLUCION'
     orden_parada          SMALLINT    NOT NULL,
     hora_estimada_parada  TIMESTAMP   NULL,       -- se calcula al cerrar la ruta
     hora_real_parada      TIMESTAMP   NULL,
@@ -274,6 +274,19 @@ CREATE TABLE foto_entrega (
     fecha_subida_foto     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_foto_confirmacion
         FOREIGN KEY (id_confirmacion_foto) REFERENCES confirmacion_entrega (id_confirmacion_entrega)
+);
+
+-- Intento de entrega fallido (RF-07.6): por qué no se entregó y cuándo volvió la carga al origen.
+CREATE TABLE intento_entrega (
+    id_solicitud_intento          INT          PRIMARY KEY,   -- Solicitud 1 : 0..1
+    motivo_intento                VARCHAR(20)  NOT NULL,      -- AUSENTE, RECHAZADO, DIRECCION u OTRO
+    nota_intento                  VARCHAR(255) NULL,
+    foto_intento                  VARCHAR(255) NULL,          -- nombre del archivo en el volumen de fotos
+    fecha_intento                 TIMESTAMP    NOT NULL,
+    recibido_devolucion_intento   VARCHAR(100) NULL,
+    fecha_devolucion_intento      TIMESTAMP    NULL,
+    CONSTRAINT fk_intento_solicitud
+        FOREIGN KEY (id_solicitud_intento) REFERENCES solicitud (id_solicitud)
 );
 
 -- Calificación del cliente al pedido entregado (RF-02.6): una por pedido, no editable.

@@ -19,7 +19,7 @@ import { facturaAdjunta } from "./pedidos.factura.js";
 import { CATEGORIA_FOTO, obtenerPedidoVisible } from "./pedidos.service.js";
 
 // Confirmaciones hechas sin señal: el teléfono manda la hora real del toque (ISO con zona).
-const hechaEn = z.iso.datetime({ offset: true }).optional();
+export const hechaEn = z.iso.datetime({ offset: true }).optional();
 export const esquemaRecogida = z.object({ hechaEn }).optional();
 export const esquemaEntrega = z.object({
   hechaEn,
@@ -50,7 +50,7 @@ const intentosFallidos = new Map<number, { n: number; desde: number }>();
 export const reiniciarIntentosDeCodigo = () => intentosFallidos.clear();
 
 /** La ruta del pedido si la maneja este conductor; si no, 404 como si el pedido no existiera. */
-async function rutaDelConductor(u: UsuarioSesion, pedidoId: number): Promise<Ruta> {
+export async function rutaDelConductor(u: UsuarioSesion, pedidoId: number): Promise<Ruta> {
   const ruta = await rutaDePedidoVisible(pedidoId, rutasVisibles(u));
   if (!ruta) throw new AppError(404, "Pedido no encontrado");
   return ruta;
@@ -137,7 +137,7 @@ async function avisarEntrega(d: DatosEntrega, foto: Imagen | null, ahora: Date):
 /** El conductor entrega con el código del cliente. La foto se guarda antes de la transacción y se borra si la entrega no queda. */
 /** La entrega no puede ser antes de su recogida; hasta FUTURO_MAX_MS antes se toma como relojes desfasados (teléfono vs
  *  servidor) y queda a la hora de la recogida. */
-async function horaDeEntrega(pedidoId: number, hora: Date): Promise<Date> {
+export async function horaDeEntrega(pedidoId: number, hora: Date): Promise<Date> {
   const recogida = await prisma.paradaRuta.findUnique({ where: { pedidoId_tipo: { pedidoId, tipo: "RECOGIDA" } }, select: { horaReal: true } });
   const minima = recogida?.horaReal;
   if (!minima || hora >= minima) return hora;
