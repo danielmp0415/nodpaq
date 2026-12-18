@@ -148,14 +148,14 @@ const EnCamino = ({ pedidos, conSucursal }: { pedidos: PedidoEnCamino[]; conSucu
   <Seccion titulo="En camino" accion={null}>
     {pedidos.length === 0 ? <p className={estilos.nota}>Ningún pedido va en camino ahora.</p> : (
       <table className={comun.tabla} aria-label="En camino">
-        <thead><tr><th>Pedido</th>{conSucursal && <th>Sucursal</th>}<th>Trayecto</th><th>Llega</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
+        <thead><tr><th>Pedido</th><th>Llega</th>{conSucursal && <th>Sucursal</th>}<th>Trayecto</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
         <tbody>
           {pedidos.map((p) => (
             <tr key={p.id}>
               <td><Link to={`/empresa/pedidos/${p.id}`} className={comun.mono}>{codigoPedido(p.id)}</Link></td>
+              <td className={comun.mono}>{llegada(p.horaEntregaEstimada)}</td>
               {conSucursal && <td>{p.sucursal?.nombre ?? "—"}</td>}
               <td>{trayecto(p)}</td>
-              <td className={comun.mono}>{llegada(p.horaEntregaEstimada)}</td>
               <td className={comun.derecha}><Link to={`/empresa/pedidos/${p.id}/ruta`} className={comun.enlace}>Ver en el mapa</Link></td>
             </tr>
           ))}
