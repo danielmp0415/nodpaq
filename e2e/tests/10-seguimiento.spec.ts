@@ -5,7 +5,8 @@ type Posicion = { lat: number; lng: number; actualizada: string } | null;
 
 // RF-07.5: el conductor inicia la ruta y, con ella en curso, el teléfono del conductor envía su ubicación (simulada) y el cliente ve la última.
 test("E2E-45 el cliente ve la última ubicación conocida del camión que lleva su pedido", async ({ browser, page }) => {
-  const fecha = diaHabil(47); // fecha propia: no comparte ruta con otros casos
+  // Fecha propia y anterior a la de los otros casos: con una ruta suya sin iniciar de un día anterior, el conductor vería esa primero (RF-05.6).
+  const fecha = diaHabil(14);
   const { pedido } = await crearPedidoApi(CUENTAS.cliente, { destino: "zonaFranca", pesoKg: 150, volumenM3: 1, fecha });
   await cerrarRutasDe(fecha);
   const conductor = await conductorDeRuta(pedido.rutaId ?? 0);

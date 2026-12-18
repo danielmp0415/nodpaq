@@ -22,5 +22,13 @@ const sql = (archivo: string, url: string) =>
   }
   sql("01_plataforma_logistica_3FN.sql", url);
   sql("02_plataforma_logistica_seed.sql", url);
+  // Las rutas abiertas de la semilla tienen fecha fija: ya pasada, el conductor las vería como atrasadas (RF-05.6) antes que la
+  // de cada prueba. Ninguna prueba las usa: se cancelan con sus pedidos.
+  const vencidas = "SELECT id_ruta FROM ruta WHERE estado_ruta = 'ABIERTA' AND fecha_salida_ruta < now()";
+  execFileSync(process.execPath, prisma(["db", "execute", "--stdin", "--url", url]), { cwd: backend, stdio: ["pipe", "pipe", "pipe"], input: [
+    `DELETE FROM parada WHERE id_solicitud_parada IN (SELECT id_solicitud FROM solicitud WHERE id_ruta_solicitud IN (${vencidas}))`,
+    `UPDATE solicitud SET estado_solicitud = 'CANCELADO', id_ruta_solicitud = NULL WHERE id_ruta_solicitud IN (${vencidas})`,
+    `UPDATE ruta SET estado_ruta = 'CANCELADA' WHERE id_ruta IN (${vencidas})`,
+  ].join(";\n") });
   await fetch("http://localhost:8025/api/v1/messages", { method: "DELETE" });
 }
