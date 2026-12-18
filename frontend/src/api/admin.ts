@@ -7,8 +7,10 @@ import type { Camion, Sucursal } from "./tipos";
 export type PanelPlataformaDTO = {
   pedidosActivos: number; enRuta: number;
   rutasHoy: number; enCursoHoy: number; programadasHoy: number;
-  /** Fracción 0–1. */
-  ocupacionPromedio: number;
+  /** Fracción 0–1 de las rutas que ya salieron, con salida en el mes elegido. */
+  ocupacionMes: number;
+  /** De los pedidos creados en el mes elegido, sin cancelados. */
+  ahorroMes: number;
   transportistasPendientes: number;
   /** Instante ISO de la solicitud pendiente más antigua. */
   pendienteMasAntiguo: string | null;
@@ -41,8 +43,8 @@ export type PanelPlataformaDTO = {
   cobrosMes: number;
   ahorroTotal: number;
   rutasDeHoy: RutaDTO[];
-  /** 12 meses que terminan en el actual; comisión y cobrado en RD$. */
-  serie: { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number }[];
+  /** 12 meses que terminan en el actual; comisión, cobrado y ahorro en RD$; ocupación, fracción 0–1. */
+  serie: { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number; ahorro: number; ocupacion: number }[];
   /** Pedidos del mes elegido por estado. */
   pedidosPorEstado: { estado: string; n: number }[];
 };

@@ -24,13 +24,13 @@ const transportista = (extra: Partial<TransportistaDTO> = {}): TransportistaDTO 
 });
 
 const panel: PanelPlataformaDTO = {
-  pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionPromedio: 0.76,
+  pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionMes: 0.76, ahorroMes: 8400,
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), reclamosAbiertos: 1, incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
   rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500, transferenciasFallidas: 3, montoFallido: 7300,
   erroresNavegador: 4, ultimoErrorNavegador: { ruta: "/empresa/pedidos/7" },
   comisionMes: 31250, porPagarTransportistas: 87000, porCobrar: 64300, cobrosRechazados: 1, montoRechazado: 5900, cobradoMes: 42000, cobrosMes: 6,
   rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
-  serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, rutas: i, comision: 1000 * i, cobrado: 500 * i })),
+  serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, rutas: i, comision: 1000 * i, cobrado: 500 * i, ahorro: 200 * i, ocupacion: i / 20 })),
   pedidosPorEstado: [{ estado: "ENTREGADO", n: 5 }, { estado: "EN_TRANSITO", n: 2 }],
 };
 
@@ -96,6 +96,21 @@ describe("Panel de plataforma", () => {
     const tarjeta = (await screen.findByText(/^COMISIÓN DE/)).parentElement!;
     expect(within(tarjeta).getByText(/^↑ 11 % vs\. /)).toBeTruthy(); // 9000 → 10000
     expect(screen.getByText(/^Pedidos: ↑ 10 % vs\. /)).toBeTruthy(); // 10 → 11
+  });
+
+  it("ocupación y ahorro dicen su mes, y la pestaña Eficiencia los muestra por mes", async () => {
+    const elegido = ultimosMeses(12)[10] ?? "";
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: `/plataforma?mes=${elegido}`, api: { "GET /panel/plataforma": { cuerpo: panel } } });
+    const ocupacion = (await screen.findByText(/^OCUPACIÓN DE /)).parentElement!;
+    expect(within(ocupacion).getByText("76 %")).toBeTruthy();
+    const ahorro = screen.getByText(/^AHORRO DE /).parentElement!;
+    expect(within(ahorro).getByText("RD$ 8,400.00")).toBeTruthy();
+    expect(within(ahorro).getByText(/^↑ 11 % vs\. /)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Eficiencia" }));
+    const graficos = screen.getAllByRole("img", { name: /por mes: / }).map((g) => g.getAttribute("aria-label"));
+    expect(graficos).toHaveLength(2);
+    expect(graficos[0]).toMatch(/^Ocupación por mes: .* 55 %$/);
+    expect(graficos[1]).toMatch(/^Ahorro por mes: .* RD\$ 2,200\.00$/);
   });
 
   it("el mes de la url se pide al backend, rotula las cifras y se puede cambiar y volver", async () => {

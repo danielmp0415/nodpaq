@@ -21,7 +21,7 @@ type Fila = { id: number; nombre: string; usuarios: number; pedidosActivos: numb
 type Montos = { gastoMes: number; ahorroMes: number; ahorroTotal: number; individualTotal: number; ocupacionMedia: number };
 type SerieEmpresa = { mes: string; pedidos: number; gasto: number; ahorro: number };
 type PanelEmpresa = Montos & { serie: SerieEmpresa[]; pedidosPorEstado: { estado: string; n: number }[]; porSucursal?: Fila[]; proximaRecogida: Pedido | null; recientes: Pedido[]; totalPedidos: number };
-type Serie = { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number };
+type Serie = { mes: string; pedidos: number; rutas: number; comision: number; cobrado: number; ahorro: number; ocupacion: number };
 type PanelPlataforma = { serie: Serie[]; pedidosPorEstado: { estado: string; n: number }[]; ultimaIncidencia: { id: number } | null; rutasDeHoy: { id: number }[]; rutasConIncidencia: number[] };
 
 let empresa: Awaited<ReturnType<typeof crearEmpresa>>;
@@ -269,7 +269,7 @@ describe("GET /panel/plataforma", () => {
     const ahorro = precios.reduce((s, p) => s + p.precioIndividual!.toNumber() - p.precioCotizado!.toNumber(), 0);
     expect(body).toMatchObject({
       pedidosActivos: 2, enRuta: 1, rutasHoy: 2, enCursoHoy: 1, programadasHoy: 1,
-      ocupacionPromedio: 0.65, // (7000 + 6000) / 2 de 10000 kg; el volumen pesa menos
+      ocupacionMes: 0.7, // 7000 de 10000 kg; la otra ruta está programada y no cuenta
       transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
       incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90, transferenciasFallidas: 1, montoFallido: 90,
       erroresNavegador: 1, ultimoErrorNavegador: { ruta: "/empresa" },
@@ -311,11 +311,33 @@ describe("GET /panel/plataforma", () => {
     expect(actual.pedidosActivos).toBe(pasado.pedidosActivos);
   });
 
+  it("ocupación y ahorro son del mes elegido: solo rutas que ya salieron y pedidos sin cancelar", async () => {
+    const ahora = new Date();
+    const pasado = new Date(ahora.getFullYear(), ahora.getMonth() - 1, 10, 12);
+    for (let i = 0; i < 3; i++) await crearCamion(app, atToken);
+    for (let i = 0; i < 4; i++) await conductor();
+    const [enCurso, completada, cancelada, abierta] = [await crear(empresa.token, { pesoKg: 6000 }), await crear(empresa.token, { pesoKg: 8000 }), await crear(empresa.token, { pesoKg: 7000 }), await crear(empresa.token, { pesoKg: 9000 })];
+    expect(new Set([enCurso, completada, cancelada, abierta].map((p) => p.rutaId)).size).toBe(4);
+    const poner = (p: Pedido, estado: string) => prisma.ruta.update({ where: { id: p.rutaId }, data: { estado, fechaSalida: pasado } });
+    await poner(enCurso, "EN_CURSO");
+    await poner(completada, "COMPLETADA");
+    await poner(cancelada, "CANCELADA");
+    await poner(abierta, "ABIERTA");
+    await prisma.pedido.update({ where: { id: cancelada.id }, data: { estado: "CANCELADO", creadoEn: pasado } });
+    await prisma.pedido.update({ where: { id: completada.id }, data: { creadoEn: pasado, precioCotizado: 100, precioIndividual: 250 } });
+
+    const token = (await crearUsuario("ADMIN_PLATAFORMA")).token;
+    const body = (await get(`/panel/plataforma?mes=${claveMes(pasado)}`, token)).body as PanelPlataforma;
+    expect(body).toMatchObject({ ocupacionMes: 0.7, ahorroMes: 150 }); // (0.6 + 0.8) / 2
+    expect(body.serie.find((f) => f.mes === claveMes(pasado))).toMatchObject({ ocupacion: 0.7, ahorro: 150 });
+    expect((await get("/panel/plataforma", token)).body).toMatchObject({ ocupacionMes: 0 });
+  });
+
   it("la serie tiene 12 meses con ceros", async () => {
     const body = (await get("/panel/plataforma", (await crearUsuario("ADMIN_PLATAFORMA")).token)).body as PanelPlataforma;
     expect(body.serie).toHaveLength(12);
     expect(body.serie[11].mes).toBe(claveMes(new Date()));
-    expect(body.serie.every((f) => f.pedidos + f.rutas + f.comision + f.cobrado === 0)).toBe(true);
+    expect(body.serie.every((f) => f.pedidos + f.rutas + f.comision + f.cobrado + f.ahorro + f.ocupacion === 0)).toBe(true);
     expect(body.pedidosPorEstado).toEqual([]);
   });
 
@@ -327,12 +349,12 @@ describe("GET /panel/plataforma", () => {
   it("sin datos → ceros y nulos", async () => {
     const ap = await crearUsuario("ADMIN_PLATAFORMA");
     expect((await get("/panel/plataforma", ap.token)).body).toEqual({
-      pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionPromedio: 0, transportistasPendientes: 0,
+      pedidosActivos: 0, enRuta: 0, rutasHoy: 0, enCursoHoy: 0, programadasHoy: 0, ocupacionMes: 0, ahorroMes: 0, transportistasPendientes: 0,
       pendienteMasAntiguo: null, reclamosAbiertos: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, cobradoMes: 0, cobrosMes: 0,
       erroresNavegador: 0, ultimoErrorNavegador: null, pedidosPorEstado: [],
-      serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, rutas: 0, comision: 0, cobrado: 0 })),
+      serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, ahorro: 0, rutas: 0, comision: 0, cobrado: 0, ocupacion: 0 })),
     });
   });
 

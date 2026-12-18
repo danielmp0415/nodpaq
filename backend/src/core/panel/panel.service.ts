@@ -5,7 +5,7 @@ import { claveMes, porMes, rangoDeMes, ultimos12 } from "../../lib/meses.js";
 import { erroresRecientes } from "../../http/erroresNavegador.js";
 import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
 import { round2 } from "../../ruteo/pricing.js";
-import { listarRutas, ocupacionMedia } from "../../ruteo/rutas.consultas.js";
+import { listarRutas, ocupacionMedia, ocupacionPorMes, yaSalieron } from "../../ruteo/rutas.consultas.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { filtroPedidos } from "../alcance.js";
 import { EstadoFactura, EstadoLiquidacion, EstadoPedido, EstadoRuta, EstadoTransportista, TERMINADOS } from "../estados.js";
@@ -81,7 +81,7 @@ const rutasDe = async (where: Prisma.PedidoWhereInput) =>
   (await prisma.pedido.findMany({ where: { AND: [where, { rutaId: { not: null } }] }, distinct: ["rutaId"], select: { rutaId: true } })).map((p) => p.rutaId!);
 
 /** Pedidos, gasto y ahorro de los últimos 12 meses (sin cancelados en gasto/ahorro). shortcut: agrupa en JS; con decenas de miles de pedidos, agrupar en SQL. */
-async function serieEmpresa(where: Prisma.PedidoWhereInput, ahora: Date) {
+async function seriePedidos(where: Prisma.PedidoWhereInput, ahora: Date) {
   const meses = ultimos12(ahora);
   const creadoEn = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[11]).lt };
   const filas = await prisma.pedido.findMany({ where: { AND: [where, { creadoEn }] }, select: { creadoEn: true, estado: true, precioCotizado: true, precioIndividual: true } });
@@ -96,8 +96,8 @@ export async function panelEmpresa(u: UsuarioSesion, mes?: string, ahora = new D
   const where = filtroPedidos(u);
   const a = await agregados(where, rangoDeMes(mes ?? claveMes(ahora)));
   const [{ proximaRecogida, recientes }, ocupacion, empresa, serie, porEstado] = await Promise.all([
-    destacados(where, ahora), rutasDe(where).then(ocupacionMedia), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, a) : {},
-    serieEmpresa(where, ahora), pedidosPorEstado(mes ?? claveMes(ahora), where),
+    destacados(where, ahora), rutasDe(where).then((ids) => ocupacionMedia({ id: { in: ids } })), u.rol === "ADMIN_CLIENTE" ? datosDeEmpresa(u.clienteId ?? -1, a) : {},
+    seriePedidos(where, ahora), pedidosPorEstado(mes ?? claveMes(ahora), where),
   ]);
   const t = delMes(a);
   const individualTotal = suma(a.estados, "individual");
@@ -108,14 +108,18 @@ export async function panelEmpresa(u: UsuarioSesion, mes?: string, ahora = new D
   };
 }
 
-async function pedidosDePlataforma() {
-  const [pedidosActivos, enRuta, precios] = await Promise.all([
+async function ahorroDe(where: Prisma.PedidoWhereInput): Promise<number> {
+  const { _sum } = await prisma.pedido.aggregate({ where: { AND: [where, { estado: { not: EstadoPedido.CANCELADO } }] }, _sum: precios });
+  return round2(aNumero(_sum.precioIndividual) - aNumero(_sum.precioCotizado));
+}
+
+async function pedidosDePlataforma(mes: string) {
+  const [pedidosActivos, enRuta, ahorroTotal, ahorroMes] = await Promise.all([
     prisma.pedido.count({ where: { estado: { notIn: TERMINADOS } } }),
     prisma.pedido.count({ where: { estado: EstadoPedido.EN_TRANSITO } }),
-    prisma.pedido.aggregate({ where: { estado: { not: EstadoPedido.CANCELADO } }, _sum: { precioCotizado: true, precioIndividual: true } }),
+    ahorroDe({}), ahorroDe({ creadoEn: rangoDeMes(mes) }),
   ]);
-  const { precioCotizado, precioIndividual } = precios._sum;
-  return { pedidosActivos, enRuta, ahorroTotal: round2((precioIndividual?.toNumber() ?? 0) - (precioCotizado?.toNumber() ?? 0)) };
+  return { pedidosActivos, enRuta, ahorroTotal, ahorroMes };
 }
 
 /** Lo que espera al admin: solicitudes de transportistas y liquidaciones sin cuenta bancaria o cuya última transferencia falló. */
@@ -158,17 +162,19 @@ async function finanzasDePlataforma(mes: string) {
 async function seriePlataforma(ahora: Date) {
   const meses = ultimos12(ahora);
   const rango = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[11]).lt };
-  const [pedidos, rutas, liquidaciones, pagos] = await Promise.all([
-    prisma.pedido.findMany({ where: { creadoEn: rango }, select: { creadoEn: true } }),
+  const [pedidos, rutas, liquidaciones, pagos, ocupacion] = await Promise.all([
+    seriePedidos({}, ahora),
     prisma.ruta.findMany({ where: { fechaSalida: rango }, select: { fechaSalida: true } }),
     prisma.liquidacion.findMany({ where: { ruta: { fechaSalida: rango } }, select: { comision: true, ruta: { select: { fechaSalida: true } } } }),
     prisma.pago.findMany({ where: { estado: "APROBADO", fecha: rango }, select: { fecha: true, monto: true } }),
+    ocupacionPorMes(yaSalieron, meses),
   ]);
-  const pedidosN = porMes(pedidos, { fecha: (f) => f.creadoEn, valor: () => 1 }, meses);
   const rutasN = porMes(rutas, { fecha: (f) => f.fechaSalida, valor: () => 1 }, meses);
   const comision = porMes(liquidaciones, { fecha: (f) => f.ruta.fechaSalida, valor: (f) => f.comision.toNumber() }, meses);
   const cobrado = porMes(pagos, { fecha: (f) => f.fecha, valor: (f) => f.monto.toNumber() }, meses);
-  return meses.map((mes, i) => ({ mes, pedidos: pedidosN[i], rutas: rutasN[i], comision: round2(comision[i]), cobrado: round2(cobrado[i]) }));
+  return pedidos.map(({ mes, pedidos, ahorro }, i) => ({
+    mes, pedidos, ahorro, rutas: rutasN[i], comision: round2(comision[i]), cobrado: round2(cobrado[i]), ocupacion: ocupacion[i],
+  }));
 }
 
 /** Pedidos creados en el mes elegido (dentro de `donde`), por estado (solo los que tienen alguno). */
@@ -179,15 +185,15 @@ async function pedidosPorEstado(mes: string, donde: Prisma.PedidoWhereInput = {}
 
 export async function panelPlataforma(mes?: string, ahora = new Date()) {
   const elegido = mes ?? claveMes(ahora);
-  const [pedidos, rutasDeHoy, ocupacionPromedio, pendientes, incidencias, finanzas, errores, serie, porEstado, reclamos] = await Promise.all([
-    pedidosDePlataforma(), listarRutas({}, fechaLocal(ahora)), ocupacionMedia(null), pendientesDePlataforma(), resumenAbiertas(),
+  const [pedidos, rutasDeHoy, ocupacionMes, pendientes, incidencias, finanzas, errores, serie, porEstado, reclamos] = await Promise.all([
+    pedidosDePlataforma(elegido), listarRutas({}, fechaLocal(ahora)), ocupacionMedia({ ...yaSalieron, fechaSalida: rangoDeMes(elegido) }), pendientesDePlataforma(), resumenAbiertas(),
     finanzasDePlataforma(elegido), erroresRecientes(ahora), seriePlataforma(ahora), pedidosPorEstado(elegido), reclamosAbiertos(),
   ]);
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
-    pedidosActivos: pedidos.pedidosActivos, enRuta: pedidos.enRuta,
-    rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionPromedio,
-    ...pendientes, ...incidencias, ...finanzas, ...errores, ahorroTotal: pedidos.ahorroTotal, rutasDeHoy,
+    ...pedidos,
+    rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), ocupacionMes,
+    ...pendientes, ...incidencias, ...finanzas, ...errores, rutasDeHoy,
     serie, pedidosPorEstado: porEstado, reclamosAbiertos: reclamos,
   };
 }

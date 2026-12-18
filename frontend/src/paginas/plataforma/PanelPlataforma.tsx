@@ -38,12 +38,16 @@ function MetricasDeHoy({ p }: { p: PanelPlataformaDTO }) {
   );
 }
 
-const MetricasHistoricas = ({ p }: { p: PanelPlataformaDTO }) => (
-  <div className={estilos.metricas}>
-    <Metrica rotulo="OCUPACIÓN PROMEDIO"><p className={estilos.grande}><Cifra texto={porcentaje(p.ocupacionPromedio)} /></p></Metrica>
-    <Metrica rotulo="AHORRO GENERADO (HISTÓRICO)"><p className={estilos.dato}><Cifra texto={moneda(p.ahorroTotal)} /></p><p className={estilos.nota}>vs. envíos individuales</p></Metrica>
-  </div>
-);
+function MetricasDeEficiencia({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
+  const nombre = nombreMes(mes).toUpperCase();
+  return (
+    <div className={estilos.metricas}>
+      <Metrica rotulo={`OCUPACIÓN DE ${nombre}`}><p className={estilos.grande}><Cifra texto={porcentaje(p.ocupacionMes)} /></p><p className={estilos.nota}>promedio de las rutas que ya salieron</p></Metrica>
+      <Metrica rotulo={`AHORRO DE ${nombre}`}><p className={estilos.dato}><Cifra texto={moneda(p.ahorroMes)} /></p><Variacion serie={p.serie} clave="ahorro" mes={mes} /><p className={estilos.nota}>vs. envíos individuales</p></Metrica>
+      <Metrica rotulo="AHORRO GENERADO (HISTÓRICO)"><p className={estilos.dato}><Cifra texto={moneda(p.ahorroTotal)} /></p><p className={estilos.nota}>vs. envíos individuales</p></Metrica>
+    </div>
+  );
+}
 
 // Cada enlace lleva a la lista que explica el número.
 function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
@@ -100,6 +104,10 @@ function Grafico({ p, mes, elegir }: { p: PanelPlataformaDTO; mes: string; elegi
     pestanaPedidos(p, mes),
     { id: "rutas", texto: "Rutas", series: [{ clave: "rutas", nombre: "Rutas", color: AMARILLO }], formato: String },
     { id: "ingresos", texto: "Ingresos", series: [{ clave: "comision", nombre: "Comisión", color: AMARILLO }, { clave: "cobrado", nombre: "Cobrado", color: NEUTRO }], formato: moneda },
+    { id: "eficiencia", texto: "Eficiencia", medidas: [
+      { texto: "Ocupación", series: [{ clave: "ocupacion", nombre: "Ocupación", color: AMARILLO }], formato: porcentaje, formatoEje: porcentaje },
+      { texto: "Ahorro", series: [{ clave: "ahorro", nombre: "Ahorro", color: NEUTRO }], formato: moneda },
+    ] },
   ];
   return (
     <div className={`${comun.tarjeta} ${estilos.seccion}`}>
@@ -143,7 +151,7 @@ export function PanelPlataforma() {
       <CifrasAnimadas clave="panel-plataforma">
         <Grupo titulo="Hoy"><MetricasDeHoy p={panel} /><RutasDeHoy rutas={panel.rutasDeHoy} conIncidencia={new Set(panel.rutasConIncidencia)} /></Grupo>
         <Grupo titulo="Dinero"><MetricasDinero p={panel} mes={mes} /></Grupo>
-        <Grupo titulo="Tendencias"><MetricasHistoricas p={panel} /><Grafico p={panel} mes={mes} elegir={elegir} /></Grupo>
+        <Grupo titulo="Tendencias"><MetricasDeEficiencia p={panel} mes={mes} /><Grafico p={panel} mes={mes} elegir={elegir} /></Grupo>
       </CifrasAnimadas>
       <Grupo titulo="Calidad"><EvolucionCalificaciones /><ListaCalificaciones /></Grupo>
     </div>

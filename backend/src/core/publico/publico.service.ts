@@ -30,7 +30,7 @@ export async function cotizarPublico({ origen, destino, pesoKg }: CotizacionPubl
   const f = await flota();
   // Antes de consultar distancias: si ningún camión lo lleva, crear el pedido fallaría igual.
   if (pesoKg > f.maximaKg) throw new AppError(422, `El camión más grande lleva ${f.maximaKg} kg: divide la carga en varios pedidos`);
-  const [matriz, ocupacion] = await Promise.all([obtenerProveedor().matriz([origen, destino]), ocupacionMedia(null)]);
+  const [matriz, ocupacion] = await Promise.all([obtenerProveedor().matriz([origen, destino]), ocupacionMedia({})]);
   const km = matriz.km[0]?.[1] ?? 0;
   if (km < 1) throw new AppError(422, "Elige un origen y un destino distintos");
   const llenado = ocupacion > 0 ? ocupacion : config.ruteo.umbralCierreCapacidad;

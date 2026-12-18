@@ -5,8 +5,11 @@ import { mesCorto, nombreMes } from "../lib/formato";
 import estilos from "./GraficoMensual.module.css";
 
 export type Serie = { clave: string; nombre: string; color: string };
-/** Qué mide el gráfico; `lateral` se muestra junto a las barras mientras la pestaña está activa. */
-export type Pestana = { id: string; texto: string; series: Serie[]; formato: (n: number) => string; lateral?: ReactNode };
+/** `formatoEje`: cómo se escribe la escala; sin él, compacta (1K). */
+type Medida = { texto: string; series: Serie[]; formato: (n: number) => string; formatoEje?: (n: number) => string };
+/** Qué mide el gráfico; `lateral` se muestra junto a las barras mientras la pestaña está activa.
+ * `medidas`: en vez de `series`, un gráfico por medida, uno debajo del otro (cuando no comparten escala). */
+export type Pestana = { id: string; texto: string; lateral?: ReactNode } & (Omit<Medida, "texto"> | { medidas: Medida[] });
 type Fila = { mes: string } & Record<string, number | string>;
 type Props = { datos: Fila[]; pestanas: Pestana[]; mes: string; elegir: (m: string) => void };
 
@@ -38,7 +41,9 @@ export function GraficoMensual({ datos, pestanas, mes, elegir }: Props) {
       )}
       <div className={estilos.cuerpo}>
         <div className={estilos.barras}>
-          <Barras datos={datos} pestana={pestana} mes={mes} elegir={elegir} />
+          {"medidas" in pestana
+            ? pestana.medidas.map((m) => <div key={m.texto}><p className={estilos.leyenda}>{m.texto}</p><Barras datos={datos} medida={m} mes={mes} elegir={elegir} /></div>)
+            : <Barras datos={datos} medida={pestana} mes={mes} elegir={elegir} />}
           <div role="group" aria-label="Mes" className={estilos.meses}>
             {datos.map((d) => <button key={d.mes} type="button" aria-pressed={d.mes === mes} onClick={() => elegir(d.mes)}>{mesCorto(d.mes)}</button>)}
           </div>
@@ -49,21 +54,21 @@ export function GraficoMensual({ datos, pestanas, mes, elegir }: Props) {
   );
 }
 
-const resumen = (datos: Fila[], p: Pestana) =>
+const resumen = (datos: Fila[], p: Medida) =>
   `${p.texto} por mes: ${datos.map((d) => `${mesCorto(d.mes)} ${p.series.map((s) => `${p.series.length > 1 ? `${s.nombre} ` : ""}${p.formato(Number(d[s.clave] ?? 0))}`).join(", ")}`).join("; ")}`;
 
-function Barras({ datos, pestana, mes, elegir }: Omit<Props, "pestanas"> & { pestana: Pestana }) {
+function Barras({ datos, medida, mes, elegir }: Omit<Props, "pestanas"> & { medida: Medida }) {
   const atenuar = (b: BarShapeProps) => <Rectangle {...b} fillOpacity={(b.payload as Fila).mes === mes ? 1 : 0.4} />;
   return (
-    <div role="img" aria-label={resumen(datos, pestana)} className={estilos.lienzo}>
+    <div role="img" aria-label={resumen(datos, medida)} className={estilos.lienzo}>
       <ResponsiveContainer width="100%" height={240} initialDimension={{ width: 600, height: 240 }}>
         <BarChart data={datos} accessibilityLayer={false} onClick={(e) => { if (typeof e.activeLabel === "string") elegir(e.activeLabel); }}>
           <CartesianGrid vertical={false} stroke="var(--color-neutral-200)" />
           <XAxis dataKey="mes" tickFormatter={mesCorto} tick={TEXTO} tickLine={false} axisLine={{ stroke: "var(--color-neutral-300)" }} />
-          <YAxis tickFormatter={(n: number) => compacto.format(n)} tick={TEXTO} tickLine={false} axisLine={false} width={48} />
-          <Tooltip formatter={(v) => pestana.formato(Number(v))} labelFormatter={(m) => (typeof m === "string" ? nombreMes(m) : "")} cursor={{ fill: "var(--color-neutral-100)" }} />
-          {pestana.series.length > 1 && <Legend formatter={(t: string) => <span className={estilos.leyenda}>{t}</span>} />}
-          {pestana.series.map((s) => (
+          <YAxis tickFormatter={medida.formatoEje ?? ((n: number) => compacto.format(n))} tick={TEXTO} tickLine={false} axisLine={false} width={48} />
+          <Tooltip formatter={(v) => medida.formato(Number(v))} labelFormatter={(m) => (typeof m === "string" ? nombreMes(m) : "")} cursor={{ fill: "var(--color-neutral-100)" }} />
+          {medida.series.length > 1 && <Legend formatter={(t: string) => <span className={estilos.leyenda}>{t}</span>} />}
+          {medida.series.map((s) => (
             <Bar key={s.clave} dataKey={s.clave} name={s.nombre} fill={s.color} radius={[4, 4, 0, 0]} maxBarSize={32} shape={atenuar} isAnimationActive={false} />
           ))}
         </BarChart>

@@ -9,6 +9,7 @@ import {
 import { AppError } from "../http/errores.js";
 import { repartir } from "../pagos/comision.js";
 import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
+import { claveMes, rangoDeMes } from "../lib/meses.js";
 import { tipoParada, type TipoParada } from "./insercion.js";
 import { estadoOperativo, type Progreso } from "./progreso.js";
 import { olvidarPosicion } from "./seguimiento.js";
@@ -187,16 +188,29 @@ export async function facturaDePedido(pedidoId: number, rutaId: number | null): 
   };
 }
 
-/** Promedio, sobre esas rutas (null = todas), de max(peso, volumen) ocupado ÷ capacidad del camión; fracción en [0, 1], 0 si no hay rutas. */
-export async function ocupacionMedia(rutaIds: number[] | null): Promise<number> {
-  const rutas = await prisma.ruta.findMany({
-    where: rutaIds === null ? {} : { id: { in: rutaIds } }, select: { camionPlaca: true, pesoOcupadoKg: true, volumenOcupadoM3: true },
-  });
-  if (rutas.length === 0) return 0;
+type RutaOcupada = { fechaSalida: Date; fraccion: number };
+/** Rutas que ya salieron: las abiertas y programadas aún pueden cambiar de carga y las canceladas no llevan. */
+export const yaSalieron = { estado: { in: [EstadoRuta.EN_CURSO, EstadoRuta.COMPLETADA] } } satisfies Prisma.RutaWhereInput;
+
+/** max(peso, volumen) ocupado ÷ capacidad del camión, en [0, 1], de cada ruta que cumple `where`. */
+export async function ocupaciones(where: Prisma.RutaWhereInput): Promise<RutaOcupada[]> {
+  const rutas = await prisma.ruta.findMany({ where, select: { fechaSalida: true, camionPlaca: true, pesoOcupadoKg: true, volumenOcupadoM3: true } });
   const camiones = await camionesPorPlaca(rutas.map((r) => r.camionPlaca));
-  const suma = rutas.reduce((s, r) => {
+  return rutas.map((r) => {
     const c = camiones.get(r.camionPlaca)!;
-    return s + Math.max(r.pesoOcupadoKg.toNumber() / c.capacidadPesoKg, r.volumenOcupadoM3.toNumber() / c.capacidadVolumenM3);
-  }, 0);
-  return Math.round((suma / rutas.length) * 10_000) / 10_000;
+    return { fechaSalida: r.fechaSalida, fraccion: Math.max(r.pesoOcupadoKg.toNumber() / c.capacidadPesoKg, r.volumenOcupadoM3.toNumber() / c.capacidadVolumenM3) };
+  });
+}
+
+const media = (rutas: RutaOcupada[]) =>
+  rutas.length === 0 ? 0 : Math.round((rutas.reduce((s, r) => s + r.fraccion, 0) / rutas.length) * 10_000) / 10_000;
+
+/** Ocupación promedio de las rutas que cumplen `where`; 0 si no hay. */
+export const ocupacionMedia = async (where: Prisma.RutaWhereInput): Promise<number> => media(await ocupaciones(where));
+
+/** Ocupación promedio de cada mes de `meses`, por fecha de salida; 0 en los meses sin rutas. */
+export async function ocupacionPorMes(where: Prisma.RutaWhereInput, meses: string[]): Promise<number[]> {
+  const fechaSalida = { gte: rangoDeMes(meses[0]).gte, lt: rangoDeMes(meses[meses.length - 1]).lt };
+  const rutas = await ocupaciones({ AND: [where, { fechaSalida }] });
+  return meses.map((m) => media(rutas.filter((r) => claveMes(r.fechaSalida) === m)));
 }
