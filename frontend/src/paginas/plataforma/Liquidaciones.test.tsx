@@ -113,7 +113,7 @@ describe("Ganancias (transportista)", () => {
   it("suma lo por cobrar y lo pagado este mes; con cuenta no hay aviso", async () => {
     const pagada = { ...sur, estado: "PAGADA" as const, fecha: new Date().toISOString() };
     const vieja = { ...sinCuenta, estado: "PAGADA" as const, fecha: "2025-01-15T14:00:00.000Z" };
-    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte, pagada, vieja] } } });
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte, pagada, vieja] }, "GET /rutas": { cuerpo: [] } } });
     const porCobrar = (await screen.findByText("POR COBRAR (AHORA)")).parentElement as HTMLElement;
     expect(within(porCobrar).getByText("RD$ 9,000.00")).toBeTruthy();
     expect(within(screen.getByText(/^PAGADO EN/).parentElement as HTMLElement).getByText("RD$ 4,500.00")).toBeTruthy();
@@ -122,7 +122,7 @@ describe("Ganancias (transportista)", () => {
   });
 
   it("sin cuenta bancaria avisa y enlaza al perfil", async () => {
-    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(false) }, api: { "GET /liquidaciones": { cuerpo: [] } } });
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(false) }, api: { "GET /liquidaciones": { cuerpo: [] }, "GET /rutas": { cuerpo: [] } } });
     expect(await screen.findByText(/Sin cuenta bancaria no te podemos pagar/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Regístrala en tu perfil" }).getAttribute("href")).toBe("/transportista/perfil");
   });
@@ -130,12 +130,22 @@ describe("Ganancias (transportista)", () => {
   it("con ?mes suma y lista solo lo pagado ese mes, más las pendientes", async () => {
     const oct = { ...sur, id: 4, rutaId: 4, estado: "PAGADA" as const, fecha: "2026-10-15T14:00:00.000Z" };
     const nov = { ...sinCuenta, id: 5, rutaId: 5, estado: "PAGADA" as const, fecha: "2026-11-15T14:00:00.000Z" };
-    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias?mes=2026-10", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte, oct, nov] } } });
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias?mes=2026-10", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte, oct, nov] }, "GET /rutas": { cuerpo: [] } } });
     const pagado = (await screen.findByText("PAGADO EN OCTUBRE")).parentElement as HTMLElement;
     expect(within(pagado).getByText("RD$ 4,500.00")).toBeTruthy();
     expect(screen.getByText(/R-0004/)).toBeTruthy();
     expect(screen.getByText(/R-0001/)).toBeTruthy();
     expect(screen.queryByText(/R-0005/)).toBeNull();
+  });
+});
+
+describe("Ganancias: estimado en rutas activas", () => {
+  it("suma el neto estimado de las rutas, aparte de lo por cobrar", async () => {
+    const rutas = [{ netoEstimado: 1000 }, { netoEstimado: 500.5 }, { netoEstimado: null }];
+    montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/ganancias", perfil: { organizacion: org(true) }, api: { "GET /liquidaciones": { cuerpo: [duarte] }, "GET /rutas": { cuerpo: rutas } } });
+    const estimado = (await screen.findByText("ESTIMADO EN RUTAS ACTIVAS")).parentElement as HTMLElement;
+    expect(within(estimado).getByText("RD$ 1,500.50")).toBeTruthy();
+    expect(within(screen.getByText("POR COBRAR (AHORA)").parentElement as HTMLElement).getByText("RD$ 9,000.00")).toBeTruthy();
   });
 });
 

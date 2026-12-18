@@ -7,6 +7,7 @@ import {
   contactosDePedidos, datosRuteo, pedidosDeRuta, pedidosDeRutas, recibidosDePedidos, rutasDePedidos, type ContactoPedido, type DatosRuteoPedido,
 } from "../core/pedidos/pedidos.consultas.js";
 import { AppError } from "../http/errores.js";
+import { repartir } from "../pagos/comision.js";
 import { aHoraLocal, diaLocal, fechaLocal, parsearFecha } from "../lib/fechas.js";
 import { estadoOperativo, type Progreso } from "./progreso.js";
 import { olvidarPosicion } from "./seguimiento.js";
@@ -84,11 +85,24 @@ export type ParadaRutaDTO = ParadaPlan & {
 };
 export type RutaDTO = Progreso & {
   id: number; estado: EstadoRuta; fechaRecogida: string; placa: string; conductor: ConductorRuta | null; transportista: { id: number; nombre: string };
-  distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; horaSalida: string;
+  distanciaTotalKm: number; costoPorKm?: number; costoTotal?: number; netoEstimado?: number | null; horaSalida: string;
   capacidadPesoKg: number; capacidadVolumenM3: number; paradas: ParadaRutaDTO[];
 };
-type Extras = { contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string>; transportistas: Map<string, string> };
+type Extras = {
+  contactos: Map<number, ContactoPedido>; conductores: Map<number, ConductorRuta>; recibidos: Map<number, string>; transportistas: Map<string, string>;
+  brutos: Map<number, number>;
+};
 const sinCorreo = (c: ConductorRuta | undefined): ConductorRuta | null => (c ? { nombre: c.nombre, telefono: c.telefono } : null);
+
+// Completada ya tiene liquidación: el neto real está ahí.
+const netoEstimado = (ruta: Ruta, brutos: Map<number, number>) =>
+  ruta.estado === EstadoRuta.COMPLETADA ? null : repartir(brutos.get(ruta.id) ?? 0).neto;
+
+/** Suma de los precios cotizados de los pedidos de cada ruta: el subtotal de sus facturas al cerrar. */
+async function brutosDeRutas(rutaIds: number[]): Promise<Map<number, number>> {
+  const filas = await prisma.pedido.groupBy({ by: ["rutaId"], where: { rutaId: { in: rutaIds } }, _sum: { precioCotizado: true } });
+  return new Map(filas.map((f) => [f.rutaId!, f._sum.precioCotizado?.toNumber() ?? 0]));
+}
 
 function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): RutaDTO {
   const cargas = new Map(plan.ocupacion.cargas.map((c) => [c.pedidoId, c]));
@@ -103,7 +117,7 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
     id: ruta.id, estado: plan.estado, estadoOperativo: plan.estadoOperativo, progreso: plan.progreso, fechaRecogida: fechaLocal(ruta.fechaSalida), placa: ruta.camionPlaca,
     conductor: sinCorreo(extras.conductores.get(ruta.conductorId)),
     transportista: { id: camion.transportistaId, nombre: extras.transportistas.get(ruta.camionPlaca) ?? "" }, distanciaTotalKm: plan.distanciaTotalKm,
-    costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), horaSalida: ruta.fechaSalida.toISOString(),
+    costoPorKm: camion.costoPorKm, costoTotal: ruta.costoTotal.toNumber(), netoEstimado: netoEstimado(ruta, extras.brutos), horaSalida: ruta.fechaSalida.toISOString(),
     capacidadPesoKg: camion.capacidadPesoKg, capacidadVolumenM3: camion.capacidadVolumenM3, paradas,
   };
 }
@@ -111,11 +125,11 @@ function aRutaDTO(ruta: Ruta, { plan, camion }: PlanYCamion, extras: Extras): Ru
 export async function rutasDTO(rutas: Ruta[]): Promise<RutaDTO[]> {
   const planes = await cargarPlanes(rutas);
   const ids = planes.flatMap((p) => p.plan.ocupacion.cargas.map((c) => c.pedidoId));
-  const [contactos, conductores, recibidos, transportistas] = await Promise.all([
+  const [contactos, conductores, recibidos, transportistas, brutos] = await Promise.all([
     contactosDePedidos(ids), conductoresPorId(rutas.map((r) => r.conductorId)), recibidosDePedidos(ids),
-    transportistasDeCamiones(rutas.map((r) => r.camionPlaca)),
+    transportistasDeCamiones(rutas.map((r) => r.camionPlaca)), brutosDeRutas(rutas.map((r) => r.id)),
   ]);
-  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas }));
+  return rutas.map((r, i) => aRutaDTO(r, planes[i], { contactos, conductores, recibidos, transportistas, brutos }));
 }
 
 /** Rutas que deja ver `filtro` (de `rutasVisibles`), opcionalmente solo las del día local `fecha` (YYYY-MM-DD). */

@@ -37,6 +37,7 @@ rutasRouter.get("/", requireAuth("ADMIN_TRANSPORTISTA", "CONDUCTOR", "ADMIN_PLAT
     for (const r of rutas) {
       delete r.costoPorKm;
       delete r.costoTotal;
+      delete r.netoEstimado;
     }
   }
   res.json(rutas);

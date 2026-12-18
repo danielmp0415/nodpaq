@@ -72,7 +72,8 @@ administrador de la plataforma.
 | Cambiar el conductor de una ruta que aún no empezó | detalle de ruta | RF-05.5 |
 | **Flota**: camiones con su capacidad de peso y volumen y su costo por km | `/transportista/flota` | RF-01.2 |
 | **Conductores**: crear y administrar conductores y ver su calificación. Un conductor invitado sale como INVITACIÓN ENVIADA, no recibe rutas hasta elegir su contraseña y se le puede reenviar la invitación | `/transportista/conductores` | RF-05.2 |
-| **Ganancias**: liquidaciones (bruto, comisión del 10 %, neto) y su estado | `/transportista/ganancias` | RF-04.7 |
+| **Ganancias**: liquidaciones (bruto, comisión del 10 %, neto) y su estado, y lo estimado en las rutas activas | `/transportista/ganancias` | RF-04.7, RF-04.8 |
+| Ganancia estimada de cada ruta antes de completarla (con la ruta abierta, avisa que puede cambiar); el conductor no la ve | detalle de la ruta | RF-04.8 |
 | Cuenta bancaria para cobrar; cambiarla pide la contraseña | perfil | RF-04.6 |
 | Calificaciones por conductor, sin saber qué empresa las escribió | conductores | RF-02.6 |
 
@@ -166,3 +167,4 @@ administrador de la plataforma.
 | 2026-12-15 | Las transferencias fallidas a transportistas se guardan (fecha y motivo) y se ven en Liquidaciones, Ganancias y el panel | #176 |
 | 2026-12-15 | Búsqueda en Aprobaciones, Liquidaciones y Cobros; errores del navegador guardados con su página y aviso en el panel; página Empresas para suspender empresas y bloquear usuarios; Dependabot a diario; e2e sin el job automático (E2E-40 estable) | #177–#181 |
 | 2026-12-15 | Suspensión y reactivación de transportistas aprobados | #182 |
+| 2026-12-18 | Ganancia estimada de la ruta para el transportista, en su detalle y en Ganancias | — |

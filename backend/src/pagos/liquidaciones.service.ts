@@ -1,5 +1,4 @@
 import type { Prisma } from "@prisma/client";
-import { config } from "../config.js";
 import { EstadoLiquidacion, EstadoRuta } from "../core/estados.js";
 import { prisma } from "../db.js";
 import { enviarCorreo } from "../lib/correo.js";
@@ -7,6 +6,7 @@ import { crearCola } from "../lib/serializar.js";
 import { mensajeDe, pad4 } from "../notificaciones/notificaciones.service.js";
 import { round2 } from "../ruteo/pricing.js";
 import { cobrarRutaCompletada } from "./cobros.service.js";
+import { repartir } from "./comision.js";
 import { obtenerPasarela } from "./pasarela.js";
 import { registrarError, registrarEvento } from "../lib/registro.js";
 
@@ -17,8 +17,8 @@ async function liquidarRuta(rutaId: number): Promise<void> {
     prisma.factura.aggregate({ where: { pedido: { rutaId } }, _sum: { subtotal: true } }),
   ]);
   const bruto = _sum.subtotal?.toNumber() ?? 0;
-  const comision = round2(bruto * config.comision);
-  const data = { rutaId, transportistaId: ruta.camion.transportistaId, montoBruto: bruto, comision, montoNeto: round2(bruto - comision), estado: EstadoLiquidacion.PENDIENTE };
+  const { comision, neto } = repartir(bruto);
+  const data = { rutaId, transportistaId: ruta.camion.transportistaId, montoBruto: bruto, comision, montoNeto: neto, estado: EstadoLiquidacion.PENDIENTE };
   await prisma.liquidacion.upsert({ where: { rutaId }, create: data, update: {} });
 }
 

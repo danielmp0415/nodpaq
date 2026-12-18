@@ -1,6 +1,6 @@
 import { api } from "./cliente";
 
-// Copiado de backend/src/ruteo/rutas.consultas.ts (costoPorKm/costoTotal no llegan al conductor).
+// Copiado de backend/src/ruteo/rutas.consultas.ts (costoPorKm/costoTotal/netoEstimado no llegan al conductor).
 export type ParadaRutaDTO = {
   orden: number; tipo: "RECOGIDA" | "ENTREGA"; pedidoId: number; lat: number; lng: number; direccion: string;
   horaEstimada: string | null; completadaEn: string | null; pesoKg: number; volumenM3: number; estadoPedido: string;
@@ -25,6 +25,8 @@ export type RutaDTO = {
   distanciaTotalKm: number;
   costoPorKm?: number;
   costoTotal?: number;
+  /** Neto para el transportista si la ruta se completa así; null si ya está completada (ver la liquidación). No llega al conductor. */
+  netoEstimado?: number | null;
   /** Instante ISO. */
   horaSalida: string;
   capacidadPesoKg: number;

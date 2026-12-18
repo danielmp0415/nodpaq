@@ -34,6 +34,16 @@ function Costo({ r }: { r: RutaDTO }) {
   );
 }
 
+function Ganancia({ r }: { r: RutaDTO }) {
+  if (r.netoEstimado === undefined || r.netoEstimado === null) return null;
+  return (
+    <Dato rotulo="GANANCIA ESTIMADA">
+      <strong>{moneda(r.netoEstimado)}</strong>
+      {r.estadoOperativo === "EN_CONSOLIDACION" && <span>Puede cambiar hasta que la ruta cierre</span>}
+    </Dato>
+  );
+}
+
 /** Hora real y, en las entregas, quién recibió. */
 function Hecha({ p }: { p: ParadaRutaDTO }) {
   if (!p.completadaEn) return null;
@@ -123,6 +133,7 @@ function Resumen({ r, incidencia }: { r: RutaDTO; incidencia: boolean }) {
       <Dato rotulo="CONDUCTOR">{r.conductor?.nombre ?? "Sin conductor"}</Dato>
       <Dato rotulo="ESTADO"><span><Insignia {...estadoRuta({ ...r, incidenciaAbierta: incidencia })} /></span><span>{`${r.progreso.hechas} de ${r.progreso.total} paradas`}</span></Dato>
       <Costo r={r} />
+      <Ganancia r={r} />
     </dl>
   );
 }

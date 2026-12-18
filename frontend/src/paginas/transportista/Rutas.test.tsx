@@ -126,6 +126,24 @@ describe("Detalle de ruta", () => {
     expect(screen.queryByText(/RD\$/)).toBeNull();
   });
 
+  it("muestra la ganancia estimada de una ruta cerrada", async () => {
+    montar("/transportista/rutas/5", [ruta(5, { netoEstimado: 8100 })]);
+    const dato = (await screen.findByText("GANANCIA ESTIMADA")).parentElement as HTMLElement;
+    expect(within(dato).getByText("RD$ 8,100.00")).toBeTruthy();
+    expect(screen.queryByText("Puede cambiar hasta que la ruta cierre")).toBeNull();
+  });
+
+  it("en una ruta abierta la ganancia estimada avisa que puede cambiar", async () => {
+    montar("/transportista/rutas/5", [ruta(5, { netoEstimado: 8100, estadoOperativo: "EN_CONSOLIDACION" })]);
+    expect(await screen.findByText("Puede cambiar hasta que la ruta cierre")).toBeTruthy();
+  });
+
+  it("sin neto estimado (completada) no muestra la ganancia", async () => {
+    montar("/transportista/rutas/5", [ruta(5, { netoEstimado: null })]);
+    await screen.findByText("Pedro Gómez");
+    expect(screen.queryByText("GANANCIA ESTIMADA")).toBeNull();
+  });
+
   it("sin conductor", async () => {
     montar("/transportista/rutas/5", [ruta(5, { conductor: null })]);
     expect(await screen.findByText("Sin conductor")).toBeTruthy();

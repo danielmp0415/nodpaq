@@ -133,6 +133,39 @@ describe("liquidaciones", () => {
   });
 });
 
+describe("ganancia estimada de la ruta", () => {
+  type RutaGanancia = { id: number; netoEstimado?: number | null };
+  const rutaDe = async (token: string, id: number) =>
+    ((await request(app).get("/rutas").set(auth(token))).body as RutaGanancia[]).find((r) => r.id === id)!;
+  const entregar = async (id: number) => {
+    await request(app).post(`/pedidos/${id}/recogida`).set(auth(conductor)).expect(204);
+    await request(app).post(`/pedidos/${id}/entrega`).set(auth(conductor))
+      .send({ codigo: codigoEntrega(id), recibidoPor: "María", bultosCompletos: true }).expect(204);
+  };
+
+  it("el transportista ve el neto estimado y coincide con la liquidación final", async () => {
+    const crear = async () => ((await request(app).post("/pedidos").set(auth(cliente)).send(nuevoPedido())).body as { pedido: { id: number; rutaId: number } }).pedido;
+    const a = await crear();
+    const b = await crear();
+    expect(b.rutaId).toBe(a.rutaId);
+    await cerrarRuta(a.rutaId, new Date());
+    const estimado = (await rutaDe(transp.token, a.rutaId)).netoEstimado;
+    expect(estimado).toBeGreaterThan(0);
+    await entregar(a.id);
+    await entregar(b.id);
+    const [l] = await listar(transp.token);
+    expect(l.neto).toBe(estimado);
+    expect((await rutaDe(transp.token, a.rutaId)).netoEstimado).toBeNull();
+  });
+
+  it("el conductor no recibe netoEstimado", async () => {
+    const r = await request(app).post("/pedidos").set(auth(cliente)).send(nuevoPedido());
+    const { rutaId } = (r.body as { pedido: { rutaId: number } }).pedido;
+    await cerrarRuta(rutaId, new Date());
+    expect(await rutaDe(conductor, rutaId)).not.toHaveProperty("netoEstimado");
+  });
+});
+
 describe("liquidaciones de dos rutas del mismo transportista", () => {
   const otroDia = () => ({ fechaRecogida: fechaEnDias(3) }); // al correr el test, no al cargar el archivo
   const subtotalDe = async (rutaId: number) =>
