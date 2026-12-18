@@ -148,13 +148,13 @@ describe("logo de la empresa (Tarea 11)", () => {
     expect((await request(app).get("/perfil").set(auth(e.token))).body).toMatchObject({ organizacion: { logo: true } });
   });
 
-  it("quitar el logo borra el archivo; sin logo el GET da 404; otros roles no tienen logo", async () => {
+  it("quitar el logo borra el archivo; sin logo el GET da 204 (sin error en la consola); otros roles no tienen logo", async () => {
     const e = await crearEmpresa(app);
-    expect((await request(app).get("/perfil/logo").set(auth(e.token))).status).toBe(404);
+    expect((await request(app).get("/perfil/logo").set(auth(e.token))).status).toBe(204);
     await subir(e.token, png(100));
     expect((await request(app).delete("/perfil/logo").set(auth(e.token))).status).toBe(204);
     expect(await archivoDe(e.clienteId)).toBeNull();
-    expect((await request(app).get("/perfil/logo").set(auth(e.token))).status).toBe(404);
+    expect((await request(app).get("/perfil/logo").set(auth(e.token))).status).toBe(204);
     const t = await crearTransportista(app);
     expect((await request(app).get("/perfil/logo").set(auth(t.token))).status).toBe(403);
   });

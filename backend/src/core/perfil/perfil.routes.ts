@@ -97,8 +97,10 @@ perfilRouter.delete("/logo", requireAuth("ADMIN_CLIENTE"), async (req, res) => {
 });
 
 perfilRouter.get("/logo", requireAuth("ADMIN_CLIENTE", "CLIENTE"), async (req, res, next) => {
-  const { ruta, tipo } = await logoDe(empresaDe(req.usuario));
-  res.sendFile(ruta, { headers: { "Content-Type": tipo, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" } }, (e?: Error & { status?: number }) => {
+  const logo = await logoDe(empresaDe(req.usuario));
+  // Sin logo es lo normal, no un error: 204 para que el navegador no lo marque en la consola en cada pantalla.
+  if (!logo) return void res.status(204).end();
+  res.sendFile(logo.ruta, { headers: { "Content-Type": logo.tipo, "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-cache" } }, (e?: Error & { status?: number }) => {
     if (e) next(e.status === 404 ? new AppError(404, "La empresa no tiene logo") : e);
   });
 });

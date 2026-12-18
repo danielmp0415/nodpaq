@@ -20,9 +20,9 @@ export async function subirLogo(empresaId: number, datos: Buffer | undefined): P
 
 export const quitarLogo = (empresaId: number): Promise<void> => reemplazar(empresaId, null);
 
-/** Archivo y tipo del logo; 404 si la empresa no tiene. */
-export async function logoDe(empresaId: number): Promise<{ ruta: string; tipo: string }> {
+/** Archivo y tipo del logo; null si la empresa no tiene. */
+export async function logoDe(empresaId: number): Promise<{ ruta: string; tipo: string } | null> {
   const e = await prisma.empresa.findUnique({ where: { id: empresaId }, select: { logo: true } });
-  if (!e?.logo) throw new AppError(404, "La empresa no tiene logo");
+  if (!e?.logo) return null;
   return { ruta: rutaImagen(e.logo), tipo: e.logo.endsWith(".png") ? "image/png" : "image/jpeg" };
 }
