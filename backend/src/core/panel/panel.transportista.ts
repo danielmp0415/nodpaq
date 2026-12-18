@@ -8,6 +8,7 @@ import { rutasVisibles } from "../alcance.js";
 import type { UsuarioSesion } from "../auth/sesion.js";
 import { noDisponiblesHoy } from "../camiones/indisponibilidad.service.js";
 import { EstadoLiquidacion, EstadoRuta, EstadoUsuario, rutaVigente } from "../estados.js";
+import { entregasDelMes, puntualidadPor, resumirPuntualidad } from "./puntualidad.js";
 import { reclamosPorResponder } from "../reclamos/reclamos.service.js";
 
 /** Rutas sin completar (en orden de salida) y camiones; disponible es el que no tiene ruta de hoy en adelante. */
@@ -54,12 +55,16 @@ async function pendientes(u: UsuarioSesion, transportistaId: number, ahora: Date
 }
 
 async function calidad(u: UsuarioSesion, transportistaId: number, mes: string) {
-  const [notas, ocupacionMes] = await Promise.all([
+  const [notas, ocupacionMes, entregas] = await Promise.all([
     prisma.calificacion.aggregate({ where: { conductor: { transportistaId } }, _avg: { notaConductor: true }, _count: true }),
     ocupacionMedia({ AND: [rutasVisibles(u), yaSalieron, { fechaSalida: rangoDeMes(mes) }] }),
+    entregasDelMes({ ruta: rutasVisibles(u) }, mes),
   ]);
   const media = notas._avg.notaConductor;
-  return { calificacion: media === null ? null : round2(media), calificaciones: notas._count, ocupacionMes };
+  return {
+    calificacion: media === null ? null : round2(media), calificaciones: notas._count, ocupacionMes,
+    puntualidad: resumirPuntualidad(entregas), puntualidadPorConductor: puntualidadPor(entregas, "conductor"),
+  };
 }
 
 /** Rutas, ganancia neta y ocupación de los últimos 12 meses, por fecha de salida. */

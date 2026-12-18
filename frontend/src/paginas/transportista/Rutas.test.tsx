@@ -189,6 +189,7 @@ describe("Panel del transportista", () => {
     rutas: 2, programadas: 1, enCurso: 0, rutasAtrasadas: 0, proximaSalida: ruta(1, { fechaRecogida: dia(2) }), rutasActivas: [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "EN_CONSOLIDACION" })],
     camiones: 2, disponibles: 1, netoMes: 42000, porCobrar: 9000, netoEstimado: 5400, transferenciasFallidas: 0, montoFallido: 0, reclamosPorResponder: 0, conductoresInvitados: 0,
     camionesFuera: 0, conductoresFuera: 0, sinCuentaBancaria: false, calificacion: 4.25, calificaciones: 8, ocupacionMes: 0.72,
+    puntualidad: { entregas: 4, puntualidad: 0.75 }, puntualidadPorConductor: [{ id: 5, nombre: "Luis Mejía", entregas: 1, puntualidad: 1 }, { id: 6, nombre: "Pedro Gómez", entregas: 3, puntualidad: 0.6667 }],
     serie: meses.map((mes, i) => ({ mes, rutas: i, neto: 1000 * i, ocupacion: i / 20 })), ...extra,
   });
   const montarPanel = (extra: Partial<PanelTransportistaDTO> = {}, url = "/transportista") =>
@@ -221,6 +222,13 @@ describe("Panel del transportista", () => {
     await userEvent.click(screen.getByRole("button", { name: "Volver a este mes" }));
   });
 
+  it("muestra la puntualidad del mes por conductor", async () => {
+    montarPanel();
+    expect(await screen.findByText(/^A tiempo el 75 % de 4 entregas de /)).toBeTruthy();
+    const celdas = within(screen.getByRole("table", { name: "Puntualidad" })).getAllByRole("cell").map((c) => c.textContent);
+    expect(celdas).toEqual(["Luis Mejía", "1", "100 %", "Pedro Gómez", "3", "67 %"]);
+  });
+
   it("cada aviso aparece solo si hay algo que atender y lleva a su lista", async () => {
     montarPanel({ rutasAtrasadas: 1, reclamosPorResponder: 2, sinCuentaBancaria: true, transferenciasFallidas: 1, montoFallido: 900, conductoresInvitados: 1, camionesFuera: 1, conductoresFuera: 2 });
     expect(await screen.findByText("1 ruta atrasada")).toBeTruthy();
@@ -232,8 +240,10 @@ describe("Panel del transportista", () => {
   });
 
   it("sin rutas ni calificaciones lo dice", async () => {
-    montarPanel({ proximaSalida: null, rutasActivas: [], calificacion: null, calificaciones: 0 });
+    montarPanel({ puntualidad: { entregas: 0, puntualidad: null }, puntualidadPorConductor: [], proximaSalida: null, rutasActivas: [], calificacion: null, calificaciones: 0 });
     expect(await screen.findByText("Sin salidas programadas")).toBeTruthy();
     expect(screen.getByText("Sin calificaciones")).toBeTruthy();
+    expect(screen.getByText(/^Sin entregas en /)).toBeTruthy();
+    expect(screen.queryByRole("table", { name: "Puntualidad" })).toBeNull();
   });
 });

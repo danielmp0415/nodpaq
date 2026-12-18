@@ -1,6 +1,6 @@
 import { api } from "./cliente";
 import type { RutaDTO } from "./rutas";
-import type { PanelEmpresaDTO } from "./tipos";
+import type { FilaPuntualidad, PanelEmpresaDTO, Puntualidad } from "./tipos";
 
 export const obtenerPanelEmpresa = (mes: string) => api<PanelEmpresaDTO>(`/panel/empresa?mes=${mes}`);
 
@@ -26,6 +26,7 @@ export type PanelTransportistaDTO = {
   calificacion: number | null; calificaciones: number;
   /** Fracción 0–1 de las rutas que ya salieron, con salida en el mes elegido. */
   ocupacionMes: number;
+  puntualidad: Puntualidad; puntualidadPorConductor: FilaPuntualidad[];
   serie: { mes: string; rutas: number; neto: number; ocupacion: number }[];
 };
 

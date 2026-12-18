@@ -41,7 +41,7 @@ describe("GET /panel/transportista", () => {
   it("sin datos → ceros y nulos, con el aviso de la cuenta bancaria", async () => {
     expect((await ver(t.token)).body).toEqual({
       rutas: 0, programadas: 0, enCurso: 0, proximaSalida: null, camiones: 0, disponibles: 0, rutasActivas: [],
-      netoMes: 0, porCobrar: 0, netoEstimado: 0, calificacion: null, calificaciones: 0, ocupacionMes: 0,
+      netoMes: 0, porCobrar: 0, netoEstimado: 0, calificacion: null, calificaciones: 0, ocupacionMes: 0, puntualidad: { entregas: 0, puntualidad: null }, puntualidadPorConductor: [],
       reclamosPorResponder: 0, rutasAtrasadas: 0, conductoresInvitados: 0, camionesFuera: 0, conductoresFuera: 0,
       sinCuentaBancaria: true, transferenciasFallidas: 0, montoFallido: 0,
       serie: ultimos12(new Date()).map((mes) => ({ mes, rutas: 0, neto: 0, ocupacion: 0 })),

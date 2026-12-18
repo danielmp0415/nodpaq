@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { PanelEmpresaDTO } from "../../api/tipos";
 import { ultimosMeses } from "../../lib/formato";
@@ -10,7 +10,7 @@ const proxima = pedidoFalso({ id: 139, origen: { direccion: "Zona Industrial de 
 
 const panel = (extra: Partial<PanelEmpresaDTO> = {}): PanelEmpresaDTO => ({
   pedidosActivos: 4, asignados: 3, enTransito: 1, proximaRecogida: proxima, gastoMes: 184320, ahorroMes: 41900,
-  ahorroTotal: 2052.87, individualTotal: 9000, totalPedidos: 3, ocupacionMedia: 0.77, recientes: [pedidoFalso(), proxima],
+  ahorroTotal: 2052.87, individualTotal: 9000, totalPedidos: 3, ocupacionMedia: 0.77, puntualidad: { entregas: 18, puntualidad: 0.94 }, recientes: [pedidoFalso(), proxima],
   enDevolucion: { n: 0, pedidoId: null }, conReclamo: { n: 0, pedidoId: null }, sinCalificar: { n: 0, pedidoId: null }, ...extra,
   serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, gasto: 1000 * i, ahorro: 200 * i })),
   pedidosPorEstado: [{ estado: "ENTREGADO", n: 3 }, { estado: "EN_TRANSITO", n: 1 }],
@@ -78,6 +78,16 @@ describe("Panel de la empresa (05, CA1)", () => {
     for (const [name, destino] of Object.entries(destinos)) expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/empresa/${destino}`);
     expect(screen.getByText("3 pedidos entregados sin calificar")).toBeTruthy();
     expect(screen.getByText("Cuéntanos cómo estuvo el servicio. El más antiguo es PED-0009.")).toBeTruthy();
+  });
+
+  it("muestra qué parte de las entregas del mes llegó a tiempo, o que no hubo", async () => {
+    montarCliente();
+    const tarjeta = within((await screen.findByText(/^PUNTUALIDAD DE /)).parentElement!);
+    expect(tarjeta.getByText("94 %")).toBeTruthy();
+    expect(tarjeta.getByText("de 18 entregas llegaron a tiempo")).toBeTruthy();
+    cleanup();
+    montarConApi({ rol: "CLIENTE", ruta: "/empresa", api: { "GET /panel/empresa": { cuerpo: panel({ puntualidad: { entregas: 0, puntualidad: null } }) } } });
+    expect(await screen.findByText("Sin entregas ese mes")).toBeTruthy();
   });
 
   it("CL sin nada pendiente: todo al día", async () => {

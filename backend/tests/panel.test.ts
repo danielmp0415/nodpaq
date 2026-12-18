@@ -160,7 +160,7 @@ describe("GET /panel/empresa", () => {
     const body = await panel(empresa.token);
     expect(body).toEqual({
       pedidosActivos: 0, totalPedidos: 0, asignados: 0, enTransito: 0, proximaRecogida: null, gastoMes: 0, ahorroMes: 0, ahorroTotal: 0, individualTotal: 0,
-      ocupacionMedia: 0, recientes: [], pedidosPorEstado: [],
+      ocupacionMedia: 0, puntualidad: { entregas: 0, puntualidad: null }, recientes: [], pedidosPorEstado: [],
       enDevolucion: { n: 0, pedidoId: null }, conReclamo: { n: 0, pedidoId: null }, sinCalificar: { n: 0, pedidoId: null },
       cobrosRechazados: 0, montoRechazado: 0, sinTarjeta: true, usuariosInvitados: 0,
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, gasto: 0, ahorro: 0 })),
@@ -383,6 +383,7 @@ describe("GET /panel/plataforma", () => {
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, cobradoMes: 0, cobrosMes: 0,
       erroresNavegador: 0, ultimoErrorNavegador: null, pedidosPorEstado: [],
+      puntualidad: { entregas: 0, puntualidad: null }, puntualidadPorTransportista: [],
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, ahorro: 0, rutas: 0, comision: 0, cobrado: 0, ocupacion: 0 })),
     });
   });

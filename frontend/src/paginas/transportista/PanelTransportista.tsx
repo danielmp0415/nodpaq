@@ -8,6 +8,7 @@ import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { Cifra, CifrasAnimadas } from "../../componentes/Odometro";
 import { AMARILLO } from "../../componentes/pestanasGrafico";
 import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
+import { TablaPuntualidad } from "../../componentes/TablaPuntualidad";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
 import { codigoRuta, decimal1, fechaCorta, hora, moneda, nombreMes, porcentaje } from "../../lib/formato";
@@ -112,6 +113,7 @@ export function PanelTransportista() {
         <Operacion p={panel} />
         <DineroYCalidad p={panel} mes={mes} />
         <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Rutas asignadas</h2><TablaRutas rutas={panel.rutasActivas} /></div>
+        <TablaPuntualidad total={panel.puntualidad} filas={panel.puntualidadPorConductor} mes={mes} columna="Conductor" />
         <div className={`${comun.tarjeta} ${estilos.seccion}`}><h2>Actividad por mes</h2><GraficoMensual datos={panel.serie} pestanas={pestanas} mes={mes} elegir={elegir} /></div>
       </div>
     </CifrasAnimadas>

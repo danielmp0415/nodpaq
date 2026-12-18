@@ -1,7 +1,7 @@
 import { api } from "./cliente";
 import type { IncidenciaDTO } from "./incidencias";
 import type { RutaDTO } from "./rutas";
-import type { Camion, Sucursal } from "./tipos";
+import type { Camion, FilaPuntualidad, Puntualidad, Sucursal } from "./tipos";
 
 // Copiado de backend/src/core/panel/panel.service.ts (panelPlataforma).
 export type PanelPlataformaDTO = {
@@ -9,6 +9,8 @@ export type PanelPlataformaDTO = {
   rutasHoy: number; enCursoHoy: number; programadasHoy: number;
   /** Fracción 0–1 de las rutas que ya salieron, con salida en el mes elegido. */
   ocupacionMes: number;
+  puntualidad: Puntualidad;
+  puntualidadPorTransportista: FilaPuntualidad[];
   /** De los pedidos creados en el mes elegido, sin cancelados. */
   ahorroMes: number;
   transportistasPendientes: number;

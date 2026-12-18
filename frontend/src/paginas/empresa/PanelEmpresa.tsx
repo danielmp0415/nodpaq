@@ -58,6 +58,13 @@ function AhorroAcumulado({ panel }: { panel: PanelEmpresaDTO }) {
   );
 }
 
+const PuntualidadDelMes = ({ panel: { puntualidad: p }, mes }: { panel: PanelEmpresaDTO; mes: string }) => (
+  <Metrica rotulo={`PUNTUALIDAD DE ${nombreMes(mes).toUpperCase()}`}>
+    <p className={estilos.grande}>{p.puntualidad === null ? "—" : <Cifra texto={porcentaje(p.puntualidad)} />}</p>
+    <p className={estilos.nota}>{p.puntualidad === null ? "Sin entregas ese mes" : `de ${plural(p.entregas, "entrega llegó", "entregas llegaron")} a tiempo`}</p>
+  </Metrica>
+);
+
 function MetricasSucursal({ panel, mes }: { panel: PanelEmpresaDTO; mes: string }) {
   return (
     <div className={estilos.metricas}>
@@ -68,6 +75,7 @@ function MetricasSucursal({ panel, mes }: { panel: PanelEmpresaDTO; mes: string 
       <ProximaRecogida p={panel.proximaRecogida} />
       <GastoDelMes panel={panel} mes={mes} />
       <AhorroAcumulado panel={panel} />
+      <PuntualidadDelMes panel={panel} mes={mes} />
     </div>
   );
 }
@@ -86,6 +94,7 @@ function MetricasEmpresa({ panel, mes }: { panel: PanelEmpresaDTO; mes: string }
         <p className={estilos.nota}>De las rutas donde viajó tu carga</p>
       </Metrica>
       <AhorroAcumulado panel={panel} />
+      <PuntualidadDelMes panel={panel} mes={mes} />
     </div>
   );
 }

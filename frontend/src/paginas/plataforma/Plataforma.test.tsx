@@ -25,6 +25,7 @@ const transportista = (extra: Partial<TransportistaDTO> = {}): TransportistaDTO 
 
 const panel: PanelPlataformaDTO = {
   pedidosActivos: 48, enRuta: 31, rutasHoy: 12, enCursoHoy: 9, programadasHoy: 3, ocupacionMes: 0.76, ahorroMes: 8400,
+  puntualidad: { entregas: 20, puntualidad: 0.9 }, puntualidadPorTransportista: [{ id: 3, nombre: "Transportes Yaque", entregas: 20, puntualidad: 0.9 }],
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), reclamosAbiertos: 1, incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
   rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500, transferenciasFallidas: 3, montoFallido: 7300,
   erroresNavegador: 4, ultimoErrorNavegador: { ruta: "/empresa/pedidos/7" },
@@ -177,6 +178,13 @@ describe("Panel de plataforma", () => {
     expect(href("Ferretería Sur")).toBe("/plataforma/empresas/7");
     expect(href("Transportes Yaque")).toBe("/plataforma/aprobaciones/3");
     expect(tabla.getByRole("img", { name: "2 de 5" })).toBeTruthy();
+  });
+
+  it("muestra la puntualidad del mes por transportista", async () => {
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: { "GET /panel/plataforma": { cuerpo: panel } } });
+    const tabla = within(await screen.findByRole("table", { name: "Puntualidad" }));
+    expect(tabla.getAllByRole("cell").map((c) => c.textContent)).toEqual(["Transportes Yaque", "20", "90 %"]);
+    expect(tabla.getByRole("link", { name: "Transportes Yaque" }).getAttribute("href")).toBe("/plataforma/aprobaciones/3");
   });
 
   it("Panel muestra la evolución mensual de las calificaciones por transportista", async () => {

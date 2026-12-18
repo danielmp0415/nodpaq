@@ -7,6 +7,7 @@ import { hace } from "../../componentes/ListaIncidencias";
 import { GraficoMensual, type Pestana } from "../../componentes/GraficoMensual";
 import { AMARILLO, NEUTRO, pestanaPedidos } from "../../componentes/pestanasGrafico";
 import { RequiereAtencion, type Aviso } from "../../componentes/RequiereAtencion";
+import { TablaPuntualidad } from "../../componentes/TablaPuntualidad";
 import { Variacion } from "../../componentes/Variacion";
 import { VolverAlMes } from "../../componentes/VolverAlMes";
 import type { RutaDTO } from "../../api/rutas";
@@ -132,7 +133,12 @@ export function PanelPlataforma() {
         <Grupo titulo="Dinero"><MetricasDinero p={panel} mes={mes} /></Grupo>
         <Grupo titulo="Tendencias"><MetricasDeEficiencia p={panel} mes={mes} /><Grafico p={panel} mes={mes} elegir={elegir} /></Grupo>
       </CifrasAnimadas>
-      <Grupo titulo="Calidad"><EvolucionCalificaciones /><ListaCalificaciones /></Grupo>
+      <Grupo titulo="Calidad">
+        <TablaPuntualidad total={panel.puntualidad} filas={panel.puntualidadPorTransportista} mes={mes} columna="Transportista"
+          nombre={(f) => <Link to={`/plataforma/aprobaciones/${f.id}`} className={comun.enlace}>{f.nombre}</Link>} />
+        <EvolucionCalificaciones />
+        <ListaCalificaciones />
+      </Grupo>
     </div>
   );
 }
