@@ -27,6 +27,6 @@ describe("rutaDelConductor", () => {
   it("si las de hoy están completadas, la última; las de otros días no cuentan", () => {
     const rutas = [rutaFalsa(9, { estadoOperativo: "PROGRAMADA", fechaRecogida: dia(1) }), ...ids({ estadoOperativo: "COMPLETADA" }, { estadoOperativo: "COMPLETADA" })];
     expect(rutaDelConductor(rutas, hoy)?.id).toBe(2);
-    expect(rutaDelConductor([rutas[0] as never], hoy)).toBeUndefined();
+    expect(rutaDelConductor([rutas[0]], hoy)).toBeUndefined();
   });
 });
