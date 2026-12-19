@@ -8,7 +8,8 @@ const raiz = resolve(import.meta.dirname, "..");
 if (existsSync(join(raiz, ".env"))) process.loadEnvFile(join(raiz, ".env"));
 const { POSTGRES_USER = "", POSTGRES_PASSWORD = "", POSTGRES_DB = "", POSTGRES_PORT = "5432" } = process.env;
 const cred = `${encodeURIComponent(POSTGRES_USER)}:${encodeURIComponent(POSTGRES_PASSWORD)}`;
-process.env.E2E_DATABASE_URL = `postgresql://${cred}@localhost:${POSTGRES_PORT}/${POSTGRES_DB}_e2e`;
+// 127.0.0.1 y no localhost: en Windows localhost prueba antes ::1, donde Docker no escucha, y cada conexión tardaba ~2 s.
+process.env.E2E_DATABASE_URL = `postgresql://${cred}@127.0.0.1:${POSTGRES_PORT}/${POSTGRES_DB}_e2e`;
 
 export const API = "http://localhost:3100";
 export const WEB = "http://localhost:5174";
