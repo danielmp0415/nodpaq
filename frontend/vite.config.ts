@@ -7,6 +7,8 @@ export default defineConfig({
   // "hidden": genera los .map sin enlazarlos desde el JS; el Dockerfile los saca de lo que sirve nginx (scripts/stack-navegador.mjs).
   build: {
     sourcemap: "hidden",
+    // Las fuentes van siempre en su archivo: dentro del CSS retrasan el primer pintado y la CSP (font-src) las bloquea.
+    assetsInlineLimit: (archivo) => (/\.woff2?$/.test(archivo) ? false : undefined),
     // React y el router en su propio archivo: cambian poco, así que el navegador lo guarda entre versiones de la app.
     rollupOptions: { output: { manualChunks: { react: ["react", "react-dom", "react-dom/client", "react-router"] } } },
     // El único archivo de más de 500 kB es el diccionario de contraseñas, que se baja aparte al escribir una clave (lib/fuerzaClave.ts).

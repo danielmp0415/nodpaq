@@ -8,9 +8,13 @@ Backend aislado (BD e2e), frontend compilado para producción. Distancias: líne
 
 | Pantalla | Rendimiento | Accesibilidad | Buenas prácticas | SEO |
 |---|---|---|---|---|
-| login-escritorio | 100 | 100 | 100 | 100 |
-| login-movil | 100 | 100 | 100 | 100 |
+| login-escritorio (2026-12-18) | 100 | 100 | 100 | 100 |
+| login-movil (2026-12-18) | 96 | 100 | 100 | 100 |
 | pedidos-escritorio | 100 | 100 | 100 | 100 |
 | nuevo-pedido-escritorio | 100 | 100 | 100 | 100 |
 | rutas-conductor-movil | 100 | 100 | 100 | 100 |
 | detalle-ruta-conductor-movil | 100 | 100 | 100 | 100 |
+
+El login se repitió el 2026-12-18 con la imagen de producción (nginx) y la caché vacía, como en una primera visita. Antes de
+comprimir con gzip y sacar las fuentes del CSS daba 81–84 en móvil y 99 en escritorio. Las demás pantallas son del 13 de diciembre,
+medidas con los archivos ya en caché: en una primera visita pueden dar menos.
