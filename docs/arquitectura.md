@@ -59,7 +59,7 @@ flowchart LR
 - Sin clave de Google, las distancias se calculan en línea recta con un factor vial (`ruteo/distancias.ts`). Es el plan de
   respaldo de la demostración.
 - El backend y la base de datos no publican puertos: solo se llega a ellos por nginx.
-- En desarrollo se puede sumar un panel de logs (Grafana, Loki y Alloy) y Mailpit para ver los correos.
+- `levantar.sh` arranca también un panel de logs (Grafana, Loki y Alloy). En desarrollo se puede sumar Mailpit para ver los correos.
 
 ## 2. Arquitectura de referencia en microservicios (trabajo futuro)
 

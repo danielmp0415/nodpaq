@@ -35,6 +35,7 @@ cp .env.example .env          # fill in keys and secrets
 
 - Frontend: http://localhost:5173
 - Backend: http://localhost:3000/health
+- Grafana (logs): http://localhost:3001 · Stop it: `docker compose -f docker-compose.observabilidad.yml stop`
 - Logs: `docker compose logs -f` · Stop without deleting data: `docker compose stop`
 
 The database is created on first start from `db/init/` with demo data. Every demo
@@ -124,6 +125,7 @@ cp .env.example .env          # completar claves y secretos
 
 - Frontend: http://localhost:5173
 - Backend: http://localhost:3000/health
+- Grafana (logs): http://localhost:3001 · Detenerlo: `docker compose -f docker-compose.observabilidad.yml stop`
 - Logs: `docker compose logs -f` · Detener sin borrar datos: `docker compose stop`
 
 La BD se crea la primera vez desde `db/init/` con datos de demo. Todas las cuentas de

@@ -153,7 +153,7 @@ administrador de la plataforma.
 - Validación de toda entrada con zod; las fotos se validan por tipo y tamaño.
 - Logs en JSON con eventos de seguridad y de negocio (sin correos, claves ni datos de tarjeta), según OWASP A09.
 - Los errores del navegador (excepciones sin capturar y páginas rotas) se reportan al backend. Los source maps no se publican y hay un script para traducir los stacks.
-- Panel de logs opcional con Grafana, Loki y Alloy (`docker-compose.observabilidad.yml`).
+- Panel de logs con Grafana, Loki y Alloy (`docker-compose.observabilidad.yml`); lo arranca `levantar.sh`.
 - Calidad: CI obligatoria para entrar a `main`, ESLint estricto, cobertura ≥ 80 %, SonarCloud, Dependabot (revisa a diario), pruebas e2e y Postman, Lighthouse y OWASP ZAP (`docs/reportes-*`).
 - Las pruebas e2e corren el backend sin el job de cada minuto (`JOBS_AUTOMATICOS=no`): mueven el tiempo a mano para que el resultado no dependa de la hora.
 

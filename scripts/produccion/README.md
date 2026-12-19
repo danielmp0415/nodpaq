@@ -54,7 +54,9 @@ docker compose -p carga-prod -f docker-compose.prod.yml --env-file .env.producti
   sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < mi-admin.sql
 ```
 
-## Logs y panel (opcional)
+## Logs y panel
+
+`levantar.sh` lo arranca junto con producción; `levantar.sh stop` no lo detiene, porque también muestra desarrollo. A mano:
 
 ```bash
 docker compose -f docker-compose.observabilidad.yml up -d     # http://localhost:3001
