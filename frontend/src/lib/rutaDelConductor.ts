@@ -6,7 +6,7 @@ export function rutaDelConductor(rutas: RutaDTO[], hoy: string): RutaDTO | undef
   const enCurso = rutas.find((r) => r.estadoOperativo === "EN_CURSO");
   if (enCurso) return enCurso;
   const pendientes = rutas.filter((r) => r.estadoOperativo === "PROGRAMADA" && r.fechaRecogida < hoy);
-  if (pendientes.length > 0) return pendientes.reduce((a, b) => (b.fechaRecogida < a.fechaRecogida ? b : a));
+  if (pendientes.length > 0) return pendientes.reduce((a, b) => (b.fechaRecogida < a.fechaRecogida ? b : a), pendientes[0]);
   const delDia = rutas.filter((r) => r.fechaRecogida === hoy);
   return delDia.find((r) => r.estadoOperativo !== "COMPLETADA") ?? delDia[delDia.length - 1];
 }
