@@ -1,11 +1,10 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type BrowserContext } from "@playwright/test";
 import lighthouse, { type Flags } from "lighthouse";
 import escritorio from "lighthouse/core/config/desktop-config.js";
-import { API, COMANDO_BACKEND, DIR_BACKEND, entornoBackend, tokenDe, WEB } from "../entorno";
+import { apagar, API, COMANDO_BACKEND, DIR_BACKEND, entornoBackend, lanzar, tokenDe, WEB } from "../entorno";
 
 // Mediciones no funcionales (plan de pruebas, sección 7): tiempos de login (RNF-01), de creación de pedido (RNF-02)
 // y de inserción en rutas de 5 o más paradas (RNF-03), y Lighthouse en las pantallas del plan.
@@ -22,10 +21,6 @@ type Stats = { n: number; promedioMs: number; maximoMs: number; minimoMs: number
 const stats = (ms: number[]): Stats => ({
   n: ms.length, promedioMs: Math.round(ms.reduce((a, b) => a + b, 0) / ms.length), maximoMs: Math.round(Math.max(...ms)), minimoMs: Math.round(Math.min(...ms)),
 });
-
-function lanzar(comando: string, cwd: string, env: Record<string, string>): ChildProcess {
-  return spawn(comando, { cwd, shell: true, detached: true, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, ...env } });
-}
 
 async function esperar(url: string, limiteMs = 240_000): Promise<void> {
   const fin = Date.now() + limiteMs;
@@ -167,7 +162,6 @@ const backend = lanzar(COMANDO_BACKEND, DIR_BACKEND, { ...entornoBackend(), ...(
 const dist = join(tmpdir(), "carga-medicion-web");
 const web = lanzar(`npx vite build --outDir ${dist} --emptyOutDir && npx vite preview --outDir ${dist} --port 5174 --strictPort`,
   join(DIR_BACKEND, "../frontend"), { VITE_API_URL: API, VITE_GOOGLE_MAPS_API_KEY: "" });
-const apagar = (p: ChildProcess) => { if (p.pid) try { process.kill(-p.pid, "SIGTERM"); } catch { /* ya terminó */ } };
 try {
   await Promise.all([esperar(`${API}/health`), esperar(`${WEB}/login`)]);
   const loginStats = await medirLogin();

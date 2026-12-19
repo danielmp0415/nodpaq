@@ -1,18 +1,10 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import newman, { type NewmanRunSummary } from "newman";
-import { API, COMANDO_BACKEND, DIR_BACKEND, entornoBackend } from "../entorno";
+import { apagar, API, COMANDO_BACKEND, DIR_BACKEND, entornoBackend, lanzar } from "../entorno";
 
 // Pruebas de API de caja negra (WBS 1.6.3): levanta el backend e2e con la BD recién sembrada, corre la colección
 // de Postman con Newman y deja el reporte HTML en postman/reporte/ como evidencia. Sale con 1 si falla alguna aserción.
 const aqui = import.meta.dirname;
-
-function levantarBackend(): ChildProcess {
-  return spawn(COMANDO_BACKEND, {
-    cwd: DIR_BACKEND, shell: true, detached: true, stdio: ["ignore", "ignore", "inherit"],
-    env: { ...process.env, ...entornoBackend() },
-  });
-}
 
 async function esperarSalud(limiteMs = 180_000): Promise<void> {
   const fin = Date.now() + limiteMs;
@@ -34,9 +26,7 @@ const correrColeccion = (): Promise<NewmanRunSummary> =>
     }, (err, resumen) => (err ? mal(err) : ok(resumen)));
   });
 
-const backend = levantarBackend();
-// detached: se mata el grupo entero (npx → tsx → node), no solo el shell.
-const apagar = () => { if (backend.pid) try { process.kill(-backend.pid, "SIGTERM"); } catch { /* ya terminó */ } };
+const backend = lanzar(COMANDO_BACKEND, DIR_BACKEND, entornoBackend());
 try {
   await esperarSalud();
   const { run } = await correrColeccion();
@@ -46,5 +36,5 @@ try {
   console.error(e);
   process.exitCode = 1;
 } finally {
-  apagar();
+  apagar(backend);
 }

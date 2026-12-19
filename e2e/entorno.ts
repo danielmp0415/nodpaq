@@ -1,3 +1,4 @@
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -24,6 +25,23 @@ export const DIR_BACKEND = join(raiz, "backend");
 
 /** Recrea la BD e2e y levanta el backend (correr con cwd en backend/). */
 export const COMANDO_BACKEND = "npx tsx ../e2e/preparar-bd.ts && npx tsx src/index.ts";
+
+/** Levanta un servidor en segundo plano; se cierra con `apagar`. */
+export function lanzar(comando: string, cwd: string, env: Record<string, string>): ChildProcess {
+  return spawn(comando, { cwd, shell: true, detached: true, stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, ...env } });
+}
+
+/** Cierra el servidor con todos sus hijos (npx → tsx → node), no solo el shell. */
+export function apagar({ pid }: ChildProcess): void {
+  if (!pid) return;
+  // Windows no tiene grupos de procesos: kill(-pid) falla siempre y el servidor quedaba abierto, con el comando colgado.
+  if (process.platform === "win32") {
+    const r = spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { encoding: "utf8" });
+    if (r.status !== 0) console.error(`No se pudo cerrar el servidor (PID ${pid}):`, r.error ?? r.stderr);
+    return;
+  }
+  try { process.kill(-pid, "SIGTERM"); } catch { /* ya terminó */ }
+}
 
 export const entornoBackend = (): Record<string, string> => ({
   DATABASE_URL: process.env.E2E_DATABASE_URL ?? "",
