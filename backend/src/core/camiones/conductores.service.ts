@@ -3,6 +3,7 @@ import { AppError } from "../../http/errores.js";
 import { crearInvitado, yaInvitado, type Persona } from "../auth/invitacion.js";
 import { reenviarInvitacion } from "../auth/recuperacion.service.js";
 import { EstadoRuta, EstadoUsuario } from "../estados.js";
+import { vencidoEl } from "./vencimientos.js";
 
 export type ConductorRuta = { nombre: string; telefono: string | null };
 
@@ -19,7 +20,7 @@ export async function conductorDelTransportista(conductorId: number, transportis
 /** Conductores que pueden recibir rutas: sin usuario (alta antigua por SQL) o con el usuario activo. */
 export const conductorHabilitado = { NOT: { usuario: { is: { estado: { not: EstadoUsuario.ACTIVO } } } } };
 
-export type NuevoConductor = Persona & { cedula: string; licencia: string };
+export type NuevoConductor = Persona & { cedula: string; licencia: string; vencimientoLicencia: Date };
 type Alcance = { transportistaId: number; id: number };
 
 export async function crearConductor(transportistaId: number, d: NuevoConductor): Promise<{ id: number }> {
@@ -29,12 +30,22 @@ export async function crearConductor(transportistaId: number, d: NuevoConductor)
         ...datos,
         tipoUsuario: { connect: { nombre: "Conductor" } },
         transportista: { connect: { id: transportistaId } },
-        conductor: { create: { transportistaId, nombre: d.nombre, cedula: d.cedula, licencia: d.licencia } },
+        conductor: { create: { transportistaId, nombre: d.nombre, cedula: d.cedula, licencia: d.licencia, vencimientoLicencia: d.vencimientoLicencia } },
       },
       select: { id: true, conductorId: true, transportista: { select: { nombre: true } } },
     });
     return { ref: { tabla: "transportista", id: u.id }, organizacion: u.transportista.nombre, valor: { id: u.conductorId! } };
   });
+}
+
+/** RF-05.9: la licencia ya no vale el día local de `dia`. */
+export async function licenciaVencida(conductorId: number, dia: Date): Promise<boolean> {
+  return (await prisma.conductor.count({ where: { id: conductorId, vencimientoLicencia: vencidoEl(dia) } })) > 0;
+}
+
+export async function guardarVencimientoLicencia({ transportistaId, id }: Alcance, vencimientoLicencia: Date): Promise<void> {
+  const { count } = await prisma.conductor.updateMany({ where: { id, transportistaId }, data: { vencimientoLicencia } });
+  if (count === 0) throw new AppError(404, "Conductor no encontrado");
 }
 
 async function usuarioDelConductor({ transportistaId, id }: Alcance) {

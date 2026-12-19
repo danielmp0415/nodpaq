@@ -6,15 +6,16 @@ import { montarConApi } from "../../test/montar";
 import { diaLocal } from "../../lib/formato";
 
 const camiones = [
-  { placa: "L-284519", capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 64, modelo: "trailer", color: "#1E6FD9" },
-  { placa: "L-301772", capacidadPesoKg: 3500, capacidadVolumenM3: 16, costoPorKm: 52, modelo: "carga", color: "#FDBC22" },
+  { placa: "L-284519", capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 64, modelo: "trailer", color: "#1E6FD9", vencimientoPoliza: "2026-11-01", estadoPoliza: "VENCIDO" },
+  { placa: "L-301772", capacidadPesoKg: 3500, capacidadVolumenM3: 16, costoPorKm: 52, modelo: "carga", color: "#FDBC22", vencimientoPoliza: null, estadoPoliza: "SIN_FECHA" },
 ];
 
 type Api = Parameters<typeof montarConApi>[0]["api"];
 const montar = (api: Api = {}) =>
   montarConApi({ rol: "ADMIN_TRANSPORTISTA", ruta: "/transportista/flota", api: { "GET /camiones": { cuerpo: camiones }, ...api } });
 
-async function llenar(modal: HTMLElement, v: { placa?: string; peso: string; volumen: string; costo: string }) {
+async function llenar(modal: HTMLElement, v: { placa?: string; peso: string; volumen: string; costo: string; seguro?: string }) {
+  if (v.seguro) fireEvent.change(within(modal).getByLabelText("El seguro vence el"), { target: { value: v.seguro } });
   if (v.placa) await userEvent.type(within(modal).getByLabelText("Placa"), v.placa);
   for (const [etiqueta, valor] of [["Capacidad de peso (kg)", v.peso], ["Capacidad de volumen (m³)", v.volumen], ["Costo por km (RD$)", v.costo]] as const) {
     await userEvent.clear(within(modal).getByLabelText(etiqueta));
@@ -31,6 +32,8 @@ describe("Flota (RF-01.2)", () => {
     expect(screen.getByText("RD$ 64.00/km")).toBeTruthy();
     expect(screen.getAllByRole("button", { name: /^Editar / })).toHaveLength(2);
     expect(screen.queryByText("Sin conductor")).toBeNull();
+    expect(screen.getByText("VENCIDO")).toBeTruthy(); // RF-05.9
+    expect(screen.getByText("FALTA LA FECHA")).toBeTruthy();
   });
 
   it("registrar camión lo agrega a la lista y muestra el toast 'Camión registrado'", async () => {
@@ -38,11 +41,11 @@ describe("Flota (RF-01.2)", () => {
     const { fetchMock } = montar({ "POST /camiones": { status: 201, cuerpo: nuevo } });
     await userEvent.click(await screen.findByRole("button", { name: "Registrar camión" }));
     const modal = screen.getByRole("dialog");
-    await llenar(modal, { placa: "L-310245", peso: "2500", volumen: "12", costo: "45" });
+    await llenar(modal, { placa: "L-310245", peso: "2500", volumen: "12", costo: "45", seguro: "2029-01-31" });
     await userEvent.click(within(modal).getByRole("button", { name: "Registrar camión" }));
     expect(await screen.findByText("Camión registrado")).toBeTruthy();
     expect(screen.getByText("L-310245")).toBeTruthy();
-    expect(cuerpos(fetchMock, "/camiones").at(-1)).toEqual({ ...nuevo, modelo: "carga", color: "#FDBC22" });
+    expect(cuerpos(fetchMock, "/camiones").at(-1)).toEqual({ ...nuevo, modelo: "carga", color: "#FDBC22", vencimientoPoliza: "2029-01-31" });
   });
 
   it("editar camión abre el overlay con sus datos y guarda con PATCH", async () => {
@@ -51,11 +54,11 @@ describe("Flota (RF-01.2)", () => {
     const modal = screen.getByRole("dialog", { name: "Editar camión L-284519" });
     expect(within(modal).getByLabelText<HTMLInputElement>("Placa").disabled).toBe(true);
     expect(within(modal).getByLabelText<HTMLInputElement>("Capacidad de peso (kg)").value).toBe("5000");
-    await llenar(modal, { peso: "5000", volumen: "24", costo: "70" });
+    await llenar(modal, { peso: "5000", volumen: "24", costo: "70", seguro: "2028-11-01" });
     await userEvent.click(within(modal).getByRole("button", { name: "Guardar cambios" }));
     expect(await screen.findByText("RD$ 70.00/km")).toBeTruthy();
     expect(screen.getByText("Camión actualizado")).toBeTruthy();
-    expect(cuerpos(fetchMock, "/camiones/L-284519")[0]).toEqual({ capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 70, modelo: "trailer", color: "#1E6FD9" });
+    expect(cuerpos(fetchMock, "/camiones/L-284519")[0]).toEqual({ capacidadPesoKg: 5000, capacidadVolumenM3: 24, costoPorKm: 70, modelo: "trailer", color: "#1E6FD9", vencimientoPoliza: "2028-11-01" });
   });
 
   it("elige ilustración y color (fijo u otro) y los envía", async () => {
@@ -76,7 +79,7 @@ describe("Flota (RF-01.2)", () => {
     montar({ "POST /camiones": { status: 409, cuerpo: { error: "Ya existe un camión con esa placa" } } });
     await userEvent.click(await screen.findByRole("button", { name: "Registrar camión" }));
     const modal = screen.getByRole("dialog");
-    await llenar(modal, { placa: "L-284519", peso: "5000", volumen: "24", costo: "64" });
+    await llenar(modal, { placa: "L-284519", peso: "5000", volumen: "24", costo: "64", seguro: "2029-01-31" });
     await userEvent.click(within(modal).getByRole("button", { name: "Registrar camión" }));
     expect(await within(modal).findByText("Ya existe un camión con esa placa")).toBeTruthy();
     expect(screen.getAllByText("L-284519")).toHaveLength(1);
@@ -87,6 +90,7 @@ describe("Flota (RF-01.2)", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Registrar camión" }));
     await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Registrar camión" }));
     expect(screen.getByText("Escribe la placa")).toBeTruthy();
+    expect(screen.getByText("Indica cuándo vence el seguro")).toBeTruthy();
     expect(screen.getAllByText("Debe estar entre 0.01 y 99,999,999")).toHaveLength(3);
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
   });

@@ -44,6 +44,7 @@ describe("GET /panel/transportista", () => {
       netoMes: 0, porCobrar: 0, netoEstimado: 0, calificacion: null, calificaciones: 0, ocupacionMes: 0, puntualidad: { entregas: 0, puntualidad: null }, puntualidadPorConductor: [],
       reclamosPorResponder: 0, rutasAtrasadas: 0, conductoresInvitados: 0, camionesFuera: 0, conductoresFuera: 0,
       sinCuentaBancaria: true, transferenciasFallidas: 0, montoFallido: 0,
+      seguros: { vencidos: 0, porVencer: 0, sinFecha: 0 }, licencias: { vencidos: 0, porVencer: 0, sinFecha: 0 },
       serie: ultimos12(new Date()).map((mes) => ({ mes, rutas: 0, neto: 0, ocupacion: 0 })),
     });
   });

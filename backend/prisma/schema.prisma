@@ -95,6 +95,7 @@ model Conductor {
   cedula          String                @unique @map("cedula_conductor") @db.VarChar(13)
   fechaNacimiento DateTime?             @map("fecha_nacimiento_conductor") @db.Date
   licencia        String                @map("licencia_conducir_conductor") @db.VarChar(20)
+  vencimientoLicencia DateTime?         @map("vencimiento_licencia_conductor") @db.Date
   transportista   Transportista         @relation(fields: [transportistaId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_conductor_transportista")
   rutas           Ruta[]
   indisponibilidades Indisponibilidad[]

@@ -85,6 +85,7 @@ CREATE TABLE conductor (
     cedula_conductor             VARCHAR(13)  NOT NULL UNIQUE,
     fecha_nacimiento_conductor   DATE,
     licencia_conducir_conductor  VARCHAR(20)  NOT NULL,
+    vencimiento_licencia_conductor DATE,       -- RF-05.9; sin fecha no bloquea, solo avisa
     CONSTRAINT fk_conductor_transportista
         FOREIGN KEY (id_transportista_conductor) REFERENCES transportista (id_transportista)
 );

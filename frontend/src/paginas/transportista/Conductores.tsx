@@ -20,7 +20,9 @@ import { mensajeDeError } from "../../api/cliente";
 import { ErrorAlCargar } from "../Errores";
 import tablas from "../empresa/Pedidos.module.css";
 import estilos from "./Conductores.module.css";
+import { Documento } from "./Documento";
 import { ModalConductor } from "./ModalConductor";
+import { ModalLicencia } from "./ModalLicencia";
 import { Cargando } from "../../componentes/Cargando";
 
 type Ruta = NonNullable<Conductor["rutaActual"]>;
@@ -102,7 +104,7 @@ function Promedio({ c }: { c: Conductor["calificacion"] }) {
   return <><Estrellas valor={c.conductor} /><span className={tablas.tenue}>{`${c.conductor.toFixed(1)} · ${c.total} ${c.total === 1 ? "calificación" : "calificaciones"}`}</span></>;
 }
 
-type Manejadores = { asignar: (c: Conductor) => void; alternar: (c: Conductor) => void; marcar: (c: Conductor) => void };
+type Manejadores = { asignar: (c: Conductor) => void; alternar: (c: Conductor) => void; marcar: (c: Conductor) => void; licencia: (c: Conductor) => void };
 
 function Fila({ c, fueraHoy, m }: { c: Conductor; fueraHoy: boolean; m: Manejadores }) {
   const e = estado(c);
@@ -113,14 +115,15 @@ function Fila({ c, fueraHoy, m }: { c: Conductor; fueraHoy: boolean; m: Manejado
         {fueraHoy && <Insignia tono="neutro" texto="NO DISPONIBLE" />}
       </td>
       <td className={tablas.mono}>{c.cedula}</td>
-      <td className={tablas.mono}>{c.licencia}</td>
+      <td className={tablas.mono}>{c.licencia}<br /><Documento vence={c.vencimientoLicencia} estado={c.estadoLicencia} /></td>
       <td className={tablas.mono}>{c.rutaActual ? textoRuta(c.rutaActual) : "—"}</td>
       <td className={tablas.mono}>{c.rutaActual?.placa ?? "—"}</td>
       <td><Promedio c={c.calificacion} /></td>
       <td><Insignia {...e} /></td>
       <td className={tablas.derecha}>
         <Accion c={c} asignar={() => m.asignar(c)} alternar={() => m.alternar(c)} />{" · "}
-        <button type="button" className={estilos.accion} aria-label={`Días no disponibles de ${c.nombre}`} onClick={() => m.marcar(c)}>Días no disponibles</button>
+        <button type="button" className={estilos.accion} aria-label={`Días no disponibles de ${c.nombre}`} onClick={() => m.marcar(c)}>Días no disponibles</button>{" · "}
+        <button type="button" className={estilos.accion} aria-label={`Licencia de ${c.nombre}`} onClick={() => m.licencia(c)}>Licencia</button>
       </td>
     </tr>
   );
@@ -160,6 +163,17 @@ function useAlternar(recargar: () => void) {
   return { alternar, confirmacion };
 }
 
+function useLicencia(recargar: () => void) {
+  const toast = useToast();
+  const [conductor, abrir] = useState<Conductor | null>(null);
+  const alGuardar = () => {
+    abrir(null);
+    toast("Licencia actualizada");
+    recargar();
+  };
+  return { abrir, modal: conductor && <ModalLicencia conductor={conductor} alGuardar={alGuardar} alCerrar={() => abrir(null)} /> };
+}
+
 // RF-01.2: el conductor se asigna por ruta (PATCH /rutas/:id).
 export function Conductores() {
   const { datos, error, recargar } = useDatos(listarConductores, []);
@@ -168,6 +182,7 @@ export function Conductores() {
   const noDisponible = useNoDisponible();
   const toast = useToast();
   const { alternar, confirmacion } = useAlternar(recargar);
+  const licencia = useLicencia(recargar);
   if (error) return <ErrorAlCargar mensaje={error} reintentar={recargar} />;
   if (!datos) return <Cargando />;
   const listo = (mensaje: string) => () => {
@@ -182,10 +197,9 @@ export function Conductores() {
         <div><h1>Conductores</h1><p>Quién maneja cada ruta y cuál tiene asignada.</p></div>
         <Boton onClick={() => setAgregando(true)}>+ Agregar conductor</Boton>
       </header>
-      <Tabla conductores={datos} fueraHoy={noDisponible.fueraHoy} m={{ asignar: setElegido, alternar, marcar: (c) => noDisponible.marcar({ conductorId: c.id, nombre: c.nombre }) }} />
-      {NOTA}
-      <ListaCalificaciones />
-      {confirmacion}{noDisponible.modal}
+      <Tabla conductores={datos} fueraHoy={noDisponible.fueraHoy} m={{ asignar: setElegido, alternar, licencia: licencia.abrir, marcar: (c) => noDisponible.marcar({ conductorId: c.id, nombre: c.nombre }) }} />
+      {NOTA}<ListaCalificaciones />
+      {confirmacion}{noDisponible.modal}{licencia.modal}
       {elegido && <ModalAsignar conductor={elegido} alAsignar={listo("Conductor asignado")} alCerrar={() => setElegido(null)} />}
       {agregando && <ModalConductor alCrear={listo("Invitación enviada")} alCerrar={() => setAgregando(false)} />}
     </div>

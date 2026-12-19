@@ -23,7 +23,7 @@ describe("camiones", () => {
     const c = { placa: " abc 123 ", capacidadVolumenM3: 30, capacidadPesoKg: 10000, costoPorKm: 5000 };
     const r = await request(app).post("/camiones").set(auth(token)).send(c);
     expect(r.status).toBe(201);
-    expect(r.body).toEqual({ placa: "ABC123", capacidadVolumenM3: 30, capacidadPesoKg: 10000, costoPorKm: 5000, modelo: "carga", color: "#FDBC22" });
+    expect(r.body).toEqual({ placa: "ABC123", capacidadVolumenM3: 30, capacidadPesoKg: 10000, costoPorKm: 5000, modelo: "carga", color: "#FDBC22", vencimientoPoliza: null, estadoPoliza: "SIN_FECHA" });
     expect((await request(app).get("/camiones").set(auth(token))).body).toEqual([r.body]);
   });
 

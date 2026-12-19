@@ -7,6 +7,8 @@ import { AppError } from "../../http/errores.js";
 import { sinNulo } from "../../http/validacion.js";
 import { EstadoRuta } from "../estados.js";
 import { documentar } from "../../http/docs.js";
+import { esquemaFecha, formatearFecha, parsearFecha } from "../../lib/fechas.js";
+import { estadoDocumento } from "./vencimientos.js";
 
 export const camionesRouter = Router();
 camionesRouter.use(requireAuth("ADMIN_TRANSPORTISTA"));
@@ -16,8 +18,10 @@ const placa = z.string().transform((s) => s.replace(/\s/g, "").toUpperCase()).pi
 const medida = z.number().min(0.01).lt(100_000_000);
 const modelo = z.enum(["carga", "trailer"]);
 const color = z.string().regex(/^#[0-9A-Fa-f]{6}$/).transform((s) => s.toUpperCase());
+// Opcional: el registro público no la pide; sin ella el panel avisa.
+const vencimientoPoliza = esquemaFecha.transform(parsearFecha).optional();
 const nuevo = z
-  .object({ placa, capacidadVolumenM3: medida, capacidadPesoKg: medida, costoPorKm: medida, modelo: modelo.optional(), color: color.optional() })
+  .object({ placa, capacidadVolumenM3: medida, capacidadPesoKg: medida, costoPorKm: medida, modelo: modelo.optional(), color: color.optional(), vencimientoPoliza })
   .strict();
 const cambios = nuevo.omit({ placa: true }).partial().strict();
 
@@ -28,6 +32,8 @@ export const camionDTO = (c: Camion) => ({
   costoPorKm: c.costoPorKm.toNumber(),
   modelo: c.modelo,
   color: c.color,
+  vencimientoPoliza: c.vencimientoPoliza && formatearFecha(c.vencimientoPoliza),
+  estadoPoliza: estadoDocumento(c.vencimientoPoliza),
 });
 
 camionesRouter.post("/", async (req, res) => {

@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { obtenerPanelTransportista, type PanelTransportistaDTO } from "../../api/panel";
+import { obtenerPanelTransportista, type PanelTransportistaDTO, type ResumenDocumentos } from "../../api/panel";
 import type { RutaDTO } from "../../api/rutas";
 import { Cargando } from "../../componentes/Cargando";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -31,6 +31,13 @@ function ProximaSalida({ r }: { r: RutaDTO | null }) {
   );
 }
 
+const porRevisar = (d: ResumenDocumentos) => d.vencidos + d.porVencer + d.sinFecha;
+const detalleDocumentos = (d: ResumenDocumentos) => [
+  d.vencidos > 0 && `${plural(d.vencidos, "vencido", "vencidos")}: no reciben rutas`,
+  d.porVencer > 0 && `${d.porVencer} por vencer en 30 días`,
+  d.sinFecha > 0 && `${d.sinFecha} sin fecha registrada`,
+].filter(Boolean).join(" · ");
+
 const avisosDe = (p: PanelTransportistaDTO): Aviso[] => [
   { n: p.rutasAtrasadas, titulo: plural(p.rutasAtrasadas, "ruta atrasada", "rutas atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/transportista/rutas", accion: "Ver atrasadas" },
   { n: p.reclamosPorResponder, titulo: plural(p.reclamosPorResponder, "reclamo por responder", "reclamos por responder"), detalle: "La plataforma lee tu respuesta antes de resolverlo.", a: "/transportista/reclamos", accion: "Responder" },
@@ -39,6 +46,8 @@ const avisosDe = (p: PanelTransportistaDTO): Aviso[] => [
   { n: p.conductoresInvitados, titulo: plural(p.conductoresInvitados, "conductor no ha aceptado su invitación", "conductores no han aceptado su invitación"), detalle: "No reciben rutas hasta elegir su contraseña.", a: "/transportista/conductores", accion: "Ver invitaciones" },
   { n: p.camionesFuera, titulo: plural(p.camionesFuera, "camión no disponible hoy", "camiones no disponibles hoy"), a: "/transportista/flota", accion: "Ver camiones" },
   { n: p.conductoresFuera, titulo: plural(p.conductoresFuera, "conductor no disponible hoy", "conductores no disponibles hoy"), a: "/transportista/conductores", accion: "Ver conductores" },
+  { n: porRevisar(p.seguros), titulo: plural(porRevisar(p.seguros), "camión con el seguro por revisar", "camiones con el seguro por revisar"), detalle: detalleDocumentos(p.seguros), a: "/transportista/flota", accion: "Revisar seguros" },
+  { n: porRevisar(p.licencias), titulo: plural(porRevisar(p.licencias), "conductor con la licencia por revisar", "conductores con la licencia por revisar"), detalle: detalleDocumentos(p.licencias), a: "/transportista/conductores", accion: "Revisar licencias" },
 ];
 
 const Operacion = ({ p }: { p: PanelTransportistaDTO }) => (

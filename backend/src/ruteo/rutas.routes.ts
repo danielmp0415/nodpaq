@@ -4,7 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { rutasVisibles } from "../core/alcance.js";
 import type { UsuarioSesion } from "../core/auth/sesion.js";
-import { conductorDelTransportista } from "../core/camiones/conductores.service.js";
+import { conductorDelTransportista, licenciaVencida } from "../core/camiones/conductores.service.js";
 import { conductorFueraDeServicio } from "../core/camiones/indisponibilidad.service.js";
 import { EstadoRuta, rutaVigente } from "../core/estados.js";
 import { requireAuth } from "../http/autenticacion.js";
@@ -42,6 +42,7 @@ async function reasignarConductor(u: UsuarioSesion, rutaId: number, conductorId:
   const ocupado = await prisma.ruta.count({ where: { conductorId, id: { not: rutaId }, fechaSalida: diaLocal(ruta.fechaSalida), ...rutaVigente } });
   if (ocupado > 0) throw new AppError(409, "El conductor ya tiene otra ruta ese día");
   if (await conductorFueraDeServicio(conductorId, ruta.fechaSalida)) throw new AppError(409, "El conductor no está disponible ese día");
+  if (await licenciaVencida(conductorId, ruta.fechaSalida)) throw new AppError(409, "La licencia del conductor estará vencida ese día");
   const actualizada = await prisma.ruta.update({ where: { id: rutaId }, data: { conductorId } });
   if (ruta.conductorId !== conductorId) await avisarCambioConductor(ruta, conductorId);
   return (await rutasDTO([actualizada]))[0];

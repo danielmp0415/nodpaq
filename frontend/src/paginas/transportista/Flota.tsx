@@ -17,18 +17,22 @@ import { useEnvio } from "../../lib/useEnvio";
 import estilos from "./Flota.module.css";
 import { COLORES, SelectorApariencia } from "./SelectorApariencia";
 import { Cargando } from "../../componentes/Cargando";
+import { Documento } from "./Documento";
 import { useNoDisponible } from "./ModalNoDisponible";
 
-type Texto = TextoCamion;
-type Errores = ErroresCamion;
-const validar = erroresCamion;
+type Texto = TextoCamion & { seguro: string };
+type Errores = ErroresCamion & { seguro?: string };
 
-const inicial = (c: Camion | null): Texto => ({
-  placa: c?.placa ?? "",
-  peso: String(c?.capacidadPesoKg ?? ""),
-  volumen: String(c?.capacidadVolumenM3 ?? ""),
-  costo: String(c?.costoPorKm ?? ""),
+// La fecha del seguro se exige al registrar; a un camión que aún no la tiene se le puede editar lo demás sin ella.
+const validar = (t: Texto, camion: Camion | null): Errores => ({
+  ...erroresCamion(t, !camion),
+  ...(!t.seguro && (!camion || camion.vencimientoPoliza) && { seguro: "Indica cuándo vence el seguro" }),
 });
+
+const VACIO: Texto = { placa: "", peso: "", volumen: "", costo: "", seguro: "" };
+const inicial = (c: Camion | null): Texto => (c ? {
+  placa: c.placa, peso: String(c.capacidadPesoKg), volumen: String(c.capacidadVolumenM3), costo: String(c.costoPorKm), seguro: c.vencimientoPoliza ?? "",
+} : VACIO);
 
 type PropsCampos = { t: Texto; errores: Errores; cambiar: (t: Texto) => void; fijarPlaca: boolean };
 
@@ -44,6 +48,7 @@ function Campos({ t, errores, cambiar, fijarPlaca }: PropsCampos) {
       <Campo etiqueta="Capacidad de peso (kg)" type="number" inputMode="decimal" {...campo("peso")} />
       <Campo etiqueta="Capacidad de volumen (m³)" type="number" inputMode="decimal" {...campo("volumen")} />
       <Campo etiqueta="Costo por km (RD$)" type="number" inputMode="decimal" {...campo("costo")} />
+      <Campo etiqueta="El seguro vence el" type="date" {...campo("seguro")} />
     </>
   );
 }
@@ -56,10 +61,10 @@ function ModalCamion({ camion, alGuardar, alCerrar }: PropsModal) {
   const [errores, setErrores] = useState<Errores>({});
   const [apariencia, setApariencia] = useState<Apariencia>({ modelo: camion?.modelo ?? "carga", color: camion?.color ?? COLORES[0].hex });
   const { error, cargando, enviar } = useEnvio(async () => {
-    const nuevos = validar(t, !camion);
+    const nuevos = validar(t, camion);
     setErrores(nuevos);
     if (Object.keys(nuevos).length) return;
-    const datos = { capacidadPesoKg: Number(t.peso), capacidadVolumenM3: Number(t.volumen), costoPorKm: Number(t.costo), ...apariencia };
+    const datos = { capacidadPesoKg: Number(t.peso), capacidadVolumenM3: Number(t.volumen), costoPorKm: Number(t.costo), ...apariencia, ...(t.seguro && { vencimientoPoliza: t.seguro }) };
     alGuardar(await (camion ? editarCamion(camion.placa, datos) : crearCamion({ placa: t.placa.trim(), ...datos })));
   });
   return (
@@ -91,6 +96,7 @@ export function TarjetaCamion({ camion, acciones }: { camion: Camion; acciones?:
         <div className={estilos.dato}><dt>Capacidad de peso</dt><dd>{kg(camion.capacidadPesoKg)}</dd></div>
         <div className={estilos.dato}><dt>Capacidad de volumen</dt><dd>{m3(camion.capacidadVolumenM3)}</dd></div>
         <div className={estilos.dato}><dt>Costo por km</dt><dd>{`${moneda(camion.costoPorKm)}/km`}</dd></div>
+        <div className={estilos.dato}><dt>Seguro vence</dt><dd><Documento vence={camion.vencimientoPoliza} estado={camion.estadoPoliza} /></dd></div>
       </dl>
       {acciones && (
         <div className={estilos.botones}>

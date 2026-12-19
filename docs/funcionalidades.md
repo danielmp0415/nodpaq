@@ -73,6 +73,7 @@ administrador de la plataforma.
 | **Panel**: «Requiere tu atención» (rutas atrasadas, reclamos por responder, cuenta bancaria sin registrar, transferencias fallidas, invitaciones sin aceptar, camiones y conductores no disponibles hoy), rutas activas, próxima salida, camiones, ganancia neta del mes comparada con el anterior, lo que falta cobrar, ocupación del mes, nota media de sus conductores, puntualidad del mes por conductor y un gráfico de 12 meses (rutas, ganancia neta y ocupación) | `/transportista` | RF-05.2 |
 | **Rutas** asignadas y su detalle: paradas, carga, horarios y el camión en vivo | `/transportista/rutas` | RF-05.2–05.4, RF-07.5 |
 | Cambiar el conductor de una ruta que aún no empezó | detalle de ruta | RF-05.5 |
+| Vencimiento del seguro de cada camión y de la licencia de cada conductor: insignias «VENCIDO», «VENCE PRONTO» (30 días) y «FALTA LA FECHA», y aviso en el panel; vencidos no reciben rutas | flota, conductores, panel | RF-05.9 |
 | **Flota**: camiones con su capacidad de peso y volumen y su costo por km | `/transportista/flota` | RF-01.2 |
 | **Conductores**: crear y administrar conductores y ver su calificación. Un conductor invitado sale como INVITACIÓN ENVIADA, no recibe rutas hasta elegir su contraseña y se le puede reenviar la invitación | `/transportista/conductores` | RF-05.2 |
 | **Ganancias**: liquidaciones (bruto, comisión del 10 %, neto) y su estado, y lo estimado en las rutas activas | `/transportista/ganancias` | RF-04.7, RF-04.8 |
@@ -193,3 +194,4 @@ administrador de la plataforma.
 | 2026-12-18 | Puntualidad de las entregas del mes en los tres paneles (por conductor y por transportista) | — |
 | 2026-12-18 | «En camino» en el panel de la empresa; en el de la plataforma, ranking de transportistas, entregas fallidas, cancelaciones y aviso de rutas de mañana con poca carga | — |
 | 2026-12-18 | App instalable en el teléfono; la línea de tiempo del pedido muestra la entrega fallida y la devolución | — |
+| 2026-12-18 | Vencimiento de la licencia y del seguro: aviso al transportista y sin rutas nuevas si están vencidos | — |

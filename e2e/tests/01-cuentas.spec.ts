@@ -254,6 +254,7 @@ test("E2E-40 el admin del transportista da de alta un conductor y luego lo desac
   await dialogo.getByLabel("Correo (será su usuario)").fill(conductor.email);
   await dialogo.getByLabel("Cédula").fill("402-0000040-1");
   await dialogo.getByLabel("Licencia de conducir").fill("LIC-E2E-40");
+  await dialogo.getByLabel("La licencia vence el").fill("2035-12-31");
   await dialogo.getByRole("button", { name: "Enviar invitación" }).click();
   await expect(page.getByText("Invitación enviada", { exact: true })).toBeVisible();
   await expect(page.getByRole("row", { name: /Mario E2E/ }).getByText("INVITACIÓN ENVIADA")).toBeVisible(); // sin rutas hasta aceptar

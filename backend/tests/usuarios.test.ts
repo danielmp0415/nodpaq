@@ -96,7 +96,7 @@ describe("operadores de la empresa", () => {
 });
 
 describe("conductores del transportista", () => {
-  const conductor = (extra: Record<string, unknown> = {}) => ({ nombre: "Luis Chofer", email: "luis@carga.do", cedula: "001-1234567-8", licencia: "LIC-1", ...extra });
+  const conductor = (extra: Record<string, unknown> = {}) => ({ nombre: "Luis Chofer", email: "luis@carga.do", cedula: "001-1234567-8", licencia: "LIC-1", vencimientoLicencia: "2031-01-01", ...extra });
   const activo = (token: string, id: number, valor: boolean) => request(app).patch(`/conductores/${id}`).set(auth(token)).send({ activo: valor });
 
   it("el admin da de alta un conductor que entra con rol CONDUCTOR tras aceptar la invitación", async () => {
@@ -203,7 +203,7 @@ describe("invitación pendiente (INVITADO)", () => {
 
   it("el conductor invitado también: reenviar y, hasta aceptar, no recibe rutas", async () => {
     const t = await crearTransportista(app);
-    const c = await request(app).post("/conductores").set(auth(t.token)).send({ nombre: "Pedro", email: "pedro@cibao.do", cedula: "00112345678", licencia: "L-1" });
+    const c = await request(app).post("/conductores").set(auth(t.token)).send({ nombre: "Pedro", email: "pedro@cibao.do", cedula: "00112345678", licencia: "L-1", vencimientoLicencia: "2031-01-01" });
     const id = (c.body as { id: number }).id;
     const lista = (await request(app).get("/conductores").set(auth(t.token))).body as { id: number; usuario: { estado: string } }[];
     expect(lista.find((x) => x.id === id)?.usuario.estado).toBe("INVITADO");

@@ -8,7 +8,7 @@ import { diaLocal } from "../../lib/formato";
 
 const ahora = "2026-11-20T15:00:00.000Z"; // mediodía en Santo Domingo: "hoy" no depende de la hora real
 const conductor = (extra: Partial<Conductor>): Conductor => ({
-  id: 1, nombre: "Rafael Peña", cedula: "001-1234567-8", licencia: "LIC-001", usuario: { email: "rafael@ejemplo.com", telefono: null, activo: true }, rutaActual: null, calificacion: null, ...extra,
+  id: 1, nombre: "Rafael Peña", cedula: "001-1234567-8", licencia: "LIC-001", vencimientoLicencia: "2028-05-01", estadoLicencia: "VIGENTE", usuario: { email: "rafael@ejemplo.com", telefono: null, activo: true }, rutaActual: null, calificacion: null, ...extra,
 });
 const conductores = [
   conductor({ rutaActual: { id: 26, placa: "L-256038", fechaSalida: ahora, estadoOperativo: "EN_CURSO" } }),
@@ -131,9 +131,26 @@ describe("Conductores (RF-01.2)", () => {
     await userEvent.type(modal.getByLabelText("Correo (será su usuario)"), "juan@carga.do");
     await userEvent.type(modal.getByLabelText("Cédula"), "001-7654321-0");
     await userEvent.type(modal.getByLabelText("Licencia de conducir"), "LIC-9");
+    fireEvent.change(modal.getByLabelText("La licencia vence el"), { target: { value: "2029-03-04" } });
     await userEvent.click(modal.getByRole("button", { name: "Enviar invitación" }));
     expect(await screen.findByText("Invitación enviada")).toBeTruthy();
-    expect(cuerpos(fetchMock, "/conductores")[0]).toEqual({ nombre: "Juan Pérez", email: "juan@carga.do", telefono: "", cedula: "001-7654321-0", licencia: "LIC-9" });
+    expect(cuerpos(fetchMock, "/conductores")[0]).toEqual({ nombre: "Juan Pérez", email: "juan@carga.do", telefono: "", cedula: "001-7654321-0", licencia: "LIC-9", vencimientoLicencia: "2029-03-04" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("RF-05.9: marca la licencia vencida o sin fecha y guarda la nueva", async () => {
+    const vencida = conductor({ id: 3, nombre: "Luis Mercedes", vencimientoLicencia: "2026-11-01", estadoLicencia: "VENCIDO" });
+    const sinFecha = conductor({ id: 5, nombre: "Eva Sin Fecha", vencimientoLicencia: null, estadoLicencia: "SIN_FECHA" });
+    const { fetchMock } = montar({ "GET /conductores": { cuerpo: [conductores[0], vencida, sinFecha] }, "PATCH /conductores/3": { status: 204 } });
+    expect(within(await fila("Luis")).getByText("VENCIDO")).toBeTruthy();
+    expect(within(await fila("Eva")).getByText("FALTA LA FECHA")).toBeTruthy();
+    expect(within(await fila("Rafael")).queryByText(/VENC|FALTA/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Licencia de Luis Mercedes" }));
+    const modal = within(screen.getByRole("dialog"));
+    fireEvent.change(modal.getByLabelText("La licencia vence el"), { target: { value: "2030-11-01" } });
+    await userEvent.click(modal.getByRole("button", { name: "Guardar" }));
+    expect(await screen.findByText("Licencia actualizada")).toBeTruthy();
+    expect(cuerpos(fetchMock, "/conductores/3")[0]).toEqual({ vencimientoLicencia: "2030-11-01" });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -145,6 +162,7 @@ describe("Conductores (RF-01.2)", () => {
     await userEvent.type(modal.getByLabelText("Correo (será su usuario)"), "juan@carga.do");
     await userEvent.type(modal.getByLabelText("Cédula"), "00176543210");
     await userEvent.type(modal.getByLabelText("Licencia de conducir"), "L");
+    fireEvent.change(modal.getByLabelText("La licencia vence el"), { target: { value: "2029-03-04" } });
     await userEvent.click(modal.getByRole("button", { name: "Enviar invitación" }));
     expect(await modal.findByText("La cédula ya está registrada")).toBeTruthy();
   });

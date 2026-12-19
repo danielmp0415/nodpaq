@@ -188,7 +188,7 @@ describe("Panel del transportista", () => {
   const panel = (extra: Partial<PanelTransportistaDTO> = {}): PanelTransportistaDTO => ({
     rutas: 2, programadas: 1, enCurso: 0, rutasAtrasadas: 0, proximaSalida: ruta(1, { fechaRecogida: dia(2) }), rutasActivas: [ruta(1, { fechaRecogida: dia(2) }), ruta(2, { estadoOperativo: "EN_CONSOLIDACION" })],
     camiones: 2, disponibles: 1, netoMes: 42000, porCobrar: 9000, netoEstimado: 5400, transferenciasFallidas: 0, montoFallido: 0, reclamosPorResponder: 0, conductoresInvitados: 0,
-    camionesFuera: 0, conductoresFuera: 0, sinCuentaBancaria: false, calificacion: 4.25, calificaciones: 8, ocupacionMes: 0.72,
+    camionesFuera: 0, conductoresFuera: 0, sinCuentaBancaria: false, seguros: { vencidos: 0, porVencer: 0, sinFecha: 0 }, licencias: { vencidos: 0, porVencer: 0, sinFecha: 0 }, calificacion: 4.25, calificaciones: 8, ocupacionMes: 0.72,
     puntualidad: { entregas: 4, puntualidad: 0.75 }, puntualidadPorConductor: [{ id: 5, nombre: "Luis Mejía", entregas: 1, puntualidad: 1 }, { id: 6, nombre: "Pedro Gómez", entregas: 3, puntualidad: 0.6667 }],
     serie: meses.map((mes, i) => ({ mes, rutas: i, neto: 1000 * i, ocupacion: i / 20 })), ...extra,
   });
@@ -230,11 +230,14 @@ describe("Panel del transportista", () => {
   });
 
   it("cada aviso aparece solo si hay algo que atender y lleva a su lista", async () => {
-    montarPanel({ rutasAtrasadas: 1, reclamosPorResponder: 2, sinCuentaBancaria: true, transferenciasFallidas: 1, montoFallido: 900, conductoresInvitados: 1, camionesFuera: 1, conductoresFuera: 2 });
+    montarPanel({ rutasAtrasadas: 1, reclamosPorResponder: 2, sinCuentaBancaria: true, transferenciasFallidas: 1, montoFallido: 900, conductoresInvitados: 1, camionesFuera: 1, conductoresFuera: 2, seguros: { vencidos: 1, porVencer: 1, sinFecha: 0 }, licencias: { vencidos: 0, porVencer: 0, sinFecha: 1 } });
     expect(await screen.findByText("1 ruta atrasada")).toBeTruthy();
-    const destinos = { "Ver atrasadas": "rutas", Responder: "reclamos", Registrarla: "perfil", "Ver ganancias": "ganancias", "Ver invitaciones": "conductores", "Ver camiones": "flota", "Ver conductores": "conductores" };
+    const destinos = { "Ver atrasadas": "rutas", Responder: "reclamos", Registrarla: "perfil", "Ver ganancias": "ganancias", "Ver invitaciones": "conductores", "Ver camiones": "flota", "Ver conductores": "conductores", "Revisar seguros": "flota", "Revisar licencias": "conductores" };
     for (const [name, destino] of Object.entries(destinos)) expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/transportista/${destino}`);
     expect(screen.getByText("2 reclamos por responder")).toBeTruthy();
+    expect(screen.getByText("2 camiones con el seguro por revisar")).toBeTruthy();
+    expect(screen.getByText("1 vencido: no reciben rutas · 1 por vencer en 30 días")).toBeTruthy();
+    expect(screen.getByText("1 sin fecha registrada")).toBeTruthy();
     expect(screen.getByText(/^RD\$ 900\.00 siguen pendientes/)).toBeTruthy();
     expect(screen.queryByText("Todo al día.")).toBeNull();
   });

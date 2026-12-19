@@ -5,6 +5,7 @@ import { diaLocal } from "../../lib/fechas.js";
 import { EstadoTransportista, rutaVigente } from "../estados.js";
 import { conductorHabilitado } from "./conductores.service.js";
 import { fueraDeServicio } from "./indisponibilidad.service.js";
+import { vencidoEl } from "./vencimientos.js";
 
 export type CamionRuteo = {
   placa: string;
@@ -59,20 +60,22 @@ function conductorLibre(c: Camion, dia: Dia): Promise<{ id: number; nombre: stri
     where: {
       transportistaId: c.transportistaId, rutas: { none: { fechaSalida: dia, ...rutaVigente } },
       indisponibilidades: { none: fueraDeServicio(dia.gte) }, ...conductorHabilitado,
+      OR: [{ vencimientoLicencia: null }, { NOT: { vencimientoLicencia: vencidoEl(dia.gte) } }],
     },
     orderBy: { id: "asc" },
     select: { id: true, nombre: true },
   });
 }
 
-// Por capacidad y aprobación; la disponibilidad del día la decide `disponible`.
-function candidatos({ carga, excluirPlacas }: Omit<Busqueda, "fecha">) {
+// Por capacidad, aprobación y seguro vigente ese día (RF-05.9); la disponibilidad del día la decide `disponible`.
+function candidatos({ carga, excluirPlacas, fecha }: Busqueda) {
   return prisma.camion.findMany({
     where: {
       placa: { notIn: excluirPlacas },
       capacidadPesoKg: { gte: carga.pesoKg },
       capacidadVolumenM3: { gte: carga.volumenM3 },
       transportista: { estado: EstadoTransportista.APROBADO },
+      OR: [{ vencimientoPoliza: null }, { NOT: { vencimientoPoliza: vencidoEl(fecha) } }],
     },
     include: { transportista: { select: { nombre: true } } },
     orderBy: [{ capacidadPesoKg: "desc" }, { capacidadVolumenM3: "desc" }, { placa: "asc" }],
@@ -109,7 +112,7 @@ export async function buscarCamionDisponible(busqueda: Busqueda): Promise<Asigna
  * transportista sigue el conductor de la ruta; si no, hace falta uno libre. */
 export async function camionMasBarato(actual: Asignacion, { carga, fecha }: Omit<Busqueda, "excluirPlacas">): Promise<Asignacion | null> {
   const dia = diaLocal(fecha);
-  const baratos = (await candidatos({ carga, excluirPlacas: [actual.camion.placa] }))
+  const baratos = (await candidatos({ carga, fecha, excluirPlacas: [actual.camion.placa] }))
     .filter((c) => c.costoPorKm.lt(actual.camion.costoPorKm))
     .sort((a, b) => a.costoPorKm.comparedTo(b.costoPorKm));
   for (const c of baratos) {

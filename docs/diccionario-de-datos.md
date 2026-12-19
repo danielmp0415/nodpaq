@@ -102,6 +102,7 @@ Chofer de un transportista. Puede tener una cuenta de usuario para la aplicació
 | `cedula_conductor` | VARCHAR(13) | No |  | UQ | Cédula de identidad, única |
 | `fecha_nacimiento_conductor` | DATE | Sí |  |  | Fecha de nacimiento |
 | `licencia_conducir_conductor` | VARCHAR(20) | No |  |  | Licencia de conducir |
+| `vencimiento_licencia_conductor` | DATE | Sí |  |  | Último día en que vale la licencia (RF-05.9); vacía, solo se avisa |
 
 ### `vehiculo`
 
@@ -117,7 +118,7 @@ Camión de un transportista, con su capacidad y su costo por kilómetro.
 | `capacidad_peso_kg_vehiculo` | DECIMAL(10,2) | No |  |  | Peso máximo que admite, en kg |
 | `capacidad_volumen_m3_vehiculo` | DECIMAL(10,2) | No |  |  | Volumen máximo que admite, en m³ |
 | `poliza_seguro_vehiculo` | VARCHAR(30) | Sí |  |  | Póliza del seguro |
-| `vencimiento_poliza_vehiculo` | DATE | Sí |  |  | Fecha de vencimiento de la póliza |
+| `vencimiento_poliza_vehiculo` | DATE | Sí |  |  | Último día en que vale el seguro (RF-05.9); vacía, solo se avisa |
 | `costo_km_vehiculo` | DECIMAL(10,2) | No |  |  | Costo por kilómetro (RD$); base del costo de la ruta (RF-04.1) |
 
 ## Usuarios y acceso

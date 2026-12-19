@@ -32,8 +32,11 @@ export type PerfilDTO = {
 
 export type ModeloCamion = "carga" | "trailer";
 export type Apariencia = { modelo: ModeloCamion; color: string };
-export type Camion = { placa: string; capacidadVolumenM3: number; capacidadPesoKg: number; costoPorKm: number } & Apariencia;
-export type NuevoCamion = Omit<Camion, keyof Apariencia> & Partial<Apariencia>;
+/** De la licencia o del seguro (RF-05.9): POR_VENCER desde 30 días antes. */
+export type EstadoDocumento = "SIN_FECHA" | "VENCIDO" | "POR_VENCER" | "VIGENTE";
+type Seguro = { vencimientoPoliza: string | null; estadoPoliza: EstadoDocumento };
+export type Camion = { placa: string; capacidadVolumenM3: number; capacidadPesoKg: number; costoPorKm: number } & Apariencia & Seguro;
+export type NuevoCamion = Omit<Camion, keyof Apariencia | keyof Seguro> & Partial<Apariencia> & { vencimientoPoliza?: string };
 
 export type RegistroEmpresa = {
   razonSocial: string;
