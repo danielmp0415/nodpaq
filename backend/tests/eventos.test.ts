@@ -83,7 +83,10 @@ describe("eventos de valor (OWASP A09)", () => {
 });
 
 describe("jobs", () => {
-  it("escriben una línea cuando hacen algo o en el minuto :00; si no, nada", async () => {
+  it("escriben una línea al arrancar, cuando hacen algo o en el minuto :00; si no, nada", async () => {
+    await ejecutarJobs(new Date(2026, 11, 1, 10, 16));
+    expect(lineas().filter((l) => l.mensaje === "Jobs")).toHaveLength(1);
+    vi.mocked(console.log).mockClear();
     await ejecutarJobs(new Date(2026, 11, 1, 10, 17));
     expect(lineas().filter((l) => l.mensaje === "Jobs")).toEqual([]);
     await ejecutarJobs(new Date(2026, 11, 1, 11, 0));

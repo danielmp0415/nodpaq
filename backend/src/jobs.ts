@@ -12,6 +12,7 @@ export type ResultadoJobs = { rutasCerradas: number; rutasAtrasadas: number; env
 const LUNES = 1;
 const HORA_PAGO = 8;
 const esHoraDePagar = (d: Date) => d.getDay() === LUNES && d.getHours() === HORA_PAGO;
+let primeraVez = true; // al arrancar también se escribe la línea, o Grafana diría «Sin señal» hasta la hora en punto
 let ultimoPago = ""; // una vez por lunes; lo que falle o quede sin cuenta lo paga la plataforma a mano
 
 /** Cierra las rutas vencidas (cada cierre ya se serializa con las consolidaciones), avisa de las recogidas de mañana y los lunes a las 8:00 paga las liquidaciones. */
@@ -27,7 +28,8 @@ export async function ejecutarJobs(ahora: Date = new Date()): Promise<ResultadoJ
   const liquidacionesPagadas = toca ? (await pagarLiquidaciones()).pagadas : 0;
   const r = { rutasCerradas, rutasAtrasadas, ...avisos, liquidacionesPagadas };
   // Cuando hizo algo, y en el minuto :00 aunque no, para ver en Grafana que sigue corriendo; una línea por minuto taparía el resto.
-  if (ahora.getMinutes() === 0 || Object.values(r).some((n) => n > 0)) registrarInfo("Jobs", r);
+  if (primeraVez || ahora.getMinutes() === 0 || Object.values(r).some((n) => n > 0)) registrarInfo("Jobs", r);
+  primeraVez = false;
   return r;
 }
 
