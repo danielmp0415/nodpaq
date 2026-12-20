@@ -63,8 +63,9 @@ docker compose -f docker-compose.observabilidad.yml up -d     # http://localhost
 docker compose -f docker-compose.observabilidad.yml down      # con -v borra también los logs guardados
 ```
 
-Grafana muestra las peticiones por minuto, el tiempo de respuesta (mediana y p95), las rutas más lentas, los errores y los
-eventos de seguridad, y tiene un buscador. Arriba, en «Copia», se elige la instalación: `carga-prod`, `carga-pruebas`… o `desarrollo`, la de `docker-compose.yml`.
+Grafana muestra los pedidos y entregas, si los jobs siguen corriendo, las acciones del administrador de la plataforma, las
+peticiones por minuto, el tiempo de respuesta (mediana y p95), las rutas más lentas, los errores (backend y navegador aparte) y
+los eventos de seguridad con las IP y cuentas que más acumulan, y tiene un buscador. Arriba, en «Copia», se elige la instalación: `carga-prod`, `carga-pruebas`… o `desarrollo`, la de `docker-compose.yml`.
 Es independiente: producción funciona igual si está apagado. Usa unos 700 MB de memoria.
 
 - Cada petición tiene un identificador, que va en la cabecera `X-Request-Id` de la respuesta. Pegado en «Buscar», muestra todo lo que pasó en ella.

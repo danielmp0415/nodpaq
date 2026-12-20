@@ -10,6 +10,209 @@
  },
  "panels": [
   {
+   "id": 13,
+   "type": "stat",
+   "title": "Pedidos creados",
+   "description": "",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" | evento=\"pedido_creado\" [$__range]))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "0",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "blue"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 14,
+   "type": "stat",
+   "title": "Entregas confirmadas",
+   "description": "",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" | evento=\"entrega_confirmada\" [$__range]))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "0",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "green"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 15,
+   "type": "stat",
+   "title": "Entregas fallidas (%)",
+   "description": "Sobre el total de entregas intentadas.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "(sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" | evento=\"entrega_fallida\" [$__range])) or vector(0)) / sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" | evento=~\"entrega_fallida|entrega_confirmada\" [$__range]))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percentunit",
+     "decimals": 1,
+     "noValue": "–",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 0.05
+       },
+       {
+        "color": "red",
+        "value": 0.15
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 16,
+   "type": "stat",
+   "title": "Pedidos cancelados",
+   "description": "",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 4
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" | evento=\"pedido_cancelado\" [$__range]))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "0",
+     "color": {
+      "mode": "fixed",
+      "fixedColor": "orange"
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
    "id": 1,
    "type": "stat",
    "title": "Peticiones",
@@ -20,7 +223,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 0,
+    "y": 4,
     "w": 6,
     "h": 4
    },
@@ -67,7 +270,7 @@
    },
    "gridPos": {
     "x": 6,
-    "y": 0,
+    "y": 4,
     "w": 6,
     "h": 4
    },
@@ -120,15 +323,15 @@
   {
    "id": 3,
    "type": "stat",
-   "title": "Errores del servidor",
-   "description": "Respuestas 5xx.",
+   "title": "Errores del servidor (%)",
+   "description": "Respuestas 5xx sobre el total de peticiones. Naranja desde 1 %, rojo desde 5 %.",
    "datasource": {
     "type": "loki",
     "uid": "loki"
    },
    "gridPos": {
     "x": 12,
-    "y": 0,
+    "y": 4,
     "w": 6,
     "h": 4
    },
@@ -139,14 +342,16 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Petición\" | codigo >= 500 [$__range]))",
+     "expr": "(sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Petición\" | codigo >= 500 [$__range])) or vector(0)) / sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Petición\" [$__range]))",
      "legendFormat": "",
      "queryType": "instant"
     }
    ],
    "fieldConfig": {
     "defaults": {
-     "noValue": "0",
+     "unit": "percentunit",
+     "decimals": 1,
+     "noValue": "–",
      "thresholds": {
       "mode": "absolute",
       "steps": [
@@ -155,8 +360,12 @@
         "value": null
        },
        {
+        "color": "orange",
+        "value": 0.01
+       },
+       {
         "color": "red",
-        "value": 1
+        "value": 0.05
        }
       ]
      }
@@ -184,7 +393,7 @@
    },
    "gridPos": {
     "x": 18,
-    "y": 0,
+    "y": 4,
     "w": 6,
     "h": 4
    },
@@ -230,6 +439,139 @@
    }
   },
   {
+   "id": 17,
+   "type": "stat",
+   "title": "Jobs",
+   "description": "En rojo si no escribieron nada en los últimos 65 minutos: no se cierran rutas, ni salen avisos, ni se pagan liquidaciones.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 12,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Jobs\" [65m])) or vector(0)",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "range",
+       "options": {
+        "from": 1,
+        "to": null,
+        "result": {
+         "text": "Al día",
+         "index": 0
+        }
+       }
+      },
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "Sin señal",
+         "index": 1
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
+   "id": 18,
+   "type": "stat",
+   "title": "Recordatorios fallidos",
+   "description": "Intentos de correo de recogida que fallaron. Se reintentan cada minuto, así que un mismo correo puede contar varias veces.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 8,
+    "w": 12,
+    "h": 3
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum(sum_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Jobs\" | unwrap fallidas [$__range]))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "noValue": "0",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "colorMode": "value",
+    "graphMode": "none"
+   }
+  },
+  {
    "id": 5,
    "type": "timeseries",
    "title": "Peticiones por minuto, según la respuesta",
@@ -240,7 +582,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 4,
+    "y": 11,
     "w": 12,
     "h": 8
    },
@@ -348,7 +690,7 @@
    },
    "gridPos": {
     "x": 12,
-    "y": 4,
+    "y": 11,
     "w": 12,
     "h": 8
    },
@@ -393,6 +735,184 @@
    "options": {}
   },
   {
+   "id": 11,
+   "type": "timeseries",
+   "title": "Operación",
+   "description": "Pedidos, entregas e incidencias a lo largo del tiempo.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 19,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum by (evento) (count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" | evento=~\"pedido_creado|entrega_confirmada|entrega_fallida|pedido_cancelado|incidencia_reportada\" [$__interval]))",
+     "legendFormat": "{{evento}}",
+     "queryType": "range"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "drawStyle": "bars",
+      "fillOpacity": 70,
+      "stacking": {
+       "mode": "normal"
+      }
+     },
+     "decimals": 0
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "pedido_creado"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "blue"
+        }
+       },
+       {
+        "id": "displayName",
+        "value": "Pedidos creados"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "entrega_confirmada"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "green"
+        }
+       },
+       {
+        "id": "displayName",
+        "value": "Entregas confirmadas"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "entrega_fallida"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "red"
+        }
+       },
+       {
+        "id": "displayName",
+        "value": "Entregas fallidas"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "pedido_cancelado"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "orange"
+        }
+       },
+       {
+        "id": "displayName",
+        "value": "Pedidos cancelados"
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "incidencia_reportada"
+      },
+      "properties": [
+       {
+        "id": "color",
+        "value": {
+         "mode": "fixed",
+         "fixedColor": "purple"
+        }
+       },
+       {
+        "id": "displayName",
+        "value": "Incidencias"
+       }
+      ]
+     }
+    ]
+   },
+   "options": {},
+   "interval": "5m"
+  },
+  {
+   "id": 19,
+   "type": "logs",
+   "title": "Acciones del administrador de la plataforma",
+   "description": "Quién hizo qué y cuándo, durante los 14 días que se guardan los logs. «automático»: el pago de los lunes.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 19,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" | evento=~\"transportista_revisado|transportista_suspendido|empresa_cambiada|usuario_cambiado|liquidaciones_pagadas|camion_reasignado|reclamo_resuelto\" | line_format \"{{if .cuenta}}{{.cuenta}}{{else if .peticion}}a mano (petición {{.peticion}}){{else}}automático{{end}} · {{.evento}}{{if .transportista}} · transportista {{.transportista}}{{end}}{{if .empresa}} · empresa {{.empresa}}{{end}}{{if .usuario}} · usuario {{.usuario}}{{end}}{{if .estado}} · estado {{.estado}}{{end}}{{if .suspendido}} · suspendido {{.suspendido}}{{end}}{{if .activo}} · activo {{.activo}}{{end}}{{if .incidencia}} · incidencia {{.incidencia}}{{end}}{{if .ruta}} · ruta {{.ruta}}{{end}}{{if .placa}} · placa {{.placa}}{{end}}{{if .reclamo}} · reclamo {{.reclamo}}{{end}}{{if .pagadas}} · pagadas {{.pagadas}}{{end}}{{if .total}} · total {{.total}}{{end}}{{if .fallidas}} · fallidas {{.fallidas}}{{end}}\"",
+     "legendFormat": "",
+     "queryType": "range"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "showTime": true,
+    "enableLogDetails": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "prettifyLogMessage": false
+   }
+  },
+  {
    "id": 7,
    "type": "table",
    "title": "Rutas más lentas (p95)",
@@ -403,7 +923,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 12,
+    "y": 28,
     "w": 12,
     "h": 9
    },
@@ -477,6 +997,75 @@
    ]
   },
   {
+   "id": 20,
+   "type": "table",
+   "title": "Todos los eventos",
+   "description": "Acciones que salieron bien, también las sesiones, cuentas y cobros.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 28,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "sum by (evento) (count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" [$__range]))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {},
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {}
+    },
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "indexByName": {
+       "evento": 0
+      },
+      "renameByName": {
+       "evento": "Evento",
+       "Value #A": "Veces"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Veces",
+        "desc": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
    "id": 8,
    "type": "timeseries",
    "title": "Eventos de seguridad",
@@ -486,8 +1075,8 @@
     "uid": "loki"
    },
    "gridPos": {
-    "x": 12,
-    "y": 12,
+    "x": 0,
+    "y": 37,
     "w": 12,
     "h": 9
    },
@@ -519,60 +1108,18 @@
    "options": {}
   },
   {
-   "id": 11,
-   "type": "timeseries",
-   "title": "Eventos (auditoría)",
-   "description": "Acciones que salieron bien: entradas, registros, cambios de clave, cobros, cancelaciones, pagos de liquidaciones…",
-   "datasource": {
-    "type": "loki",
-    "uid": "loki"
-   },
-   "gridPos": {
-    "x": 0,
-    "y": 21,
-    "w": 12,
-    "h": 9
-   },
-   "targets": [
-    {
-     "refId": "A",
-     "datasource": {
-      "type": "loki",
-      "uid": "loki"
-     },
-     "expr": "sum by (evento) (count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Evento\" [5m]))",
-     "legendFormat": "{{evento}}",
-     "queryType": "range"
-    }
-   ],
-   "fieldConfig": {
-    "defaults": {
-     "custom": {
-      "drawStyle": "bars",
-      "fillOpacity": 70,
-      "stacking": {
-       "mode": "normal"
-      }
-     },
-     "decimals": 0
-    },
-    "overrides": []
-   },
-   "options": {}
-  },
-  {
-   "id": 12,
-   "type": "logs",
-   "title": "Jobs",
-   "description": "Una línea cuando cierran rutas, envían avisos o pagan, y otra cada hora en punto: si falta la de la última hora, los jobs no están corriendo.",
+   "id": 21,
+   "type": "table",
+   "title": "Rechazos por IP",
+   "description": "Claves erróneas, límites superados y accesos denegados.",
    "datasource": {
     "type": "loki",
     "uid": "loki"
    },
    "gridPos": {
     "x": 12,
-    "y": 21,
-    "w": 12,
+    "y": 37,
+    "w": 6,
     "h": 9
    },
    "targets": [
@@ -582,7 +1129,153 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Jobs\" | line_format \"rutas cerradas {{.rutasCerradas}} · avisos {{.enviadas}} (fallidos {{.fallidas}}) · liquidaciones pagadas {{.liquidacionesPagadas}}\"",
+     "expr": "topk(10, sum by (ip) (count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"aviso\"} | json | mensaje=\"Seguridad\" | evento=~\"login_fallido|limite_superado|acceso_denegado\" [$__range])))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "minWidth": 60
+     }
+    },
+    "overrides": []
+   },
+   "options": {},
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {}
+    },
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "indexByName": {
+       "ip": 0
+      },
+      "renameByName": {
+       "ip": "IP",
+       "Value #A": "Veces"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Veces",
+        "desc": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "type": "table",
+   "title": "Rechazos por cuenta",
+   "description": "Solo cuentas que existen: un correo desconocido cuenta en la tabla de IP.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 18,
+    "y": 37,
+    "w": 6,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "topk(10, sum by (cuenta) (count_over_time({proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"aviso\"} | json | mensaje=\"Seguridad\" | evento=~\"login_fallido|limite_superado|acceso_denegado\" | cuenta!=\"\" [$__range])))",
+     "legendFormat": "",
+     "queryType": "instant"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "minWidth": 60
+     }
+    },
+    "overrides": []
+   },
+   "options": {},
+   "transformations": [
+    {
+     "id": "labelsToFields",
+     "options": {}
+    },
+    {
+     "id": "merge",
+     "options": {}
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      },
+      "indexByName": {
+       "cuenta": 0
+      },
+      "renameByName": {
+       "cuenta": "Cuenta",
+       "Value #A": "Veces"
+      }
+     }
+    },
+    {
+     "id": "sortBy",
+     "options": {
+      "sort": [
+       {
+        "field": "Veces",
+        "desc": true
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "type": "logs",
+   "title": "Jobs",
+   "description": "Una línea al arrancar, otra cada hora en punto y otra cuando cierran rutas, envían avisos o pagan.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 0,
+    "y": 46,
+    "w": 24,
+    "h": 7
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{proyecto=\"$proyecto\", servicio=\"backend\", nivel=\"info\"} | json | mensaje=\"Jobs\" | line_format \"rutas cerradas {{.rutasCerradas}} · atrasadas {{.rutasAtrasadas}} · avisos {{.enviadas}} (fallidos {{.fallidas}}) · liquidaciones pagadas {{.liquidacionesPagadas}}\"",
      "legendFormat": "",
      "queryType": "range"
     }
@@ -602,7 +1295,7 @@
   {
    "id": 9,
    "type": "logs",
-   "title": "Errores",
+   "title": "Errores del backend",
    "description": "Abre una línea para ver el detalle y el identificador de la petición.",
    "datasource": {
     "type": "loki",
@@ -610,9 +1303,9 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 30,
-    "w": 24,
-    "h": 8
+    "y": 53,
+    "w": 12,
+    "h": 9
    },
    "targets": [
     {
@@ -621,7 +1314,46 @@
       "type": "loki",
       "uid": "loki"
      },
-     "expr": "{proyecto=\"$proyecto\", nivel=\"error\"} | json | line_format \"{{.mensaje}} {{.error}}\"",
+     "expr": "{proyecto=\"$proyecto\", nivel=\"error\"} | json | origen!=\"navegador\" | line_format \"{{.mensaje}} {{.error}}\"",
+     "legendFormat": "",
+     "queryType": "range"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {},
+    "overrides": []
+   },
+   "options": {
+    "showTime": true,
+    "enableLogDetails": true,
+    "wrapLogMessage": true,
+    "sortOrder": "Descending",
+    "prettifyLogMessage": false
+   }
+  },
+  {
+   "id": 23,
+   "type": "logs",
+   "title": "Errores del navegador",
+   "description": "Para traducir el detalle al código fuente: scripts/stack-navegador.mjs.",
+   "datasource": {
+    "type": "loki",
+    "uid": "loki"
+   },
+   "gridPos": {
+    "x": 12,
+    "y": 53,
+    "w": 12,
+    "h": 9
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "loki",
+      "uid": "loki"
+     },
+     "expr": "{proyecto=\"$proyecto\", nivel=\"error\"} | json | origen=\"navegador\" | line_format \"{{.mensaje}} {{.error}}\"",
      "legendFormat": "",
      "queryType": "range"
     }
@@ -649,7 +1381,7 @@
    },
    "gridPos": {
     "x": 0,
-    "y": 38,
+    "y": 62,
     "w": 24,
     "h": 12
    },
@@ -695,7 +1427,11 @@
      "refId": "v"
     },
     "refresh": 2,
-    "sort": 1
+    "sort": 1,
+    "current": {
+     "text": "desarrollo",
+     "value": "desarrollo"
+    }
    },
    {
     "name": "servicio",

@@ -20,5 +20,5 @@ if [[ "${1:-}" = stop ]]; then "${prod[@]}" stop; exit 0; fi
 # Va al final y si falla solo avisa: la app funciona igual sin el panel.
 docker compose -f docker-compose.observabilidad.yml up -d || echo "Aviso: Grafana no arrancó; la app sí está levantada." >&2
 echo "Listo: abre la dirección de FRONTEND_URL; /api/health comprueba el backend y la BD"
-echo "Grafana, solo desde esta máquina: http://localhost:3001"
+echo "Grafana, solo desde esta máquina: http://localhost:3001/d/carga?var-proyecto=carga-prod"
 echo "Logs: docker compose -p carga-prod logs -f"
