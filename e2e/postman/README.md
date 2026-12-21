@@ -11,8 +11,16 @@ cualquier cliente: no conoce el código ni la base de datos.
 | 04 Consultas por rol | Rutas, flota, conductores y liquidaciones del transportista; rutas del conductor sin precios; panel y listados de la plataforma |
 | 05 Permisos y alcance (RNF-08) | Otra empresa recibe 404 con un pedido ajeno; un rol sin permiso recibe 403 |
 | 06 Validación de datos | Datos inválidos → 400 con el campo señalado; un precio enviado por el cliente se ignora |
+| 07 Editar pedido (RF-02.10) | Cotizar y guardar la edición; peso negativo → 400, otra empresa → 404, transportista → 403, pedido cancelado → 409 |
+| 08 Días no disponibles (RF-05.7) | Marcar, listar y quitar un día de un conductor; datos incompletos → 400, camión ajeno → 404, una empresa → 403 |
+| 09 Suspensión de cuentas (RF-08.7), solo e2e | Empresa y transportista suspendidos quedan fuera (401) y vuelven al reactivarlos; uno pendiente no se suspende (409) |
+| 10 Rastreo público | Por código y correo, sin precio ni direcciones; un correo ajeno y un pedido inexistente responden el mismo 404; enlaces no válidos |
+| 11 Entrega y reclamo (RF-02.9, RF-02.11), solo e2e | Cerrar la ruta, seguirla con el enlace del correo, recoger, entregar con código, reclamar, responder y resolver; quién no puede en cada paso |
 
-Todas las peticiones comprueban además que responden JSON y en menos de 2 s (RNF-01).
+Todas las peticiones comprueban además que responden JSON (o vacío, si es un 204) y en menos de 2 s (RNF-01).
+
+Las carpetas **solo e2e** adelantan el reloj para cerrar rutas y aprueban a un transportista, que no se deshace: se saltan solas si el
+entorno no trae `mailpitUrl`. Por eso no corren contra Docker local; no agregues esa variable allí.
 
 ## Correrla por línea de comandos (Newman)
 
@@ -38,8 +46,9 @@ Por eso la colección no puede usar las variables `{{$random...}}` ni datos de u
 5. Para la evidencia: captura el resumen del Runner (peticiones y pruebas en verde) y alguna petición abierta con su
    pestaña **Test Results**.
 
-Contra Docker local la colección usa tu base de desarrollo: crea dos pedidos y los cancela (gratis, la recogida es
+Contra Docker local la colección usa tu base de desarrollo: crea tres pedidos y los cancela (gratis, la recogida es
 en 10 días hábiles). Si cambiaste la clave de alguna cuenta de demo, ajusta las variables del entorno.
+El rastreo público admite 10 intentos por IP cada 15 minutos y la colección usa 6: si la corres dos veces seguidas, la carpeta 10 responde 429.
 
 ## Editarla
 

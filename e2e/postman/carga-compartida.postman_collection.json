@@ -12,7 +12,7 @@
         "exec": [
           "// Para todas las peticiones: tiempo de respuesta (RNF-01: login en menos de 2 s) y respuesta JSON.",
           "pm.test(\"responde en menos de 2 s\", () => pm.expect(pm.response.responseTime).to.be.below(2000));",
-          "pm.test(\"responde JSON\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^application\\/json/));"
+          "pm.test(\"responde JSON (o vacío si es 204)\", () => pm.response.code === 204 ? pm.expect(pm.response.text()).to.eql(\"\") : pm.expect(pm.response.headers.get(\"Content-Type\")).to.match(/^application\\/json/));"
         ]
       }
     }
@@ -967,7 +967,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"conductores: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+                  "pm.test(\"conductores: es una lista\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));",
+                  "pm.collectionVariables.set(\"conductorId\", pm.response.json()[0].id);"
                 ]
               }
             }
@@ -1590,6 +1591,2307 @@
                 "abc"
               ]
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Editar pedido (RF-02.10)",
+      "item": [
+        {
+          "name": "Crear el pedido que se edita",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"pedidoEdicionId\", pm.response.json().pedido.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"destinatario\": {\n    \"nombre\": \"Recepción\",\n    \"telefono\": \"8095550101\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cotizar la edición",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"precio positivo y nunca mayor que el envío individual\", () => { pm.expect(r.precio).to.be.above(0); pm.expect(r.precio).to.be.at.most(r.precioIndividual); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEdicionId}}/cotizacion-edicion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pesoKg\": 650,\n  \"bultos\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Editar peso y bultos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().pedido;",
+                  "pm.test(\"guarda lo nuevo y conserva lo demás\", () => { pm.expect(r.pesoKg).to.eql(650); pm.expect(r.bultos).to.eql(5); pm.expect(r.volumenM3).to.eql(2); });",
+                  "pm.test(\"sigue ASIGNADO a una ruta\", () => { pm.expect(r.estado).to.eql(\"ASIGNADO\"); pm.expect(r.rutaId).to.be.a(\"number\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEdicionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pesoKg\": 650,\n  \"bultos\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Editar con peso negativo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));",
+                  "pm.test(\"señala el campo pesoKg\", () => pm.expect(pm.response.json().detalles.map((d) => d.path.join(\".\"))).to.include(\"pesoKg\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEdicionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pesoKg\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Otra empresa no lo edita",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: Pedido no encontrado\", () => pm.expect(pm.response.json().error).to.eql(\"Pedido no encontrado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOtraEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEdicionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bultos\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Transportista no edita pedidos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEdicionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bultos\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancelar el pedido editado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"los rechazados no lo cambiaron\", () => pm.expect(pm.response.json().pedido.bultos).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEdicionId}}/cancelar"
+          }
+        },
+        {
+          "name": "Un pedido cancelado no se edita",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: El pedido ya no se puede editar\", () => pm.expect(pm.response.json().error).to.eql(\"El pedido ya no se puede editar\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEdicionId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bultos\": 9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Días no disponibles (RF-05.7)",
+      "item": [
+        {
+          "name": "Marcar un día a un conductor",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Un día lejano, sin rutas: con una ruta en esa fecha la API responde 409.",
+                  "const d = new Date(); d.setDate(d.getDate() + 200);",
+                  "pm.collectionVariables.set(\"diaLibre\", d.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"queda para ese conductor y ese día\", () => { pm.expect(r.conductorId).to.eql(Number(pm.collectionVariables.get(\"conductorId\"))); pm.expect(r.placa).to.eql(null); pm.expect([r.desde, r.hasta]).to.eql([pm.collectionVariables.get(\"diaLibre\"), pm.collectionVariables.get(\"diaLibre\")]); });",
+                  "pm.collectionVariables.set(\"indisponibilidadId\", r.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conductorId\": {{conductorId}},\n  \"desde\": \"{{diaLibre}}\",\n  \"hasta\": \"{{diaLibre}}\",\n  \"motivo\": \"Vacaciones\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Listar los días no disponibles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"incluye el día marcado\", () => pm.expect(pm.response.json().map((i) => i.id)).to.include(Number(pm.collectionVariables.get(\"indisponibilidadId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades"
+          }
+        },
+        {
+          "name": "Sin camión ni conductor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"desde\": \"{{diaLibre}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Fecha final anterior a la inicial",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));",
+                  "pm.test(\"señala el campo hasta\", () => pm.expect(pm.response.json().detalles.map((d) => d.path.join(\".\"))).to.include(\"hasta\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conductorId\": {{conductorId}},\n  \"desde\": \"{{diaLibre}}\",\n  \"hasta\": \"2026-01-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Camión de otro transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: Camión no encontrado\", () => pm.expect(pm.response.json().error).to.eql(\"Camión no encontrado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placa\": \"L000202\",\n  \"desde\": \"{{diaLibre}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Una empresa no marca días",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placa\": \"L000202\",\n  \"desde\": \"{{diaLibre}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Quitar el día",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades/{{indisponibilidadId}}"
+          }
+        },
+        {
+          "name": "Quitarlo otra vez",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: No encontrada\", () => pm.expect(pm.response.json().error).to.eql(\"No encontrada\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenTransportista}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades/{{indisponibilidadId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Suspensión de cuentas (RF-08.7) — solo e2e",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cambia datos que no se deshacen o adelanta el reloj: solo corre donde el entorno trae mailpitUrl (npm run postman).",
+              "if (!pm.environment.get(\"mailpitUrl\")) pm.execution.skipRequest();"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Plataforma: empresas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const e = pm.response.json().find((x) => x.nombreComercial === \"TexEste\");",
+                  "pm.test(\"la otra empresa está activa\", () => pm.expect(e.estado).to.eql(\"ACTIVO\"));",
+                  "pm.collectionVariables.set(\"otraEmpresaId\", e.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/empresas"
+          }
+        },
+        {
+          "name": "Estado de empresa que no existe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));",
+                  "pm.test(\"señala el campo estado\", () => pm.expect(pm.response.json().detalles.map((d) => d.path.join(\".\"))).to.include(\"estado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/empresas/{{otraEmpresaId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"BORRADA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Una empresa no suspende a otra",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/empresas/{{otraEmpresaId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"SUSPENDIDA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Suspender la empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/empresas/{{otraEmpresaId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"SUSPENDIDA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Su sesión abierta deja de servir",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOtraEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/perfil"
+          }
+        },
+        {
+          "name": "Sus usuarios no pueden entrar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"mensaje: Credenciales inválidas\", () => pm.expect(pm.response.json().error).to.eql(\"Credenciales inválidas\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoOtraEmpresa}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reactivar la empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/empresas/{{otraEmpresaId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"ACTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Su sesión vuelve a servir",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOtraEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/perfil"
+          }
+        },
+        {
+          "name": "Plataforma: transportistas pendientes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const t = pm.response.json().find((x) => x.razonSocial === \"Transportes del Cibao SRL\");",
+                  "pm.test(\"Transportes del Cibao espera aprobación\", () => pm.expect(t.estado).to.eql(\"PENDIENTE\"));",
+                  "pm.collectionVariables.set(\"pendienteId\", t.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/transportistas?estado=PENDIENTE"
+          }
+        },
+        {
+          "name": "No se suspende a un transportista pendiente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: Solo se suspende un transportista aprobado\", () => pm.expect(pm.response.json().error).to.eql(\"Solo se suspende un transportista aprobado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/transportistas/{{pendienteId}}/suspension",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"suspendido\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Aprobar al transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/transportistas/{{pendienteId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"APROBADO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Suspender al transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/transportistas/{{pendienteId}}/suspension",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"suspendido\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Su administrador no puede entrar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"mensaje: Credenciales inválidas\", () => pm.expect(pm.response.json().error).to.eql(\"Credenciales inválidas\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"julio.almonte@transcibao.do\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reactivar al transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/transportistas/{{pendienteId}}/suspension",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"suspendido\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Su administrador vuelve a entrar",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"julio.almonte@transcibao.do\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Rastreo público",
+      "item": [
+        {
+          "name": "Rastrear con código y correo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"es el pedido y su estado\", () => { pm.expect(r.id).to.eql(Number(pm.collectionVariables.get(\"pedidoId\"))); pm.expect(r.estado).to.eql(\"CANCELADO\"); });",
+                  "pm.test(\"sin precio, código de entrega ni destinatario\", () => pm.expect(r).to.not.have.any.keys(\"precioCotizado\", \"precioIndividual\", \"codigoEntrega\", \"destinatario\"));",
+                  "pm.test(\"solo las provincias, sin direcciones\", () => pm.expect([r.origen, r.destino]).to.eql([\"Santo Domingo\", \"Santo Domingo\"]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/publico/rastreo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"PED-{{pedidoId}}\",\n  \"correo\": \"{{correoEmpresa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Con el correo de otra empresa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: No encontramos un pedido con ese código y correo\", () => pm.expect(pm.response.json().error).to.eql(\"No encontramos un pedido con ese código y correo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/publico/rastreo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"PED-{{pedidoId}}\",\n  \"correo\": \"{{correoOtraEmpresa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Un pedido que no existe responde lo mismo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: No encontramos un pedido con ese código y correo\", () => pm.expect(pm.response.json().error).to.eql(\"No encontramos un pedido con ese código y correo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/publico/rastreo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"PED-999999999\",\n  \"correo\": \"{{correoEmpresa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Código mal escrito",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));",
+                  "pm.test(\"señala el campo codigo\", () => pm.expect(pm.response.json().detalles.map((d) => d.path.join(\".\"))).to.include(\"codigo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/publico/rastreo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"142-PED\",\n  \"correo\": \"{{correoEmpresa}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Enlace de seguimiento mal formado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));",
+                  "pm.test(\"señala el campo token\", () => pm.expect(pm.response.json().detalles.map((d) => d.path.join(\".\"))).to.include(\"token\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/publico/seguimiento/corto"
+          }
+        },
+        {
+          "name": "Enlace de seguimiento que no existe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: Este enlace de seguimiento no existe o ya venció\", () => pm.expect(pm.response.json().error).to.eql(\"Este enlace de seguimiento no existe o ya venció\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/publico/seguimiento/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Entrega y reclamo (RF-02.9, RF-02.11) — solo e2e",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Cambia datos que no se deshacen o adelanta el reloj: solo corre donde el entorno trae mailpitUrl (npm run postman).",
+              "if (!pm.environment.get(\"mailpitUrl\")) pm.execution.skipRequest();"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Crear el pedido que se entrega",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 201\", () => pm.response.to.have.status(201));",
+                  "const { pedido } = pm.response.json();",
+                  "pm.collectionVariables.set(\"pedidoEntregaId\", pedido.id);",
+                  "pm.collectionVariables.set(\"rutaEntregaId\", pedido.rutaId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origen\": {\n    \"direccion\": \"Zona Industrial de Herrera, Santo Domingo Oeste\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.479,\n    \"lng\": -69.964\n  },\n  \"destino\": {\n    \"direccion\": \"Villa Mella, Santo Domingo Norte\",\n    \"provincia\": \"Santo Domingo\",\n    \"lat\": 18.553,\n    \"lng\": -69.905\n  },\n  \"pesoKg\": 500,\n  \"volumenM3\": 2,\n  \"bultos\": 3,\n  \"fechaRecogida\": \"{{fechaRecogida}}\",\n  \"destinatario\": {\n    \"nombre\": \"Recepción\",\n    \"telefono\": \"8095550101\",\n    \"correo\": \"recibe.postman@destino.do\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "No se reclama antes de la entrega",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: Solo se puede reclamar un pedido entregado\", () => pm.expect(pm.response.json().error).to.eql(\"Solo se puede reclamar un pedido entregado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/reclamo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"FALTANTE\",\n  \"detalle\": \"Faltó una caja\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cerrar la ruta (18:30 del día anterior)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El corte es a las 18:00 del día antes de la recogida.",
+                  "const d = new Date(`${pm.collectionVariables.get(\"fechaRecogida\")}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1);",
+                  "pm.collectionVariables.set(\"corte\", `${d.toISOString().slice(0, 10)}T18:30:00-04:00`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cierra al menos una ruta\", () => pm.expect(pm.response.json().rutasCerradas).to.be.at.least(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/jobs/ejecutar",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ahora\": \"{{corte}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ver quién lleva la ruta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().find((x) => x.id === Number(pm.collectionVariables.get(\"rutaEntregaId\")));",
+                  "pm.test(\"la ruta tiene camión y conductor\", () => { pm.expect(r.placa).to.be.a(\"string\"); pm.expect(r.conductor.nombre).to.be.a(\"string\"); });",
+                  "pm.collectionVariables.set(\"placaRuta\", r.placa);",
+                  "pm.collectionVariables.set(\"transportistaRutaId\", r.transportista.id);",
+                  "pm.collectionVariables.set(\"nombreConductorRuta\", r.conductor.nombre);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/rutas"
+          }
+        },
+        {
+          "name": "Usuarios de ese transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const u = pm.response.json();",
+                  "pm.collectionVariables.set(\"correoAdminRuta\", u.find((x) => x.rol === \"ADMIN_TRANSPORTISTA\").email);",
+                  "pm.collectionVariables.set(\"correoConductorRuta\", u.find((x) => x.nombre === pm.collectionVariables.get(\"nombreConductorRuta\")).email);",
+                  "// Un transportista distinto, para probar que no ve el reclamo.",
+                  "pm.collectionVariables.set(\"correoAjeno\", pm.collectionVariables.get(\"correoAdminRuta\") === pm.environment.get(\"correoTransportista\") ? \"ana.castillo@cargaexpress.do\" : pm.environment.get(\"correoTransportista\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/transportistas/{{transportistaRutaId}}/usuarios"
+          }
+        },
+        {
+          "name": "Login del conductor de la ruta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"tokenConductorRuta\", /^sesion(?:_\\d+)?=([^;]+)/.exec(pm.response.headers.get(\"Set-Cookie\") ?? \"\")?.[1] ?? \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoConductorRuta}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login de su transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"tokenAdminRuta\", /^sesion(?:_\\d+)?=([^;]+)/.exec(pm.response.headers.get(\"Set-Cookie\") ?? \"\")?.[1] ?? \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoAdminRuta}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login de otro transportista",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"tokenAjeno\", /^sesion(?:_\\d+)?=([^;]+)/.exec(pm.response.headers.get(\"Set-Cookie\") ?? \"\")?.[1] ?? \"\");"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{correoAjeno}}\",\n  \"password\": \"{{claveDemo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Con rutas por hacer no se suspende",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: Tiene rutas sin completar; espera a que terminen o reasígnalas antes de suspenderlo\", () => pm.expect(pm.response.json().error).to.eql(\"Tiene rutas sin completar; espera a que terminen o reasígnalas antes de suspenderlo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/admin/transportistas/{{transportistaRutaId}}/suspension",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"suspendido\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Un camión con ruta ese día no se marca",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"nombra la ruta\", () => pm.expect(pm.response.json().error).to.include(`R-${String(pm.collectionVariables.get(\"rutaEntregaId\")).padStart(4, \"0\")}`));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdminRuta}}"
+              }
+            ],
+            "url": "{{baseUrl}}/indisponibilidades",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"placa\": \"{{placaRuta}}\",\n  \"desde\": \"{{fechaRecogida}}\",\n  \"hasta\": \"{{fechaRecogida}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Seguir el pedido con el enlace del correo",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// El token solo viaja en el correo a quien recibe: se lee de Mailpit.",
+                  "const mailpit = pm.environment.get(\"mailpitUrl\");",
+                  "pm.sendRequest(`${mailpit}/search?query=${encodeURIComponent('to:\"recibe.postman@destino.do\"')}`, (e1, lista) => {",
+                  "  pm.sendRequest(`${mailpit}/message/${lista.json().messages[0].ID}`, (e2, m) => {",
+                  "    pm.collectionVariables.set(\"tokenSeguimiento\", /seguimiento\\/([\\w-]{43})/.exec(m.json().Text)?.[1] ?? \"no-llego\");",
+                  "  });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"es el pedido, ya programado\", () => { pm.expect(r.codigo).to.eql(`PED-${String(pm.collectionVariables.get(\"pedidoEntregaId\")).padStart(4, \"0\")}`); pm.expect(r.estado).to.eql(\"PROGRAMADO\"); });",
+                  "pm.test(\"sin precio, código de entrega ni destinatario\", () => pm.expect(r).to.not.have.any.keys(\"precioCotizado\", \"precioIndividual\", \"codigoEntrega\", \"destinatario\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/publico/seguimiento/{{tokenSeguimiento}}"
+          }
+        },
+        {
+          "name": "Recoger",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenConductorRuta}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/recogida",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bultos\": 2,\n  \"nota\": \"Faltó una caja en el almacén\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Entregar con un código incorrecto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"mensaje: Código de entrega incorrecto\", () => pm.expect(pm.response.json().error).to.eql(\"Código de entrega incorrecto\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenConductorRuta}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/entrega",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"no-es\",\n  \"recibidoPor\": \"Recepción\",\n  \"bultosCompletos\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "El cliente ve el código de entrega",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"en tránsito, con código\", () => { pm.expect(r.estado).to.eql(\"EN_TRANSITO\"); pm.expect(r.codigoEntrega).to.be.a(\"string\"); });",
+                  "pm.collectionVariables.set(\"codigoEntrega\", r.codigoEntrega);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}"
+          }
+        },
+        {
+          "name": "Entregar con el código correcto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenConductorRuta}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/entrega",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{codigoEntrega}}\",\n  \"recibidoPor\": \"Recepción\",\n  \"bultosCompletos\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Reclamo de un tipo que no existe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"mensaje: Datos inválidos\", () => pm.expect(pm.response.json().error).to.eql(\"Datos inválidos\"));",
+                  "pm.test(\"señala el campo tipo\", () => pm.expect(pm.response.json().detalles.map((d) => d.path.join(\".\"))).to.include(\"tipo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/reclamo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"ROBO\",\n  \"detalle\": \"Faltó una caja\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Otra empresa no reclama por él",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: Pedido no encontrado\", () => pm.expect(pm.response.json().error).to.eql(\"Pedido no encontrado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenOtraEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/reclamo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"FALTANTE\",\n  \"detalle\": \"Faltó una caja\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Abrir el reclamo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 201\", () => pm.response.to.have.status(201));",
+                  "const r = pm.response.json().reclamo;",
+                  "pm.test(\"queda ABIERTO\", () => { pm.expect(r.estado).to.eql(\"ABIERTO\"); pm.expect(r.tipo).to.eql(\"FALTANTE\"); });",
+                  "pm.collectionVariables.set(\"reclamoId\", r.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/reclamo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"FALTANTE\",\n  \"detalle\": \"Faltó una caja\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Un solo reclamo por pedido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: Este pedido ya tiene un reclamo\", () => pm.expect(pm.response.json().error).to.eql(\"Este pedido ya tiene un reclamo\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}/reclamo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tipo\": \"FALTANTE\",\n  \"detalle\": \"Faltó una caja\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "El transportista de la ruta lo ve con la evidencia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().find((x) => x.id === Number(pm.collectionVariables.get(\"reclamoId\")));",
+                  "pm.test(\"trae los bultos y la nota de la recogida\", () => { pm.expect(r.recogida.bultos).to.eql(2); pm.expect(r.recogida.nota).to.eql(\"Faltó una caja en el almacén\"); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdminRuta}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos?abiertos=true"
+          }
+        },
+        {
+          "name": "Otro transportista no lo ve",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no está en su lista\", () => pm.expect(pm.response.json().map((x) => x.id)).to.not.include(Number(pm.collectionVariables.get(\"reclamoId\"))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAjeno}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos"
+          }
+        },
+        {
+          "name": "Otro transportista no lo responde",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"mensaje: Reclamo no encontrado\", () => pm.expect(pm.response.json().error).to.eql(\"Reclamo no encontrado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAjeno}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos/{{reclamoId}}/respuesta",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texto\": \"No es mío\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "El transportista responde",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdminRuta}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos/{{reclamoId}}/respuesta",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texto\": \"Contamos 2 cajas al recoger\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Responde una sola vez",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: El reclamo ya tiene respuesta o está resuelto\", () => pm.expect(pm.response.json().error).to.eql(\"El reclamo ya tiene respuesta o está resuelto\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAdminRuta}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos/{{reclamoId}}/respuesta",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texto\": \"Otra respuesta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "La empresa no resuelve su reclamo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"mensaje: No autorizado\", () => pm.expect(pm.response.json().error).to.eql(\"No autorizado\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos/{{reclamoId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nota\": \"Me doy la razón\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "La plataforma lo resuelve",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"queda RESUELTO\", () => pm.expect(pm.response.json().estado).to.eql(\"RESUELTO\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos/{{reclamoId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nota\": \"El transportista repone la caja\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Resolverlo otra vez",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"mensaje: El reclamo ya estaba resuelto\", () => pm.expect(pm.response.json().error).to.eql(\"El reclamo ya estaba resuelto\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenPlataforma}}"
+              }
+            ],
+            "url": "{{baseUrl}}/reclamos/{{reclamoId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nota\": \"Otra nota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "El cliente ve la resolución",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"responde 200\", () => pm.response.to.have.status(200));",
+                  "const { reclamo } = pm.response.json();",
+                  "pm.test(\"con la nota de la plataforma\", () => { pm.expect(reclamo.estado).to.eql(\"RESUELTO\"); pm.expect(reclamo.notaResolucion).to.eql(\"El transportista repone la caja\"); });",
+                  "pm.test(\"sin la respuesta del transportista\", () => pm.expect(reclamo).to.not.have.property(\"respuesta\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenEmpresa}}"
+              }
+            ],
+            "url": "{{baseUrl}}/pedidos/{{pedidoEntregaId}}"
           }
         }
       ]
