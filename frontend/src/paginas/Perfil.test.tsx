@@ -271,6 +271,15 @@ describe("Perfil: actividad de la cuenta y sesiones (Tarea 8)", () => {
     expect(filas[1].textContent).toContain("Intento fallido de inicio de sesión");
   });
 
+  it("muestra 5 por página", async () => {
+    const filas = Array.from({ length: 6 }, (_, i) => ({ tipo: "LOGIN", en: "2026-12-17T14:05:00Z", navegador: `Navegador ${i + 1}` }));
+    montar("CONDUCTOR", {}, { "GET /perfil/actividad": { cuerpo: filas } });
+    const lista = await screen.findByRole("list", { name: "Actividad reciente" });
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(within(lista).getAllByRole("listitem").map((f) => f.textContent)).toEqual([expect.stringContaining("Navegador 6")]);
+  });
+
   it("cerrar las demás sesiones avisa, mantiene esta y recarga la actividad", async () => {
     const { fetchMock } = montar("ADMIN_CLIENTE", { organizacion: empresa }, {
       "GET /perfil/actividad": { cuerpo: actividad }, "POST /perfil/sesiones/cerrar-otras": { status: 204 },

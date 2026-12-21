@@ -2,10 +2,12 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { listarCobros, type EstadoCobro, type FacturaPorCobrarDTO } from "../../api/admin";
 import { Campo } from "../../componentes/Campo";
+import { Paginacion } from "../../componentes/Paginacion";
 import cabecera from "../../componentes/Encabezado.module.css";
 import { codigoPedido, diaLocal, fechaCorta, moneda } from "../../lib/formato";
 import { contiene } from "../../lib/texto";
 import { useDatos } from "../../lib/useDatos";
+import { usePagina } from "../../lib/usePagina";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import { FiltroEstado } from "./FiltroEstado";
@@ -41,15 +43,17 @@ const enRango = (f: FacturaPorCobrarDTO, desde: string, hasta: string) => (!desd
 const suma = (lista: FacturaPorCobrarDTO[]) => lista.reduce((s, f) => s + f.total, 0);
 
 function Tabla({ lista, estado }: { lista: FacturaPorCobrarDTO[]; estado: EstadoCobro }) {
+  const { visibles, paginacion } = usePagina(lista, 10);
   return (
     <div className={comun.tarjeta}>
       <p className={propios.nota}>{`${NOTA[estado]} En esta pestaña: ${moneda(suma(lista))}.`}</p>
       {lista.length === 0 ? <p className={propios.nota}>No hay facturas en este estado.</p> : (
         <table className={comun.tabla} aria-label="Facturas">
           <thead><tr><th>Empresa</th><th>Pedido</th><th>Emitida</th><th>{estado === "PAGADA" ? "Pagada" : "Último intento"}</th><th className={comun.derecha}>Total</th></tr></thead>
-          <tbody>{lista.map((f) => <Fila key={f.id} f={f} />)}</tbody>
+          <tbody>{visibles.map((f) => <Fila key={f.id} f={f} />)}</tbody>
         </table>
       )}
+      <Paginacion {...paginacion} />
     </div>
   );
 }
@@ -74,7 +78,7 @@ export function Cobros() {
         <Campo etiqueta="Hasta" type="date" min={desde || undefined} value={hasta} onChange={(e) => setHasta(e.target.value)} />
       </div>
       <FiltroEstado rotulo="Estado del cobro" opciones={PESTANAS} actual={estado} cambiar={setEstado} cuenta={(e) => deEstado(e).length} />
-      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <Cargando forma="tabla" /> : <Tabla lista={deEstado(estado)} estado={estado} />}
+      {error ? <ErrorAlCargar mensaje={error} reintentar={recargar} /> : !datos ? <Cargando forma="tabla" /> : <Tabla key={[estado, busqueda, desde, hasta].join("|")} lista={deEstado(estado)} estado={estado} />}
     </div>
   );
 }

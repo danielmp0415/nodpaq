@@ -3,11 +3,13 @@ import { useState } from "react";
 import { Boton } from "../componentes/Boton";
 import { Campo } from "../componentes/Campo";
 import { Modal } from "../componentes/Modal";
+import { Paginacion } from "../componentes/Paginacion";
 import { Tarjeta } from "../componentes/Tarjeta";
 import { useToast } from "../componentes/Toast";
 import { fechaCorta, hora } from "../lib/formato";
 import { useDatos } from "../lib/useDatos";
 import { useEnvio } from "../lib/useEnvio";
+import { usePagina } from "../lib/usePagina";
 import estilos from "./Perfil.module.css";
 
 const TEXTOS: Record<string, string> = {
@@ -20,15 +22,19 @@ const TEXTOS: Record<string, string> = {
 };
 
 function Lista({ filas }: { filas: Actividad[] }) {
+  const { visibles, paginacion } = usePagina(filas, 5);
   return (
-    <ul className={estilos.actividad} aria-label="Actividad reciente">
-      {filas.map((a, i) => (
-        <li key={`${a.en}-${i}`}>
-          <span>{TEXTOS[a.tipo] ?? a.tipo}</span>
-          <span className={estilos.texto}>{`${a.navegador} · ${fechaCorta(a.en)} ${hora(a.en)}`}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className={estilos.actividad} aria-label="Actividad reciente">
+        {visibles.map((a, i) => (
+          <li key={`${a.en}-${i}`}>
+            <span>{TEXTOS[a.tipo] ?? a.tipo}</span>
+            <span className={estilos.texto}>{`${a.navegador} · ${fechaCorta(a.en)} ${hora(a.en)}`}</span>
+          </li>
+        ))}
+      </ul>
+      <Paginacion {...paginacion} />
+    </>
   );
 }
 

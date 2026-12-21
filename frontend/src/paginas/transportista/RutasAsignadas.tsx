@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Link } from "react-router";
 import type { RutaDTO } from "../../api/rutas";
 import cabecera from "../../componentes/Encabezado.module.css";
@@ -9,6 +8,7 @@ import { cargarRutas } from "../../lib/rutasConIncidencia";
 import { ocupacion } from "../../lib/resumenes";
 import { useBases } from "../../lib/bases";
 import { useDatos } from "../../lib/useDatos";
+import { usePagina } from "../../lib/usePagina";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
 import estilos from "./Rutas.module.css";
@@ -43,21 +43,18 @@ function Fila({ r, incidente }: { r: RutaDTO; incidente: boolean }) {
 
 type PropsTabla = { rutas: RutaDTO[]; conIncidencia?: Set<number>; vacio?: string; rotulo?: string };
 
-const POR_PAGINA = 10;
-
 /** Tabla de rutas, de 10 en 10; los paneles y las listas la comparten. `conIncidencia`: ids de rutas con incidencia abierta (INCIDENCIA en el estado). */
 export function TablaRutas({ rutas, conIncidencia, vacio = "No hay rutas asignadas.", rotulo = "Rutas asignadas" }: PropsTabla) {
-  const [pagina, setPagina] = useState(1);
+  const { visibles, paginacion } = usePagina(rutas, 10);
   const { plataforma } = useBases();
   if (rutas.length === 0) return <p>{vacio}</p>;
-  const actual = Math.min(pagina, Math.ceil(rutas.length / POR_PAGINA)); // si la lista se achica al recargar
   return (
     <>
       <table className={comun.tabla} aria-label={rotulo}>
         <thead><tr><th>Ruta</th><th>Salida</th><th>Camión</th>{plataforma && <th>Transportista</th>}<th>Conductor</th><th>Recorrido</th><th>Ocupación</th><th>Estado</th><th><span className="solo-lector">Acciones</span></th></tr></thead>
-        <tbody>{rutas.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA).map((r) => <Fila key={r.id} r={r} incidente={conIncidencia?.has(r.id) ?? false} />)}</tbody>
+        <tbody>{visibles.map((r) => <Fila key={r.id} r={r} incidente={conIncidencia?.has(r.id) ?? false} />)}</tbody>
       </table>
-      <Paginacion pagina={actual} total={rutas.length} porPagina={POR_PAGINA} ir={setPagina} />
+      <Paginacion {...paginacion} />
     </>
   );
 }

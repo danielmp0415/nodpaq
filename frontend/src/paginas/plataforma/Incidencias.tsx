@@ -11,6 +11,7 @@ import { ModalReasignar } from "../../componentes/ModalReasignar";
 import { codigoIncidencia, codigoRuta, esteMes } from "../../lib/formato";
 import { useToast } from "../../componentes/Toast";
 import { useDatos } from "../../lib/useDatos";
+import { usePagina } from "../../lib/usePagina";
 import { useEnvio } from "../../lib/useEnvio";
 import { ErrorAlCargar } from "../Errores";
 import comun from "../empresa/Pedidos.module.css";
@@ -82,20 +83,18 @@ function Detalle({ i, cambiar }: { i: IncidenciaDTO; cambiar: Cambio }) {
   );
 }
 
-const POR_PAGINA = 10;
-
 type PropsLista = { todas: IncidenciaDTO[]; elegida: number | null; elegir: (id: number) => void };
 
 function Lista({ todas, elegida, elegir }: PropsLista) {
-  const [pagina, setPagina] = useState(1);
+  const { visibles, paginacion } = usePagina(todas, 10);
   const abiertas = todas.filter((i) => i.estado !== "RESUELTA").length;
   const resueltas = todas.filter((i) => i.estado === "RESUELTA" && esteMes(i.resueltaEn)).length;
   return (
     <section className={`${comun.tarjeta} ${propios.tarjeta} ${propios.principal}`}>
       <h2>Abiertas y recientes</h2>
       <p className={propios.nota}>{`${abiertas} abiertas · ${resueltas} resueltas este mes`}</p>
-      <ListaIncidencias incidencias={todas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)} seleccionada={elegida} alSeleccionar={elegir} />
-      <Paginacion pagina={pagina} total={todas.length} porPagina={POR_PAGINA} ir={setPagina} />
+      <ListaIncidencias incidencias={visibles} seleccionada={elegida} alSeleccionar={elegir} />
+      <Paginacion {...paginacion} />
     </section>
   );
 }
