@@ -16,6 +16,7 @@ const pedido = (id: number) => apiGet<PedidoApi>(CUENTAS.plataforma, `/pedidos/$
 test("E2E-30 al cotizar muestra la hora y las ventanas, y avisa si con los horarios puestos va en ruta nueva", async ({ page }) => {
   await entrar(page, CUENTAS.cliente);
   await page.goto("/empresa/pedidos/nuevo");
+  await expect(page.getByLabel("Origen (recogida)")).not.toHaveValue(""); // la sucursal llega asíncrona (ver crearPedido)
   await page.getByLabel("Destino (entrega)").selectOption({ label: "Villa Mella, Santo Domingo Norte" });
   await page.getByLabel("Peso (kg)").fill("200");
   await page.getByLabel("Volumen (m³)").fill("1");
