@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 jobs:
-  # Un PR que solo toca textos (*.md, skills, imágenes) no necesita compilar ni probar.
+  # Un PR que solo toca textos (*.md, skills, imágenes, reportes de pruebas) no necesita compilar ni probar.
   # verificar queda "skipped", que para la protección de main cuenta como aprobado.
   cambios:
     if: github.event_name == 'pull_request'
@@ -37,7 +37,7 @@ jobs:
         run: |
           archivos="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')"
           echo "$archivos"
-          if [[ -n "$archivos" ]] && ! grep -qvE '(\.md$|^\.claude/skills/|^imagenes/)' <<< "$archivos"; then
+          if [[ -n "$archivos" ]] && ! grep -qvE '(\.md$|^\.claude/skills/|^imagenes/|^docs/resultados-pruebas/)' <<< "$archivos"; then
             echo "solo_textos=true" >> "$GITHUB_OUTPUT"
           fi
 

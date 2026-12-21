@@ -411,7 +411,7 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 
 ### Pruebas automáticas, ejecutadas el 2026-12-21 en la CI
 
-Corrida [50837078228](https://github.com/danielmp0415/Proyecto_de_grado-/actions/runs/50837078228) del PR #263 (`2efd6e6`). Después solo cambiaron documentos y pruebas E2E; la fila de Playwright es de la verificación local del 2026-12-21, con los casos E2E-49 a E2E-61.
+Corrida [50837078228](https://github.com/danielmp0415/Proyecto_de_grado-/actions/runs/50837078228) del PR #263 (`2efd6e6`). Después solo cambiaron documentos y pruebas E2E; la fila de Playwright es de la verificación local del 2026-12-21, con los casos E2E-49 a E2E-61. Los reportes de esa corrida (Playwright, Newman y CP-11) están en [`resultados-pruebas/`](resultados-pruebas/).
 
 | Paquete | Archivos de prueba | Tests | Pasan | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|---|
