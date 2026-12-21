@@ -1,11 +1,12 @@
 # Diccionario de datos
 
-Base de datos PostgreSQL de la plataforma, en tercera forma normal. Generado el 2026-12-14 desde `information_schema` de la base
+Base de datos PostgreSQL de la plataforma, en tercera forma normal. Revisado el 2026-12-21 contra `information_schema` de la base
 creada por [`db/init/01_plataforma_logistica_3FN.sql`](../db/init/01_plataforma_logistica_3FN.sql) más los cambios de
 [`db/cambios/`](../db/cambios/). Si el esquema cambia, este documento se actualiza en el mismo PR.
 
-**25 tablas y 226 columnas.** Convenciones: cada columna lleva el nombre de su tabla como sufijo; los
-identificadores son enteros autoincrementales salvo `vehiculo` (placa) y `parada` (clave compuesta); los montos van en pesos
+**33 tablas y 296 columnas.** Convenciones: cada columna lleva el nombre de su tabla como sufijo; los
+identificadores son enteros autoincrementales salvo `vehiculo` (placa), `parada` (clave compuesta), `limite_peticion` y
+`secuencia_ncf` (texto) y las tablas 1 : 0..1 que usan como clave la de su pedido o ruta; los montos van en pesos
 dominicanos (RD$) y las fechas en hora local de Santo Domingo. Llaves: **PK** primaria, **FK** foránea, **UQ** valor único.
 
 ## Catálogos
@@ -22,7 +23,7 @@ Roles de usuario: administrador de empresa, operador de sucursal, administrador 
 
 ### `tipo_incidencia`
 
-Tipos de incidencia que puede reportar un conductor: retraso, avería del vehículo, carga dañada, dirección incorrecta y destinatario ausente.
+Tipos de incidencia que puede reportar un conductor: retraso, avería del vehículo, carga dañada, dirección incorrecta y destinatario ausente. «Transportista no disponible» solo lo crea el transportista al rechazar una ruta (RF-05.8).
 
 | Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
 |---|---|---|---|---|---|
@@ -84,7 +85,7 @@ Empresa de transporte que aporta camiones y conductores. Opera solo después de 
 | `direccion_transportista` | VARCHAR(200) | Sí |  |  | Dirección |
 | `calificacion_transportista` | DECIMAL(3,2) | Sí |  |  | Promedio de las calificaciones recibidas (1 a 5) |
 | `banco_transportista` | VARCHAR(60) | Sí |  |  | Banco |
-| `tipo_cuenta_transportista` | VARCHAR(10) | Sí |  |  | AHORRO o CORRIENTE |
+| `tipo_cuenta_transportista` | VARCHAR(10) | Sí |  |  | AHORROS o CORRIENTE |
 | `cuenta_bancaria_transportista` | VARCHAR(30) | Sí |  |  | Número de la cuenta donde recibe las liquidaciones |
 | `titular_cuenta_transportista` | VARCHAR(100) | Sí |  |  | Titular de la cuenta |
 | `estado_transportista` | VARCHAR(20) | No |  |  | PENDIENTE, APROBADO, RECHAZADO o SUSPENDIDO (lo decide la plataforma). Suspendido no recibe rutas y sus usuarios no entran; reactivado vuelve a APROBADO |
@@ -120,6 +121,8 @@ Camión de un transportista, con su capacidad y su costo por kilómetro.
 | `poliza_seguro_vehiculo` | VARCHAR(30) | Sí |  |  | Póliza del seguro |
 | `vencimiento_poliza_vehiculo` | DATE | Sí |  |  | Último día en que vale el seguro (RF-05.9); vacía, solo se avisa |
 | `costo_km_vehiculo` | DECIMAL(10,2) | No |  |  | Costo por kilómetro (RD$); base del costo de la ruta (RF-04.1) |
+| `modelo_vehiculo` | VARCHAR(10) | No | 'carga' |  | Ilustración del camión en la aplicación: carga o trailer |
+| `color_vehiculo` | CHAR(7) | No | '#FDBC22' |  | Color de la ilustración (#RRGGBB) |
 
 ## Usuarios y acceso
 
@@ -308,11 +311,12 @@ Pedido de envío de una empresa: origen, destino, carga, fecha de recogida y pre
 | `ventana_fin_solicitud` | TIMESTAMP | Sí |  |  | Fin de la ventana de recogida («recoger hasta»; vacío = JORNADA_FIN) |
 | `entrega_inicio_solicitud` | TIMESTAMP | Sí |  |  | Inicio de la ventana de entrega; NULL = sin ventana de entrega |
 | `entrega_fin_solicitud` | TIMESTAMP | Sí |  |  | Fin de la ventana de entrega («entregar hasta»; vacío = HORA_FIN_RUTA) |
+| `version_codigo_solicitud` | SMALLINT | No | 0 |  | Sube al cambiar quién recibe (RF-02.10); el código de entrega anterior deja de servir |
 | `destinatario_nombre_solicitud` | VARCHAR(100) | Sí |  |  | Quién recibe (obligatorio desde RF-02.8; NULL en pedidos anteriores) |
 | `destinatario_telefono_solicitud` | VARCHAR(20) | Sí |  |  | Teléfono de quien recibe |
 | `destinatario_correo_solicitud` | VARCHAR(120) | Sí |  |  | Correo opcional de quien recibe: le llega el código y el enlace de seguimiento |
 | `seguimiento_hash_solicitud` | CHAR(64) | Sí |  | UQ | sha256 del token del enlace público de seguimiento; vence 24 h después de la entrega |
-| `estado_solicitud` | VARCHAR(20) | No |  |  | PENDIENTE, ASIGNADO, PROGRAMADO, EN_TRANSITO, ENTREGADO o CANCELADO |
+| `estado_solicitud` | VARCHAR(20) | No |  |  | PENDIENTE, ASIGNADO, PROGRAMADO, EN_TRANSITO, ENTREGADO, EN_DEVOLUCION (no se pudo entregar y la carga vuelve al origen), DEVUELTO o CANCELADO |
 
 ### `parada`
 
@@ -379,15 +383,6 @@ Evidencia que deja el conductor al recoger (RF-07.7). Solicitud 1 : 0..1: las re
 | `foto_recogida` | VARCHAR(255) | Sí |  |  | Nombre del archivo de la foto en el volumen de fotos |
 | `fecha_recogida_confirmada` | TIMESTAMP | No |  |  | Hora de la recogida (la del teléfono si se confirmó sin señal) |
 
-### `reclamo` (columnas de RF-02.11)
-
-Respuesta del transportista a un reclamo de un pedido de sus rutas. La ve la plataforma antes de resolver; el cliente no.
-
-| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
-|---|---|---|---|---|---|
-| `respuesta_transportista_reclamo` | VARCHAR(500) | Sí |  |  | Lo que explica el transportista; se responde una sola vez |
-| `fecha_respuesta_reclamo` | TIMESTAMP | Sí |  |  | Cuándo respondió |
-
 ### `intento_entrega`
 
 Entrega fallida (RF-07.6): por qué no se pudo entregar y la devolución de la carga al punto de recogida.
@@ -432,13 +427,13 @@ y se filtra por empresa cliente; así quien pierde una ruta conserva el aviso.
 
 ### `notificacion`
 
-Avisos enviados a la empresa sobre su pedido (recordatorio, recogida, entrega, incidencia, cambio de camión).
+Avisos enviados a la empresa sobre su pedido (recordatorio, recogida, entrega, devolución, retraso, incidencia, cambio de camión, cancelación, cobro rechazado, reclamo resuelto).
 
 | Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
 |---|---|---|---|---|---|
 | `id_notificacion` | INTEGER | No | autoincremental | PK | Identificador |
 | `id_solicitud_notificacion` | INTEGER | No |  | FK → solicitud | Referencia a `solicitud` |
-| `tipo_notificacion` | VARCHAR(30) | No |  |  | RECORDATORIO_RECOGIDA, RECOGIDA, ENTREGA, INCIDENCIA o CAMBIO_CAMION (también por correo); CANCELACION, COBRO_RECHAZADO o RECLAMO_RESUELTO (solo en la campana) |
+| `tipo_notificacion` | VARCHAR(30) | No |  |  | RECORDATORIO_RECOGIDA, RECOGIDA, ENTREGA, NO_ENTREGADO, DEVUELTO, RETRASO, INCIDENCIA o CAMBIO_CAMION (también por correo); CANCELACION, COBRO_RECHAZADO o RECLAMO_RESUELTO (solo en la campana) |
 | `mensaje_notificacion` | VARCHAR(255) | No |  |  | Mensaje |
 | `fecha_envio_notificacion` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de envío |
 | `leida_notificacion` | BOOLEAN | No | false |  | Leída |
@@ -476,6 +471,17 @@ Factura de un pedido, con subtotal, ITBIS (18 %) y total.
 | `estado_factura` | VARCHAR(20) | No |  |  | EMITIDA, PENDIENTE_PAGO, PAGADA o ANULADA |
 | `ncf_factura` | VARCHAR(13) | Sí |  | UQ | Comprobante fiscal B01 + 8 dígitos (secuencia simulada); NULL si se emitió con la secuencia agotada o vencida |
 | `id_solicitud_factura` | INTEGER | No |  | FK → solicitud, UQ | Pedido facturado (relación 1 : 0..1) |
+
+### `secuencia_ncf`
+
+Secuencia autorizada de comprobantes fiscales (NCF) por tipo. Es simulada: el comprobante electrónico real de la DGII queda fuera de alcance.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `tipo` | VARCHAR(3) | No |  | PK | Tipo de comprobante; hoy solo B01 (crédito fiscal) |
+| `siguiente` | INTEGER | No |  |  | Próximo número; se toma y se incrementa en la misma transacción que emite la factura |
+| `hasta` | INTEGER | No |  |  | Último número autorizado; pasado este, la factura sale sin NCF |
+| `vence` | DATE | No |  |  | Último día en que vale la secuencia; vencida, la factura sale sin NCF |
 
 ### `pago`
 
@@ -529,3 +535,21 @@ Problema reportado durante una ruta. Puede requerir reasignar el pedido a otro c
 | `estado_incidencia` | VARCHAR(20) | No |  |  | ABIERTA, EN_PROCESO o RESUELTA |
 | `fecha_resolucion_incidencia` | TIMESTAMP | Sí |  |  | Fecha de resolución |
 | `nota_resolucion_incidencia` | VARCHAR(255) | Sí |  |  | Nota de resolución |
+
+### `reclamo`
+
+Reclamo de la empresa por faltante o daño, hasta 72 h después de la entrega (RF-02.9). Uno por pedido y sin reembolso: la pasarela es simulada.
+
+| Columna | Tipo | Nulo | Por defecto | Llave | Descripción |
+|---|---|---|---|---|---|
+| `id_reclamo` | INTEGER | No | autoincremental | PK | Identificador |
+| `id_solicitud_reclamo` | INTEGER | No |  | FK → solicitud, UQ | Pedido reclamado (relación 1 : 0..1) |
+| `id_admin_reclamo` | INTEGER | Sí |  | FK → usuario_admin | Administrador de la plataforma que lo resolvió |
+| `tipo_reclamo` | VARCHAR(10) | No |  |  | FALTANTE, DANO u OTRO |
+| `detalle_reclamo` | VARCHAR(500) | No |  |  | Lo que explica la empresa |
+| `estado_reclamo` | VARCHAR(10) | No |  |  | ABIERTO o RESUELTO |
+| `fecha_creacion_reclamo` | TIMESTAMP | No | CURRENT_TIMESTAMP |  | Fecha de creación |
+| `fecha_resolucion_reclamo` | TIMESTAMP | Sí |  |  | Fecha de resolución; nula mientras está abierto |
+| `nota_resolucion_reclamo` | VARCHAR(255) | Sí |  |  | Nota de resolución |
+| `respuesta_transportista_reclamo` | VARCHAR(500) | Sí |  |  | Lo que explica el transportista (RF-02.11); se responde una sola vez y la ve la plataforma, no la empresa |
+| `fecha_respuesta_reclamo` | TIMESTAMP | Sí |  |  | Cuándo respondió el transportista |
