@@ -141,6 +141,7 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-19, E2E-36 |
 | RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` | E2E-14 |
 | RF-08.6 | `liquidaciones.test.ts` | `paginas/plataforma/Liquidaciones.test.tsx` | E2E-24, E2E-25 |
+| RF-08.7 | `empresas.test.ts`, `aprobacion.test.ts` | `paginas/plataforma/Empresas.test.tsx`, `paginas/plataforma/Plataforma.test.tsx` | — |
 
 ## 6. Pruebas funcionales de punta a punta (WBS 1.6.3)
 
