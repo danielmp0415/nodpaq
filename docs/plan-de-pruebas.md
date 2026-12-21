@@ -36,13 +36,17 @@ Demostrar que el MVP cumple los requerimientos funcionales (RF-01 a RF-08) y no 
 
 ### Calidad continua (aplica a todos los niveles)
 
-Cada cambio entra a `main` solo por un pull request con la CI de GitHub Actions en verde. La CI y `scripts/verificar.sh` corren:
+Cada cambio entra a `main` solo por un pull request con la CI de GitHub Actions en verde. La CI corre `scripts/verificar.sh`:
 
 1. **Lint con ESLint, con cero warnings.** Impone funciones de 30 líneas o menos, complejidad de 10 o menos, 3 parámetros o menos y prohíbe `any`.
 2. **Los tests del backend y del frontend.** Exigen una cobertura mínima del 80 % en líneas, ramas, funciones y sentencias.
-3. **Compilación de los dos paquetes.**
-4. **Levantamiento con Docker y prueba de humo.** `/health` debe confirmar la conexión a la base de datos y el frontend debe responder.
-5. **Análisis estático con SonarCloud** sobre `main`.
+3. **Frontera de módulos (RNF-05):** `ruteo/` no consulta directo las tablas de Core.
+4. **Pruebas E2E y de accesibilidad** (Playwright), **de API** (Newman) y la **simulación comparativa** (CP-11).
+5. **Compilación de los dos paquetes.**
+6. **Levantamiento con Docker y prueba de humo**, en desarrollo y con las imágenes de producción. `/health` debe confirmar la conexión a la base de datos y el frontend debe responder.
+
+Un PR que solo cambia textos (`*.md`, skills o imágenes) no corre estas pruebas. **SonarCloud** analiza `main` una vez al día y es
+informativo: no bloquea los PR.
 
 Aparte, a mano y fuera de la CI porque tarda (unas 2 h 20 min la primera vez; después es incremental):
 **mutation testing con Stryker** (`cd backend && npm run mutacion`) sobre la lógica de dinero: `src/pagos/` y la
@@ -52,6 +56,7 @@ Segunda corrida (2026-12-09), tras agregar tests de aislamiento entre empresas, 
 liquidaciones: **93,7 %** (476 detectados, 27 sobrevivieron); después se mataron 2 más a mano. Los que quedan son
 equivalentes o no cambian nada observable (lista en `docs/superpowers/plans/2026-12-09-mutantes-pagos.md`).
 El reporte queda en `backend/reports/mutation/index.html`; la corrida falla por debajo del 90 %.
+El código de pagos y de cancelación cambió después (NCF, tarjetas y otros), así que hay que repetirla antes del informe final.
 
 ## 3. Entorno y datos de prueba
 
@@ -93,7 +98,9 @@ El reporte queda en `backend/reports/mutation/index.html`; la corrida falla por 
 
 ## 5. Trazabilidad: requerimiento → prueba automática
 
-Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`. Cada requerimiento funcional tiene además al menos un caso E2E (sección 6).
+Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`. De los 66 requerimientos funcionales, 54 tienen además al menos un caso E2E (sección 6).
+Los 12 restantes (marcados con «—» en la última columna) se prueban con los tests de integración y de interfaz: RF-01.10, RF-02.9, RF-02.10, RF-02.11, RF-04.8,
+RF-05.6 a RF-05.9, RF-06.6, RF-06.7 y RF-08.7.
 
 | Req. | Backend (integración) | Frontend (UI) | E2E (Playwright) |
 |---|---|---|---|
@@ -103,8 +110,9 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-01.5 | `recuperacion.test.ts` | `paginas/publico/Recuperar.test.tsx` | E2E-05 |
 | RF-01.6 | `dos-pasos.test.ts`, `cookies.test.ts` | `componentes/CampoCodigo.test.tsx`, `paginas/publico/Login.test.tsx` | E2E-04, E2E-43 |
 | RF-01.7 | `sucursales.test.ts` | `paginas/empresa/Sucursales.test.tsx` | E2E-06 |
-| RF-01.8 | `alcance.test.ts`, `errores.test.ts` | `componentes/RutaProtegida.test.tsx` | E2E-06, E2E-20 |
+| RF-01.8 | `alcance.test.ts`, `errores.test.ts` | `componentes/RutaProtegida.test.tsx`, `paginas/empresa/Usuarios.test.tsx` | E2E-06, E2E-20, E2E-39, E2E-40 |
 | RF-01.9 | `auth.test.ts` | `paginas/publico/Terminos.test.tsx` | E2E-01, E2E-27 |
+| RF-01.10 | `actividad.test.ts` | `paginas/Perfil.test.tsx` | — |
 | RF-02.1 | `pedidos-crear.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-07, E2E-08, E2E-22 |
 | RF-02.2, RF-02.3 | `pedidos-consultar.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` | E2E-09, E2E-10, E2E-17, E2E-37 |
 | RF-02.4 | `pedidos-consultar.test.ts` | `componentes/MapaRuta.test.tsx`, `lib/mapaRuta.test.ts`, `lib/dibujarRuta.test.ts` | E2E-07 |
@@ -113,8 +121,8 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-02.7 | `rutas.test.ts` | `paginas/empresa/Etiquetas.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx` | E2E-41 |
 | RF-02.8 | `pedidos-crear.test.ts`, `seguimiento-publico.test.ts` | `paginas/empresa/NuevoPedido.test.tsx`, `paginas/publico/Seguimiento.test.tsx` | E2E-07 |
 | RF-02.9 | `reclamos.test.ts`, `pedidos-consultar.test.ts` | `paginas/empresa/DetallePedido.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | — |
-| RF-02.11 | `reclamos.test.ts` | `paginas/transportista/ReclamosTransportista.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | — |
 | RF-02.10 | `edicion.test.ts` | `paginas/empresa/EditarPedido.test.tsx` | — |
+| RF-02.11 | `reclamos.test.ts` | `paginas/transportista/ReclamosTransportista.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | — |
 | RF-03.1 a RF-03.6 | `insercion.test.ts`, `distancias.test.ts`, `rutas.test.ts` | `paginas/empresa/EvaluacionRutas.test.tsx`, `paginas/empresa/PedidoAsignado.test.tsx` | E2E-07, E2E-08, E2E-31, E2E-32 |
 | RF-03.7 | `horario.test.ts`, `fechas.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-30 |
 | RF-04.1, RF-04.2 | `pricing.test.ts` | `paginas/empresa/PedidoAsignado.estricto.test.tsx` | E2E-31 |
@@ -122,21 +130,23 @@ Las rutas de los tests del backend son relativas a `backend/tests/`; las del fro
 | RF-04.5 | `cancelacion.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` | E2E-09, E2E-33 |
 | RF-04.6 | `tarjetas.test.ts`, `perfil.test.ts` | `paginas/Perfil.test.tsx` | E2E-21, E2E-22, E2E-23 |
 | RF-04.7 | `liquidaciones.test.ts` | `paginas/plataforma/Liquidaciones.test.tsx` | E2E-26 |
+| RF-04.8 | `liquidaciones.test.ts`, `panel-transportista.test.ts` | `paginas/transportista/Rutas.test.tsx` | — |
 | RF-05.1, RF-05.2 | `cierre.test.ts` | — | E2E-10, E2E-32 |
 | RF-05.3, RF-05.4 | `rutas.test.ts`, `horario.test.ts` | `paginas/transportista/Rutas.test.tsx` | E2E-11, E2E-31 |
 | RF-05.5 | `camiones.test.ts`, `rutas.test.ts` | `paginas/transportista/Conductores.test.tsx` | E2E-18 |
 | RF-05.6 | `atrasos.test.ts` | `lib/rutaDelConductor.test.ts`, `componentes/Insignia.test.ts`, `paginas/conductor/MisRutas.test.tsx` | — |
-| RF-05.7 | `indisponibilidad.test.ts` | `Flota.test.tsx`, `Conductores.test.tsx` | — |
-| RF-05.8 | `rechazo.test.ts`, `reasignacion.test.ts` | `Rutas.test.tsx` | — |
-| RF-05.9 | `vencimientos.test.ts` | `Flota.test.tsx`, `Conductores.test.tsx`, `Rutas.test.tsx` | — |
+| RF-05.7 | `indisponibilidad.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx` | — |
+| RF-05.8 | `rechazo.test.ts`, `reasignacion.test.ts` | `paginas/transportista/Rutas.test.tsx` | — |
+| RF-05.9 | `vencimientos.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx`, `paginas/transportista/Rutas.test.tsx` | — |
 | RF-06.1 a RF-06.5 | `notificaciones.test.ts`, `correo.test.ts`, `aprobacion.test.ts`, `liquidaciones.test.ts` | — | E2E-03, E2E-10, E2E-11, E2E-13, E2E-14, E2E-24, E2E-28 |
+| RF-06.6 | `bandeja.test.ts` | `componentes/Campana.test.tsx` | — |
 | RF-06.7 | `bandeja-transporte.test.ts`, `bandeja.test.ts` | `componentes/Campana.test.tsx` | — |
 | RF-07.1 | `rutas.test.ts`, `progreso.test.ts` | `paginas/conductor/RutaDeHoy.test.tsx`, `paginas/conductor/MisRutas.test.tsx` | E2E-11, E2E-35 |
-| RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx` | E2E-11, E2E-12 |
+| RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx`, `lib/colaOffline.test.ts` | E2E-11, E2E-12, E2E-21 (sin señal) |
 | RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` | E2E-13 |
 | RF-07.5 | `seguimiento.test.ts` | `paginas/conductor/AvisoUbicacion.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/usePosicionCamion.test.tsx`, `componentes/MapaRuta.test.tsx`, `paginas/empresa/DetallePedido.test.tsx`, `paginas/transportista/Rutas.test.tsx` | E2E-45 |
 | RF-07.6 | `devolucion.test.ts`, `reasignacion.test.ts` | `paginas/conductor/NoEntregado.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/rutasConCopia.test.ts`, `paginas/empresa/DetallePedido.test.tsx` | E2E-47 |
-| RF-07.7 | `recogida.test.ts` | `ConfirmarRecogida.test.tsx`, `RutaDeHoy.test.tsx`, `colaOffline.test.ts`, `DetallePedido.test.tsx` | E2E-11 |
+| RF-07.7 | `recogida.test.ts` | `paginas/conductor/ConfirmarRecogida.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/colaOffline.test.ts`, `paginas/empresa/DetallePedido.test.tsx` | E2E-11 |
 | RF-08.1 | `aprobacion.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-03, E2E-28 |
 | RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-19, E2E-36 |
 | RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` | E2E-14 |
@@ -156,7 +166,7 @@ Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el 
 
 ```bash
 cd e2e
-npx playwright test            # los casos E2E + 3 de humo (44 tests), ~1 minuto
+npx playwright test            # 59 tests: 47 de los casos E2E, 9 de accesibilidad y 3 de humo; ~4,5 minutos en la CI
 npx playwright test --ui       # modo visual, paso a paso
 npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
 ```
@@ -169,13 +179,14 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | Archivo (`e2e/tests/`) | Casos |
 |---|---|
 | `00-humo.spec.ts` | Humo: cada panel principal abre |
-| `01-cuentas.spec.ts` | E2E-01 a E2E-06, E2E-27 a E2E-29 |
+| `01-cuentas.spec.ts` | E2E-01 a E2E-06, E2E-27 a E2E-29, E2E-39, E2E-40 |
 | `02-ciclo-pedido.spec.ts` | E2E-07 a E2E-12, E2E-15 a E2E-17, E2E-41 |
-| `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20 |
+| `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20, E2E-21 (sin señal), E2E-47 |
 | `04-pagos.spec.ts` | E2E-21 a E2E-23 |
 | `05-liquidaciones.spec.ts` | E2E-24 a E2E-26 |
 | `06-ruteo-precios.spec.ts` | E2E-30 a E2E-34 |
 | `07-consultas.spec.ts` | E2E-35 a E2E-38 |
+| `08-accesibilidad.spec.ts` | A11Y-01 a A11Y-09 (sección 7) |
 | `09-sesion.spec.ts` | E2E-42 a E2E-44 |
 | `10-seguimiento.spec.ts` | E2E-45 |
 | `11-errores.spec.ts` | E2E-46 |
@@ -205,6 +216,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-19 | Plataforma | Revisar el panel y la evolución de calificaciones | Muestra pedidos activos, rutas del día y la tabla de 6 meses | RF-08.2, RF-08.5 | Media | Pasa |
 | E2E-20 | Cliente | Abrir en la URL el ID de un pedido de otra empresa | Responde "no encontrado" (404) | RNF-08 | Alta | Pasa |
 | E2E-21 | Admin empresa | Agregar una tarjeta (primero con un número inválido), hacerla predeterminada y eliminarla | Rechaza el número inválido; queda una sola predeterminada; al eliminarla pasa a otra | RF-04.6 | Alta | Pasa |
+| E2E-21 (sin señal)* | Conductor (teléfono) | Confirmar una entrega sin conexión y recuperar la señal | La entrega se guarda en el teléfono, se envía sola al volver la señal y queda con la hora real | RF-07.3, RNF-07 | Alta | Pasa |
 | E2E-22 | Cliente | Ver el perfil y abrir un pedido nuevo | No ve métodos de pago; el origen trae la dirección de su sucursal y se puede cambiar | RF-04.6, RF-02.1, RF-01.8 | Media | Pasa |
 | E2E-23 | Admin transportista | Cambiar la cuenta bancaria, primero con una contraseña errónea | Con la errónea no cambia y la sesión sigue; con la correcta muestra la cuenta nueva (solo últimos 4) | RF-04.6, RNF-04 | Alta | Pasa |
 | E2E-24 | Plataforma | Elegir una liquidación pendiente y pagarla | Pide confirmar, transfiere el neto, la pasa a Pagadas y le llega el correo al transportista | RF-08.6, RF-06.5 | Alta | Pasa |
@@ -222,6 +234,8 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-36 | Plataforma | Abrir la lista de pedidos, un pedido y la lista de rutas | Ve los pedidos y las rutas de todas las empresas | RF-08.2 | Media | Pasa |
 | E2E-37 | Cliente / Admin empresa | Consultar el historial de pedidos con cada rol | El usuario de sucursal ve solo su sucursal; el admin, toda la empresa | RF-02.3, RF-01.8 | Alta | Pasa |
 | E2E-38 | Admin transportista | Ver las calificaciones de sus conductores | Ve el promedio por conductor sin saber qué empresa calificó; la plataforma sí lo ve | RF-02.6 | Baja | Pasa |
+| E2E-39 | Admin empresa | Invitar a un usuario de sucursal, que elige su contraseña con el enlace del correo, y luego desactivarlo | Sale como INVITACIÓN ENVIADA hasta aceptar; no ve la gestión de usuarios; desactivado ya no puede entrar | RF-01.8 | Media | Pasa |
+| E2E-40 | Admin transportista | Dar de alta un conductor, que acepta la invitación, y luego desactivarlo | Entra a sus pantallas de conductor; desactivado ya no puede entrar | RF-01.8 | Media | Pasa |
 | E2E-41 | Cliente | Abrir las etiquetas de un pedido de 6 bultos e imprimirlas en térmica y en hoja carta | Una etiqueta por bulto: 6 páginas en térmica y 2 en carta, sin hojas en blanco | RF-02.7 | Media | Pasa |
 | E2E-42 | Cliente | Entrar, recargar la página y cerrar sesión, mirando `document.cookie` y `localStorage` | Ningún token a la vista; la recarga conserva la sesión; cerrar sesión borra la cookie | RF-01.3, RNF-01 | Alta | Pasa |
 | E2E-43 | Admin transportista | Entrar con 2FA marcando «Recordar este dispositivo», cerrar sesión y volver a entrar | El código se pide una sola vez; cerrar sesión no olvida el dispositivo | RF-01.6 | Media | Pasa |
@@ -229,6 +243,8 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-45 | Conductor (teléfono) y cliente | Con una ubicación simulada (geolocation y setGeolocation), abrir la ruta del día y tocar «Iniciar ruta»; el cliente abre el plan de su pedido y el camión avanza | La app enfoca la primera recogida y el conductor ve que comparte su ubicación; el cliente ve «Camión: última ubicación hace N s»; la API devuelve la posición nueva | RF-07.5 | Media | Pasa |
 | E2E-46 | Público | Provocar un error de JavaScript sin capturar en la página de login (abierta con `?token=…`) | El navegador lo manda a `POST /errores-cliente`, que responde 204 y lo deja en el log como error; el reporte lleva la ruta sin la parte de «?» | RNF-01 | Media | Pasa |
 | E2E-47 | Conductor (teléfono) y cliente | Recoger, tocar «No se pudo entregar» con el motivo y luego confirmar la devolución en el origen | El pedido queda DEVUELTO con el motivo y quién recibió; la ruta se completa y la factura queda pagada | RF-07.6 | Alta | Pasa |
+
+\* Dos pruebas distintas comparten el número E2E-21 en el código: la de tarjetas (`04-pagos.spec.ts`) y la de entrega sin señal (`03-operacion.spec.ts`).
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
@@ -249,7 +265,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 - Mide 10 logins (RNF-01) y 10 pedidos del mismo día y zona (RNF-02). Los pedidos se consolidan en una ruta que crece; los que entran a una ruta que ya tenía 5 o más paradas son la medición de inserción (RNF-03).
 - Corre Lighthouse en el login (escritorio y móvil), la lista de pedidos, la creación de pedido y las rutas del conductor (lista y detalle, en móvil), con la sesión iniciada. Falla si una pantalla termina redirigida al login.
 - Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más.
-- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla. La evidencia del 2026-12-13 está en [`reportes-lighthouse/`](reportes-lighthouse/).
+- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla. La evidencia (2026-12-13; el login se repitió el 2026-12-18) está en [`reportes-lighthouse/`](reportes-lighthouse/).
 
 **Simulación comparativa, CP-11** (`cd e2e && npm run simulacion`, unos 20 s; corre también en `verificar.sh`):
 
@@ -270,6 +286,10 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | A11Y-03 | Admin transportista | Panel, rutas, flota, conductores, ganancias | Cero violaciones WCAG 2.1 A y AA | Pasa |
 | A11Y-04 | Conductor (teléfono) | Ruta de hoy, mis rutas, perfil | Cero violaciones WCAG 2.1 A y AA | Pasa |
 | A11Y-05 | Plataforma | Panel, aprobaciones, pedidos, rutas, incidencias, liquidaciones | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-06 | Sin sesión | Restablecer clave y seguimiento, con un enlace no válido | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-07 | Admin empresa | Detalle del pedido, su ruta, su recibo y sus etiquetas; facturación | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-08 | Admin transportista y conductor (teléfono) | Detalle de la ruta de cada uno y perfil del transportista | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-09 | Plataforma | Empresas y su detalle, detalle de un transportista, de un pedido y de una ruta, reclamos, cobros, perfil | Cero violaciones WCAG 2.1 A y AA | Pasa |
 
 axe solo detecta lo que se puede revisar por código (contraste, etiquetas, roles, nombres de botones e imágenes). El resto, como el orden del foco o si un texto se entiende, queda para Lighthouse y para las pruebas con usuarios (sección 8).
 
@@ -332,7 +352,7 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 - Criterio: 0 vulnerabilidades en lo que llega a producción (`npm audit --omit=dev`). Las de herramientas de prueba se corrigen o se justifican.
 - Vigilancia continua: alertas y PRs de Dependabot (`.github/dependabot.yml`), también para las imágenes de Docker y las acciones de GitHub.
 - Resultado (2026-12-12): de 33 paquetes afectados a 7. Backend, de 10 a 0 (4 llegaban a producción a través de Prisma); frontend, de 2 a 0; `e2e`, de 21 a 7.
-- Justificación de los 7: son Newman y sus dependencias, por dos avisos (`@faker-js/faker` y `csv-parse`). Newman no tiene versión corregida. Solo corre en pruebas, con nuestra propia colección, que no usa datos aleatorios ni archivos CSV.
+- Resultado (2026-12-21): **0 vulnerabilidades** en los tres paquetes, también en las herramientas de prueba. Los 7 que quedaban eran de Newman y sus dependencias.
 
 ## 8. Pruebas de usabilidad (WBS 1.6.5)
 
@@ -365,50 +385,59 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 - **Modelo de datos:** las pruebas corren sobre el script 3FN real (`db/init/01_plataforma_logistica_3FN.sql`). `schema.test.ts` comprueba las restricciones del modelo y `seed.test.ts` comprueba que los datos semilla cargan.
 - **Arquitectura:** se revisa que el monolito modular (Core / Ruteo y Pricing / Notificaciones / Pagos) se implementó como está en el diagrama del WBS 1.4.4.1.
 - **Seguridad del diseño:** los tests de alcance (`alcance.test.ts`) comprueban el filtrado por rol y por organización (RNF-08).
-- **Calidad del código:** el reporte de SonarCloud de `main` (deuda técnica, duplicación, vulnerabilidades) se adjunta como evidencia.
+- **Calidad del código:** el reporte de SonarCloud de `main` (deuda técnica, duplicación, vulnerabilidades) se adjunta como evidencia (último resultado en la sección 11).
 
 ## 10. Gestión de defectos (WBS 1.6.7)
 
-1. Cada defecto se registra como un **issue en GitHub** con la etiqueta `bug`. Incluye la severidad (sección 4), los pasos para reproducirlo, el resultado esperado y el obtenido.
+1. Cada defecto que no se corrige en el momento se registra como un **issue en GitHub** con la etiqueta `bug`. Incluye la severidad (sección 4), los pasos para reproducirlo, el resultado esperado y el obtenido.
 2. La corrección se hace en una rama `fix/<tema>` e incluye un **test de regresión** que falla antes del arreglo y pasa después.
-3. Entra a `main` por un PR con la CI en verde. El issue se cierra desde el PR (`Fixes #n`).
-4. Evidencia para el informe: el número de commits `fix(...)` en el historial y los issues cerrados. Al 2026-11-29 hay 47 commits de corrección de un total de 139.
+3. Entra a `main` por un PR con la CI en verde. Si tiene issue, se cierra desde el PR (`Fixes #n`).
+4. Evidencia para el informe: los commits `fix` del historial y sus PR. Al 2026-12-21 hay 143 commits de corrección de un total de 498. No se abrió ningún issue: los defectos se corrigieron directamente en su PR.
 
 ## 11. Resultados (WBS 1.7.7)
 
-### Pruebas automáticas, ejecutadas el 2026-12-09 sobre `main` (`541ca9a`)
+### Pruebas automáticas, ejecutadas el 2026-12-21 en la CI
+
+Corrida [50837078228](https://github.com/danielmp0415/Proyecto_de_grado-/actions/runs/50837078228) del PR #263 (`2efd6e6`). Después solo cambiaron documentos.
 
 | Paquete | Archivos de prueba | Tests | Pasan | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|---|
-| Backend | 38 | 337 | 337 (100 %) | 98,24 % | 90,11 % | 98,81 % | 98,84 % |
-| Frontend | 55 | 434 | 434 (100 %) | 97,87 % | 92,47 % | 97,08 % | 98,94 % |
+| Backend | 65 | 594 | 594 (100 %) | 98,23 % | 89,72 % | 99,04 % | 99,04 % |
+| Frontend | 87 | 703 | 703 (100 %) | 97,79 % | 92,75 % | 97,14 % | 98,98 % |
 
-Las dos coberturas superan el mínimo del 80 % en las cuatro métricas. Desde la medición anterior (2026-11-29: 285 y 360 tests)
-se agregaron los tests del modo sin conexión del conductor y los de mutation testing de pagos y cancelación.
-
-| Prueba | Resultado |
-|---|---|
-| Playwright (E2E y accesibilidad) | 48 de 48 tests pasan (~2,3 min): los 38 casos E2E en 40 tests, 3 de humo y 5 de accesibilidad con axe (A11Y-01 a A11Y-05, cero violaciones WCAG 2.1 A y AA en 27 pantallas) |
-| Mutation testing (Stryker) | `src/pagos/` y la cancelación de pedidos: **93,7 %** (476 de 508 mutantes detectados; 27 sobreviven, equivalentes o justificados). Primera corrida: 81,7 % |
-| SonarCloud | Quality gate en verde: 0 bugs, 0 vulnerabilidades abiertas, duplicación 0,4 % |
-| Postman / Newman | 40 peticiones (39 de la colección y 1 de limpieza), 170 de 170 aserciones pasan · tiempo medio 36 ms (máx. 159 ms). Hallazgo: un pedido con campos de más no se rechaza, se descartan; el precio enviado por el cliente se ignora y lo calcula el servidor |
-
-Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07. Los E2E cubren los 50 requerimientos funcionales.
-
-### Pendiente de completar
+Las dos coberturas superan el mínimo del 80 % en las cuatro métricas. En la medición anterior (2026-12-09) había 337 y 434 tests.
 
 | Prueba | Resultado |
 |---|---|
-| No funcionales (sección 7) | 2026-12-13, con Google Maps real: Login 0,13 s promedio y 0,17 s máximo · Pedido 0,33 s y 1,45 s · Inserción en ruta de 5 o más paradas 0,21 s y 0,26 s (la ruta llegó a 20 paradas). Con línea recta, sin Google: Pedido 0,04 s y 0,07 s · Inserción 0,04 s y 0,04 s · Lighthouse en 6 pantallas: Rendimiento 100, Accesibilidad 100, Buenas prácticas 100, SEO 100. RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
-| Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (2026-12-13; consolidado frente a individual en el mismo camión). 30 pedidos: costo −19,6 %, km −20,1 %, capacidad ociosa de 88,2 % a 68,1 %. 60: −34,2 %, −34,1 %, de 89,5 % a 68,3 %. 120: −44,8 %, −44,9 %, de 91,7 % a 70,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −11,3 %, −22,4 % y −27,4 %. Cumple con otras 9 semillas (ver 11.1) |
+| Playwright (E2E y accesibilidad) | 59 de 59 tests pasan (4,4 min): los 48 casos E2E en 47 tests, 3 de humo y 9 de accesibilidad con axe (A11Y-01 a A11Y-09, cero violaciones WCAG 2.1 A y AA en 45 pantallas) |
+| Postman / Newman | 40 peticiones (39 de la colección y 1 de limpieza), 170 de 170 aserciones pasan · tiempo medio 26 ms (máx. 134 ms). Hallazgo: un pedido con campos de más no se rechaza, se descartan; el precio enviado por el cliente se ignora y lo calcula el servidor |
+| Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (consolidado frente a individual en el mismo camión). 30 pedidos: costo −20,8 %, km −22,3 %, capacidad ociosa de 90,1 % a 80,7 %. 60: −30,7 %, −31,3 %, de 92,1 % a 83,0 %. 120: −44,9 %, −44,7 %, de 92,8 % a 75,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −8,4 %, −9,4 % y −25,0 % |
+| SonarCloud (análisis del 2026-12-21) | **Quality gate en rojo** por 1 vulnerabilidad menor (S4036: uso de `PATH` en `e2e/entorno.ts`, código de pruebas que no llega a producción). 0 bugs, 2 code smells, duplicación 0,3 %, cobertura 93,1 % |
+
+Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07.
+
+### Mediciones hechas a mano
+
+Son anteriores a varias funciones (ventanas de entrega, destinatario y seguimiento público, reclamos, entrega fallida, suspensión de cuentas). Hay que repetirlas antes del informe final.
+
+| Prueba | Resultado |
+|---|---|
+| Mutation testing (Stryker), 2026-12-09 | `src/pagos/` y la cancelación de pedidos: **93,7 %** (476 de 508 mutantes detectados; 27 sobreviven, equivalentes o justificados). Primera corrida: 81,7 % |
+| No funcionales (sección 7) | 2026-12-13, con Google Maps real: Login 0,13 s promedio y 0,17 s máximo · Pedido 0,33 s y 1,45 s · Inserción en ruta de 5 o más paradas 0,21 s y 0,26 s (la ruta llegó a 20 paradas). Con línea recta, sin Google: Pedido 0,04 s y 0,07 s · Inserción 0,04 s y 0,04 s · Lighthouse en 6 pantallas: 100 en Rendimiento, Accesibilidad, Buenas prácticas y SEO, salvo el login en móvil: 96 en Rendimiento (repetido el 2026-12-18 como primera visita). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
 | Casos SEC-01 a SEC-12 | 12 de 12 cubiertos (2026-12-14), con tests automáticos en lugar de Burp Suite (ver 7.1) |
+
+### Pendiente
+
+| Prueba | Resultado |
+|---|---|
 | Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
 
 ### 11.1 Qué camión usa cada ruta (CP-11, 2026-12-13)
 
 El motor abría cada ruta con el camión libre más grande y la dejaba en él. Antes de cambiarlo se compararon cinco opciones con
-el motor real, 10 semillas (la 11 de CP-11 y las 1 a 9) y la misma flota. Promedio por semilla:
+el motor real, 10 semillas (la 11 de CP-11 y las 1 a 9) y la misma flota. Son los números de esa fecha: el motor
+cambió después (ventanas de entrega, entre otros) y el resultado actual está en la tabla de la sección 11. Promedio por semilla:
 
 | Pedidos | Opción | Costo (RD$) | Km | Capacidad ociosa | Rutas | Rechazados* | Costo frente a mismo camión | Costo frente a camión más pequeño |
 |---|---|---|---|---|---|---|---|---|
