@@ -98,9 +98,9 @@ El código de pagos y de cancelación cambió después (NCF, tarjetas y otros), 
 
 ## 5. Trazabilidad: requerimiento → prueba automática
 
-Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`. De los 66 requerimientos funcionales, 54 tienen además al menos un caso E2E (sección 6).
-Los 12 restantes (marcados con «—» en la última columna) se prueban con los tests de integración y de interfaz: RF-01.10, RF-02.9, RF-02.10, RF-02.11, RF-04.8,
-RF-05.6 a RF-05.9, RF-06.6, RF-06.7 y RF-08.7.
+Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`. De los 66 requerimientos funcionales, 55 tienen además al menos un caso E2E (sección 6).
+Los 11 restantes (marcados con «—» en la última columna) se prueban con los tests de integración y de interfaz: RF-01.10, RF-02.9, RF-02.10, RF-02.11, RF-04.8,
+RF-05.6 a RF-05.8, RF-06.6, RF-06.7 y RF-08.7.
 
 | Req. | Backend (integración) | Frontend (UI) | E2E (Playwright) |
 |---|---|---|---|
@@ -137,12 +137,12 @@ RF-05.6 a RF-05.9, RF-06.6, RF-06.7 y RF-08.7.
 | RF-05.6 | `atrasos.test.ts` | `lib/rutaDelConductor.test.ts`, `componentes/Insignia.test.ts`, `paginas/conductor/MisRutas.test.tsx` | — |
 | RF-05.7 | `indisponibilidad.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx` | — |
 | RF-05.8 | `rechazo.test.ts`, `reasignacion.test.ts` | `paginas/transportista/Rutas.test.tsx` | — |
-| RF-05.9 | `vencimientos.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx`, `paginas/transportista/Rutas.test.tsx` | — |
+| RF-05.9 | `vencimientos.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx`, `paginas/transportista/Rutas.test.tsx` | E2E-49 |
 | RF-06.1 a RF-06.5 | `notificaciones.test.ts`, `correo.test.ts`, `aprobacion.test.ts`, `liquidaciones.test.ts` | — | E2E-03, E2E-10, E2E-11, E2E-13, E2E-14, E2E-24, E2E-28 |
 | RF-06.6 | `bandeja.test.ts` | `componentes/Campana.test.tsx` | — |
 | RF-06.7 | `bandeja-transporte.test.ts`, `bandeja.test.ts` | `componentes/Campana.test.tsx` | — |
 | RF-07.1 | `rutas.test.ts`, `progreso.test.ts` | `paginas/conductor/RutaDeHoy.test.tsx`, `paginas/conductor/MisRutas.test.tsx` | E2E-11, E2E-35 |
-| RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx`, `lib/colaOffline.test.ts` | E2E-11, E2E-12, E2E-21 (sin señal) |
+| RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx`, `lib/colaOffline.test.ts` | E2E-11, E2E-12, E2E-48 |
 | RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` | E2E-13 |
 | RF-07.5 | `seguimiento.test.ts` | `paginas/conductor/AvisoUbicacion.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/usePosicionCamion.test.tsx`, `componentes/MapaRuta.test.tsx`, `paginas/empresa/DetallePedido.test.tsx`, `paginas/transportista/Rutas.test.tsx` | E2E-45 |
 | RF-07.6 | `devolucion.test.ts`, `reasignacion.test.ts` | `paginas/conductor/NoEntregado.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx`, `lib/rutasConCopia.test.ts`, `paginas/empresa/DetallePedido.test.tsx` | E2E-47 |
@@ -166,7 +166,7 @@ Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el 
 
 ```bash
 cd e2e
-npx playwright test            # 59 tests: 47 de los casos E2E, 9 de accesibilidad y 3 de humo; ~4,5 minutos en la CI
+npx playwright test            # 60 tests: 48 de los casos E2E, 9 de accesibilidad y 3 de humo; ~4,5 minutos en la CI
 npx playwright test --ui       # modo visual, paso a paso
 npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
 ```
@@ -181,7 +181,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `00-humo.spec.ts` | Humo: cada panel principal abre |
 | `01-cuentas.spec.ts` | E2E-01 a E2E-06, E2E-27 a E2E-29, E2E-39, E2E-40 |
 | `02-ciclo-pedido.spec.ts` | E2E-07 a E2E-12, E2E-15 a E2E-17, E2E-41 |
-| `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20, E2E-21 (sin señal), E2E-47 |
+| `03-operacion.spec.ts` | E2E-13, E2E-14, E2E-18 a E2E-20, E2E-47, E2E-48 |
 | `04-pagos.spec.ts` | E2E-21 a E2E-23 |
 | `05-liquidaciones.spec.ts` | E2E-24 a E2E-26 |
 | `06-ruteo-precios.spec.ts` | E2E-30 a E2E-34 |
@@ -190,6 +190,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `09-sesion.spec.ts` | E2E-42 a E2E-44 |
 | `10-seguimiento.spec.ts` | E2E-45 |
 | `11-errores.spec.ts` | E2E-46 |
+| `12-vencimientos.spec.ts` | E2E-49 |
 
 **Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba que un recurso de otra empresa responda 404 y un rol sin permiso 403 (RNF-08). Se ejecuta con `cd e2e && npm run postman`, que levanta un backend aislado y corre la colección con Newman; el reporte HTML (`e2e/postman/reporte/`) sirve de evidencia. Cómo abrirla en la app de Postman: `e2e/postman/README.md`.
 
@@ -216,7 +217,6 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-19 | Plataforma | Revisar el panel y la evolución de calificaciones | Muestra pedidos activos, rutas del día y la tabla de 6 meses | RF-08.2, RF-08.5 | Media | Pasa |
 | E2E-20 | Cliente | Abrir en la URL el ID de un pedido de otra empresa | Responde "no encontrado" (404) | RNF-08 | Alta | Pasa |
 | E2E-21 | Admin empresa | Agregar una tarjeta (primero con un número inválido), hacerla predeterminada y eliminarla | Rechaza el número inválido; queda una sola predeterminada; al eliminarla pasa a otra | RF-04.6 | Alta | Pasa |
-| E2E-21 (sin señal)* | Conductor (teléfono) | Confirmar una entrega sin conexión y recuperar la señal | La entrega se guarda en el teléfono, se envía sola al volver la señal y queda con la hora real | RF-07.3, RNF-07 | Alta | Pasa |
 | E2E-22 | Cliente | Ver el perfil y abrir un pedido nuevo | No ve métodos de pago; el origen trae la dirección de su sucursal y se puede cambiar | RF-04.6, RF-02.1, RF-01.8 | Media | Pasa |
 | E2E-23 | Admin transportista | Cambiar la cuenta bancaria, primero con una contraseña errónea | Con la errónea no cambia y la sesión sigue; con la correcta muestra la cuenta nueva (solo últimos 4) | RF-04.6, RNF-04 | Alta | Pasa |
 | E2E-24 | Plataforma | Elegir una liquidación pendiente y pagarla | Pide confirmar, transfiere el neto, la pasa a Pagadas y le llega el correo al transportista | RF-08.6, RF-06.5 | Alta | Pasa |
@@ -243,8 +243,8 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-45 | Conductor (teléfono) y cliente | Con una ubicación simulada (geolocation y setGeolocation), abrir la ruta del día y tocar «Iniciar ruta»; el cliente abre el plan de su pedido y el camión avanza | La app enfoca la primera recogida y el conductor ve que comparte su ubicación; el cliente ve «Camión: última ubicación hace N s»; la API devuelve la posición nueva | RF-07.5 | Media | Pasa |
 | E2E-46 | Público | Provocar un error de JavaScript sin capturar en la página de login (abierta con `?token=…`) | El navegador lo manda a `POST /errores-cliente`, que responde 204 y lo deja en el log como error; el reporte lleva la ruta sin la parte de «?» | RNF-01 | Media | Pasa |
 | E2E-47 | Conductor (teléfono) y cliente | Recoger, tocar «No se pudo entregar» con el motivo y luego confirmar la devolución en el origen | El pedido queda DEVUELTO con el motivo y quién recibió; la ruta se completa y la factura queda pagada | RF-07.6 | Alta | Pasa |
-
-\* Dos pruebas distintas comparten el número E2E-21 en el código: la de tarjetas (`04-pagos.spec.ts`) y la de entrega sin señal (`03-operacion.spec.ts`).
+| E2E-48 | Conductor (teléfono) | Confirmar una entrega sin conexión y recuperar la señal | La entrega se guarda en el teléfono, se envía sola al volver la señal y queda con la hora real | RF-07.3, RNF-07 | Alta | Pasa |
+| E2E-49 | Admin transportista | Poner una fecha de vencimiento anterior a la ruta en el seguro de un camión y en la licencia de un conductor, y luego renovarlas | Vencidos, no reciben la ruta de ese día; asignar al conductor a mano muestra el motivo; al renovarlos, sí la reciben | RF-05.9 | Alta | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 
@@ -398,7 +398,7 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 
 ### Pruebas automáticas, ejecutadas el 2026-12-21 en la CI
 
-Corrida [50837078228](https://github.com/danielmp0415/Proyecto_de_grado-/actions/runs/50837078228) del PR #263 (`2efd6e6`). Después solo cambiaron documentos.
+Corrida [50837078228](https://github.com/danielmp0415/Proyecto_de_grado-/actions/runs/50837078228) del PR #263 (`2efd6e6`). Después solo cambiaron documentos y pruebas E2E; la fila de Playwright es de la verificación local del 2026-12-21, con el caso E2E-49.
 
 | Paquete | Archivos de prueba | Tests | Pasan | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|---|
@@ -409,10 +409,10 @@ Las dos coberturas superan el mínimo del 80 % en las cuatro métricas. En la me
 
 | Prueba | Resultado |
 |---|---|
-| Playwright (E2E y accesibilidad) | 59 de 59 tests pasan (4,4 min): los 48 casos E2E en 47 tests, 3 de humo y 9 de accesibilidad con axe (A11Y-01 a A11Y-09, cero violaciones WCAG 2.1 A y AA en 45 pantallas) |
+| Playwright (E2E y accesibilidad) | 60 de 60 tests pasan (3,9 min): los 49 casos E2E en 48 tests, 3 de humo y 9 de accesibilidad con axe (A11Y-01 a A11Y-09, cero violaciones WCAG 2.1 A y AA en 45 pantallas) |
 | Postman / Newman | 40 peticiones (39 de la colección y 1 de limpieza), 170 de 170 aserciones pasan · tiempo medio 26 ms (máx. 134 ms). Hallazgo: un pedido con campos de más no se rechaza, se descartan; el precio enviado por el cliente se ignora y lo calcula el servidor |
 | Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (consolidado frente a individual en el mismo camión). 30 pedidos: costo −20,8 %, km −22,3 %, capacidad ociosa de 90,1 % a 80,7 %. 60: −30,7 %, −31,3 %, de 92,1 % a 83,0 %. 120: −44,9 %, −44,7 %, de 92,8 % a 75,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −8,4 %, −9,4 % y −25,0 % |
-| SonarCloud (análisis del 2026-12-21) | **Quality gate en rojo** por 1 vulnerabilidad menor (S4036: uso de `PATH` en `e2e/entorno.ts`, código de pruebas que no llega a producción). 0 bugs, 2 code smells, duplicación 0,3 %, cobertura 93,1 % |
+| SonarCloud (análisis del 2026-12-21) | **Quality gate en rojo** por 1 vulnerabilidad menor (S4036: uso de `PATH` en `e2e/entorno.ts`, código de pruebas que no llega a producción). Corregida ese mismo día; el siguiente análisis diario lo confirma. 0 bugs, 2 code smells, duplicación 0,3 %, cobertura 93,1 % |
 
 Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía usar en el teléfono (el panel de marca tapaba el botón); Alto, RNF-07.
 

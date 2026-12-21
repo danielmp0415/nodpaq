@@ -98,7 +98,7 @@ test("E2E-20 un recurso de otra empresa responde como inexistente y el conductor
   expect(rutasConductor).not.toMatch(/costo|precio/i);
 });
 
-test("E2E-21 sin señal la entrega se guarda en el teléfono y se envía al volver, con la hora real", async ({ browser }) => {
+test("E2E-48 sin señal la entrega se guarda en el teléfono y se envía al volver, con la hora real", async ({ browser }) => {
   const fecha = diaHabil(29); // fecha propia: no comparte ruta con otros casos
   const { pedido } = await crearPedidoApi(CUENTAS.cliente, { destino: "zonaFranca", pesoKg: 200, volumenM3: 1, fecha });
   await cerrarRutasDe(fecha);
