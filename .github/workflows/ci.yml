@@ -48,7 +48,7 @@ jobs:
     # completo; pero si la ejecución se cancela (push nuevo), no arranca igual.
     if: ${{ !cancelled() && (github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) && needs.cambios.outputs.solo_textos != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35 # normal: ~22; GitHub a veces tarda 10 más en bajar lo que pide Chromium
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
