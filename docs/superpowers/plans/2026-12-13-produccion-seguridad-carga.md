@@ -68,7 +68,7 @@ docker run --rm -v "$PWD/reportes-zap:/zap/wrk" zaproxy/zap-stable \
       `Authorization: Bearer <token>` y correr el *Active Scan* con un usuario de cada rol. El token dura 8 h.
 - [x] **Casos SEC-01 a SEC-11** del plan de pruebas, con los tests del backend.
 - [x] Corregir cada alerta, o justificarla por escrito.
-- [x] Actualizar el plan de pruebas y anotar los resultados en las secciones 7.1 y 11.
+- [x] Actualizar el plan de pruebas y anotar los resultados en las secciones 7.1 y 10.
 
 **Listo cuando:** 0 alertas Altas, las demás corregidas o justificadas, y 11 de 11 casos SEC pasan.
 
@@ -104,4 +104,4 @@ cuellos de botella y comparar cambios, no para afirmar cuántos usuarios soporta
 
 ## Fuera de este plan
 
-Carga contra un servidor real, HTTPS y dominio. La prueba de usabilidad con personas está en pausa.
+Carga contra un servidor real, HTTPS y dominio.

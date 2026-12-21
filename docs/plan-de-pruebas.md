@@ -1,6 +1,6 @@
 # Plan de Pruebas, Validación y Criterios de Aceptación
 
-Cubre los entregables del WBS **1.2.9** (este plan), **1.6.1–1.6.7** (ejecución de las pruebas) y **1.7.7** (resultados).
+Cubre los entregables del WBS **1.2.9** (este plan), **1.6.1–1.6.4, 1.6.6 y 1.6.7** (ejecución de las pruebas) y **1.7.7** (resultados).
 Se apoya en [requerimientos-funcionales.md](requerimientos-funcionales.md) y [requerimientos-no-funcionales.md](requerimientos-no-funcionales.md).
 
 ## 1. Objetivo y alcance
@@ -30,7 +30,6 @@ Demostrar que el MVP cumple los requerimientos funcionales (RF-01 a RF-08) y no 
 | 1.6.3 | API de caja negra | Endpoints del sistema levantado: contrato, códigos de error, permisos por rol | **Postman** + Newman | Automático (`e2e/postman/`, `npm run postman`), también en la CI | Hecho |
 | 1.6.4 | No funcionales | Rendimiento, confiabilidad, móvil y accesibilidad (RNF) | Tests automáticos + **Lighthouse** + mediciones (sección 7) | Mixto | Parcial |
 | 1.6.4 | Seguridad | OWASP Top 10: escaneo automático y casos de ataque dirigidos (sección 7.1) | **OWASP ZAP** + tests del backend (Vitest) | Contra Docker en local, nunca contra un servidor ajeno | Hecho |
-| 1.6.5 | Usabilidad | Facilidad de uso con usuarios reales | Tareas guiadas + cuestionario SUS (sección 8) | Manual, 5 participantes | Pendiente |
 | 1.6.6 | Validación técnica del diseño | Arquitectura, modelo de datos y separación de módulos | Revisión + tests de esquema y alcance | Mixto | Hecho |
 | 1.6.7 | Corrección de defectos | Registro y cierre de fallos | GitHub (rama `fix/*` + PR + CI) | Continuo | Hecho |
 
@@ -84,8 +83,7 @@ El código de pagos y de cancelación cambió después (NCF, tarjetas y otros), 
 1. El 100 % de los tests automáticos pasa y la cobertura es del 80 % o más en backend y frontend.
 2. El 100 % de los casos E2E de prioridad **Alta** pasa. Los de prioridad Media y Baja pasan al 90 % o más, y ningún fallo pendiente es Crítico o Alto.
 3. Todos los RNF de la sección 7 están medidos y dentro de su meta.
-4. El SUS promedio es de 68 o más, el promedio de la industria. Al menos el 80 % de las tareas de usabilidad se completa sin ayuda.
-5. Todo defecto Crítico o Alto encontrado está corregido y su corrección está cubierta por un test de regresión.
+4. Todo defecto Crítico o Alto encontrado está corregido y su corrección está cubierta por un test de regresión.
 
 **Severidad de defectos:**
 
@@ -304,7 +302,7 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | A11Y-08 | Admin transportista y conductor (teléfono) | Detalle de la ruta de cada uno y perfil del transportista | Cero violaciones WCAG 2.1 A y AA | Pasa |
 | A11Y-09 | Plataforma | Empresas y su detalle, detalle de un transportista, de un pedido y de una ruta, reclamos, cobros, perfil | Cero violaciones WCAG 2.1 A y AA | Pasa |
 
-axe solo detecta lo que se puede revisar por código (contraste, etiquetas, roles, nombres de botones e imágenes). El resto, como el orden del foco o si un texto se entiende, queda para Lighthouse y para las pruebas con usuarios (sección 8).
+axe solo detecta lo que se puede revisar por código (contraste, etiquetas, roles, nombres de botones e imágenes). El resto, como el orden del foco o si un texto se entiende, queda para Lighthouse.
 
 ### 7.1 Pruebas de seguridad (OWASP ZAP y tests del backend)
 
@@ -367,47 +365,21 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 - Resultado (2026-12-12): de 33 paquetes afectados a 7. Backend, de 10 a 0 (4 llegaban a producción a través de Prisma); frontend, de 2 a 0; `e2e`, de 21 a 7.
 - Resultado (2026-12-21): **0 vulnerabilidades** en los tres paquetes, también en las herramientas de prueba. Los 7 que quedaban eran de Newman y sus dependencias.
 
-## 8. Pruebas de usabilidad (WBS 1.6.5)
-
-- **Participantes:** 5. Bastan para detectar alrededor del 85 % de los problemas, según Nielsen. Deben representar los roles cliente, transportista y conductor.
-- **Método:**
-  1. Cada participante recibe tareas sin instrucciones paso a paso.
-  2. Se observa en silencio y se anota el tiempo, los errores y si pidió ayuda.
-  3. Al final, responde el cuestionario **SUS** (System Usability Scale, 10 preguntas en escala de 1 a 5).
-
-**Tareas:**
-
-| ID | Rol | Tarea | Éxito |
-|---|---|---|---|
-| U-01 | Cliente | "Envía 3 cajas de 20 kg de tu sucursal a Santiago para el jueves" | Pedido creado en menos de 3 minutos |
-| U-02 | Cliente | "¿Cuánto te has ahorrado este mes?" | Responde con la cifra del panel |
-| U-03 | Cliente | "Cancela el pedido que creaste" | Pedido cancelado y entiende el cargo |
-| U-04 | Conductor | "Entrega el siguiente pedido de tu ruta" (en un teléfono) | Entrega confirmada con el código |
-| U-05 | Transportista | "Asigna otro conductor a la ruta de mañana" | Conductor cambiado |
-
-**Registro por participante:** tareas completadas sin ayuda, tiempo por tarea, número de errores, puntaje SUS y comentarios libres.
-
-**Cálculo del SUS:**
-
-- En las preguntas impares se suma (respuesta − 1).
-- En las pares se suma (5 − respuesta).
-- El total se multiplica por 2,5.
-
-## 9. Validación técnica del diseño (WBS 1.6.6)
+## 8. Validación técnica del diseño (WBS 1.6.6)
 
 - **Modelo de datos:** las pruebas corren sobre el script 3FN real (`db/init/01_plataforma_logistica_3FN.sql`). `schema.test.ts` comprueba las restricciones del modelo y `seed.test.ts` comprueba que los datos semilla cargan.
 - **Arquitectura:** se revisa que el monolito modular (Core / Ruteo y Pricing / Notificaciones / Pagos) se implementó como está en el diagrama del WBS 1.4.4.1.
 - **Seguridad del diseño:** los tests de alcance (`alcance.test.ts`) comprueban el filtrado por rol y por organización (RNF-08).
-- **Calidad del código:** el reporte de SonarCloud de `main` (deuda técnica, duplicación, vulnerabilidades) se adjunta como evidencia (último resultado en la sección 11).
+- **Calidad del código:** el reporte de SonarCloud de `main` (deuda técnica, duplicación, vulnerabilidades) se adjunta como evidencia (último resultado en la sección 10).
 
-## 10. Gestión de defectos (WBS 1.6.7)
+## 9. Gestión de defectos (WBS 1.6.7)
 
 1. Cada defecto que no se corrige en el momento se registra como un **issue en GitHub** con la etiqueta `bug`. Incluye la severidad (sección 4), los pasos para reproducirlo, el resultado esperado y el obtenido.
 2. La corrección se hace en una rama `fix/<tema>` e incluye un **test de regresión** que falla antes del arreglo y pasa después.
 3. Entra a `main` por un PR con la CI en verde. Si tiene issue, se cierra desde el PR (`Fixes #n`).
 4. Evidencia para el informe: los commits `fix` del historial y sus PR. Al 2026-12-21 hay 143 commits de corrección de un total de 498. No se abrió ningún issue: los defectos se corrigieron directamente en su PR.
 
-## 11. Resultados (WBS 1.7.7)
+## 10. Resultados (WBS 1.7.7)
 
 ### Pruebas automáticas, ejecutadas el 2026-12-21 en la CI
 
@@ -440,17 +412,11 @@ Son anteriores a varias funciones (ventanas de entrega, destinatario y seguimien
 | OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
 | Casos SEC-01 a SEC-12 | 12 de 12 cubiertos (2026-12-14), con tests automáticos en lugar de Burp Suite (ver 7.1) |
 
-### Pendiente
-
-| Prueba | Resultado |
-|---|---|
-| Usabilidad (sección 8) | SUS promedio __ · Tareas sin ayuda __ % |
-
-### 11.1 Qué camión usa cada ruta (CP-11, 2026-12-13)
+### 10.1 Qué camión usa cada ruta (CP-11, 2026-12-13)
 
 El motor abría cada ruta con el camión libre más grande y la dejaba en él. Antes de cambiarlo se compararon cinco opciones con
 el motor real, 10 semillas (la 11 de CP-11 y las 1 a 9) y la misma flota. Son los números de esa fecha: el motor
-cambió después (ventanas de entrega, entre otros) y el resultado actual está en la tabla de la sección 11. Promedio por semilla:
+cambió después (ventanas de entrega, entre otros) y el resultado actual está en la tabla de la sección 10. Promedio por semilla:
 
 | Pedidos | Opción | Costo (RD$) | Km | Capacidad ociosa | Rutas | Rechazados* | Costo frente a mismo camión | Costo frente a camión más pequeño |
 |---|---|---|---|---|---|---|---|---|

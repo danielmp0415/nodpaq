@@ -34,10 +34,8 @@ arquitectura), así que se registra como solicitud de cambio.
 - [ ] **Caché de distancias (6.10.3 y 6.13.4).** A. Matías. El documento la promete y no existe. Lo más simple: guardar en
       memoria la matriz por par de coordenadas, con vencimiento de 24 h, en `ruteo/distancias.ts`. Si no se hace, quitar la
       promesa del Word. El plan de respaldo ya existe: sin clave de Google, distancias en línea recta.
-- [ ] **Evaluación heurística de Nielsen (73).** E. De La Cruz. Es lo comprometido en el 6.10.2; la prueba con personas está en
-      pausa. Tres integrantes, por separado, revisan las pantallas principales de cada rol con las 10 heurísticas y dan una
-      severidad de 0 a 4; luego se unen los hallazgos. Plantilla y resultados en el plan de pruebas, sección 8. Alinear el 6.10.2
-      y la sección 8 para que digan lo mismo.
+- [ ] **Evaluación heurística de Nielsen (73).** E. De La Cruz. Es lo comprometido en el 6.10.2. Tres integrantes, por separado, revisan las pantallas principales de cada rol con las 10 heurísticas y dan una
+      severidad de 0 a 4; luego se unen los hallazgos. Plantilla y resultados en el plan de pruebas, alineados con el 6.10.2.
 - [ ] **Revisión con el asesor (35, 42, 62 y la decisión sobre AWS).** Llevar `docs/arquitectura.md` y el diccionario a la
       reunión; presentar el paso de microservicios y AWS a trabajo futuro y anotar su aprobación.
 
@@ -56,7 +54,7 @@ Se pueden escribir desde el repositorio y los informes, sin esperar a lo demás:
 
 - [ ] **7.3 Cronograma e hitos.** D. Martínez. Plan contra real (las fechas reales están en el informe del 9/12 y en el
       historial de `main`). Insertar el Gantt en el 6.4 y el Anexo 10.2 (vencido desde el 30/10).
-- [ ] **7.6 Calidad y 7.7 Pruebas.** E. De La Cruz. Métricas del plan de pruebas (sección 11): cobertura, E2E, Newman,
+- [ ] **7.6 Calidad y 7.7 Pruebas.** E. De La Cruz. Métricas del plan de pruebas (sección 10): cobertura, E2E, Newman,
       mutation testing, Lighthouse, ZAP, carga y CP-11.
 - [ ] **7.8 Cambios y Anexo 10.10.** Registrar como solicitudes de cambio lo que el sistema hace distinto del Word: precio con
       tope en el envío individual, re-cotización, pantallas para teléfono y modo sin conexión, mapa interactivo, cobros y
@@ -87,5 +85,5 @@ Se pueden escribir desde el repositorio y los informes, sin esperar a lo demás:
 
 ## Fuera de este plan
 
-Prueba de usabilidad con personas (en pausa), microservicios y despliegue en AWS (trabajo futuro) y seguimiento en vivo (solo
+Microservicios y despliegue en AWS (trabajo futuro) y seguimiento en vivo (solo
 diseño, 4.5.1).

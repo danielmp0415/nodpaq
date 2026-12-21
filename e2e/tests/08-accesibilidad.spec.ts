@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { apiGet, CUENTAS, entrar, paginaMovil } from "./helpers";
 
 // Accesibilidad automática (RNF de usabilidad): axe-core revisa cada pantalla contra WCAG 2.1 A y AA.
-// No reemplaza a Lighthouse ni a las pruebas con usuarios (plan de pruebas, secciones 7 y 8): solo atrapa lo detectable por código.
+// No reemplaza a Lighthouse (plan de pruebas, sección 7): solo atrapa lo detectable por código.
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
 /** Abre cada ruta y falla (sin cortar) por cada regla violada, con los elementos afectados. */

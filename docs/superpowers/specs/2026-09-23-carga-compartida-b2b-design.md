@@ -122,7 +122,7 @@ por km** donde cabe toda la carga, si cuesta menos que el actual:
   camiones de mayor capacidad.
 
 Se eligió con una simulación de 10 semillas frente a otras cuatro opciones (ver
-`docs/plan-de-pruebas.md`, sección 11.1). Abrir con un camión pequeño lo llena
+`docs/plan-de-pruebas.md`, sección 10.1). Abrir con un camión pequeño lo llena
 antes: salen más rutas, se recorren más km y, con mucha demanda, se rechazan pedidos.
 
 Las distancias y tiempos de viaje se calculan usando la **API de Google Maps**
