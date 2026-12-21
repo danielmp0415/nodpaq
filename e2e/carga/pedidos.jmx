@@ -34,10 +34,11 @@
           </collectionProp></elementProp>
         </HTTPSamplerProxy>
         <hashTree>
-          <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar token" enabled="true">
-            <stringProp name="JSONPostProcessor.referenceNames">token</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
-            <stringProp name="JSONPostProcessor.match_numbers">1</stringProp><stringProp name="JSONPostProcessor.defaultValues">NINGUNO</stringProp>
-          </JSONPostProcessor><hashTree/></hashTree>
+          <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Guardar token (viene en Set-Cookie)" enabled="true">
+            <stringProp name="RegexExtractor.useHeaders">true</stringProp><stringProp name="RegexExtractor.refname">token</stringProp>
+            <stringProp name="RegexExtractor.regex">sesion(?:_\d+)?=([^;]+)</stringProp><stringProp name="RegexExtractor.template">$1$</stringProp>
+            <stringProp name="RegexExtractor.match_number">1</stringProp><stringProp name="RegexExtractor.default">NINGUNO</stringProp>
+          </RegexExtractor><hashTree/></hashTree>
         </hashTree>
       <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Sesión" enabled="true"><collectionProp name="HeaderManager.headers">
         <elementProp name="" elementType="Header"><stringProp name="Header.name">Authorization</stringProp><stringProp name="Header.value">Bearer ${token}</stringProp></elementProp>
@@ -63,7 +64,8 @@ def punto = { [direccion: "Punto de carga " + r.nextInt(1000) + ", Santo Domingo
   lat: Math.round(r.nextDouble(18.44, 18.56) * 10000) / 10000d, lng: Math.round(r.nextDouble(-70.0, -69.8) * 10000) / 10000d] }
 def kg = r.nextInt(50, 601)
 vars.put("pedido", groovy.json.JsonOutput.toJson([origen: punto(), destino: punto(), pesoKg: kg,
-  volumenM3: Math.max(0.1d, Math.round(kg / 25d) / 10d), bultos: r.nextInt(1, 11), fechaRecogida: java.time.LocalDate.now().plusDays(r.nextInt(2, 61)).toString()]))</stringProp>
+  volumenM3: Math.max(0.1d, Math.round(kg / 25d) / 10d), bultos: r.nextInt(1, 11), fechaRecogida: java.time.LocalDate.now().plusDays(r.nextInt(2, 61)).toString(),
+  destinatario: [nombre: "Recepción", telefono: "8095550101"]]))</stringProp>
           </JSR223PreProcessor><hashTree/>
           <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar id" enabled="true">
             <stringProp name="JSONPostProcessor.referenceNames">id</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.pedido.id</stringProp>
