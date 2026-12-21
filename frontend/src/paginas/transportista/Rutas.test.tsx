@@ -225,6 +225,7 @@ describe("Panel del transportista", () => {
   it("muestra la puntualidad del mes por conductor", async () => {
     montarPanel();
     expect(await screen.findByText(/^A tiempo el 75 % de 4 entregas de /)).toBeTruthy();
+    expect(screen.getByRole("table", { name: "Puntualidad" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     const celdas = within(screen.getByRole("table", { name: "Puntualidad" })).getAllByRole("cell").map((c) => c.textContent);
     expect(celdas).toEqual(["Luis Mejía", "1", "100 %", "Pedro Gómez", "3", "67 %"]);
   });

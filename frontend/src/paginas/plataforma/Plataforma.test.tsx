@@ -184,6 +184,7 @@ describe("Panel de plataforma", () => {
     expect(await tarjeta(/^PUNTUALIDAD DE /)).toContain("90 %20 entregas");
     expect(await tarjeta(/^ENTREGAS FALLIDAS DE /)).toContain("10 %4 de 40 pedidos");
     expect(await tarjeta(/^CANCELACIONES DE /)).toContain("20 %10 de 50 pedidos");
+    expect(screen.getByRole("table", { name: "Ranking de transportistas" }).tabIndex).toBe(0); // en el teléfono se desplaza de lado: con teclado hay que poder enfocarla
     const tabla = within(screen.getByRole("table", { name: "Ranking de transportistas" }));
     expect(tabla.getAllByRole("cell").map((c) => c.textContent)).toEqual(["1", "Transportes Yaque", "88", "4.3", "90 %", "20", "2", "Fletes Ozama", "50", "—", "50 %", "2"]);
     expect(tabla.getByRole("link", { name: "Transportes Yaque" }).getAttribute("href")).toBe("/plataforma/aprobaciones/3");
