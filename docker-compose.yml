@@ -68,6 +68,8 @@ services:
   mailpit:
     image: axllent/mailpit:v1.27
     profiles: ["e2e"]
+    environment:
+      MP_SMTP_DISABLE_RDNS: "true" # sin esto a veces tarda 2 s en saludar, y Newman falla por el tiempo de respuesta
     logging: *logs
     ports:
       - "127.0.0.1:1025:1025"
