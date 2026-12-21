@@ -98,9 +98,7 @@ El código de pagos y de cancelación cambió después (NCF, tarjetas y otros), 
 
 ## 5. Trazabilidad: requerimiento → prueba automática
 
-Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`. De los 66 requerimientos funcionales, 55 tienen además al menos un caso E2E (sección 6).
-Los 11 restantes (marcados con «—» en la última columna) se prueban con los tests de integración y de interfaz: RF-01.10, RF-02.9, RF-02.10, RF-02.11, RF-04.8,
-RF-05.6 a RF-05.8, RF-06.6, RF-06.7 y RF-08.7.
+Las rutas de los tests del backend son relativas a `backend/tests/`; las del frontend, a `frontend/src/`. Los 66 requerimientos funcionales tienen además al menos un caso E2E (sección 6).
 
 | Req. | Backend (integración) | Frontend (UI) | E2E (Playwright) |
 |---|---|---|---|
@@ -112,7 +110,7 @@ RF-05.6 a RF-05.8, RF-06.6, RF-06.7 y RF-08.7.
 | RF-01.7 | `sucursales.test.ts` | `paginas/empresa/Sucursales.test.tsx` | E2E-06 |
 | RF-01.8 | `alcance.test.ts`, `errores.test.ts` | `componentes/RutaProtegida.test.tsx`, `paginas/empresa/Usuarios.test.tsx` | E2E-06, E2E-20, E2E-39, E2E-40 |
 | RF-01.9 | `auth.test.ts` | `paginas/publico/Terminos.test.tsx` | E2E-01, E2E-27 |
-| RF-01.10 | `actividad.test.ts` | `paginas/Perfil.test.tsx` | — |
+| RF-01.10 | `actividad.test.ts` | `paginas/Perfil.test.tsx` | E2E-53 |
 | RF-02.1 | `pedidos-crear.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-07, E2E-08, E2E-22 |
 | RF-02.2, RF-02.3 | `pedidos-consultar.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` | E2E-09, E2E-10, E2E-17, E2E-37 |
 | RF-02.4 | `pedidos-consultar.test.ts` | `componentes/MapaRuta.test.tsx`, `lib/mapaRuta.test.ts`, `lib/dibujarRuta.test.ts` | E2E-07 |
@@ -120,9 +118,9 @@ RF-05.6 a RF-05.8, RF-06.6, RF-06.7 y RF-08.7.
 | RF-02.6 | `calificaciones.test.ts` | `paginas/empresa/CalificarPedido.test.tsx`, `paginas/plataforma/Plataforma.test.tsx` | E2E-16, E2E-19, E2E-38 |
 | RF-02.7 | `rutas.test.ts` | `paginas/empresa/Etiquetas.test.tsx`, `paginas/conductor/RutaDeHoy.test.tsx` | E2E-41 |
 | RF-02.8 | `pedidos-crear.test.ts`, `seguimiento-publico.test.ts` | `paginas/empresa/NuevoPedido.test.tsx`, `paginas/publico/Seguimiento.test.tsx` | E2E-07 |
-| RF-02.9 | `reclamos.test.ts`, `pedidos-consultar.test.ts` | `paginas/empresa/DetallePedido.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | — |
-| RF-02.10 | `edicion.test.ts` | `paginas/empresa/EditarPedido.test.tsx` | — |
-| RF-02.11 | `reclamos.test.ts` | `paginas/transportista/ReclamosTransportista.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | — |
+| RF-02.9 | `reclamos.test.ts`, `pedidos-consultar.test.ts` | `paginas/empresa/DetallePedido.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | E2E-50, E2E-51 |
+| RF-02.10 | `edicion.test.ts` | `paginas/empresa/EditarPedido.test.tsx` | E2E-52 |
+| RF-02.11 | `reclamos.test.ts` | `paginas/transportista/ReclamosTransportista.test.tsx`, `paginas/plataforma/Reclamos.test.tsx` | E2E-51 |
 | RF-03.1 a RF-03.6 | `insercion.test.ts`, `distancias.test.ts`, `rutas.test.ts` | `paginas/empresa/EvaluacionRutas.test.tsx`, `paginas/empresa/PedidoAsignado.test.tsx` | E2E-07, E2E-08, E2E-31, E2E-32 |
 | RF-03.7 | `horario.test.ts`, `fechas.test.ts` | `paginas/empresa/NuevoPedido.test.tsx` | E2E-30 |
 | RF-04.1, RF-04.2 | `pricing.test.ts` | `paginas/empresa/PedidoAsignado.estricto.test.tsx` | E2E-31 |
@@ -130,17 +128,17 @@ RF-05.6 a RF-05.8, RF-06.6, RF-06.7 y RF-08.7.
 | RF-04.5 | `cancelacion.test.ts` | `paginas/empresa/Pedidos.test.tsx`, `paginas/empresa/DetallePedido.test.tsx` | E2E-09, E2E-33 |
 | RF-04.6 | `tarjetas.test.ts`, `perfil.test.ts` | `paginas/Perfil.test.tsx` | E2E-21, E2E-22, E2E-23 |
 | RF-04.7 | `liquidaciones.test.ts` | `paginas/plataforma/Liquidaciones.test.tsx` | E2E-26 |
-| RF-04.8 | `liquidaciones.test.ts`, `panel-transportista.test.ts` | `paginas/transportista/Rutas.test.tsx` | — |
+| RF-04.8 | `liquidaciones.test.ts`, `panel-transportista.test.ts` | `paginas/transportista/Rutas.test.tsx` | E2E-58 |
 | RF-05.1, RF-05.2 | `cierre.test.ts` | — | E2E-10, E2E-32 |
 | RF-05.3, RF-05.4 | `rutas.test.ts`, `horario.test.ts` | `paginas/transportista/Rutas.test.tsx` | E2E-11, E2E-31 |
 | RF-05.5 | `camiones.test.ts`, `rutas.test.ts` | `paginas/transportista/Conductores.test.tsx` | E2E-18 |
-| RF-05.6 | `atrasos.test.ts` | `lib/rutaDelConductor.test.ts`, `componentes/Insignia.test.ts`, `paginas/conductor/MisRutas.test.tsx` | — |
-| RF-05.7 | `indisponibilidad.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx` | — |
-| RF-05.8 | `rechazo.test.ts`, `reasignacion.test.ts` | `paginas/transportista/Rutas.test.tsx` | — |
+| RF-05.6 | `atrasos.test.ts` | `lib/rutaDelConductor.test.ts`, `componentes/Insignia.test.ts`, `paginas/conductor/MisRutas.test.tsx` | E2E-61 |
+| RF-05.7 | `indisponibilidad.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx` | E2E-59 |
+| RF-05.8 | `rechazo.test.ts`, `reasignacion.test.ts` | `paginas/transportista/Rutas.test.tsx` | E2E-60 |
 | RF-05.9 | `vencimientos.test.ts` | `paginas/transportista/Flota.test.tsx`, `paginas/transportista/Conductores.test.tsx`, `paginas/transportista/Rutas.test.tsx` | E2E-49 |
 | RF-06.1 a RF-06.5 | `notificaciones.test.ts`, `correo.test.ts`, `aprobacion.test.ts`, `liquidaciones.test.ts` | — | E2E-03, E2E-10, E2E-11, E2E-13, E2E-14, E2E-24, E2E-28 |
-| RF-06.6 | `bandeja.test.ts` | `componentes/Campana.test.tsx` | — |
-| RF-06.7 | `bandeja-transporte.test.ts`, `bandeja.test.ts` | `componentes/Campana.test.tsx` | — |
+| RF-06.6 | `bandeja.test.ts` | `componentes/Campana.test.tsx` | E2E-54 |
+| RF-06.7 | `bandeja-transporte.test.ts`, `bandeja.test.ts` | `componentes/Campana.test.tsx` | E2E-55 |
 | RF-07.1 | `rutas.test.ts`, `progreso.test.ts` | `paginas/conductor/RutaDeHoy.test.tsx`, `paginas/conductor/MisRutas.test.tsx` | E2E-11, E2E-35 |
 | RF-07.2, RF-07.3 | `operacion.test.ts`, `codigoEntrega.test.ts` | `paginas/conductor/ConfirmarEntrega.test.tsx`, `lib/colaOffline.test.ts` | E2E-11, E2E-12, E2E-48 |
 | RF-07.4 | `incidencias.test.ts` | `paginas/conductor/ReportarIncidencia.test.tsx` | E2E-13 |
@@ -151,7 +149,7 @@ RF-05.6 a RF-05.8, RF-06.6, RF-06.7 y RF-08.7.
 | RF-08.2, RF-08.5 | `panel.test.ts`, `pedidos-consultar.test.ts` | `paginas/plataforma/Plataforma.test.tsx` | E2E-19, E2E-36 |
 | RF-08.3, RF-08.4 | `incidencias.test.ts`, `reasignacion.test.ts` | `componentes/ListaIncidencias.test.tsx` | E2E-14 |
 | RF-08.6 | `liquidaciones.test.ts` | `paginas/plataforma/Liquidaciones.test.tsx` | E2E-24, E2E-25 |
-| RF-08.7 | `empresas.test.ts`, `aprobacion.test.ts` | `paginas/plataforma/Empresas.test.tsx`, `paginas/plataforma/Plataforma.test.tsx` | — |
+| RF-08.7 | `empresas.test.ts`, `aprobacion.test.ts` | `paginas/plataforma/Empresas.test.tsx`, `paginas/plataforma/Plataforma.test.tsx` | E2E-56, E2E-57 |
 
 ## 6. Pruebas funcionales de punta a punta (WBS 1.6.3)
 
@@ -166,7 +164,7 @@ Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el 
 
 ```bash
 cd e2e
-npx playwright test            # 60 tests: 48 de los casos E2E, 9 de accesibilidad y 3 de humo; ~4,5 minutos en la CI
+npx playwright test            # 72 tests: 60 de los casos E2E, 9 de accesibilidad y 3 de humo; ~4,5 minutos en la CI
 npx playwright test --ui       # modo visual, paso a paso
 npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
 ```
@@ -191,6 +189,9 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `10-seguimiento.spec.ts` | E2E-45 |
 | `11-errores.spec.ts` | E2E-46 |
 | `12-vencimientos.spec.ts` | E2E-49 |
+| `13-pedido-y-reclamos.spec.ts` | E2E-50 a E2E-52 |
+| `14-cuentas-y-avisos.spec.ts` | E2E-53 a E2E-57 |
+| `15-rutas-del-transportista.spec.ts` | E2E-58 a E2E-61 |
 
 **Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba que un recurso de otra empresa responda 404 y un rol sin permiso 403 (RNF-08). Se ejecuta con `cd e2e && npm run postman`, que levanta un backend aislado y corre la colección con Newman; el reporte HTML (`e2e/postman/reporte/`) sirve de evidencia. Cómo abrirla en la app de Postman: `e2e/postman/README.md`.
 
@@ -245,6 +246,18 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | E2E-47 | Conductor (teléfono) y cliente | Recoger, tocar «No se pudo entregar» con el motivo y luego confirmar la devolución en el origen | El pedido queda DEVUELTO con el motivo y quién recibió; la ruta se completa y la factura queda pagada | RF-07.6 | Alta | Pasa |
 | E2E-48 | Conductor (teléfono) | Confirmar una entrega sin conexión y recuperar la señal | La entrega se guarda en el teléfono, se envía sola al volver la señal y queda con la hora real | RF-07.3, RNF-07 | Alta | Pasa |
 | E2E-49 | Admin transportista | Poner una fecha de vencimiento anterior a la ruta en el seguro de un camión y en la licencia de un conductor, y luego renovarlas | Vencidos, no reciben la ruta de ese día; asignar al conductor a mano muestra el motivo; al renovarlos, sí la reciben | RF-05.9 | Alta | Pasa |
+| E2E-50 | Conductor (API) y cliente | Reportar una incidencia, entregar y abrir un reclamo desde el detalle del pedido | El cliente ve la incidencia sin el detalle del conductor; solo puede reclamar tras la entrega y una vez | RF-02.9 | Media | Pasa |
+| E2E-51 | Transportista, plataforma y cliente | Responder el reclamo con la evidencia de la recogida y la entrega, y resolverlo | Le llega el correo al transportista, que responde una vez; la plataforma lee la respuesta y la evidencia antes de resolver; el cliente ve la nota, no la respuesta | RF-02.11, RF-02.9 | Media | Pasa |
+| E2E-52 | Cliente | Editar el pedido con la ruta abierta y otra vez con la ruta cerrada | Abierta: cambia peso y bultos, con el precio nuevo a la vista; cerrada: solo quién recibe y la descripción; el enlace de seguimiento anterior deja de servir | RF-02.10 | Media | Pasa |
+| E2E-53 | Cliente (dos dispositivos) | Fallar un inicio de sesión, revisar la actividad y cerrar las demás sesiones | La actividad muestra el intento y los accesos, sin IP; el otro dispositivo sale y este sigue dentro | RF-01.10 | Media | Pasa |
+| E2E-54 | Cliente y administrador de su empresa | Cancelar un pedido y abrir la campana | El aviso lleva al pedido; que uno lo lea no lo marca leído para el otro | RF-06.6 | Media | Pasa |
+| E2E-55 | Transportista y conductor | Cerrar una ruta y abrir la campana de cada uno | A los dos les llega la ruta asignada, lo leído es de cada uno y el conductor no ve montos | RF-06.7 | Media | Pasa |
+| E2E-56 | Plataforma | Suspender y reactivar una empresa, y bloquear a uno de sus usuarios | Al suspenderla su usuario sale al instante y su pedido sigue; el administrador de la empresa no puede reactivar al bloqueado | RF-08.7 | Media | Pasa |
+| E2E-57 | Plataforma | Suspender a un transportista con rutas sin completar y a otro sin rutas | El primero se rechaza con el motivo; el segundo queda suspendido, recibe el correo y no puede entrar hasta reactivarlo | RF-08.7 | Media | Pasa |
+| E2E-58 | Transportista y conductor | Abrir el detalle de una ruta abierta y de la misma ya cerrada | El transportista ve el neto (precio menos 10 %) y, abierta, el aviso de que puede cambiar; el conductor no lo recibe | RF-04.8 | Media | Pasa |
+| E2E-59 | Transportista | Marcar un día no disponible para un conductor y para un camión | Ese día no reciben rutas, ni a mano en el caso del conductor; marcar un día con ruta se rechaza y la nombra | RF-05.7 | Media | Pasa |
+| E2E-60 | Transportista y plataforma | Avisar «No puedo hacer esta ruta» y reasignarla desde Incidencias | Avisa a la plataforma y no al cliente; al reasignar, correo a los dos transportistas y a los dos conductores | RF-05.8 | Media | Pasa |
+| E2E-61 | Transportista, conductor (teléfono) y cliente | Dejar pasar 2 horas de la salida sin iniciar la ruta e iniciarla después | Sale ATRASADA, cada uno recibe un solo aviso y, al iniciarla, el cliente recibe la hora nueva | RF-05.6 | Media | Pasa |
 
 ## 7. Pruebas no funcionales (WBS 1.6.4)
 

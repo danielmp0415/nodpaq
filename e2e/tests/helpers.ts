@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
 import { devices, expect, type Browser, type BrowserContextOptions, type Page } from "@playwright/test";
 import { tokenDe } from "../entorno";
 
@@ -12,6 +14,8 @@ export const CUENTAS = {
   cliente: "kelvin.sosa@districaribe.do",
   adminTransportista: "ramon.duarte@transduarte.do",
   conductor: "juan.perez@transduarte.do",
+  sucursalEste: "joel.paulino@texeste.do", // otra empresa: sin los avisos con fecha simulada que acumula `cliente`
+  adminEste: "carmen.baez@texeste.do",
 } as const;
 
 export async function entrar(page: Page, email: string, clave = CLAVE_DEMO): Promise<void> {
@@ -80,12 +84,12 @@ export async function apiGet<T>(correo: string, ruta: string): Promise<T> {
   return (await r.json()) as T;
 }
 
-/** POST a la API con el token de `correo`; devuelve el estado y el cuerpo. */
+/** POST a la API con el token de `correo`; devuelve el estado y el cuerpo (null en un 204). */
 export async function apiPost<T>(correo: string, ruta: string, cuerpo: unknown): Promise<{ status: number; body: T }> {
   const r = await fetch(`${API}${ruta}`, {
     method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await token(correo)}` }, body: JSON.stringify(cuerpo),
   });
-  return { status: r.status, body: (await r.json()) as T };
+  return { status: r.status, body: (r.status === 204 ? null : await r.json()) as T };
 }
 
 // Zonas de demo del frontend (frontend/src/datos/zonas-demo.ts): origen y destinos de los pedidos creados por API.
@@ -168,4 +172,40 @@ export async function contarCorreos(para: string, asunto: string): Promise<numbe
   const r = await fetch(`${MAILPIT}/search?query=${encodeURIComponent(`to:"${para}"`)}`);
   const { messages } = (await r.json()) as { messages: Mensaje[] };
   return messages.filter((m) => m.Subject.includes(asunto)).length;
+}
+
+export const codigoRuta = (id: number) => `R-${String(id).padStart(4, "0")}`;
+
+// Administrador de cada transportista de los datos semilla.
+const ADMINS: Record<string, string> = {
+  "Transportes Duarte SRL": "ramon.duarte@transduarte.do",
+  "Carga Express del Sur SRL": "ana.castillo@cargaexpress.do",
+  "Fletes del Norte SA": "luis.taveras@delnorte.do",
+  "Logística Oriental EIRL": "rosa.mejia@logoriental.do",
+  "TransVega SRL": "miguel.fernandez@transvega.do",
+  "Transportes del Cibao SRL": "julio.almonte@transcibao.do",
+};
+export type RutaApi = { id: number; placa: string; estadoOperativo: string; horaSalida: string; conductor: { nombre: string } | null; transportista: { nombre: string } };
+
+/** La ruta como la ve la plataforma y el correo del administrador de su transportista. */
+export async function rutaYAdmin(rutaId: number | null): Promise<{ ruta: RutaApi; admin: string }> {
+  const ruta = (await apiGet<RutaApi[]>(CUENTAS.plataforma, "/rutas")).find((r) => r.id === rutaId);
+  if (!ruta) throw new Error(`La ruta ${rutaId} no existe`);
+  const admin = ADMINS[ruta.transportista.nombre];
+  expect(admin, `administrador de ${ruta.transportista.nombre}`).toBeTruthy();
+  return { ruta, admin };
+}
+
+/** Como si la ruta debiera haber salido hace 2 horas: corre a la vez su salida, sus paradas y las ventanas de sus pedidos.
+ *  «Atrasada» se mide con el reloj real del servidor, que ejecutarJobs no mueve. */
+export function atrasarRuta(rutaId: number): void {
+  const corrimiento = `(SELECT now() AT TIME ZONE 'UTC' - interval '2 hours' - fecha_salida_ruta FROM ruta WHERE id_ruta = ${rutaId})`;
+  const pedidos = `(SELECT id_solicitud FROM solicitud WHERE id_ruta_solicitud = ${rutaId})`;
+  const input = [
+    `UPDATE parada SET hora_estimada_parada = hora_estimada_parada + ${corrimiento} WHERE id_solicitud_parada IN ${pedidos}`,
+    `UPDATE solicitud SET ventana_inicio_solicitud = ventana_inicio_solicitud + ${corrimiento}, ventana_fin_solicitud = ventana_fin_solicitud + ${corrimiento} WHERE id_ruta_solicitud = ${rutaId}`,
+    `UPDATE ruta SET fecha_llegada_estimada_ruta = fecha_llegada_estimada_ruta + ${corrimiento}, fecha_salida_ruta = fecha_salida_ruta + ${corrimiento} WHERE id_ruta = ${rutaId}`,
+  ].join(";\n");
+  const backend = resolve(import.meta.dirname, "../../backend");
+  execFileSync(process.execPath, [resolve(backend, "node_modules/prisma/build/index.js"), "db", "execute", "--stdin", "--url", process.env.E2E_DATABASE_URL ?? ""], { cwd: backend, input, stdio: ["pipe", "pipe", "pipe"] });
 }
