@@ -36,7 +36,9 @@ export function apagar({ pid }: ChildProcess): void {
   if (!pid) return;
   // Windows no tiene grupos de procesos: kill(-pid) falla siempre y el servidor quedaba abierto, con el comando colgado.
   if (process.platform === "win32") {
-    const r = spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { encoding: "utf8" });
+    // Ruta absoluta: por nombre, Windows ejecutaría el primer taskkill que encuentre en el PATH (Sonar S4036).
+    const taskkill = join(process.env.SystemRoot ?? String.raw`C:\Windows`, "System32", "taskkill.exe");
+    const r = spawnSync(taskkill, ["/PID", String(pid), "/T", "/F"], { encoding: "utf8" });
     if (r.status !== 0) console.error(`No se pudo cerrar el servidor (PID ${pid}):`, r.error ?? r.stderr);
     return;
   }
