@@ -299,13 +299,7 @@ describe("GET /panel/plataforma", () => {
       { ...pago, facturaId: facturas[2].id, estado: "APROBADO", fecha: new Date(2020, 0, 15) },
     ] });
 
-    // Errores del navegador: cuentan los de las últimas 24 h (respecto del reloj falso de abajo).
     const reloj = aHoraLocal(parsearFecha(fechaEnDias(2)), 6);
-    await prisma.errorNavegador.createMany({ data: [
-      { tipo: "error", mensaje: "viejo", ruta: "/a", fecha: new Date(reloj.getTime() - 25 * 3_600_000) },
-      { tipo: "render", mensaje: "reciente", ruta: "/empresa", fecha: new Date(reloj.getTime() - 3_600_000) },
-    ] });
-
     const mesCreacion = claveMes(new Date()); // los pedidos se crearon con el reloj real
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(reloj);
@@ -319,7 +313,6 @@ describe("GET /panel/plataforma", () => {
       ocupacionMes: 0.7, // 7000 de 10000 kg; la otra ruta está programada y no cuenta
       transportistasPendientes: 2, pendienteMasAntiguo: antiguo.toISOString(),
       incidenciasAbiertas: 2, ahorroTotal: round2(ahorro), liquidacionesSinCuenta: 1, montoSinCuenta: 90, transferenciasFallidas: 1, montoFallido: 90,
-      erroresNavegador: 1, ultimoErrorNavegador: { ruta: "/empresa" },
       comisionMes: 20, porPagarTransportistas: 90, porCobrar, cobrosRechazados: 1, montoRechazado: facturas[0].total.toNumber(),
       cobradoMes: 500, cobrosMes: 1,
     });
@@ -414,7 +407,7 @@ describe("GET /panel/plataforma", () => {
       pendienteMasAntiguo: null, reclamosAbiertos: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, ahorroTotal: 0, rutasDeHoy: [],
       liquidacionesSinCuenta: 0, montoSinCuenta: 0, transferenciasFallidas: 0, montoFallido: 0, rutasConIncidencia: [],
       comisionMes: 0, porPagarTransportistas: 0, porCobrar: 0, cobrosRechazados: 0, montoRechazado: 0, cobradoMes: 0, cobrosMes: 0,
-      erroresNavegador: 0, ultimoErrorNavegador: null, pedidosPorEstado: [],
+      pedidosPorEstado: [],
       puntualidad: { entregas: 0, puntualidad: null }, ranking: [], rutasPocoOcupadas: 0,
       serie: ultimos12(new Date()).map((mes) => ({ mes, pedidos: 0, ahorro: 0, rutas: 0, comision: 0, cobrado: 0, ocupacion: 0 })),
     });

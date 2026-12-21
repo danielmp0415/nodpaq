@@ -80,6 +80,6 @@ test("A11Y-09 detalles de la plataforma", async ({ page }) => {
   await entrar(page, CUENTAS.plataforma);
   await revisar(page, [
     "/plataforma/empresas", `/plataforma/empresas/${e.id}`, `/plataforma/aprobaciones/${t.id}`, `/plataforma/pedidos/${p.id}`,
-    `/plataforma/rutas/${r.id}`, "/plataforma/reclamos", "/plataforma/cobros", "/plataforma/errores", "/plataforma/perfil",
+    `/plataforma/rutas/${r.id}`, "/plataforma/reclamos", "/plataforma/cobros", "/plataforma/perfil",
   ]);
 });

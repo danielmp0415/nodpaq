@@ -29,7 +29,6 @@ const panel: PanelPlataformaDTO = {
   ranking: [{ id: 3, nombre: "Transportes Yaque", entregas: 20, puntualidad: 0.9, calificacion: 4.3, puntaje: 0.88 }, { id: 4, nombre: "Fletes Ozama", entregas: 2, puntualidad: 0.5, calificacion: null, puntaje: 0.5 }],
   transportistasPendientes: 3, pendienteMasAntiguo: hace(2 * 1440), reclamosAbiertos: 1, incidenciasAbiertas: 2, ultimaIncidencia: incidencia(), ahorroTotal: 148800,
   rutasConIncidencia: [26], liquidacionesSinCuenta: 2, montoSinCuenta: 12500, transferenciasFallidas: 3, montoFallido: 7300,
-  erroresNavegador: 4, ultimoErrorNavegador: { ruta: "/empresa/pedidos/7" },
   comisionMes: 31250, porPagarTransportistas: 87000, porCobrar: 64300, cobrosRechazados: 1, montoRechazado: 5900, cobradoMes: 42000, cobrosMes: 6,
   rutasDeHoy: [rutaFalsa(26, { placa: "L-256038" }), rutaFalsa(29, { placa: "L-301772" })],
   serie: ultimosMeses(12).map((mes, i) => ({ mes, pedidos: i + 1, rutas: i, comision: 1000 * i, cobrado: 500 * i, ahorro: 200 * i, ocupacion: i / 20 })),
@@ -57,9 +56,6 @@ describe("Panel de plataforma", () => {
     expect(screen.getByText("RD$ 7,300.00 siguen pendientes; se reintentan el lunes o puedes pagarlas ya.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Ver fallidas" }).getAttribute("href")).toBe("/plataforma/liquidaciones?vista=fallidas");
     expect(screen.getByText("1 cobro rechazado")).toBeTruthy();
-    expect(screen.getByText("4 errores en el navegador en las últimas 24 h")).toBeTruthy();
-    expect(screen.getByText("El último, en /empresa/pedidos/7.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Ver errores" }).getAttribute("href")).toBe("/plataforma/errores");
     expect(screen.getByText("RD$ 5,900.00 que los clientes aún no pagan.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Revisar cobros" }).getAttribute("href")).toBe("/plataforma/cobros");
     expect(screen.getByText("RD$ 31,250.00")).toBeTruthy();
@@ -224,7 +220,7 @@ describe("Panel de plataforma", () => {
 
   it("sin pendientes ni incidencias dice que todo está al día", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma", api: {
-      "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, reclamosAbiertos: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, liquidacionesSinCuenta: 0, cobrosRechazados: 0, transferenciasFallidas: 0, erroresNavegador: 0, rutasDeHoy: [] } },
+      "GET /panel/plataforma": { cuerpo: { ...panel, transportistasPendientes: 0, reclamosAbiertos: 0, incidenciasAbiertas: 0, ultimaIncidencia: null, liquidacionesSinCuenta: 0, cobrosRechazados: 0, transferenciasFallidas: 0, rutasDeHoy: [] } },
     } });
     expect(await screen.findByText("Todo al día.")).toBeTruthy();
     expect(screen.getByText("No hay rutas hoy.")).toBeTruthy();
@@ -291,40 +287,21 @@ describe("Cobros", () => {
     expect(screen.getByRole("button", { name: "Rechazados (1)" })).toBeTruthy();
   });
 
+  it("muestra 10 por página; al buscar vuelve a la primera y el total sigue siendo el de toda la pestaña", async () => {
+    const facturas = Array.from({ length: 21 }, (_, i) => factura({ id: i + 1, pedidoId: i + 1, total: 100 }));
+    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: { "GET /cobros": { cuerpo: facturas } } });
+    expect(within(await screen.findByRole("table", { name: "Facturas" })).getAllByRole("row")).toHaveLength(11); // cabecera + 10
+    expect(screen.getByText(/En esta pestaña: RD\$ 2,100.00/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
+    expect(screen.getByRole("link", { name: "PED-0011" })).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Buscar empresa"), "ferre");
+    expect(screen.getByText("Mostrando 1–10 de 21")).toBeTruthy();
+  });
+
   it("sin facturas lo dice", async () => {
     montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/cobros", api: { "GET /cobros": { cuerpo: [] } } });
     expect(await screen.findByText("No hay facturas en este estado.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Rechazados (0)" })).toBeTruthy();
-  });
-});
-
-describe("Errores del navegador", () => {
-  it("lista los errores con su tipo, página y cuenta; el stack se despliega", async () => {
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/errores", api: { "GET /errores-cliente": { cuerpo: [
-      { id: 2, fecha: hace(10), tipo: "render", mensaje: "Cannot read properties of undefined", ruta: "/empresa/pedidos/7", stack: "TypeError at Mapa (index-a1.js:1:2)", cuenta: "cliente:4" },
-      { id: 1, fecha: hace(90), tipo: "promesa", mensaje: "Failed to fetch", ruta: "/login", stack: null, cuenta: null },
-    ] } } });
-    const tabla = within(await screen.findByRole("table", { name: "Errores del navegador" }));
-    expect(tabla.getByText("Página rota")).toBeTruthy();
-    expect(tabla.getByText("cliente:4")).toBeTruthy();
-    expect(tabla.getByText("Sin sesión")).toBeTruthy();
-    expect(tabla.getAllByText("Stack")).toHaveLength(1);
-    expect(tabla.getByText("TypeError at Mapa (index-a1.js:1:2)")).toBeTruthy();
-  });
-
-  it("muestra 15 por página y pasa a la siguiente", async () => {
-    const errores = Array.from({ length: 16 }, (_, i) => ({ id: i + 1, fecha: hace(i), tipo: "error", mensaje: `Fallo ${i + 1}`, ruta: "/", stack: null, cuenta: null }));
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/errores", api: { "GET /errores-cliente": { cuerpo: errores } } });
-    const tabla = within(await screen.findByRole("table", { name: "Errores del navegador" }));
-    expect(tabla.getAllByRole("row")).toHaveLength(16); // cabecera + 15
-    expect(screen.getByText("Mostrando 1–15 de 16")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Siguiente" }));
-    expect(within(screen.getByRole("table", { name: "Errores del navegador" })).getByText("Fallo 16")).toBeTruthy();
-  });
-
-  it("sin errores lo dice", async () => {
-    montarConApi({ rol: "ADMIN_PLATAFORMA", ruta: "/plataforma/errores", api: { "GET /errores-cliente": { cuerpo: [] } } });
-    expect(await screen.findByText("No hay errores reportados.")).toBeTruthy();
   });
 });
 

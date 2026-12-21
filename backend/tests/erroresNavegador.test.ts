@@ -5,7 +5,7 @@ import { config } from "../src/config.js";
 import { enviarCorreo } from "../src/lib/correo.js";
 import { prisma } from "../src/db.js";
 import { limpiar, limpiarErroresNavegador, sinEnlaces } from "../src/http/erroresNavegador.js";
-import { auth, conCookie, crearUsuario, datosEmpresa } from "./helpers.js";
+import { conCookie, crearUsuario, datosEmpresa } from "./helpers.js";
 
 vi.mock("../src/lib/correo.js", () => ({ enviarCorreo: vi.fn().mockResolvedValue(undefined) }));
 
@@ -71,24 +71,16 @@ describe("POST /errores-cliente", () => {
   });
 });
 
-describe("errores guardados para el admin", () => {
-  it("se guardan ya limpios y sin IP; GET /errores-cliente los da al admin de plataforma, el más nuevo primero", async () => {
+describe("errores guardados", () => {
+  it("se guardan ya limpios y sin IP", async () => {
     const registro = await request(app).post("/auth/registro/empresa").send(datosEmpresa()).expect(201);
     await enviar({ ...reporte, mensaje: "falló con ana@correo.do" }).expect(204);
     await enviar({ ...reporte, tipo: "promesa", ruta: "/login" }, conCookie(registro)).expect(204);
-    const ap = await crearUsuario("ADMIN_PLATAFORMA");
-    const r = await request(app).get("/errores-cliente").set(auth(ap.token)).expect(200);
-    const filas = r.body as { tipo: string; mensaje: string; ruta: string; cuenta: string | null; stack: string | null }[];
+    const filas = await prisma.errorNavegador.findMany({ orderBy: { id: "desc" } });
     expect(filas.map((f) => [f.tipo, f.ruta])).toEqual([["promesa", "/login"], ["render", "/empresa/pedidos/7"]]);
     expect(filas[0].cuenta).toMatch(/^cliente:\d+$/);
     expect(filas[1]).toMatchObject({ mensaje: "falló con [correo]", cuenta: null, stack: reporte.stack });
     expect(Object.keys(filas[0])).not.toContain("ip");
-  });
-
-  it("solo el admin de plataforma los lee", async () => {
-    const registro = await request(app).post("/auth/registro/empresa").send(datosEmpresa()).expect(201);
-    expect((await request(app).get("/errores-cliente").set(conCookie(registro))).status).toBe(403);
-    expect((await request(app).get("/errores-cliente")).status).toBe(401);
   });
 
   it("el job borra los de más de 30 días", async () => {

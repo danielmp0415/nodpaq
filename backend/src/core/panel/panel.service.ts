@@ -2,7 +2,6 @@ import { prisma } from "../../db.js";
 import type { Prisma } from "@prisma/client";
 import { diaLocal, fechaLocal, parsearFecha } from "../../lib/fechas.js";
 import { claveMes, porMes, rangoDeMes, rangoDeMeses, ultimos12 } from "../../lib/meses.js";
-import { erroresRecientes } from "../../http/erroresNavegador.js";
 import { resumenAbiertas } from "../../ruteo/incidencias.service.js";
 import { round2 } from "../../ruteo/pricing.js";
 import { listarRutas, ocupaciones, ocupacionMedia, ocupacionPorMes, yaSalieron } from "../../ruteo/rutas.consultas.js";
@@ -236,15 +235,15 @@ const rankingTransportistas = (entregas: Entrega[]) => puntualidadPor(entregas, 
 
 export async function panelPlataforma(mes?: string, ahora = new Date()) {
   const elegido = mes ?? claveMes(ahora);
-  const [pedidos, rutasDeHoy, ocupacionMes, pendientes, incidencias, finanzas, errores, serie, porEstado, reclamos, entregas, rutasPocoOcupadas] = await Promise.all([
+  const [pedidos, rutasDeHoy, ocupacionMes, pendientes, incidencias, finanzas, serie, porEstado, reclamos, entregas, rutasPocoOcupadas] = await Promise.all([
     pedidosDePlataforma(elegido), listarRutas({}, fechaLocal(ahora)), ocupacionMedia({ ...yaSalieron, fechaSalida: rangoDeMes(elegido) }), pendientesDePlataforma(), resumenAbiertas(),
-    finanzasDePlataforma(elegido), erroresRecientes(ahora), seriePlataforma(ahora), pedidosPorEstado(elegido), reclamosAbiertos(), entregasDelMes({}, elegido), pocoOcupadasManana(ahora),
+    finanzasDePlataforma(elegido), seriePlataforma(ahora), pedidosPorEstado(elegido), reclamosAbiertos(), entregasDelMes({}, elegido), pocoOcupadasManana(ahora),
   ]);
   const contar = (estado: EstadoRuta) => rutasDeHoy.filter((r) => r.estado === estado).length;
   return {
     ...pedidos,
     rutasHoy: rutasDeHoy.length, enCursoHoy: contar(EstadoRuta.EN_CURSO), programadasHoy: contar(EstadoRuta.PROGRAMADA), atrasadasHoy: rutasDeHoy.filter((r) => r.atrasada).length, ocupacionMes,
-    ...pendientes, ...incidencias, ...finanzas, ...errores, rutasDeHoy,
+    ...pendientes, ...incidencias, ...finanzas, rutasDeHoy,
     serie, pedidosPorEstado: porEstado, reclamosAbiertos: reclamos,
     puntualidad: resumirPuntualidad(entregas), ranking: rankingTransportistas(entregas), rutasPocoOcupadas,
   };

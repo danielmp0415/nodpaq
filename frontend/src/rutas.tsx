@@ -125,7 +125,6 @@ export const rutas: RouteObject[] = [
           { path: "/plataforma/reclamos", ...pagina(() => import("./paginas/plataforma/Reclamos"), "Reclamos") },
           { path: "/plataforma/liquidaciones", ...pagina(() => import("./paginas/plataforma/Liquidaciones"), "Liquidaciones") },
           { path: "/plataforma/cobros", ...pagina(() => import("./paginas/plataforma/Cobros"), "Cobros") },
-          { path: "/plataforma/errores", ...pagina(() => import("./paginas/plataforma/Errores"), "Errores") },
           { path: "/plataforma/perfil", element: <Perfil /> },
         ] }],
       },

@@ -33,7 +33,7 @@ administrador de la plataforma.
 |---|---|
 | Menú lateral según el rol (en el teléfono se pliega; el conductor lo ve siempre) | RF-01.8 |
 | Perfil: cambiar los datos de contacto, la contraseña y activar o desactivar los dos pasos | RF-01.4, RF-01.6 |
-| Perfil: actividad de la cuenta (las últimas 20: inicios de sesión, intentos fallidos, contraseña y dos pasos, con el navegador resumido; sin IP, 90 días) y «Cerrar las demás sesiones» (pide la contraseña), que deja fuera los demás dispositivos y los recordados para el 2FA | RF-01.10 |
+| Perfil: actividad de la cuenta (las últimas 20, 5 por página: inicios de sesión, intentos fallidos, contraseña y dos pasos, con el navegador resumido; sin IP, 90 días) y «Cerrar las demás sesiones» (pide la contraseña), que deja fuera los demás dispositivos y los recordados para el 2FA | RF-01.10 |
 | Los AC y AT editan además los datos de su organización | RF-01.4 |
 | Control de acceso por rol en el frontend y en el backend: cada uno ve solo sus datos | RF-01.8 |
 | Mensajes de error con «Reintentar» cuando falla una carga | — |
@@ -105,7 +105,7 @@ administrador de la plataforma.
 |---|---|---|
 | **Panel**, en este orden: «Requiere tu atención»; **hoy** (pedidos activos y en ruta, rutas en curso, programadas y atrasadas, y la tabla de rutas de hoy con las de incidencia o atraso arriba); **dinero**; **tendencias** (ocupación del mes, contando solo las rutas que ya salieron; ahorro del mes e histórico, y el gráfico de 12 meses, con la pestaña «Eficiencia»: ocupación y ahorro por mes), y **calidad** (puntualidad, entregas fallidas y cancelaciones del mes, ranking de transportistas por calificación y puntualidad, calificaciones y su evolución mensual por transportista). Comisión, cobrado y pedidos se comparan con el mes anterior. Se actualiza solo cada minuto mientras la pestaña está visible | `/plataforma` | RF-08.5 |
 | Panel → **dinero**: comisión del mes (rutas que salieron este mes), por cobrar a clientes (facturas emitidas o rechazadas) y por pagar a transportistas (liquidaciones pendientes), cada uno con un enlace a su lista | `/plataforma` | RF-08.5 |
-| Panel → **«Requiere tu atención»**: rutas de hoy atrasadas, rutas de mañana con menos del 40 % de ocupación, transportistas que esperan aprobación (desde cuándo), incidencias abiertas (la última), liquidaciones que no se pueden pagar porque el transportista no tiene cuenta bancaria, transferencias a transportistas que fallaron, cobros rechazados (cuántos y por cuánto) y errores del navegador de las últimas 24 h (cuántos y en qué página; el texto no, porque no está verificado). Cada aviso enlaza a su página | `/plataforma` | RF-08.5, RF-08.6 |
+| Panel → **«Requiere tu atención»**: rutas de hoy atrasadas, rutas de mañana con menos del 40 % de ocupación, transportistas que esperan aprobación (desde cuándo), incidencias abiertas (la última), liquidaciones que no se pueden pagar porque el transportista no tiene cuenta bancaria, transferencias a transportistas que fallaron y cobros rechazados (cuántos y por cuánto). Cada aviso enlaza a su página | `/plataforma` | RF-08.5, RF-08.6 |
 | **Aprobaciones**: transportistas pendientes, aprobados y rechazados, con un contador en cada pestaña y búsqueda por nombre, RNC o contacto; revisar el detalle y aprobar o rechazar | `/plataforma/aprobaciones` | RF-08.1 |
 | **Suspender transportistas**: desde el detalle de uno aprobado (pestaña «Suspendidos» en Aprobaciones). Suspendido, sus camiones no reciben rutas y sus usuarios (admin y conductores) no entran; se le avisa por correo y sus liquidaciones pendientes se le siguen pagando. No se puede suspender con rutas sin completar. Reactivarlo lo deja aprobado | `/plataforma/aprobaciones/:id` | RF-08.1 |
 | **Empresas**: las empresas cliente (activas y suspendidas) con búsqueda; en el detalle, sus datos y usuarios. **Suspender** una empresa deja fuera al instante a todos sus usuarios y **reactivarla** los devuelve como estaban (sus pedidos en curso siguen). Cada usuario se puede **bloquear**: un usuario bloqueado por la plataforma no lo puede reactivar el admin de su empresa | `/plataforma/empresas` | RF-01.8 |
@@ -116,8 +116,7 @@ administrador de la plataforma.
 | **Reclamos del transportista**: los de sus rutas con la evidencia de recogida y entrega; responde una vez; la plataforma ve la respuesta y las fotos antes de resolver | reclamos (transportista y plataforma) | RF-02.11 |
 | **Liquidaciones**: pendientes, fallidas y pagadas, con un contador en cada pestaña y búsqueda por transportista o placa; pagar todas o solo las elegidas, con una transferencia por transportista y confirmación previa | `/plataforma/liquidaciones` | RF-08.6 |
 | **Transferencias fallidas**: si la pasarela rechaza o falla una transferencia, la liquidación sigue pendiente y queda marcada «TRANSFERENCIA FALLIDA» con la fecha y el motivo; la pestaña «Fallidas» deja reintentarla. Al pagarse, la marca se borra. El transportista también la ve en Ganancias. En la demo, la pasarela simulada rechaza las cuentas que terminan en 0000 | `/plataforma/liquidaciones?vista=fallidas` | RF-08.6 |
-| **Cobros**: lo que los clientes aún deben, con el total arriba (el mismo que el panel). Una pestaña para los rechazados (la pasarela rechazó el cobro o la empresa no tiene tarjeta; el cliente puede reintentar) y otra para los que se cobran al completar la ruta. Cada fila enlaza al recibo del pedido; búsqueda por empresa o pedido | `/plataforma/cobros` | RF-04.4 |
-| **Errores del navegador**: los últimos 100 errores que el frontend no pudo manejar (cuándo, tipo, página, mensaje, cuenta y stack), con el aviso de que el texto no está verificado. Se guardan sin IP, con los correos, números largos y enlaces tapados, y se borran a los 30 días | `/plataforma/errores` | — |
+| **Cobros**: lo que los clientes aún deben, con el total arriba (el mismo que el panel). Una pestaña para los rechazados (la pasarela rechazó el cobro o la empresa no tiene tarjeta; el cliente puede reintentar) y otra para los que se cobran al completar la ruta. Cada fila enlaza al recibo del pedido; búsqueda por empresa o pedido; 10 por página | `/plataforma/cobros` | RF-04.4 |
 
 ## 7. Procesos automáticos (backend)
 
@@ -152,7 +151,7 @@ administrador de la plataforma.
 - Límite de peticiones guardado en la base de datos: login, registro, recuperación (por red y por correo), cotizaciones por empresa, envío de ubicación y reportes de error.
 - Validación de toda entrada con zod; las fotos se validan por tipo y tamaño.
 - Logs en JSON con eventos de seguridad y de negocio (sin correos, claves ni datos de tarjeta), según OWASP A09.
-- Los errores del navegador (excepciones sin capturar y páginas rotas) se reportan al backend. Los source maps no se publican y hay un script para traducir los stacks.
+- Los errores del navegador (excepciones sin capturar y páginas rotas) se reportan al backend y se ven en Grafana, no en la app. Los source maps no se publican y hay un script para traducir los stacks.
 - Panel de logs con Grafana, Loki y Alloy (`docker-compose.observabilidad.yml`); lo arranca `levantar.sh`.
 - Calidad: CI obligatoria para entrar a `main`, ESLint estricto, cobertura ≥ 80 %, SonarCloud, Dependabot (revisa a diario), pruebas e2e y Postman, Lighthouse y OWASP ZAP (`docs/reportes-*`).
 - Las pruebas e2e corren el backend sin el job de cada minuto (`JOBS_AUTOMATICOS=no`): mueven el tiempo a mano para que el resultado no dependa de la hora.
@@ -195,3 +194,4 @@ administrador de la plataforma.
 | 2026-12-18 | «En camino» en el panel de la empresa; en el de la plataforma, ranking de transportistas, entregas fallidas, cancelaciones y aviso de rutas de mañana con poca carga | — |
 | 2026-12-18 | App instalable en el teléfono; la línea de tiempo del pedido muestra la entrega fallida y la devolución | — |
 | 2026-12-18 | Vencimiento de la licencia y del seguro: aviso al transportista y sin rutas nuevas si están vencidos | — |
+| 2026-12-21 | Los errores del navegador salen de la app (página y aviso del panel) y quedan en Grafana; actividad de la cuenta y Cobros paginados | — |

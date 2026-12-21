@@ -60,7 +60,7 @@ function MetricasDinero({ p, mes }: { p: PanelPlataformaDTO; mes: string }) {
 }
 
 function pendientes(p: PanelPlataformaDTO): Aviso[] {
-  const { pendienteMasAntiguo: antiguo, ultimaIncidencia: u, ultimoErrorNavegador: e } = p;
+  const { pendienteMasAntiguo: antiguo, ultimaIncidencia: u } = p;
   const ruta = u?.rutaId == null ? "Sin ruta" : <Link to={`/plataforma/rutas/${u.rutaId}`} className={comun.enlace}>{codigoRuta(u.rutaId)}</Link>;
   return [
     { n: p.atrasadasHoy, titulo: plural(p.atrasadasHoy, "ruta de hoy atrasada", "rutas de hoy atrasadas"), detalle: "Ya pasó su hora de salida y siguen sin iniciarse.", a: "/plataforma/rutas", accion: "Ver rutas" },
@@ -71,7 +71,6 @@ function pendientes(p: PanelPlataformaDTO): Aviso[] {
     { n: p.liquidacionesSinCuenta, titulo: plural(p.liquidacionesSinCuenta, "liquidación no se puede pagar", "liquidaciones no se pueden pagar"), detalle: `${moneda(p.montoSinCuenta)} a transportistas sin cuenta bancaria.`, a: "/plataforma/liquidaciones", accion: "Ver liquidaciones" },
     { n: p.transferenciasFallidas, titulo: plural(p.transferenciasFallidas, "transferencia a transportista falló", "transferencias a transportistas fallaron"), detalle: `${moneda(p.montoFallido)} siguen pendientes; se reintentan el lunes o puedes pagarlas ya.`, a: "/plataforma/liquidaciones?vista=fallidas", accion: "Ver fallidas" },
     { n: p.cobrosRechazados, titulo: plural(p.cobrosRechazados, "cobro rechazado", "cobros rechazados"), detalle: `${moneda(p.montoRechazado)} que los clientes aún no pagan.`, a: "/plataforma/cobros", accion: "Revisar cobros" },
-    { n: p.erroresNavegador, titulo: `${plural(p.erroresNavegador, "error", "errores")} en el navegador en las últimas 24 h`, detalle: e ? `El último, en ${e.ruta}.` : "", a: "/plataforma/errores", accion: "Ver errores" },
   ];
 }
 

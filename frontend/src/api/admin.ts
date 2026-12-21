@@ -31,10 +31,6 @@ export type PanelPlataformaDTO = {
   /** Liquidaciones pendientes cuya última transferencia falló. */
   transferenciasFallidas: number;
   montoFallido: number;
-  /** Errores del navegador de las últimas 24 h y el más reciente. */
-  erroresNavegador: number;
-  /** Solo la página: el texto lo manda el navegador sin verificar y no va al panel. */
-  ultimoErrorNavegador: { ruta: string } | null;
   /** Comisión de las rutas que salieron en el mes elegido. */
   comisionMes: number;
   /** Neto de las liquidaciones pendientes. */
@@ -73,13 +69,6 @@ export type EstadoCobro = "EMITIDA" | "PENDIENTE_PAGO" | "PAGADA";
 export type FacturaPorCobrarDTO = {
   id: number; pedidoId: number; empresa: string; empresaId: number; total: number; estado: EstadoCobro; emitidaEn: string; ultimoIntento: string | null;
 };
-
-// Copiado de backend/src/http/erroresNavegador.ts (GET /errores-cliente).
-export type ErrorNavegadorDTO = {
-  id: number; fecha: string; tipo: "render" | "error" | "promesa"; mensaje: string; ruta: string; stack: string | null; cuenta: string | null;
-};
-
-export const listarErroresNavegador = () => api<ErrorNavegadorDTO[]>("/errores-cliente");
 
 export const listarCobros = () => api<FacturaPorCobrarDTO[]>("/cobros");
 
