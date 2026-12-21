@@ -34,8 +34,6 @@ arquitectura), así que se registra como solicitud de cambio.
 - [ ] **Caché de distancias (6.10.3 y 6.13.4).** A. Matías. El documento la promete y no existe. Lo más simple: guardar en
       memoria la matriz por par de coordenadas, con vencimiento de 24 h, en `ruteo/distancias.ts`. Si no se hace, quitar la
       promesa del Word. El plan de respaldo ya existe: sin clave de Google, distancias en línea recta.
-- [ ] **Evaluación heurística de Nielsen (73).** E. De La Cruz. Es lo comprometido en el 6.10.2. Tres integrantes, por separado, revisan las pantallas principales de cada rol con las 10 heurísticas y dan una
-      severidad de 0 a 4; luego se unen los hallazgos. Plantilla y resultados en el plan de pruebas, alineados con el 6.10.2.
 - [ ] **Revisión con el asesor (35, 42, 62 y la decisión sobre AWS).** Llevar `docs/arquitectura.md` y el diccionario a la
       reunión; presentar el paso de microservicios y AWS a trabajo futuro y anotar su aprobación.
 
