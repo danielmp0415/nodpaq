@@ -164,7 +164,7 @@ Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el 
 
 ```bash
 cd e2e
-npx playwright test            # 72 tests: 60 de los casos E2E, 9 de accesibilidad y 3 de humo; ~4,5 minutos en la CI
+npx playwright test            # 72 tests: 60 de los casos E2E, 9 de accesibilidad y 3 de humo; ~6 minutos en la CI
 npx playwright test --ui       # modo visual, paso a paso
 npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
 ```
@@ -411,7 +411,7 @@ Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se jus
 
 ### Pruebas automáticas, ejecutadas el 2026-12-21 en la CI
 
-Corrida [50837078228](https://github.com/danielmp0415/Proyecto_de_grado-/actions/runs/50837078228) del PR #263 (`2efd6e6`). Después solo cambiaron documentos y pruebas E2E; la fila de Playwright es de la verificación local del 2026-12-21, con el caso E2E-49.
+Corrida [50837078228](https://github.com/danielmp0415/Proyecto_de_grado-/actions/runs/50837078228) del PR #263 (`2efd6e6`). Después solo cambiaron documentos y pruebas E2E; la fila de Playwright es de la verificación local del 2026-12-21, con los casos E2E-49 a E2E-61.
 
 | Paquete | Archivos de prueba | Tests | Pasan | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|---|---|---|
@@ -422,7 +422,7 @@ Las dos coberturas superan el mínimo del 80 % en las cuatro métricas. En la me
 
 | Prueba | Resultado |
 |---|---|
-| Playwright (E2E y accesibilidad) | 60 de 60 tests pasan (3,9 min): los 49 casos E2E en 48 tests, 3 de humo y 9 de accesibilidad con axe (A11Y-01 a A11Y-09, cero violaciones WCAG 2.1 A y AA en 45 pantallas) |
+| Playwright (E2E y accesibilidad) | 72 de 72 tests pasan (4,4 min): los 61 casos E2E en 60 tests, 3 de humo y 9 de accesibilidad con axe (A11Y-01 a A11Y-09, cero violaciones WCAG 2.1 A y AA en 45 pantallas) |
 | Postman / Newman | 40 peticiones (39 de la colección y 1 de limpieza), 170 de 170 aserciones pasan · tiempo medio 26 ms (máx. 134 ms). Hallazgo: un pedido con campos de más no se rechaza, se descartan; el precio enviado por el cliente se ignora y lo calcula el servidor |
 | Simulación comparativa (CP-11) | **Cumple en los 3 conjuntos** (consolidado frente a individual en el mismo camión). 30 pedidos: costo −20,8 %, km −22,3 %, capacidad ociosa de 90,1 % a 80,7 %. 60: −30,7 %, −31,3 %, de 92,1 % a 83,0 %. 120: −44,9 %, −44,7 %, de 92,8 % a 75,6 %. También gana en todo frente al camión más pequeño donde cabe cada pedido: costo −8,4 %, −9,4 % y −25,0 % |
 | SonarCloud (análisis del 2026-12-21, `f9af5c1`) | **Quality gate en verde.** 0 bugs, 0 vulnerabilidades, 0 security hotspots, 0 code smells abiertos (8 avisos S6845 de `tabIndex` aceptados: las tablas que se desplazan lo necesitan para el teclado), duplicación 0,3 %, cobertura 93,1 % |
