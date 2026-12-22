@@ -133,6 +133,43 @@ describe("liquidaciones", () => {
   });
 });
 
+describe("pagos: avisos, errores largos y registro", () => {
+  it("el aviso del pago trae monto y referencia, y solo le llega a ese transportista", async () => {
+    await crearTransportista(app); // otro: no debe recibir nada
+    await rutaCompletada();
+    await darCuenta();
+    await pagar().expect(200);
+    const [l] = await listar(plataforma);
+    const avisos = await prisma.avisoTransportista.findMany({ where: { tipo: "LIQUIDACION" }, include: { usuario: true } });
+    expect(avisos.map((a) => a.usuario.transportistaId)).toEqual([transp.transportistaId]);
+    expect(avisos[0].mensaje).toBe(`Te pagamos RD$ ${l.neto.toFixed(2)} (ref. ${l.referencia!})`);
+  });
+
+  it("un error larguísimo de la pasarela se recorta y no rompe el pago", async () => {
+    await rutaCompletada();
+    await darCuenta();
+    usarPasarela({ ...pasarelaSimulada, transferir: () => Promise.reject(new Error("x".repeat(500))) });
+    const r = await pagar();
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ pagadas: 0, fallidas: [expect.any(String) as string] });
+    expect((await listar(plataforma))[0].fallo?.motivo).toHaveLength(120);
+  });
+
+  it("queda registrado si pagó, faltó la cuenta o falló; sin nada pendiente no se registra", async () => {
+    const eventos = espiarEventos();
+    const registrados = () => eventos().filter((e) => (e as { evento?: string }).evento === "liquidaciones_pagadas");
+    await pagar().expect(200);
+    expect(registrados()).toEqual([]);
+    await rutaCompletada();
+    await pagar().expect(200);
+    expect(registrados()).toEqual([expect.objectContaining({ pagadas: 0, sinCuenta: 1, fallidas: 0 })]);
+    await darCuenta();
+    usarPasarela({ ...pasarelaSimulada, transferir: () => Promise.resolve({ aprobado: false, referencia: "NO" }) });
+    await pagar().expect(200);
+    expect(registrados()[1]).toMatchObject({ pagadas: 0, sinCuenta: 0, fallidas: 1 });
+  });
+});
+
 describe("ganancia estimada de la ruta", () => {
   type RutaGanancia = { id: number; netoEstimado?: number | null };
   const rutaDe = async (token: string, id: number) =>
