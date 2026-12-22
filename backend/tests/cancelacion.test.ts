@@ -230,6 +230,45 @@ describe("POST /pedidos/:id/cancelar: facturas, horario y carreras", () => {
   });
 });
 
+describe("POST /pedidos/:id/cancelar: avisos y horas", () => {
+  const PED = (id: number) => `PED-${String(id).padStart(4, "0")}`;
+  const campana = async (pedidoId: number) => (await prisma.notificacion.findFirstOrThrow({ where: { pedidoId, tipo: "CANCELACION" } })).mensaje;
+
+  it("sin cargo: lo dice el aviso del cliente y, con la ruta abierta, no se avisa al transportista", async () => {
+    const a = await crear({ fechaRecogida: fechaEnDias(6) });
+    await cancelar(a.id).expect(200);
+    expect(await campana(a.id)).toBe(`Pedido ${PED(a.id)} cancelado sin cargo`);
+    expect(await prisma.avisoTransportista.count({ where: { tipo: "PEDIDO_CANCELADO" } })).toBe(0);
+  });
+
+  it("con cargo: el aviso del cliente trae el monto y el del transportista, el pedido y la ruta", async () => {
+    const a = await crear();
+    await cerrarRuta(a.rutaId, new Date());
+    const { cargo } = (await cancelar(a.id).expect(200)).body as { cargo: { monto: number } };
+    expect(await campana(a.id)).toBe(`Pedido ${PED(a.id)} cancelado con un cargo de RD$ ${cargo.monto.toFixed(2)}`);
+    const aviso = await prisma.avisoTransportista.findFirstOrThrow({ where: { tipo: "PEDIDO_CANCELADO" } });
+    expect(aviso.mensaje).toBe(`Pedido ${PED(a.id)} cancelado: sale de la ruta R-${String(a.rutaId).padStart(4, "0")}`);
+  });
+
+  it("con paradas hechas, la llegada se recalcula desde la última hora real de esa ruta", async () => {
+    const pedidos = [await crear(), await crear(cercano), await crear(cercano)];
+    const [a, b, c] = pedidos;
+    expect(new Set(pedidos.map((p) => p.rutaId)).size).toBe(1);
+    const ajeno = await crear({ fechaRecogida: fechaEnDias(6) });
+    await cerrarRuta(a.rutaId, new Date());
+    const salida = (await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } })).fechaSalida.getTime();
+    const enHoras = (h: number) => new Date(salida + h * 3_600_000);
+    const recoger = (pedidoId: number, h: number) => prisma.paradaRuta.updateMany({ where: { pedidoId, tipo: "RECOGIDA" }, data: { horaReal: enHoras(h) } });
+    await recoger(a.id, 1);
+    await recoger(b.id, 12);
+    await recoger(ajeno.id, 48); // de otra ruta: no debe contar
+    await cancelar(c.id).expect(200);
+    const { llegadaEstimada } = await prisma.ruta.findUniqueOrThrow({ where: { id: a.rutaId } });
+    expect(llegadaEstimada.getTime()).toBeGreaterThan(enHoras(12).getTime());
+    expect(llegadaEstimada.getTime()).toBeLessThan(enHoras(36).getTime());
+  });
+});
+
 describe("cargo de cancelación con la ruta cerrada", () => {
   it("se calcula desde la hora estimada de recogida de la parada, no desde el inicio de la jornada", async () => {
     const a = await crear();

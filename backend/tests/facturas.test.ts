@@ -60,4 +60,32 @@ describe("GET /facturas", () => {
     expect((await listar(ac.token, `?hasta=${fechaEnDias(0)}`)).cuerpo.facturas).toHaveLength(1);
     expect((await listar(ac.token, "?estado=OTRO")).status).toBe(400);
   });
+
+  it("«desde» solo y «hasta» solo cortan por su lado", async () => {
+    expect((await listar(ac.token, `?desde=${fechaEnDias(0)}`)).cuerpo.facturas).toHaveLength(2);
+    expect((await listar(ac.token, `?hasta=${fechaEnDias(-1)}`)).cuerpo.facturas).toEqual([]);
+  });
+
+  it("las más recientes van primero y, con la misma fecha, la de número mayor", async () => {
+    const [vieja, nueva] = (await prisma.factura.findMany({ orderBy: { id: "asc" } })).map((f) => f.id);
+    const emitir = (id: number, emitidaEn: Date) => prisma.factura.update({ where: { id }, data: { emitidaEn } });
+    const orden = async () => (await listar(ac.token)).cuerpo.facturas.map((f) => f.id);
+    const ayer = new Date(Date.now() - 24 * 3_600_000);
+    // Cada vez se actualizan al revés de lo esperado: sin ORDER BY, Postgres suele devolverlas en ese orden.
+    await emitir(vieja, ayer);
+    await emitir(nueva, ayer);
+    expect(await orden()).toEqual([nueva, vieja]);
+    await emitir(nueva, ayer);
+    await emitir(vieja, new Date());
+    expect(await orden()).toEqual([vieja, nueva]);
+  });
+
+  it("lo pagado en un mes anterior no cuenta como pagado este mes", async () => {
+    const { id, total } = await prisma.factura.findFirstOrThrow();
+    await prisma.factura.update({ where: { id }, data: { estado: "PAGADA" } });
+    const fecha = new Date();
+    fecha.setDate(0); // último día del mes anterior
+    await prisma.pago.create({ data: { facturaId: id, monto: total, metodo: "TARJETA", estado: "APROBADO", referencia: "X", fecha } });
+    expect((await listar(ac.token)).cuerpo.resumen.pagadoMes).toBe(0);
+  });
 });
