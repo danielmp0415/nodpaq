@@ -1,10 +1,9 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { apiGet, CUENTAS, entrar, paginaMovil } from "./helpers";
+import { apiGet, auditar, CUENTAS, entrar, paginaMovil } from "./helpers";
 
 // Accesibilidad automática (RNF de usabilidad): axe-core revisa cada pantalla contra WCAG 2.1 A y AA.
 // No reemplaza a Lighthouse (plan de pruebas, sección 7): solo atrapa lo detectable por código.
-const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+// Los formularios que solo aparecen en cierto estado del pedido van en 16-accesibilidad-formularios.spec.ts.
 
 /** Abre cada ruta y falla (sin cortar) por cada regla violada, con los elementos afectados. */
 async function revisar(page: Page, rutas: string[]): Promise<void> {
@@ -13,9 +12,7 @@ async function revisar(page: Page, rutas: string[]): Promise<void> {
     await page.waitForLoadState("networkidle"); // los datos de la API llegan después del primer render
     await page.locator("[data-entrada]").waitFor({ state: "detached", timeout: 10_000 }); // la intro del landing se revisa ya terminada
     expect(new URL(page.url()).pathname, "sin redirección: se revisa la pantalla pedida").toBe(ruta);
-    const { violations } = await new AxeBuilder({ page }).withTags(WCAG).analyze();
-    const resumen = violations.map((v) => `${v.id} (${v.impact}): ${v.help} → ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
-    expect.soft(resumen, `violaciones de accesibilidad en ${ruta}`).toEqual([]);
+    await auditar(page, ruta);
   }
 }
 
