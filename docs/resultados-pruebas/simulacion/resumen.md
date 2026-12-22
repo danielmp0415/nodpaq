@@ -12,8 +12,8 @@
 | 120 | Individual (camión más pequeño) | 121,757.6 | 2,435.2 | 83.8 % |
 | 120 | Consolidado (15 rutas) | 91,346.2 | 1,345.7 | 75.6 % |
 
-- 30 pedidos: CUMPLE · contra el camión más pequeño: cumple · crear un pedido tardó 67.7 ms como máximo
-- 60 pedidos: CUMPLE · contra el camión más pequeño: cumple · crear un pedido tardó 51.3 ms como máximo
-- 120 pedidos: CUMPLE · contra el camión más pequeño: cumple · crear un pedido tardó 61.8 ms como máximo
+- 30 pedidos: CUMPLE · contra el camión más pequeño: cumple · crear un pedido tardó 71.8 ms como máximo
+- 60 pedidos: CUMPLE · contra el camión más pequeño: cumple · crear un pedido tardó 52.4 ms como máximo
+- 120 pedidos: CUMPLE · contra el camión más pequeño: cumple · crear un pedido tardó 54.1 ms como máximo
 
 Parámetros del motor (cambian el resultado): {"maxDesvioKm":30,"umbralCierreCapacidad":0.9,"horaCorte":18,"horaMinSalida":6,"horaFinRuta":22,"jornadaInicio":9,"jornadaFin":17,"minutosPorParada":20,"minutosTrasbordo":60,"minutosAtrasoRuta":60,"factorVolumetrico":250}

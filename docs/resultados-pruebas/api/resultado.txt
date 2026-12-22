@@ -1,0 +1,664 @@
+❏ 01 Salud
+↳ Salud del sistema y la base de datos
+  GET http://localhost:3100/health [200 OK, 1.07kB, 24ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  API y base de datos arriba
+❏ 02 Autenticación
+↳ Login admin de empresa
+  POST http://localhost:3100/auth/login [200 OK, 1.47kB, 185ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  entra como ADMIN_CLIENTE
+  ✓  envía el JWT en una cookie HttpOnly y no en el JSON
+↳ Login operador de sucursal
+  POST http://localhost:3100/auth/login [200 OK, 1.46kB, 134ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  entra como CLIENTE
+  ✓  envía el JWT en una cookie HttpOnly y no en el JSON
+↳ Login admin de transportista
+  POST http://localhost:3100/auth/login [200 OK, 1.5kB, 131ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  entra como ADMIN_TRANSPORTISTA
+  ✓  envía el JWT en una cookie HttpOnly y no en el JSON
+↳ Login conductor
+  POST http://localhost:3100/auth/login [200 OK, 1.47kB, 128ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  entra como CONDUCTOR
+  ✓  envía el JWT en una cookie HttpOnly y no en el JSON
+↳ Login admin de plataforma
+  POST http://localhost:3100/auth/login [200 OK, 1.49kB, 126ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  entra como ADMIN_PLATAFORMA
+  ✓  envía el JWT en una cookie HttpOnly y no en el JSON
+↳ Login admin de otra empresa
+  POST http://localhost:3100/auth/login [200 OK, 1.47kB, 128ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  entra como ADMIN_CLIENTE
+  ✓  envía el JWT en una cookie HttpOnly y no en el JSON
+↳ Login con clave incorrecta
+  POST http://localhost:3100/auth/login [401 Unauthorized, 1.08kB, 120ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 401
+  ✓  mensaje: Credenciales inválidas
+  ✓  no devuelve token
+↳ Perfil sin token
+  GET http://localhost:3100/perfil [401 Unauthorized, 1.07kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 401
+  ✓  mensaje: No autenticado
+↳ Perfil con token falso
+  GET http://localhost:3100/perfil [401 Unauthorized, 1.07kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 401
+↳ Perfil del admin de empresa
+  GET http://localhost:3100/perfil [200 OK, 1.44kB, 12ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  forma del perfil
+  ✓  no expone la clave
+❏ 03 Ciclo del pedido
+↳ Cotizar antes de crear
+  POST http://localhost:3100/pedidos/cotizacion [200 OK, 1.24kB, 28ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  precio positivo y nunca mayor que el envío individual
+  ✓  ventana de recogida
+↳ Crear pedido
+  POST http://localhost:3100/pedidos [201 Created, 2.25kB, 61ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 201
+  ✓  queda ASIGNADO a una ruta
+  ✓  fecha pedida
+  ✓  precio cotizado ≤ individual
+  ✓  confirmación en menos de 3 s (RNF-02)
+↳ Consultar el pedido
+  GET http://localhost:3100/pedidos/11 [200 OK, 2.17kB, 24ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  es el pedido creado
+↳ Listar pedidos de la empresa
+  GET http://localhost:3100/pedidos [200 OK, 7.33kB, 22ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  pedidos: es una lista
+  ✓  incluye el pedido creado
+↳ Plan de ruta del pedido
+  GET http://localhost:3100/pedidos/11/ruta [200 OK, 1.7kB, 22ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  recoge antes de entregar
+↳ Factura antes de cerrar la ruta
+  GET http://localhost:3100/pedidos/11/factura [409 Conflict, 1.09kB, 23ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: La factura se emite cuando la ruta cierra
+↳ Panel de la empresa
+  GET http://localhost:3100/panel/empresa [200 OK, 8.39kB, 78ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  cuenta pedidos activos
+↳ Cancelar el pedido (gratis a más de 72 h)
+  POST http://localhost:3100/pedidos/11/cancelar [200 OK, 2.07kB, 68ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  queda CANCELADO y fuera de la ruta
+  ✓  sin cargo
+↳ Cancelar otra vez
+  POST http://localhost:3100/pedidos/11/cancelar [409 Conflict, 1.08kB, 17ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: El pedido ya está cancelado
+❏ 04 Consultas por rol
+↳ Transportista: sus rutas
+  GET http://localhost:3100/rutas [200 OK, 2.42kB, 17ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  rutas: es una lista
+  ✓  cada ruta trae placa, estado y paradas
+↳ Transportista: su flota
+  GET http://localhost:3100/camiones [200 OK, 1.39kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  camiones: es una lista
+↳ Transportista: sus conductores
+  GET http://localhost:3100/conductores [200 OK, 1.64kB, 9ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  conductores: es una lista
+↳ Transportista: sus liquidaciones
+  GET http://localhost:3100/liquidaciones [200 OK, 1.32kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  liquidaciones: es una lista
+↳ Conductor: sus rutas
+  GET http://localhost:3100/rutas [200 OK, 2.37kB, 14ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  rutas: es una lista
+  ✓  el conductor no ve precios (RNF-08)
+↳ Plataforma: panel
+  GET http://localhost:3100/panel/plataforma [200 OK, 3.2kB, 71ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+↳ Plataforma: transportistas
+  GET http://localhost:3100/admin/transportistas [200 OK, 2.71kB, 16ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  transportistas: es una lista
+↳ Plataforma: incidencias
+  GET http://localhost:3100/incidencias [200 OK, 3.98kB, 25ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  incidencias: es una lista
+↳ Plataforma: todas las liquidaciones
+  GET http://localhost:3100/liquidaciones [200 OK, 2.41kB, 13ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  liquidaciones: es una lista
+❏ 05 Permisos y alcance (RNF-08)
+↳ Otra empresa no ve el pedido
+  GET http://localhost:3100/pedidos/11 [404 Not Found, 1.07kB, 16ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: Pedido no encontrado
+↳ Otra empresa no puede cancelarlo
+  POST http://localhost:3100/pedidos/11/cancelar [404 Not Found, 1.07kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+↳ Transportista no consulta pedidos de empresas
+  GET http://localhost:3100/pedidos/11 [403 Forbidden, 1.07kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+↳ Operador de sucursal no gestiona tarjetas
+  GET http://localhost:3100/tarjetas [403 Forbidden, 1.07kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+↳ Conductor no entra al panel de plataforma
+  GET http://localhost:3100/panel/plataforma [403 Forbidden, 1.07kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+↳ Empresa no paga liquidaciones
+  POST http://localhost:3100/liquidaciones/pagar [403 Forbidden, 1.07kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+❏ 06 Validación de datos
+↳ Pedido con peso negativo
+  POST http://localhost:3100/pedidos [400 Bad Request, 1.23kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+  ✓  señala el campo pesoKg
+↳ Un precio enviado por el cliente se ignora
+  POST http://localhost:3100/pedidos [201 Created, 2.25kB, 62ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 201
+  ✓  el precio lo calcula el servidor
+  POST http://localhost:3100/pedidos/12/cancelar [200 OK, 2.07kB, 61ms]
+  ✓  limpieza: pedido cancelado
+↳ Tarjeta con número inválido
+  POST http://localhost:3100/tarjetas [400 Bad Request, 1.23kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+↳ Id de pedido que no es un número
+  GET http://localhost:3100/pedidos/abc [400 Bad Request, 1.22kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+❏ 07 Editar pedido (RF-02.10)
+↳ Crear el pedido que se edita
+  POST http://localhost:3100/pedidos [201 Created, 2.25kB, 35ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 201
+↳ Cotizar la edición
+  POST http://localhost:3100/pedidos/13/cotizacion-edicion [200 OK, 1.24kB, 26ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  precio positivo y nunca mayor que el envío individual
+↳ Editar peso y bultos
+  PATCH http://localhost:3100/pedidos/13 [200 OK, 2.18kB, 56ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  guarda lo nuevo y conserva lo demás
+  ✓  sigue ASIGNADO a una ruta
+↳ Editar con peso negativo
+  PATCH http://localhost:3100/pedidos/13 [400 Bad Request, 1.23kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+  ✓  señala el campo pesoKg
+↳ Otra empresa no lo edita
+  PATCH http://localhost:3100/pedidos/13 [404 Not Found, 1.07kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: Pedido no encontrado
+↳ Transportista no edita pedidos
+  PATCH http://localhost:3100/pedidos/13 [403 Forbidden, 1.07kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+↳ Cancelar el pedido editado
+  POST http://localhost:3100/pedidos/13/cancelar [200 OK, 2.07kB, 44ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  los rechazados no lo cambiaron
+↳ Un pedido cancelado no se edita
+  PATCH http://localhost:3100/pedidos/13 [409 Conflict, 1.08kB, 14ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: El pedido ya no se puede editar
+❏ 08 Días no disponibles (RF-05.7)
+↳ Marcar un día a un conductor
+  POST http://localhost:3100/indisponibilidades [201 Created, 1.14kB, 11ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 201
+  ✓  queda para ese conductor y ese día
+↳ Listar los días no disponibles
+  GET http://localhost:3100/indisponibilidades [200 OK, 1.14kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  incluye el día marcado
+↳ Sin camión ni conductor
+  POST http://localhost:3100/indisponibilidades [400 Bad Request, 1.17kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+↳ Fecha final anterior a la inicial
+  POST http://localhost:3100/indisponibilidades [400 Bad Request, 1.18kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+  ✓  señala el campo hasta
+↳ Camión de otro transportista
+  POST http://localhost:3100/indisponibilidades [404 Not Found, 1.07kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: Camión no encontrado
+↳ Una empresa no marca días
+  POST http://localhost:3100/indisponibilidades [403 Forbidden, 1.07kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+↳ Quitar el día
+  DELETE http://localhost:3100/indisponibilidades/1 [204 No Content, 932B, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Quitarlo otra vez
+  DELETE http://localhost:3100/indisponibilidades/1 [404 Not Found, 1.07kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: No encontrada
+❏ 09 Suspensión de cuentas (RF-08.7) — solo e2e
+↳ Plataforma: empresas
+  GET http://localhost:3100/admin/empresas [200 OK, 2.25kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  la otra empresa está activa
+↳ Estado de empresa que no existe
+  PATCH http://localhost:3100/admin/empresas/5 [400 Bad Request, 1.23kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+  ✓  señala el campo estado
+↳ Una empresa no suspende a otra
+  PATCH http://localhost:3100/admin/empresas/5 [403 Forbidden, 1.07kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+↳ Suspender la empresa
+  PATCH http://localhost:3100/admin/empresas/5 [204 No Content, 932B, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Su sesión abierta deja de servir
+  GET http://localhost:3100/perfil [401 Unauthorized, 1.07kB, 2ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 401
+↳ Sus usuarios no pueden entrar
+  POST http://localhost:3100/auth/login [401 Unauthorized, 1.08kB, 122ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 401
+  ✓  mensaje: Credenciales inválidas
+↳ Reactivar la empresa
+  PATCH http://localhost:3100/admin/empresas/5 [204 No Content, 932B, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Su sesión vuelve a servir
+  GET http://localhost:3100/perfil [200 OK, 1.42kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+↳ Plataforma: transportistas pendientes
+  GET http://localhost:3100/admin/transportistas?estado=PENDIENTE [200 OK, 1.32kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  Transportes del Cibao espera aprobación
+↳ No se suspende a un transportista pendiente
+  PATCH http://localhost:3100/admin/transportistas/6/suspension [409 Conflict, 1.09kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: Solo se suspende un transportista aprobado
+↳ Aprobar al transportista
+  PATCH http://localhost:3100/admin/transportistas/6 [204 No Content, 932B, 48ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Suspender al transportista
+  PATCH http://localhost:3100/admin/transportistas/6/suspension [204 No Content, 932B, 19ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Su administrador no puede entrar
+  POST http://localhost:3100/auth/login [401 Unauthorized, 1.08kB, 125ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 401
+  ✓  mensaje: Credenciales inválidas
+↳ Reactivar al transportista
+  PATCH http://localhost:3100/admin/transportistas/6/suspension [204 No Content, 932B, 28ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Su administrador vuelve a entrar
+  POST http://localhost:3100/auth/login [200 OK, 1.5kB, 130ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+❏ 10 Rastreo público
+↳ Rastrear con código y correo
+  POST http://localhost:3100/publico/rastreo [200 OK, 1.34kB, 20ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  es el pedido y su estado
+  ✓  sin precio, código de entrega ni destinatario
+  ✓  solo las provincias, sin direcciones
+↳ Con el correo de otra empresa
+  POST http://localhost:3100/publico/rastreo [404 Not Found, 1.1kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: No encontramos un pedido con ese código y correo
+↳ Un pedido que no existe responde lo mismo
+  POST http://localhost:3100/publico/rastreo [404 Not Found, 1.1kB, 4ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: No encontramos un pedido con ese código y correo
+↳ Código mal escrito
+  POST http://localhost:3100/publico/rastreo [400 Bad Request, 1.24kB, 2ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+  ✓  señala el campo codigo
+↳ Enlace de seguimiento mal formado
+  GET http://localhost:3100/publico/seguimiento/corto [400 Bad Request, 1.25kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+  ✓  señala el campo token
+↳ Enlace de seguimiento que no existe
+  GET http://localhost:3100/publico/seguimiento/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA [404 Not Found, 1.1kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: Este enlace de seguimiento no existe o ya venció
+❏ 11 Entrega y reclamo (RF-02.9, RF-02.11) — solo e2e
+↳ Crear el pedido que se entrega
+  POST http://localhost:3100/pedidos [201 Created, 2.27kB, 29ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 201
+↳ No se reclama antes de la entrega
+  POST http://localhost:3100/pedidos/14/reclamo [409 Conflict, 1.09kB, 12ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: Solo se puede reclamar un pedido entregado
+↳ Cerrar la ruta (18:30 del día anterior)
+  POST http://localhost:3100/admin/jobs/ejecutar [200 OK, 1.12kB, 82ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  cierra al menos una ruta
+↳ Ver quién lleva la ruta
+  GET http://localhost:3100/rutas [200 OK, 9.17kB, 16ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  la ruta tiene camión y conductor
+↳ Usuarios de ese transportista
+  GET http://localhost:3100/admin/transportistas/4/usuarios [200 OK, 1.34kB, 7ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+↳ Login del conductor de la ruta
+  POST http://localhost:3100/auth/login [200 OK, 1.47kB, 124ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+↳ Login de su transportista
+  POST http://localhost:3100/auth/login [200 OK, 1.5kB, 137ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+↳ Login de otro transportista
+  POST http://localhost:3100/auth/login [200 OK, 1.5kB, 130ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+↳ Con rutas por hacer no se suspende
+  PATCH http://localhost:3100/admin/transportistas/4/suspension [409 Conflict, 1.14kB, 7ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: Tiene rutas sin completar; espera a que terminen o reasígnalas antes de suspenderlo
+↳ Un camión con ruta ese día no se marca
+  POST http://localhost:3100/indisponibilidades [409 Conflict, 1.11kB, 9ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  nombra la ruta
+↳ Seguir el pedido con el enlace del correo
+  GET http://localhost:8025/api/v1/search?query=to%3A%22recibe.postman%40destino.do%22 [200 OK, 914B, 6ms]
+  GET http://localhost:8025/api/v1/message/RXbk6sdaenY79XmsCCzCmv [200 OK, 1.04kB, 3ms]
+  GET http://localhost:3100/publico/seguimiento/nXgN12-vWwL7zfs27XNfrdrWQCRUyBATBjuVl0-EreM [200 OK, 1.22kB, 11ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  es el pedido, ya programado
+  ✓  sin precio, código de entrega ni destinatario
+↳ Recoger
+  POST http://localhost:3100/pedidos/14/recogida [204 No Content, 932B, 30ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Entregar con un código incorrecto
+  POST http://localhost:3100/pedidos/14/entrega [422 Unprocessable Entity, 1.09kB, 9ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 422
+  ✓  mensaje: Código de entrega incorrecto
+↳ El cliente ve el código de entrega
+  GET http://localhost:3100/pedidos/14 [200 OK, 2.27kB, 13ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  en tránsito, con código
+↳ Entregar con el código correcto
+  POST http://localhost:3100/pedidos/14/entrega [204 No Content, 932B, 312ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Reclamo de un tipo que no existe
+  POST http://localhost:3100/pedidos/14/reclamo [400 Bad Request, 1.24kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 400
+  ✓  mensaje: Datos inválidos
+  ✓  señala el campo tipo
+↳ Otra empresa no reclama por él
+  POST http://localhost:3100/pedidos/14/reclamo [404 Not Found, 1.07kB, 7ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: Pedido no encontrado
+↳ Abrir el reclamo
+  POST http://localhost:3100/pedidos/14/reclamo [201 Created, 1.2kB, 38ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 201
+  ✓  queda ABIERTO
+↳ Un solo reclamo por pedido
+  POST http://localhost:3100/pedidos/14/reclamo [409 Conflict, 1.08kB, 15ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: Este pedido ya tiene un reclamo
+↳ El transportista de la ruta lo ve con la evidencia
+  GET http://localhost:3100/reclamos?abiertos=true [200 OK, 1.42kB, 12ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  trae los bultos y la nota de la recogida
+↳ Otro transportista no lo ve
+  GET http://localhost:3100/reclamos [200 OK, 1.03kB, 7ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  no está en su lista
+↳ Otro transportista no lo responde
+  PATCH http://localhost:3100/reclamos/1/respuesta [404 Not Found, 1.07kB, 7ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 404
+  ✓  mensaje: Reclamo no encontrado
+↳ El transportista responde
+  PATCH http://localhost:3100/reclamos/1/respuesta [204 No Content, 932B, 7ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 204
+↳ Responde una sola vez
+  PATCH http://localhost:3100/reclamos/1/respuesta [409 Conflict, 1.1kB, 6ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: El reclamo ya tiene respuesta o está resuelto
+↳ La empresa no resuelve su reclamo
+  PATCH http://localhost:3100/reclamos/1 [403 Forbidden, 1.07kB, 3ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 403
+  ✓  mensaje: No autorizado
+↳ La plataforma lo resuelve
+  PATCH http://localhost:3100/reclamos/1 [200 OK, 1.24kB, 8ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  queda RESUELTO
+↳ Resolverlo otra vez
+  PATCH http://localhost:3100/reclamos/1 [409 Conflict, 1.08kB, 5ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 409
+  ✓  mensaje: El reclamo ya estaba resuelto
+↳ El cliente ve la resolución
+  GET http://localhost:3100/pedidos/14 [200 OK, 2.57kB, 12ms]
+  ✓  responde en menos de 2 s
+  ✓  responde JSON (o vacío si es 204)
+  ✓  responde 200
+  ✓  con la nota de la plataforma
+  ✓  sin la respuesta del transportista
+┌─────────────────────────┬───────────────────┬──────────────────┐
+│                         │          executed │           failed │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              iterations │                 1 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│                requests │               107 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│            test-scripts │               208 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│      prerequest-scripts │                47 │                0 │
+├─────────────────────────┼───────────────────┼──────────────────┤
+│              assertions │               423 │                0 │
+├─────────────────────────┴───────────────────┴──────────────────┤
+│ total run duration: 5.1s                                       │
+├────────────────────────────────────────────────────────────────┤
+│ total data received: 56.66kB (approx)                          │
+├────────────────────────────────────────────────────────────────┤
+│ average response time: 33ms [min: 2ms, max: 312ms, s.d.: 50ms] │
+└────────────────────────────────────────────────────────────────┘
