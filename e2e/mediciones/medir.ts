@@ -15,7 +15,10 @@ const salida = join(aqui, "reporte");
 const PUERTO_CDP = 9333;
 const conGoogle = process.argv.includes("--google");
 const CLAVE = "demo1234";
-const CUENTAS = { empresa: "maria.rodriguez@districaribe.do", conductor: "juan.perez@transduarte.do" };
+const CUENTAS = {
+  empresa: "maria.rodriguez@districaribe.do", transportista: "ramon.duarte@transduarte.do",
+  conductor: "juan.perez@transduarte.do", plataforma: "andrea.cabrera@plataformalog.do",
+};
 
 type Stats = { n: number; promedioMs: number; maximoMs: number; minimoMs: number };
 const stats = (ms: number[]): Stats => ({
@@ -91,12 +94,19 @@ async function medirPedidos(token: string): Promise<{ creacion: Stats; insercion
   return { creacion: stats(todos), insercion: stats(enRutaGrande), paradasFinales: paradas };
 }
 
-type Pantalla = { nombre: string; ruta: string; cuenta?: keyof typeof CUENTAS; movil: boolean };
+type Pantalla = { nombre: string; ruta: string; cuenta?: keyof typeof CUENTAS; movil: boolean; sinIntro?: boolean };
 const PANTALLAS: Pantalla[] = [
-  { nombre: "landing-escritorio", ruta: "/", movil: false },
-  { nombre: "landing-movil", ruta: "/", movil: true },
+  // En una primera visita Lighthouse termina durante la intro; sin ella (con «reducir movimiento») revisa el contenido.
+  { nombre: "landing-con-intro-escritorio", ruta: "/", movil: false },
+  { nombre: "landing-con-intro-movil", ruta: "/", movil: true },
+  { nombre: "landing-escritorio", ruta: "/", movil: false, sinIntro: true },
+  { nombre: "landing-movil", ruta: "/", movil: true, sinIntro: true },
   { nombre: "login-escritorio", ruta: "/login", movil: false },
   { nombre: "login-movil", ruta: "/login", movil: true },
+  { nombre: "panel-empresa-escritorio", ruta: "/empresa", cuenta: "empresa", movil: false },
+  { nombre: "panel-transportista-escritorio", ruta: "/transportista", cuenta: "transportista", movil: false },
+  { nombre: "panel-plataforma-escritorio", ruta: "/plataforma", cuenta: "plataforma", movil: false },
+  { nombre: "panel-conductor-movil", ruta: "/conductor", cuenta: "conductor", movil: true },
   { nombre: "pedidos-escritorio", ruta: "/empresa/pedidos", cuenta: "empresa", movil: false },
   { nombre: "nuevo-pedido-escritorio", ruta: "/empresa/pedidos/nuevo", cuenta: "empresa", movil: false },
   { nombre: "rutas-conductor-movil", ruta: "/conductor/rutas", cuenta: "conductor", movil: true },
@@ -105,15 +115,13 @@ const PANTALLAS: Pantalla[] = [
 type Puntajes = Record<string, number>;
 
 /** Entra por la API con las cookies del navegador y deja el rol guardado, como la app; Lighthouse no los borra. */
-async function prepararSesion(ctx: BrowserContext, correo: string | null): Promise<void> {
+async function prepararSesion(ctx: BrowserContext, correo: string): Promise<void> {
   const page = ctx.pages()[0] ?? (await ctx.newPage());
   await page.goto(`${WEB}/login`);
-  await ctx.clearCookies();
-  await page.evaluate(() => localStorage.clear());
-  if (!correo) return;
   const r = await ctx.request.post(`${API}/auth/login`, { data: { email: correo, password: CLAVE } });
   const { rol } = (await r.json()) as { rol: string };
   await page.evaluate((x) => localStorage.setItem("rol", x), rol);
+  await (await ctx.newCDPSession(page)).send("Network.clearBrowserCache"); // lo que cargó /login
 }
 
 async function auditar(p: Pantalla): Promise<Puntajes> {
@@ -128,18 +136,20 @@ async function auditar(p: Pantalla): Promise<Puntajes> {
 
 async function medirLighthouse(): Promise<Record<string, Puntajes>> {
   const perfil = join(tmpdir(), "carga-medicion-perfil");
-  rmSync(perfil, { recursive: true, force: true });
-  const ctx = await chromium.launchPersistentContext(perfil, { headless: true, args: [`--remote-debugging-port=${PUERTO_CDP}`] });
   const [primera] = (await llamar<{ id: number }[]>("GET", "/rutas", await login(CUENTAS.conductor))).body;
   const res: Record<string, Puntajes> = {};
-  try {
-    for (const p of PANTALLAS) {
-      await prepararSesion(ctx, p.cuenta ? CUENTAS[p.cuenta] : null);
+  for (const p of PANTALLAS) {
+    rmSync(perfil, { recursive: true, force: true }); // navegador nuevo por pantalla, como en una primera visita
+    const ctx = await chromium.launchPersistentContext(perfil, {
+      headless: true, args: [`--remote-debugging-port=${PUERTO_CDP}`], reducedMotion: p.sinIntro ? "reduce" : "no-preference",
+    });
+    try {
+      if (p.cuenta) await prepararSesion(ctx, CUENTAS[p.cuenta]);
       res[p.nombre] = await auditar({ ...p, ruta: p.ruta.replace(":primera", String(primera.id)) });
       console.log(p.nombre, res[p.nombre]);
+    } finally {
+      await ctx.close();
     }
-  } finally {
-    await ctx.close();
   }
   return res;
 }

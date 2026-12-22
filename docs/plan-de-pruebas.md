@@ -277,9 +277,9 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 
 - Levanta el backend aislado (puerto 3100, BD `_e2e` recién sembrada) y el frontend compilado para producción.
 - Mide 10 logins (RNF-01) y 10 pedidos del mismo día y zona (RNF-02). Los pedidos se consolidan en una ruta que crece; los que entran a una ruta que ya tenía 5 o más paradas son la medición de inserción (RNF-03).
-- Corre Lighthouse en el login (escritorio y móvil), la lista de pedidos, la creación de pedido y las rutas del conductor (lista y detalle, en móvil), con la sesión iniciada. Falla si una pantalla termina redirigida al login.
+- Corre Lighthouse en 12 pantallas: landing y login (escritorio y móvil), los paneles de los cuatro tipos de usuario, la lista de pedidos, la creación de pedido y las rutas del conductor (lista y detalle, en móvil). La landing se mide además con su intro. Cada una va en un navegador nuevo, con la caché vacía, y falla si termina en otra dirección, por ejemplo redirigida al login.
 - Metas: Accesibilidad de 90 o más, Buenas prácticas de 90 o más y Rendimiento de 70 o más.
-- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla. La evidencia (2026-12-13; el login se repitió el 2026-12-18) está en [`reportes-lighthouse/`](reportes-lighthouse/).
+- Deja en `e2e/mediciones/reporte/` el resumen (`resumen.md`), los datos (`resultados.json`) y un reporte HTML de Lighthouse por pantalla. Resultado del 2026-12-22: [`resultados-pruebas/lighthouse/resumen.md`](resultados-pruebas/lighthouse/resumen.md). Los reportes del 2026-12-13 siguen en [`reportes-lighthouse/`](reportes-lighthouse/).
 
 **Simulación comparativa, CP-11** (`cd e2e && npm run simulacion`, unos 20 s; corre también en `verificar.sh`):
 
@@ -411,12 +411,12 @@ Defecto encontrado por los E2E y corregido (2026-11-30): el login no se podía u
 
 ### Mediciones hechas a mano
 
-Son anteriores a varias funciones (ventanas de entrega, destinatario y seguimiento público, reclamos, entrega fallida, suspensión de cuentas). Hay que repetirlas antes del informe final.
+Las que llevan fecha del 2026-12-13 o 14 son anteriores a varias funciones (ventanas de entrega, destinatario y seguimiento público, reclamos, entrega fallida, suspensión de cuentas). Hay que repetirlas antes del informe final.
 
 | Prueba | Resultado |
 |---|---|
 | Mutation testing (Stryker), 2026-12-21 | `src/pagos/` y la cancelación de pedidos: **94,6 %** (651 de 688 mutantes detectados; 37 sobreviven, equivalentes o justificados). Antes de los 12 tests nuevos: 89,1 %. Detalle en [`resultados-pruebas/mutacion/`](resultados-pruebas/mutacion/resumen.md) |
-| No funcionales (sección 7) | 2026-12-13, con Google Maps real: Login 0,13 s promedio y 0,17 s máximo · Pedido 0,33 s y 1,45 s · Inserción en ruta de 5 o más paradas 0,21 s y 0,26 s (la ruta llegó a 20 paradas). Con línea recta, sin Google: Pedido 0,04 s y 0,07 s · Inserción 0,04 s y 0,04 s · Lighthouse en 6 pantallas: 100 en Rendimiento, Accesibilidad, Buenas prácticas y SEO, salvo el login en móvil: 96 en Rendimiento (repetido el 2026-12-18 como primera visita). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
+| No funcionales (sección 7), 2026-12-22 | Sin Google (línea recta): Login 0,13 s promedio y 0,17 s máximo · Pedido 0,04 s y 0,08 s · Inserción en ruta de 5 o más paradas 0,04 s y 0,04 s (la ruta llegó a 20 paradas). Lighthouse en 12 pantallas, con la caché vacía: Rendimiento de 93 a 100; Accesibilidad, Buenas prácticas y SEO, 100 en todas ([detalle](resultados-pruebas/lighthouse/resumen.md)). Con Google Maps real, medido el 2026-12-13: Pedido 0,33 s y 1,45 s · Inserción 0,21 s y 0,26 s. RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
 | Casos SEC-01 a SEC-12 | 12 de 12 cubiertos (2026-12-14), con tests automáticos en lugar de Burp Suite (ver 7.1) |
 
