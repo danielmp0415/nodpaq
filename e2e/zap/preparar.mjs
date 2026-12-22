@@ -97,7 +97,9 @@ for (const perfil of elegidos) {
   if (token) reglas.push({ description: perfil, url: `http://${perfil}:8080/.*`, matchType: "req_header", matchString: "Authorization", replacementString: `Bearer ${token}` });
   trabajos.push(
     { type: "openapi", parameters: { apiFile: `/zap/wrk/entrada/${perfil}.json`, targetUrl: `http://${perfil}:8080/api`, context: perfil } },
-    { type: "activeScan", name: `activo ${perfil}`, parameters: { context: perfil, threadPerHost: 8, maxRuleDurationInMins: Number(process.env.MINUTOS_POR_REGLA ?? 5) } },
+    { type: "activeScan", name: `activo ${perfil}`, parameters: { context: perfil, threadPerHost: 8, maxRuleDurationInMins: Number(process.env.MINUTOS_POR_REGLA ?? 5) },
+      // DOM XSS (40026) abre un Firefox por hilo: agota la memoria de Docker y no aplica a una API que responde JSON.
+      policyDefinition: { rules: [{ id: 40026, threshold: "Off" }] } },
   );
 }
 const reporte = (template, reportFile) => ({ type: "report", parameters: { template, reportDir: "/zap/wrk", reportFile, reportTitle: "Carga compartida: OWASP ZAP" } });
