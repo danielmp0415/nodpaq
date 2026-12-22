@@ -29,8 +29,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function cerrado(): Promise<Pedido> {
-  const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido());
+async function cerrado(extra: Record<string, unknown> = {}): Promise<Pedido> {
+  const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido(extra));
   const p = (r.body as { pedido: Pedido }).pedido;
   await cerrarRuta(p.rutaId, new Date());
   return p;
@@ -88,6 +88,29 @@ describe("cobro al completar la ruta", () => {
     await completar(p.id);
     expect(log).toHaveBeenCalledWith(expect.stringMatching(/"No se pudo cobrar la factura \d+:","error":"caída"/));
     expect((await factura(p.id)).estado).toBe("EMITIDA");
+  });
+});
+
+describe("aviso de cobro rechazado en la campana", () => {
+  const avisos = async (pedidoId: number) => (await prisma.notificacion.findMany({ where: { pedidoId, tipo: "COBRO_RECHAZADO" } })).map((n) => n.mensaje);
+  const inicio = (id: number) => `No se pudo cobrar el pedido PED-${String(id).padStart(4, "0")}: `;
+
+  it("cobrada no avisa; rechazada dice por qué", async () => {
+    const cobrada = await cerrado();
+    await completar(cobrada.id);
+    expect(await avisos(cobrada.id)).toEqual([]);
+    const rechazada = await cerrado({ fechaRecogida: fechaEnDias(3) });
+    rechazar();
+    await completar(rechazada.id);
+    expect(await avisos(rechazada.id)).toEqual([`${inicio(rechazada.id)}la pasarela rechazó la tarjeta: reintenta desde el recibo`]);
+  });
+
+  it("sin tarjeta predeterminada pide registrar una", async () => {
+    const p = await cerrado();
+    await prisma.tarjeta.deleteMany({ where: { empresaId: cliente.clienteId } });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await completar(p.id);
+    expect(await avisos(p.id)).toEqual([`${inicio(p.id)}no hay una tarjeta predeterminada: registra una y reintenta desde el recibo`]);
   });
 });
 
@@ -201,14 +224,8 @@ describe("GET /cobros", () => {
     const rechazada = await cerrado();
     rechazar();
     await completar(rechazada.id);
-    const otroDia = async (dias: number) => {
-      const r = await request(app).post("/pedidos").set(auth(cliente.token)).send(nuevoPedido({ fechaRecogida: fechaEnDias(dias) }));
-      const p = (r.body as { pedido: Pedido }).pedido;
-      await cerrarRuta(p.rutaId, new Date());
-      return p;
-    };
-    const emitida = await otroDia(3);
-    const pagada = await otroDia(4);
+    const emitida = await cerrado({ fechaRecogida: fechaEnDias(3) });
+    const pagada = await cerrado({ fechaRecogida: fechaEnDias(4) });
     await prisma.factura.update({ where: { pedidoId: pagada.id }, data: { estado: "PAGADA" } });
     const ap = (await crearUsuario("ADMIN_PLATAFORMA")).token;
     const r = await request(app).get("/cobros").set(auth(ap));
@@ -219,6 +236,24 @@ describe("GET /cobros", () => {
     expect(filas[0].empresa).toBeTruthy();
     expect(filas[0].empresaId).toBe(cliente.clienteId);
     expect(filas[1]).toMatchObject({ ultimoIntento: null, total: (await factura(emitida.id)).desglose.total });
+  });
+
+  it("sin las anuladas; la más vieja primero y, con la misma fecha, la de número menor", async () => {
+    const [a, b, anulada] = [
+      await cerrado(), await cerrado({ fechaRecogida: fechaEnDias(3) }), await cerrado({ fechaRecogida: fechaEnDias(4) }),
+    ].map((p) => p.id);
+    const cambiar = (pedidoId: number, data: { estado?: string; emitidaEn?: Date }) => prisma.factura.update({ where: { pedidoId }, data });
+    const ap = (await crearUsuario("ADMIN_PLATAFORMA")).token;
+    const orden = async () => ((await request(app).get("/cobros").set(auth(ap))).body as { pedidoId: number }[]).map((f) => f.pedidoId);
+    await cambiar(anulada, { estado: "ANULADA" });
+    // Cada vez se actualizan al revés de lo esperado: sin ORDER BY, Postgres suele devolverlas en ese orden.
+    const ayer = new Date(Date.now() - 24 * 3_600_000);
+    await cambiar(b, { emitidaEn: ayer });
+    await cambiar(a, { emitidaEn: ayer });
+    expect(await orden()).toEqual([a, b]);
+    await cambiar(a, { emitidaEn: new Date() });
+    await cambiar(b, { emitidaEn: ayer });
+    expect(await orden()).toEqual([b, a]);
   });
 
   it("solo la plataforma", async () => {
