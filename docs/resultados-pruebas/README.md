@@ -6,6 +6,7 @@ Corrida de `scripts/verificar.sh` del 2026-12-21 sobre 9fd3a6e, con la BD sembra
 |---|---|---|
 | [`e2e/resultado.txt`](e2e/resultado.txt) | Playwright: cada caso y su duración | 77 de 77 tests pasan (4,9 min) |
 | [`api/resultado.txt`](api/resultado.txt) | Newman: cada petición y sus aserciones | 107 peticiones, 423 de 423 aserciones pasan |
+| [`mutacion/resumen.md`](mutacion/resumen.md) | Mutation testing de pagos y cancelación, por archivo (corrida aparte, a mano) | 94,6 % (651 de 688 mutantes) |
 | [`simulacion/`](simulacion/) | Simulación comparativa CP-11 ([`resumen.md`](simulacion/resumen.md) y los pedidos en CSV) | Cumple con 30, 60 y 120 pedidos |
 
 Aquí solo va el resumen en texto. Los reportes completos (capturas, detalle de cada petición y cobertura) pesan más y se

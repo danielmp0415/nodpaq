@@ -47,7 +47,7 @@ Cada cambio entra a `main` solo por un pull request con la CI de GitHub Actions 
 Un PR que solo cambia textos (`*.md`, skills o imágenes) no corre estas pruebas. **SonarCloud** analiza `main` una vez al día y es
 informativo: no bloquea los PR.
 
-Aparte, a mano y fuera de la CI porque tarda (unas 2 h 20 min la primera vez; después es incremental):
+Aparte, a mano y fuera de la CI porque tarda (unas 3 horas la primera vez; después es incremental):
 **mutation testing con Stryker** (`cd backend && npm run mutacion`) sobre la lógica de dinero: `src/pagos/` y la
 cancelación de pedidos. Stryker introduce errores pequeños en el código (un `>` por `>=`, un filtro vacío) y cuenta
 cuántos detectan los tests. Primera corrida (2026-12-09): **81,7 %** (413 detectados, 85 sobrevivieron de 508).
@@ -55,7 +55,9 @@ Segunda corrida (2026-12-09), tras agregar tests de aislamiento entre empresas, 
 liquidaciones: **93,7 %** (476 detectados, 27 sobrevivieron); después se mataron 2 más a mano. Los que quedan son
 equivalentes o no cambian nada observable (lista en `docs/superpowers/plans/2026-12-09-mutantes-pagos.md`).
 El reporte queda en `backend/reports/mutation/index.html`; la corrida falla por debajo del 90 %.
-El código de pagos y de cancelación cambió después (NCF, tarjetas y otros), así que hay que repetirla antes del informe final.
+Tercera corrida (2026-12-21, sobre `8ea99ae`), porque ese código había crecido a 688 mutantes: **89,1 %** (613 detectados),
+por debajo del mínimo. Con 12 tests nuevos (avisos de cancelación, de pago y de cobro rechazado, orden y filtros de facturas y
+cobros, errores largos de la pasarela) quedó en **94,6 %** (651 detectados, 37 sobrevivieron). No apareció ningún fallo del sistema.
 
 ## 3. Entorno y datos de prueba
 
@@ -413,7 +415,7 @@ Son anteriores a varias funciones (ventanas de entrega, destinatario y seguimien
 
 | Prueba | Resultado |
 |---|---|
-| Mutation testing (Stryker), 2026-12-09 | `src/pagos/` y la cancelación de pedidos: **93,7 %** (476 de 508 mutantes detectados; 27 sobreviven, equivalentes o justificados). Primera corrida: 81,7 % |
+| Mutation testing (Stryker), 2026-12-21 | `src/pagos/` y la cancelación de pedidos: **94,6 %** (651 de 688 mutantes detectados; 37 sobreviven, equivalentes o justificados). Antes de los 12 tests nuevos: 89,1 %. Detalle en [`resultados-pruebas/mutacion/`](resultados-pruebas/mutacion/resumen.md) |
 | No funcionales (sección 7) | 2026-12-13, con Google Maps real: Login 0,13 s promedio y 0,17 s máximo · Pedido 0,33 s y 1,45 s · Inserción en ruta de 5 o más paradas 0,21 s y 0,26 s (la ruta llegó a 20 paradas). Con línea recta, sin Google: Pedido 0,04 s y 0,07 s · Inserción 0,04 s y 0,04 s · Lighthouse en 6 pantallas: 100 en Rendimiento, Accesibilidad, Buenas prácticas y SEO, salvo el login en móvil: 96 en Rendimiento (repetido el 2026-12-18 como primera visita). RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
 | OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
 | Casos SEC-01 a SEC-12 | 12 de 12 cubiertos (2026-12-14), con tests automáticos en lugar de Burp Suite (ver 7.1) |

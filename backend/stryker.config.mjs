@@ -20,7 +20,7 @@ export default {
   dryRunTimeoutMinutes: 20, // la suite completa ya pasa de los 5 min por defecto
   reporters: ["clear-text", "progress", "html"],
   htmlReporter: { fileName: "reports/mutation/index.html" },
-  thresholds: { high: 90, low: 80, break: 90 }, // 81,7 % la primera corrida; 93,7 % tras los tests de mutantes (2026-12-09)
+  thresholds: { high: 90, low: 80, break: 90 }, // 81,7 % la primera corrida; 93,7 % tras los tests de mutantes (2026-12-09); 94,6 % (2026-12-21)
   incremental: true, // solo vuelve a probar los mutantes del código o los tests que cambiaron
   incrementalFile: "reports/stryker-incremental.json",
   tempDirName: ".stryker-tmp",
