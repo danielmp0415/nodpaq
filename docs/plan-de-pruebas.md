@@ -162,7 +162,7 @@ Están automatizados con **Playwright** (carpeta `e2e/` en la raíz), contra el 
 
 ```bash
 cd e2e
-npx playwright test            # 72 tests: 60 de los casos E2E, 9 de accesibilidad y 3 de humo; ~6 minutos en la CI
+npx playwright test            # 77 tests: 60 de los casos E2E, 14 de accesibilidad y 3 de humo; ~6 minutos en la CI
 npx playwright test --ui       # modo visual, paso a paso
 npx playwright show-report     # reporte HTML con capturas de cada caso (evidencia)
 ```
@@ -190,8 +190,9 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | `13-pedido-y-reclamos.spec.ts` | E2E-50 a E2E-52 |
 | `14-cuentas-y-avisos.spec.ts` | E2E-53 a E2E-57 |
 | `15-rutas-del-transportista.spec.ts` | E2E-58 a E2E-61 |
+| `16-accesibilidad-formularios.spec.ts` | A11Y-10 a A11Y-14 (sección 7) |
 
-**Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba que un recurso de otra empresa responda 404 y un rol sin permiso 403 (RNF-08). Se ejecuta con `cd e2e && npm run postman`, que levanta un backend aislado y corre la colección con Newman; el reporte HTML (`e2e/postman/reporte/`) sirve de evidencia. Cómo abrirla en la app de Postman: `e2e/postman/README.md`.
+**Postman:** una colección (`e2e/postman/`) recorre la API del mismo ciclo, con aserciones de código HTTP, forma de la respuesta y tiempo de respuesta. También prueba que un recurso de otra empresa responda 404 y un rol sin permiso 403 (RNF-08). Desde el 2026-12-21 cubre además la edición del pedido (RF-02.10), los días no disponibles (RF-05.7), la suspensión de cuentas (RF-08.7), el rastreo público y la entrega con su reclamo (RF-02.9 y RF-02.11). Se ejecuta con `cd e2e && npm run postman`, que levanta un backend aislado y corre la colección con Newman; el reporte HTML (`e2e/postman/reporte/`) sirve de evidencia. Cómo abrirla en la app de Postman: `e2e/postman/README.md`.
 
 | ID | Rol | Flujo | Resultado esperado | Req. | Prioridad | Resultado |
 |---|---|---|---|---|---|---|
@@ -284,11 +285,11 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 - Los datos semilla solo traen 10 pedidos, así que los conjuntos se generan en `e2e/simulacion/pedidos.ts` con una semilla fija: 5 empresas, eje de Santo Domingo, de 100 a 1,200 kg. El de 30 está dentro del de 60, y este dentro del de 120. Cada conjunto se reparte en 4 días con la flota de la semilla (6 camiones aprobados).
 - En el individual, cada pedido va en el mismo camión que le tocó en el consolidado, con el mismo costo por km. La capacidad ociosa es el promedio de peso y volumen sin usar, ponderado por los km de cada tramo. Ningún escenario cuenta el viaje del camión hasta la primera recogida ni el regreso.
 - Como referencia más exigente, también se compara contra el camión más pequeño donde cabe cada pedido. Esta no decide si CP-11 pasa.
-- Antes de medir se cierran las rutas, como al corte: cada una pasa al camión libre más barato donde cabe su carga (ver 11.1).
+- Antes de medir se cierran las rutas, como al corte: cada una pasa al camión libre más barato donde cabe su carga (ver 10.1).
 - Las distancias son en línea recta × 1,3 (sin Google), para que la corrida sea repetible.
 - Deja en `e2e/simulacion/reporte/` la tabla (`resumen.md`) y cada pedido con su ruta, su costo individual y su monto consolidado (`pedidos.csv`).
 
-**Accesibilidad automática (axe-core)**, en `e2e/tests/08-accesibilidad.spec.ts`. Corre con los E2E en la CI y bloquea `main` si falla:
+**Accesibilidad automática (axe-core)**, en `e2e/tests/08-accesibilidad.spec.ts` y `16-accesibilidad-formularios.spec.ts`. Corre con los E2E en la CI y bloquea `main` si falla:
 
 | ID | Rol | Pantallas revisadas | Criterio | Estado |
 |---|---|---|---|---|
@@ -301,6 +302,11 @@ npx playwright show-report     # reporte HTML con capturas de cada caso (evidenc
 | A11Y-07 | Admin empresa | Detalle del pedido, su ruta, su recibo y sus etiquetas; facturación | Cero violaciones WCAG 2.1 A y AA | Pasa |
 | A11Y-08 | Admin transportista y conductor (teléfono) | Detalle de la ruta de cada uno y perfil del transportista | Cero violaciones WCAG 2.1 A y AA | Pasa |
 | A11Y-09 | Plataforma | Empresas y su detalle, detalle de un transportista, de un pedido y de una ruta, reclamos, cobros, perfil | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-10 | Cliente | Editar un pedido, con el precio nuevo y con un campo inválido | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-11 | Conductor (teléfono) | Confirmar recogida y confirmar entrega, vacías y con su error | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-12 | Conductor (teléfono) | Reportar una incidencia, vacía y con su error | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-13 | Conductor (teléfono) | No se pudo entregar y confirmar devolución, vacías y con su error | Cero violaciones WCAG 2.1 A y AA | Pasa |
+| A11Y-14 | Cliente y admin transportista | Abrir un reclamo, lista de reclamos y responderlo, con sus errores | Cero violaciones WCAG 2.1 A y AA | Pasa |
 
 axe solo detecta lo que se puede revisar por código (contraste, etiquetas, roles, nombres de botones e imágenes). El resto, como el orden del foco o si un texto se entiende, queda para Lighthouse.
 
