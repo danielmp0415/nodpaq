@@ -17,6 +17,7 @@ export default {
   mutate: ["src/pagos/**/*.ts", "src/core/pedidos/cancelacion*.ts"],
   coverageAnalysis: "perTest",
   concurrency: 1, // los tests comparten una BD: en paralelo se pisarían
+  dryRunTimeoutMinutes: 20, // la suite completa ya pasa de los 5 min por defecto
   reporters: ["clear-text", "progress", "html"],
   htmlReporter: { fileName: "reports/mutation/index.html" },
   thresholds: { high: 90, low: 80, break: 90 }, // 81,7 % la primera corrida; 93,7 % tras los tests de mutantes (2026-12-09)
