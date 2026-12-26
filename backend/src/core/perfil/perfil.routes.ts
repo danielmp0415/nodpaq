@@ -1,6 +1,4 @@
 import { Router } from "express";
-import multer from "multer";
-import { MAX_BYTES_FOTO } from "../../lib/archivos.js";
 import { z } from "zod";
 import { texto, digitos } from "../../http/validacion.js";
 import { cambiarDosPasos } from "../auth/dos-pasos.service.js";
@@ -8,6 +6,7 @@ import { actividadDe, registrarActividad } from "../auth/actividad.js";
 import { requireAuth } from "../../http/autenticacion.js";
 import { ponerCookie } from "../../http/cookies.js";
 import { AppError } from "../../http/errores.js";
+import { recibirImagen } from "../../http/foto.js";
 import { cuentaDe, registrarEvento } from "../../lib/registro.js";
 import { logoDe, quitarLogo, subirLogo } from "./logo.js";
 import { actualizarPerfil, cambiarPassword, cerrarOtrasSesiones, guardarCuentaBancaria, obtenerPerfil } from "./perfil.service.js";
@@ -82,8 +81,8 @@ perfilRouter.put("/cuenta-bancaria", requireAuth("ADMIN_TRANSPORTISTA"), async (
   res.json(perfil);
 });
 
-// El tope de multer es el de las fotos (su error habla de 10 MB); el de 1 MB lo pone subirLogo, con su propio mensaje.
-const subidaLogo = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES_FOTO, files: 1, fields: 0 } }).single("logo");
+// El tope de recibirImagen es el de las fotos (su error habla de 10 MB); el de 1 MB lo pone subirLogo, con su propio mensaje.
+const subidaLogo = recibirImagen("logo", 0);
 const empresaDe = (u: { clienteId: number | null }) => u.clienteId ?? -1;
 
 perfilRouter.put("/logo", requireAuth("ADMIN_CLIENTE"), subidaLogo, async (req, res) => {

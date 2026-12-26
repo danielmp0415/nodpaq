@@ -1,11 +1,9 @@
 import { Router, type Request, type RequestHandler } from "express";
-import multer from "multer";
 import { config } from "../../config.js";
-import { enviarImagen } from "../../http/foto.js";
+import { enviarImagen, recibirImagen } from "../../http/foto.js";
 import { z } from "zod";
 import { requireAuth } from "../../http/autenticacion.js";
 import { limitar } from "../../http/limite.js";
-import { MAX_BYTES_FOTO } from "../../lib/archivos.js";
 import { confirmarEntrega, esquemaEntrega, fotoDeEntrega, horaConfirmacion } from "./operacion.service.js";
 import { confirmarRecogida, esquemaRecogida, fotoDeRecogida } from "./recogida.service.js";
 import { cancelarPedido } from "./cancelacion.service.js";
@@ -104,8 +102,8 @@ pedidosRouter.get("/:id/foto-entrega", lectores, enviarFoto(fotoDeEntrega, "El p
 pedidosRouter.get("/:id/foto-recogida", lectores, enviarFoto(fotoDeRecogida, "El pedido no tiene foto de la recogida"));
 pedidosRouter.get("/:id/foto-intento", lectores, enviarFoto(fotoDeIntento, "El pedido no tiene foto del intento"));
 
-// La foto llega como archivo (multipart), en memoria y con tope; se lee solo después de autenticar.
-const subida = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_BYTES_FOTO, files: 1, fields: 10 } }).single("foto");
+// La foto se lee solo después de autenticar.
+const subida = recibirImagen("foto", 10);
 pedidosRouter.post("/:id/recogida", conductor, subida, async (req, res) => {
   const { id } = parametros.parse(req.params);
   const { hechaEn, ...datos } = esquemaRecogida.parse(req.body) ?? {};
