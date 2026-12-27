@@ -316,7 +316,7 @@ axe solo detecta lo que se puede revisar por código (contraste, etiquetas, role
 
 Todas se hacen contra el sistema en local (`localhost`), nunca contra un servidor que no sea del proyecto.
 
-**OWASP ZAP**, escaneo automático:
+**OWASP ZAP**, escaneo automático. Los dos pasos corren con un solo comando, `./e2e/zap/correr.sh` ([guía](../e2e/zap/README.md)):
 
 1. **Baseline (pasivo) del frontend.** Contra una copia desechable de producción en el puerto 8180 ([cómo levantarla](superpowers/plans/2026-12-13-produccion-seguridad-carga.md)), nunca contra `carga-prod`. Comando: `docker run --rm -v "$PWD/reportes-zap:/zap/wrk" zaproxy/zap-stable zap-baseline.py -t http://host.docker.internal:8180 -j -r zap-baseline.html`.
 2. **Escaneo activo autenticado de la API.**
@@ -325,6 +325,8 @@ Todas se hacen contra el sistema en local (`localhost`), nunca contra un servido
    - Se corre el *Active Scan*.
 
 Criterio: 0 alertas de riesgo Alto. Cada alerta Media o Baja se corrige o se justifica por escrito.
+
+**Resultado (2026-12-26).** Repetido sobre la versión actual: 0 alertas Altas reales y 0 errores 5xx. La primera pasada encontró que un archivo mal formado respondía 500; ahora responde 400, y la segunda lo confirma. Detalle en [`resultados-pruebas/zap/resumen.md`](resultados-pruebas/zap/resumen.md).
 
 **Resultado (2026-12-13).** Pasivo del frontend y activo de la API con 6 perfiles: anónimo y un usuario de cada rol. Informes en [`reportes-zap/`](reportes-zap/) (`antes/` es el pasivo previo a las correcciones). Los activos muestran alertas Altas porque ZAP no distingue los falsos positivos que se explican aquí.
 
@@ -417,7 +419,7 @@ Las que llevan fecha del 2026-12-13 o 14 son anteriores a varias funciones (vent
 |---|---|
 | Mutation testing (Stryker), 2026-12-21 | `src/pagos/` y la cancelación de pedidos: **94,6 %** (651 de 688 mutantes detectados; 37 sobreviven, equivalentes o justificados). Antes de los 12 tests nuevos: 89,1 %. Detalle en [`resultados-pruebas/mutacion/`](resultados-pruebas/mutacion/resumen.md) |
 | No funcionales (sección 7), 2026-12-22 | Sin Google (línea recta): Login 0,13 s promedio y 0,17 s máximo · Pedido 0,04 s y 0,08 s · Inserción en ruta de 5 o más paradas 0,04 s y 0,04 s (la ruta llegó a 20 paradas). Lighthouse en 12 pantallas, con la caché vacía: Rendimiento de 93 a 100; Accesibilidad, Buenas prácticas y SEO, 100 en todas ([detalle](resultados-pruebas/lighthouse/resumen.md)). Con Google Maps real, medido el 2026-12-13: Pedido 0,33 s y 1,45 s · Inserción 0,21 s y 0,26 s. RNF-05: se encontraron dos accesos directos de `ruteo/` a tablas de Core; se corrigieron y ahora lo revisa `verificar.sh` |
-| OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos |
+| OWASP ZAP | **0 Altas reales** (2026-12-13): 1 corregida y 2 tipos de falso positivo. Medias y Bajas: todas corregidas o justificadas (ver 7.1). Además, corregidas 20 respuestas 500 por caracteres no válidos. Repetido el 2026-12-26: **0 Altas reales y 0 errores 5xx**, tras corregir el 500 por archivos mal formados |
 | Casos SEC-01 a SEC-12 | 12 de 12 cubiertos (2026-12-14), con tests automáticos en lugar de Burp Suite (ver 7.1) |
 
 ### 10.1 Qué camión usa cada ruta (CP-11, 2026-12-13)
