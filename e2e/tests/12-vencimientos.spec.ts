@@ -51,7 +51,7 @@ test("E2E-49 con el seguro o la licencia vencidos ese día no hay ruta, ni sola 
   await cambiarSeguro(page, LEJOS);
 
   const { libre, otro } = await conductores();
-  await cambiarLicencia(page, libre, diaAnterior(diaHabil(0)));
+  await cambiarLicencia(page, libre, diaAnterior(diaHabil(-7))); // con diaHabil(0), en fin de semana aún no habría vencido
   const fila = page.getByRole("row", { name: new RegExp(libre) }).filter({ has: page.getByRole("button", { name: `Licencia de ${libre}` }) });
   await expect(fila.getByText("VENCIDO")).toBeVisible();
   const ruta = await rutaCerrada(FECHA_RENOVADO);
